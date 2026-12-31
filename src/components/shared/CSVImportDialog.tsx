@@ -1,5 +1,7 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useState, useCallback, useMemo } from "react";
-import { Upload, FileSpreadsheet, AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { FileSpreadsheet, AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -238,15 +240,13 @@ export function CSVImportDialog({ open, onOpenChange, title, fields, onImport, n
           {/* UPLOAD STEP */}
           {step === "upload" && (
             <div
-              className={`border-2 border-dashed rounded-lg p-12 text-center cursor-pointer transition-colors ${
-                dragOver ? "border-primary bg-primary/5" : "border-muted-foreground/25 hover:border-primary/50"
-              }`}
+              className={areaCaricamento(dragOver, "p-12 max-sm:p-8")}
               onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
               onDragLeave={() => setDragOver(false)}
               onDrop={handleDrop}
               onClick={() => document.getElementById("csv-file-input")?.click()}
             >
-              <Upload className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
+              <FogliCaricamento className="mx-auto mb-3" />
               <p className="font-medium mb-1">{t("Trascina qui il file o clicca per selezionare")}</p>
               <p className="text-sm text-muted-foreground">{t("Formati supportati: .csv, .xls, .xlsx")}</p>
               <input

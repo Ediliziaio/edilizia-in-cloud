@@ -70,8 +70,8 @@ export function PianoChart({ periodi }: PianoChartProps) {
             stroke={COLORI_GRAFICO.verde} strokeWidth={2.5} filter={`url(#${id}-ombra)`}
             dot={{ r: 3, strokeWidth: 0, fill: COLORI_GRAFICO.verde }} isAnimationActive={!fermo} animationDuration={900} animationBegin={300} />
           <Line yAxisId="right" type="monotone" dataKey="rating" name={t("Rating (punti su 100)")}
-            stroke={COLORI_GRAFICO.viola} strokeWidth={2} strokeDasharray="4 4"
-            dot={{ r: 3, strokeWidth: 0, fill: COLORI_GRAFICO.viola }} isAnimationActive={!fermo} animationDuration={900} animationBegin={450} />
+            stroke={COLORI_GRAFICO.petrolio} strokeWidth={2} strokeDasharray="4 4"
+            dot={{ r: 3, strokeWidth: 0, fill: COLORI_GRAFICO.petrolio }} isAnimationActive={!fermo} animationDuration={900} animationBegin={450} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>

@@ -1,3 +1,4 @@
+import { etichetta, nomeDocumento } from "./presentazione";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
@@ -142,7 +143,7 @@ function App() {
             type: "application/octet-stream",
           }),
         );
-        link.download = f.nome;
+        link.download = nomeDocumento(f.nome);
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 30000);
       } else {
@@ -432,9 +433,10 @@ function App() {
                     className="space-y-2 break-words border-t pt-3"
                   >
                     <p className="text-xs text-muted-foreground">
-                      {e.mittente} · {new Date(e.data).toLocaleString("it-IT")}
+                      {etichetta(e.mittente)} ·{" "}
+                      {new Date(e.data).toLocaleString("it-IT")}
                     </p>
-                    <p className="whitespace-pre-line">{e.testo}</p>
+                    <p className="whitespace-pre-line">{etichetta(e.testo)}</p>
                     {e.documento && (
                       <Button
                         variant="outline"
@@ -445,7 +447,9 @@ function App() {
                         }
                       >
                         <Download />
-                        <span className="truncate">{e.file}</span>
+                        <span className="truncate">
+                          {e.file && nomeDocumento(e.file)}
+                        </span>
                       </Button>
                     )}
                   </div>

@@ -11,6 +11,13 @@ export const CATEGORIE = [
 /** Guide che per il codice starebbero in un argomento ma parlano di un altro. */
 const ALTROVE: Record<string, (typeof CATEGORIE)[number]["id"]> = {
   "costi-computo-prezzo-subappaltatore": "clienti",
+  // Le guide nate dalle domande all’assistenza hanno un numero, non un argomento.
+  ...Object.fromEntries(["guida-004", "guida-533", "guida-543", "guida-548", "guida-549", "guida-557"].map(id => [id, "inizio" as const])),
+  ...Object.fromEntries(["guida-045", "guida-066", "guida-075", "guida-503", "guida-515", "guida-568", "guida-571", "guida-572"].map(id => [id, "clienti" as const])),
+  ...Object.fromEntries(["guida-127", "guida-137", "guida-141", "guida-142", "guida-151", "guida-238", "guida-241", "guida-246", "guida-250", "guida-254", "guida-261", "guida-452", "guida-485", "guida-537", "guida-551"].map(id => [id, "cantieri" as const])),
+  ...Object.fromEntries(["guida-370", "guida-372", "guida-384", "guida-392", "guida-406", "guida-417", "guida-448", "guida-449", "guida-450", "guida-453"].map(id => [id, "fatture" as const])),
+  ...Object.fromEntries(["guida-169", "guida-175", "guida-197", "guida-223", "guida-224", "guida-226", "guida-244"].map(id => [id, "merce" as const])),
+  ...Object.fromEntries(["guida-486", "guida-534", "guida-539", "guida-542"].map(id => [id, "persone" as const])),
 };
 
 export function guideDiTuttiIGiorni<T extends { id: string }>(guide: T[]) {

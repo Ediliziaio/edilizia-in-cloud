@@ -25,6 +25,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (tabella: s
 } } }));
 
 vi.mock("@/lib/preventivi/pdfDalPopup", async (vero) => ({ ...(await vero<object>()), generaPdfDalPopup: finti.genera }));
+vi.mock("@/components/ui/pdf-viewer", () => ({ PdfViewer: ({ nomeFile }: { nomeFile: string }) => <p>{`Visore di ${nomeFile}`}</p> }));
 vi.mock("@/components/orders/filePreviewUtils", () => ({ openAttachmentInTab: finti.apri }));
 
 const computo: UnifiedRow = {
@@ -246,7 +247,9 @@ it("«Stampa PDF» offre le versioni e mostra quella scelta", async () => {
   fireEvent.keyDown(await screen.findByRole("button", { name: "Stampa PDF" }), { key: "Enter" });
   expect(await screen.findAllByRole("menuitem")).toHaveLength(5);
   fireEvent.click(screen.getByRole("menuitem", { name: /Computo senza prezzi/ }));
-  expect(await screen.findByTitle("Anteprima PDF")).toHaveAttribute("src", expect.stringMatching(/^blob:x/));
+  expect(await screen.findByText("Visore di x.pdf")).toBeInTheDocument();
+  // «Stampa» usa la stampa dei PDF del browser: il riquadro c'è, fuori dallo schermo.
+  expect(screen.getByTitle("Stampa")).toHaveAttribute("src", expect.stringMatching(/^blob:x/));
   expect(screen.getByRole("button", { name: "Stampa" })).toBeInTheDocument();
   expect(finti.genera).toHaveBeenCalledWith(expect.objectContaining({ tipo: "computo", id: "d", versione: "senza-prezzi" }));
 });

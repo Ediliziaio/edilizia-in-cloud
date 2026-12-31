@@ -134,7 +134,17 @@ Deno.serve(async (req) => {
         job.company_id,
         job.stream,
       );
-      const suppressionHit = suppression.get(normalizeEmailAddress(job.recipient));
+      let suppressionHit: { reason: string } | undefined = suppression.get(normalizeEmailAddress(job.recipient));
+      if (!suppressionHit && job.stream === "marketing" && job.contact_id && job.company_id) {
+        const { data: contatto, error: errore } = await admin.from("marketing_contacts")
+          .select("email,deleted_at,unsubscribed,optout_email,opt_out")
+          .eq("company_id", job.company_id).eq("id", job.contact_id).maybeSingle();
+        if (errore) throw new Error("Verifica del destinatario non disponibile");
+        if (!contatto || contatto.deleted_at || contatto.unsubscribed || contatto.optout_email || contatto.opt_out ||
+            normalizeEmailAddress(contatto.email) !== normalizeEmailAddress(job.recipient)) {
+          suppressionHit = { reason: "contatto non più idoneo" };
+        }
+      }
       if (suppressionHit) {
         await markJob(admin, job, "suppressed", {
           last_error: `Destinatario in suppression list (${suppressionHit.reason})`,

@@ -1,3 +1,6 @@
+import { ProveCantiere } from "./ProveCantiere";
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { TaskSearch, TaskFilters } from "./TaskFilter";
 import { matchesTask } from "@/lib/attivita/workspace";
 import { TaskPhoto } from "./TaskPhoto";
@@ -62,6 +65,10 @@ function nomeSicuro(nome: string): string {
   );
 }
 
+function percorsoAllegato(companyId:string, taskId:string, file:File) {
+  return `${companyId}/${taskId}/${Date.now()}-${nomeSicuro(file.name)}`;
+}
+
 export function TaskAllegati({ taskId, companyId, readOnly, delegate, visible }: Props) {
   const t = useT();
   const confirm = useConfirm();
@@ -121,7 +128,7 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate, visible }:
           );
           continue;
         }
-        const path = `${companyId}/${taskId}/${Date.now()}-${nomeSicuro(file.name)}`;
+        const path = percorsoAllegato(companyId, taskId, file);
         const { error: upErr } = await supabase.storage
           .from("task-attachments")
           .upload(path, file, {
@@ -165,6 +172,7 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate, visible }:
         select("all");
         queryClient.invalidateQueries({ queryKey: ["task-mail"] });
         queryClient.invalidateQueries({ queryKey: chiave });
+        void queryClient.invalidateQueries({ queryKey: ["task-site",companyId,user?.id,taskId] });
         queryClient.invalidateQueries({ queryKey: ["registro-giornata"] });
       }
       return caricati > 0;
@@ -207,6 +215,7 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate, visible }:
       toast.success(t("Allegato eliminato"));
       queryClient.invalidateQueries({ queryKey: ["task-mail"] });
       queryClient.invalidateQueries({ queryKey: chiave });
+      void queryClient.invalidateQueries({ queryKey: ["task-site",companyId,user?.id,taskId] });
       queryClient.invalidateQueries({ queryKey: ["registro-giornata"] });
     },
     onError: (e: Error) =>
@@ -221,6 +230,8 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate, visible }:
     );
   return (
     <section className="space-y-3">
+      {!solaLettura && user?.id && visible !== false && <ProveCantiere key={JSON.stringify(chiave)} ambito={JSON.stringify(chiave)}
+        carica={carica} occupato={caricamento} nomi={allegati.map(a=>a.file_name)} delega={delegate}/>}
       {allegati.length > 0 && <div className="flex items-center gap-2">
         <span className="flex-1 text-sm text-muted-foreground">
           {t("Allegati ({n})", { n: allegati.length })}
@@ -264,7 +275,7 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate, visible }:
         <button
           type="button"
           data-primo=""
-          className="mb-3 flex w-full flex-col items-center gap-1 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-2 py-4 text-xs font-medium text-primary hover:bg-primary/10"
+          className={areaCaricamento(false, "mb-3 flex w-full flex-col items-center gap-1.5 px-2 py-4 text-xs font-medium text-primary")}
           disabled={caricamento}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
@@ -273,7 +284,7 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate, visible }:
           }}
           onClick={() => inputRef.current?.click()}
         >
-          <Upload size={18} aria-hidden />
+          <FogliCaricamento piccoli occupato={caricamento} />
           {caricamento
             ? t("Caricamento…")
             : t("Trascina qui i file o selezionali")}
@@ -330,7 +341,7 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate, visible }:
                 <div className="order-last flex basis-full flex-wrap items-center gap-3 ps-6 empty:hidden">
                   {!solaLettura &&
                     /^image\/(jpeg|png|webp)$/i.test(a.mime_type ?? "") && (
-                      <TaskPhoto path={a.storage_path} upload={carica} />
+                      <TaskPhoto origine={a.file_name} path={a.storage_path} upload={carica} />
                     )}
                   <FilePreview
                     delegate={delegate}

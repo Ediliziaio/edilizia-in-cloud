@@ -1,3 +1,4 @@
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { PassiPreventivo } from "./PassiPreventivo";
 import { FotoStudioControlli } from "./FotoStudioControlli";
 import { BozzaStudio } from "@/components/preventivi/BozzaStudio";
@@ -1332,7 +1333,7 @@ export function SerramentiTemplateEditor({ embedded: _embedded = false, localMod
               onChange={(e) => e.target.files?.[0] && handleLogoUpload(e.target.files[0])}
             />
             <div
-              className="aspect-square rounded-md border-2 border-dashed border-slate-200 bg-muted/20 hover:border-orange-300 hover:bg-orange-50/30 cursor-pointer flex items-center justify-center overflow-hidden relative"
+              className={casellaCaricamento("relative flex aspect-square items-center justify-center overflow-hidden")}
               onClick={() => !uploadingLogo && logoInputRef.current?.click()}
             >
               {form.logo_url ? (
@@ -1959,7 +1960,7 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
                     onChange={(e) => e.target.files?.[0] && handleChiSiamoUpload(e.target.files[0])}
                   />
                   <div
-                    className="row-span-2 min-h-[120px] max-h-[220px] rounded-md border-2 border-dashed border-slate-200 bg-muted/20 hover:border-orange-300 hover:bg-orange-50/30 cursor-pointer flex items-center justify-center overflow-hidden relative"
+                    className={casellaCaricamento("relative row-span-2 flex max-h-[220px] min-h-[120px] items-center justify-center overflow-hidden")}
                     onClick={() => !uploadingChiSiamo && chiSiamoInputRef.current?.click()}
                   >
                     {form.chi_siamo_foto_url ? (

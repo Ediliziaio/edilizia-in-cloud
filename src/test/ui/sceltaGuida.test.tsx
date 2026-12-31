@@ -1,0 +1,77 @@
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { useSceltaGuida } from "@/components/guide/useSceltaGuida";
+import type { creaRicerca, EsitoRicerca, GuidaIndicizzata } from "@/lib/guide/ricerca";
+
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke } } }));
+
+const guida = (id: string) => ({ id, titolo: `Guida ${id}` }) as unknown as GuidaIndicizzata;
+const [a, b, c] = ["a", "b", "c"].map(guida);
+const incerto: EsitoRicerca = { tipo: "scegli", guide: [a, b] };
+const motore = { candidate: () => [a, b, c], trova: (id: string) => [a, b, c].find(g => g.id === id) } as unknown as ReturnType<typeof creaRicerca>;
+const aspetta = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+beforeEach(() => { vi.useFakeTimers(); invoke.mockReset(); });
+afterEach(() => { vi.useRealTimers(); });
+
+it("mostra subito la ricerca, poi mette davanti la guida scelta", async () => {
+  invoke.mockResolvedValue({ data: { scelte: [2] }, error: null });
+  const { result } = renderHook(() => useSceltaGuida(incerto, motore, "domanda numero uno"));
+  expect(result.current).toBe(incerto);
+  expect(invoke).not.toHaveBeenCalled();
+  await aspetta(900);
+  expect(result.current).toEqual({ tipo: "scegli", guide: [c, a, b] });
+});
+
+it("una chiamata sola mentre si scrive, e nessuna per la stessa domanda", async () => {
+  invoke.mockResolvedValue({ data: { scelte: [1] }, error: null });
+  const { rerender } = renderHook(({ d }) => useSceltaGuida(incerto, motore, d), { initialProps: { d: "come mando" } });
+  await aspetta(300); rerender({ d: "come mando il" });
+  await aspetta(300); rerender({ d: "come mando il sollecito" });
+  await aspetta(900);
+  expect(invoke).toHaveBeenCalledTimes(1);
+  rerender({ d: "come mando altro" }); rerender({ d: "come mando il sollecito" });
+  await aspetta(900);
+  expect(invoke).toHaveBeenCalledTimes(1);
+});
+
+it("se non risponde o dà errore resta la ricerca di prima", async () => {
+  invoke.mockRejectedValueOnce(new Error("rete")).mockResolvedValueOnce({ data: { scelte: null }, error: null });
+  const { result, rerender } = renderHook(({ d }) => useSceltaGuida(incerto, motore, d), { initialProps: { d: "prima prova rotta" } });
+  await aspetta(900);
+  expect(result.current).toBe(incerto);
+  rerender({ d: "seconda prova rotta" });
+  await aspetta(900);
+  expect(result.current).toBe(incerto);
+});
+
+it("se la ricerca ha già risposto non chiama nessuno", async () => {
+  const trovata: EsitoRicerca = { tipo: "trovata", guida: a, altre: [] };
+  renderHook(() => useSceltaGuida(trovata, motore, "come faccio una fattura"));
+  await aspetta(2000);
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+it("la pagina che ricrea il motore a ogni disegno riceve la scelta e poi sta ferma", async () => {
+  invoke.mockResolvedValue({ data: { scelte: [2] }, error: null });
+  let disegni = 0;
+  const { result, rerender } = renderHook(() => { disegni++; return useSceltaGuida({ ...incerto }, { ...motore }, "motore sempre nuovo"); });
+  await aspetta(500); rerender(); // Un aggiornamento qualsiasi non fa ripartire l'attesa.
+  await aspetta(400);
+  expect(result.current).toEqual({ tipo: "scegli", guide: [c, a, b] });
+  const fermi = disegni;
+  await aspetta(5000);
+  expect(disegni).toBe(fermi);
+  expect(invoke).toHaveBeenCalledTimes(1);
+});
+
+it("una guida che non si può più aprire non compare, anche se era stata scelta", async () => {
+  invoke.mockResolvedValue({ data: { scelte: [2, 1] }, error: null });
+  let ammesse = [a, b, c];
+  const { result, rerender } = renderHook(() => useSceltaGuida({ ...incerto }, { candidate: () => ammesse, trova: (id: string) => ammesse.find(g => g.id === id) } as unknown as typeof motore, "permesso tolto"));
+  await aspetta(900);
+  expect(result.current).toEqual({ tipo: "scegli", guide: [c, b, a] });
+  ammesse = [a, b]; rerender();
+  expect(result.current).toEqual({ tipo: "scegli", guide: [b, a] });
+});

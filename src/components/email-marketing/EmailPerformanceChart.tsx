@@ -62,7 +62,7 @@ export function EmailPerformanceChart({ datasets }: EmailPerformanceChartProps) 
               <Line type="monotone" dataKey="all" name="Tutte le campagne" stroke="hsl(217, 91%, 60%)" strokeWidth={2} dot={false} />
               <Line type="monotone" dataKey="broadcast" name="Campagna Email" stroke="hsl(142, 76%, 36%)" strokeWidth={1.5} dot={false} />
               <Line type="monotone" dataKey="automation" name="Campagna Flusso" stroke="hsl(38, 92%, 50%)" strokeWidth={1.5} dot={false} />
-              <Line type="monotone" dataKey="bulk" name="Azione in blocco" stroke="hsl(270, 70%, 55%)" strokeWidth={1.5} dot={false} />
+              <Line type="monotone" dataKey="bulk" name="Azione in blocco" stroke="hsl(190, 70%, 36%)" strokeWidth={1.5} dot={false} />
             </LineChart>
           </ResponsiveContainer>
         )}

@@ -273,6 +273,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
             .select("id")
             .single()
             .then((r) => {
+              if (r.error) toast.error(tr("Chiamata in corso, registrazione nello storico non riuscita."));
               if (r.data?.id && current() && callRef.current === call)
                 setSessionInfo({
                   id: r.data.id,
@@ -284,8 +285,8 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
           finishLog.current = async () => {
             const ended = Date.now();
             const id = await log;
-            if (id)
-              await supabase
+            if (id) {
+              const {error} = await supabase
                 .from("human_call_logs")
                 .update({
                   status: "completed",
@@ -293,31 +294,33 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
                   duration_seconds: Math.round((ended - started) / 1000),
                 })
                 .eq("id", id)
-                .eq("company_id", companyId);
+                .eq("company_id", companyId).eq("status","active");
+              if(error) toast.error(tr("Chiusura della chiamata non salvata."));
+            }
             void cache.invalidateQueries({
               queryKey: ["centralino-calls", companyId],
             });
           };
         }
         if (["hangup", "destroy", "purge"].includes(st)) {
-          if (!target && !finishLog.current)
+          if (!finishLog.current)
             void supabase
               .from("human_call_logs")
               .insert({
                 company_id: companyId,
                 user_id: user.id,
-                direction: "inbound",
-                to_number: source.numero,
-                from_number: call.options.remoteCallerNumber || null,
+                direction: target ? "outbound" : "inbound",
+                contact_id: target?.opts?.contactId,
+                to_number: target?.number || source.numero,
+                from_number: target ? source.numero : call.options.remoteCallerNumber || null,
                 status: "no_answer",
                 telnyx_session_id: call.telnyxIDs?.telnyxSessionId || call.id,
                 ended_at: new Date().toISOString(),
               })
-              .then(() =>
-                cache.invalidateQueries({
-                  queryKey: ["centralino-calls", companyId],
-                }),
-              );
+              .then(({error}) => {
+                if(error) toast.error(tr("Tentativo senza risposta non salvato."));
+                return cache.invalidateQueries({queryKey:["centralino-calls",companyId]});
+              });
           end(!!target);
         }
       });
@@ -544,7 +547,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
                       key={d}
                       disabled={held}
                       onClick={() => callRef.current?.dtmf(d)}
-                      className="h-11 w-16 rounded-full bg-white/10 text-lg font-medium outline-none transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40 dark:bg-zinc-950/10 dark:hover:bg-zinc-950/20"
+                      className="h-11 w-16 rounded-full bg-card text-lg font-medium outline-none ring-1 ring-primary/20 transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40"
                     >
                       {d}
                     </button>

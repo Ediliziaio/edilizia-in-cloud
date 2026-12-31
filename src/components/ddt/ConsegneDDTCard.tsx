@@ -1,3 +1,5 @@
+import { merceGiaCaricata } from "@/lib/ddt/bollaDaCarico";
+import { AltraConsegna } from "@/components/warehouse/AltraConsegna";
 import { leggiCodiciRicezione, type CodiciRicezione } from "@/lib/ddt/codiciFornitore";
 import { AvvisoRicezioniPrecedenti, bloccataDaRicezioni } from "@/components/ddt/AvvisoRicezioniPrecedenti";
 import { MaterialeRicevutoListino } from "@/components/listino/MaterialeRicevutoListino";
@@ -52,6 +54,7 @@ interface Scelta {
   origine?: string;
   unita?: boolean;
   eccedenza?: boolean;
+  altraConsegna?: boolean;
   matricole?: string;
 }
 interface Articolo {
@@ -372,6 +375,8 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
         consegna_origine_id: s.origine ?? null,
         conferma_unita: !!s.unita && serveUnita(r, s),
         accetta_eccedenza: !!s.eccedenza && superaOrdine(r, s),
+        // Sempre presente: se manca, il database crede a un'app non aggiornata e non controlla i doppioni.
+        arrivo_distinto: !!s.altraConsegna,
         ...(aMatricola(r, s) ? { serial_numbers: leggiMatricole(s.matricole) } : {}),
       };
     });
@@ -416,7 +421,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
     refreshMaterialQueries(qc);
     void qc.invalidateQueries({ queryKey: queryKeys.warehouse.all });
     void qc.invalidateQueries({ queryKey: [...queryKeys.ddtRicezione.all, "stato-conferma"] });
-    for (const chiave of ["ddt-consegne", "ddt-consegne-resi", "ddt-consegne-scorte", "ddt-consegne-matricole", "ddt-consegne-origini"]) {
+    for (const chiave of ["ddt-consegne", "ddt-consegne-resi", "ddt-consegne-scorte", "ddt-consegne-matricole", "ddt-consegne-origini", "warehouse-codici"]) {
       void qc.invalidateQueries({ queryKey: [chiave] });
     }
   };
@@ -1197,6 +1202,9 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                                   {t("Accetto l’eventuale quantità in più rispetto all’OdA.")}
                                 </label>
                               )}
+                            {tipo === "ingresso" && (s.altraConsegna || merceGiaCaricata(salva.error?.message)) && (
+                              <AltraConsegna checked={!!s.altraConsegna} onChange={(v) => cambia(r.id, { altraConsegna: v })} disabled={salva.isPending} />
+                            )}
                           </fieldset>
                         )}
                       </li>

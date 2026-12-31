@@ -1,3 +1,5 @@
+import { PrimeTre } from "@/components/attivita/PrimeTre";
+import { taskToday } from "@/lib/attivita/workspace";
 import { AvvioTitolare } from "@/components/onboarding/VerificaAvvio";
 import { useViewPreference } from "@/hooks/useViewPreference";
 import { describeTaskChanges, logTaskActivity } from "@/lib/taskActivityLog";
@@ -53,7 +55,7 @@ import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useApriDaIndirizzo } from "@/hooks/useApriDaIndirizzo";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  format, isToday, isBefore, startOfDay, addDays, differenceInCalendarDays,
+  format, isBefore, addDays, differenceInCalendarDays,
   parseISO,
 } from "date-fns";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -186,7 +188,7 @@ function useCompanyLocation() {
 function TitoloAttivita() {
   const { profile } = useAuth();
   const t = useT();
-  const oggi = format(new Date(), "EEEE d MMMM yyyy", { locale: dateFnsCampo() });
+  const oggi = format(parseISO(taskToday()), "EEEE d MMMM yyyy", { locale: dateFnsCampo() });
   const ora = new Date().getHours();
   const saluto = t(ora < 12 ? "Buongiorno, {nome}" : ora < 18 ? "Buon pomeriggio, {nome}" : "Buonasera, {nome}", { nome: profile?.first_name ?? "" });
   if (useIsMobile()) return <>{t("Attività")}</>;
@@ -205,7 +207,7 @@ function MeteoWidget() {
   const lat = location?.lat ?? 45.4654;
   const lng = location?.lng ?? 9.1859;
   const { data: weatherMap, isLoading: loadingWeather, isError: weatherError, refetch: refetchWeather } = useWeatherForecast(lat, lng);
-  const todayStr = format(new Date(), "yyyy-MM-dd");
+  const todayStr = taskToday();
   const todayWeather = weatherMap?.get(todayStr);
 
   const forecastDays: { date: string; weather: WeatherDay }[] = [];
@@ -650,7 +652,7 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
     return a ? `${a.first_name || ""} ${a.last_name || ""}`.trim() : null;
   };
 
-  const late = !!editingTask && !!formDueDate && !isTaskDoneStatus(formStatus, taskStatuses) && formDueDate < format(new Date(), "yyyy-MM-dd");
+  const late = !!editingTask && !!formDueDate && !isTaskDoneStatus(formStatus, taskStatuses) && formDueDate < taskToday();
   // Il riassunto accanto al titolo dice cosa c'è dentro senza aprire la sezione.
   const plan = { ...record.data, ...extra };
   const planHint = [!editingTask && start && dataBreve(start), plan.estimated_hours != null && plan.estimated_hours + " h"].filter(Boolean).join(" · ");
@@ -663,10 +665,10 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
   const canSeeTeam = !!editingTask && !!ricorda && seesTeamTasks;
   const quickDates = <div className="flex flex-wrap gap-1">
     {[0, 1, 7].map(offset => {
-      const due = format(addDays(new Date(), offset), "yyyy-MM-dd");
+      const due = format(addDays(parseISO(taskToday()), offset), "yyyy-MM-dd");
       return <Button key={offset} type="button" className="h-7 rounded-full px-2 text-xs font-normal" aria-pressed={formDueDate === due}
         variant={formDueDate === due ? "scelta" : "outline"} onClick={() => setFormDueDate(formDueDate === due ? "" : due)}>
-        {offset === 0 ? tr("Oggi") : offset === 1 ? tr("Domani") : format(addDays(new Date(), 7), "EEE d MMM", { locale: dateFnsCampo() })}
+        {offset === 0 ? tr("Oggi") : offset === 1 ? tr("Domani") : format(addDays(parseISO(taskToday()), 7), "EEE d MMM", { locale: dateFnsCampo() })}
       </Button>;
     })}
   </div>;
@@ -729,7 +731,7 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
                 <UserIcon size={15} aria-hidden className="shrink-0 text-muted-foreground" />
                 {editingTask.assigned_to===user?.id?tr("Io"):getAssigneeName(editingTask) || (editingTask.assigned_to ? tr("Responsabile assegnato") : tr("Da assegnare"))}
               </span>
-              <span className={cn("inline-flex items-center gap-1.5 tabular-nums", editingTask.due_date && !isTaskDoneStatus(editingTask.status,taskStatuses) && editingTask.due_date.slice(0,10) < format(new Date(), "yyyy-MM-dd") && "font-medium text-destructive")}>
+              <span className={cn("inline-flex items-center gap-1.5 tabular-nums", editingTask.due_date && !isTaskDoneStatus(editingTask.status,taskStatuses) && editingTask.due_date.slice(0,10) < taskToday() && "font-medium text-destructive")}>
                 <CalendarDays size={15} aria-hidden className="text-muted-foreground" />
                 {editingTask.due_date?.slice(0,10).split("-").reverse().join("/")??tr("Senza data")}
               </span>
@@ -1002,7 +1004,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
   const { data: allTasks = [], isLoading, isError, refetch } = useDashboardTasks();
   const observedStatuses = useMemo(() => [...new Set(allTasks.map(t => t.status))], [allTasks]);
   const { statuses: taskStatuses } = useTaskStatuses(companyId, observedStatuses);
-  const oggi = format(new Date(), "yyyy-MM-dd");
+  const oggi = taskToday();
   const today = useMemo(() => parseISO(oggi), [oggi]);
   const tasksDiChi = useMemo(() => dashboardTasksForAssignee(allTasks, "me", user?.id).filter(t => areaView === "all" || (areaView === "personal" ? !t.ufficio_id : areaView === "direct" ? t.assigned_to === user?.id : t.ufficio_id === areaView)), [allTasks, user?.id, areaView]);
   const priorityTasks = useMemo(() => priorityFilter === "all" ? tasksDiChi :
@@ -1191,6 +1193,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
       return;
     }
     const key = JSON.stringify([companyId, user?.id, selectedOffice?.id, intent.title,intent.priority,quickDate]);
+    if (!navigator.onLine) { toast.info(tr("Sei offline. La bozza resta nella scheda. Premi Aggiungi al ritorno della rete.")); return; }
     const requestId = draft.request(key);
     taskSaveRef.current = true;
     createTask.mutate({
@@ -1254,7 +1257,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
     const stCfg = { label: definition.label, className: TASK_STATUS_TONE_CLASSES[definition.tone].badge };
     const blocked = isTaskBlockedStatus(t.status, taskStatuses);
     const nextStatus = getNextTaskStatusForQuickAction(t.status, taskStatuses);
-    const scaduta = t.due_date && !isTaskDoneStatus(t.status, taskStatuses) && !blocked && isBefore(parseISO(t.due_date.slice(0, 10)), today) && !isToday(parseISO(t.due_date.slice(0, 10)));
+    const scaduta = t.due_date && !isTaskDoneStatus(t.status, taskStatuses) && !blocked && isBefore(parseISO(t.due_date.slice(0, 10)), today);
     const isDone = isTaskDoneStatus(t.status, taskStatuses);
     const isSelected = selectedIds.has(t.id);
     // Chi ha solo la visione team (non admin) vede le task altrui in sola
@@ -1366,7 +1369,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
     }
 
     // Telefono: titolo e una riga sola sotto. Stato e priorità si scrivono solo quando non sono quelli normali.
-    const oggi = !!t.due_date && isToday(parseISO(t.due_date.slice(0, 10)));
+    const oggi = !!t.due_date && t.due_date.slice(0, 10) === taskToday();
     const rigaInfo = <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
       <span role="img" aria-label={tr("Priorità") + " · " + tr(cfg.label)} className={cn("size-2 shrink-0 rounded-full", pallino)} />
       {(t.priority === "urgente" || t.priority === "alta") && <span className="shrink-0">{tr(cfg.label)}</span>}
@@ -1633,8 +1636,10 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
             <ElencoInArrivo nudo={table} />
           ) : (
             <div className="space-y-4">
+              {filter === "tutte" && !calendarDate && !selectionMode && <PrimeTre rows={filteredTasks.filter(r=>r.assigned_to===user?.id)}
+                today={today} statuses={taskStatuses} apri={openEdit} procedi={solaLettura || mutationBusy ? undefined : markDone} />}
               {/* Aggiunta veloce: in tabella è la prima riga; sul telefono si apre la scheda col «+», qui resta solo un testo iniziato. */}
-              {!table && quickAddTitle && <div className="rounded-lg border">{aggiuntaRapida}</div>}
+              {!table && !solaLettura && (isMobile || quickAddTitle) && <div className="rounded-lg border">{aggiuntaRapida}</div>}
               {/* Solo la tabella scorre da sé, sotto la sua testata; da telefono scorre la pagina. */}
               <div ref={elencoRef} className={table ? "task-rows max-h-[max(560px,calc(100dvh-15rem))] overflow-y-auto" : "scroll-mt-20 space-y-4"} aria-label={tr("Elenco attività")}>
               {table && tableHead}
@@ -1861,7 +1866,7 @@ export function TabAttivita({ openTeam, teamContent }: {
   }), [ambito, vista, diTutti, paramsVista, conTeam, telefono, tr]);
 
   // Quante attività aperte ha l'utente: il numero accanto ad «Agenda».
-  const focus = dashboardTaskStats(agendaTasks, new Date(), statuses);
+  const focus = dashboardTaskStats(agendaTasks, parseISO(taskToday()), statuses);
 
   return (
     <div className="space-y-3">
@@ -1947,7 +1952,7 @@ export function TeamTaskPulse({ compact = false }: { compact?: boolean }) {
   const { data: pulseTasks = [], isLoading, isError, refetch } = useDashboardTasks("team");
   const observed = useMemo(() => [...new Set(pulseTasks.map(t => t.status))], [pulseTasks]);
   const { statuses } = useTaskStatuses(companyId, observed);
-  const oggi = format(new Date(), "yyyy-MM-dd");
+  const oggi = taskToday();
   const pulse = useMemo(() => {
     const openTasks = pulseTasks.filter(task => task.status !== "completata" && !isTaskDoneStatus(task.status, statuses) && !isTaskBlockedStatus(task.status, statuses));
     const overdue = openTasks.filter(task => {
@@ -2048,7 +2053,7 @@ export function TeamTaskPulse({ compact = false }: { compact?: boolean }) {
                   {pulse.priorities.slice(0, compact ? 3 : 6).map(task => {
                     const pallino = PRIORITY_DOT[task.priority ?? "normale"] ?? PRIORITY_DOT.normale;
                     const dueDate = task.due_date ? parseISO(task.due_date) : null;
-                    const scaduta = dueDate && isBefore(dueDate, startOfDay(new Date())) && !isToday(dueDate);
+                    const scaduta = dueDate && isBefore(dueDate, parseISO(oggi));
                     const assigneeName = [task.assignee?.first_name, task.assignee?.last_name].filter(Boolean).join(" ") || t("Non assegnata");
 
                     return (
@@ -2062,7 +2067,7 @@ export function TeamTaskPulse({ compact = false }: { compact?: boolean }) {
                             <p className="mt-0.5 truncate text-xs text-muted-foreground">
                               {assigneeName}
                               {task.category && <> · {CATEGORY_OPTIONS.find(c => c.value === task.category)?.label || task.category}</>}
-                              {dueDate && <> · <span className={cn(scaduta ? "font-medium text-destructive" : isToday(dueDate) && "font-medium text-orange-700 dark:text-orange-400")}>{scaduta ? t("scaduta il {dueDate}", { dueDate: format(dueDate, "d MMM", { locale: dateFnsCampo() }) }) : isToday(dueDate) ? t("oggi") : format(dueDate, "d MMM", { locale: dateFnsCampo() })}</span></>}
+                              {dueDate && <> · <span className={cn(scaduta ? "font-medium text-destructive" : format(dueDate, "yyyy-MM-dd") === oggi && "font-medium text-orange-700 dark:text-orange-400")}>{scaduta ? t("scaduta il {dueDate}", { dueDate: format(dueDate, "d MMM", { locale: dateFnsCampo() }) }) : format(dueDate, "yyyy-MM-dd") === oggi ? t("oggi") : format(dueDate, "d MMM", { locale: dateFnsCampo() })}</span></>}
                             </p>
                           </div>
                         </div>
@@ -2073,8 +2078,8 @@ export function TeamTaskPulse({ compact = false }: { compact?: boolean }) {
                         <span className="text-xs text-muted-foreground">{assigneeName}</span>
                         {task.category && <Badge variant="outline" className="text-[10px]">{t(CATEGORY_OPTIONS.find(c => c.value === task.category)?.label || task.category)}</Badge>}
                         {dueDate && (
-                          <Badge variant="outline" className={`text-[10px] ${scaduta ? "border-destructive/30 text-destructive" : isToday(dueDate) ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : ""}`}>
-                            {scaduta ? t("Scaduta") : isToday(dueDate) ? t("Oggi") : format(dueDate, "d MMM", { locale: dateFnsCampo() })}
+                          <Badge variant="outline" className={`text-[10px] ${scaduta ? "border-destructive/30 text-destructive" : format(dueDate, "yyyy-MM-dd") === oggi ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : ""}`}>
+                            {scaduta ? t("Scaduta") : format(dueDate, "yyyy-MM-dd") === oggi ? t("Oggi") : format(dueDate, "d MMM", { locale: dateFnsCampo() })}
                           </Badge>
                         )}
                       </div>

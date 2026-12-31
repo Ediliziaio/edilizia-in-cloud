@@ -270,7 +270,7 @@ export const COLORE_STANZA: Record<string, string> = {
   disimpegno: "#f1f5f9",
   ripostiglio: "#f5f5f4",
   ingresso: "#f1f5f9",
-  studio: "#ede9fe",
+  studio: "#e0f2fe",
   lavanderia: "#e0f2fe",
   balcone: "#dcfce7",
   giardino: "#d9f99d",

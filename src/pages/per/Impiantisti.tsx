@@ -27,7 +27,7 @@ const config: PerTipoConfig = {
     { initials: "TT", name: "TernoTecnica SRL", city: "Verona", months: 11, gradient: "from-[#111111] to-[#243566]" },
     { initials: "IM", name: "Impianti Marini", city: "Padova", months: 18, gradient: "from-[#1a1a2e] to-[#0f3460]" },
     { initials: "EF", name: "Elettrica Fabbri", city: "Bologna", months: 6, gradient: "from-[#2d6a4f] to-[#1b4332]" },
-    { initials: "CS", name: "Clima & Servizi", city: "Milano", months: 24, gradient: "from-[#6b21a8] to-[#4c1d95]" },
+    { initials: "CS", name: "Clima & Servizi", city: "Milano", months: 24, gradient: "from-[#0e7490] to-[#164e63]" },
   ],
 
   problemsTitle: "Il vero problema non è far girare i tecnici — è non perdere margine a ogni intervento.",

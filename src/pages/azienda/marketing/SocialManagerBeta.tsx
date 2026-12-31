@@ -5,6 +5,8 @@
  * Le connessioni OAuth sono gestite in Impostazioni → Integrazioni → Piattaforme Social.
  */
 
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useState, useCallback, useRef, useEffect, useMemo, useId } from "react";
@@ -109,6 +111,7 @@ import {
   describePublishResult,
   metaAccountsFor,
   parseSocialBulkCsv,
+  preparaRigaSocial,
   SOCIAL_LIVE_PUBLISHING_ENABLED,
   validateMetaPublishTargets,
   validateSocialDraft,
@@ -1647,7 +1650,7 @@ function ContentStudioTab({
   selectedMedia?: MediaItem | null;
   onSelectedMediaConsumed?: () => void;
   /** true se il post è stato salvato: solo allora il composer si svuota. Con modificaId aggiorna quel post. */
-  onPostScheduled: (post: ScheduledPost, modificaId?: string) => Promise<boolean>;
+  onPostScheduled: (post: ScheduledPost, modificaId?: string, subito?: boolean) => Promise<boolean>;
   /** Fine del lavoro partito dal calendario: salvato, o annullato. */
   onFineModifica?: (salvato: boolean) => void;
   onMediaStored?: (media: MediaItem) => MediaItem | void | Promise<MediaItem | void | unknown>;
@@ -2138,7 +2141,7 @@ function ContentStudioTab({
 
     try {
       // «Pubblica ora»: l'esito vero (uscito, in elaborazione, errore) lo dice chi pubblica.
-      if (!(await onPostScheduled(newPost, inModifica?.id))) return;
+      if (!(await onPostScheduled(newPost, inModifica?.id, publishNow))) return;
       if (!publishNow) {
         const dove = elencoNomi(newPost.platforms.map((id) => PLATFORMS.find((p) => p.id === id)?.name ?? id));
         toast.success(inModifica ? tr("Post aggiornato") : tr("Post programmato"), {
@@ -2989,11 +2992,9 @@ function GalleriaTab({
           {/* Upload CTA card */}
           <button type="button"
             onClick={onUploadRequested}
-            className="flex min-h-[180px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 transition hover:border-orange-300 hover:bg-orange-50/40 dark:border-white/15">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-100">
-              <ImagePlus className="h-6 w-6 text-orange-500" />
-            </div>
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr("Aggiungi contenuto")}</p>
+            className={casellaCaricamento("flex min-h-[180px] flex-col items-center justify-center gap-2 rounded-2xl")}>
+            <FogliCaricamento />
+            <p className="text-xs font-semibold">{tr("Aggiungi contenuto")}</p>
             <p className="text-[10px] text-slate-400">{tr("Caricalo o crealo con l'AI")}</p>
           </button>
         </div>
@@ -3812,21 +3813,30 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
 
 type BulkPost = SocialBulkPost;
 
-const CSV_EXAMPLE = `piattaforme,testo,hashtag,data_ora,immagine_url
-instagram;facebook,"Cantiere completato in Via Roma! Qualità e precisione come sempre.","#cantiere #lavorifiniti #impresaedile",2026-06-02T09:00,
-instagram,"Buongiorno dal team! Oggi inizia un nuovo progetto entusiasmante 🏗️","#teamwork #costruzioni",2026-06-03T10:30,
-facebook;linkedin,"Consiglio della settimana: controllate sempre il meteo prima di pianificare i lavori in quota.","#consigliutili #edilizia #sicurezza",2026-06-04T11:00,`;
+function esempioCsv() {
+  const giorno = (n: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + n);
+    return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+  };
+  return `piattaforme,testo,hashtag,data_ora,immagine_url
+facebook,"Lavori completati in Via Roma",#cantiere,${giorno(1)}T09:00,
+facebook,"Inizia un nuovo progetto",#squadra,${giorno(2)}T10:30,`;
+}
 
 function BulkScheduleModal({
   onImport,
   onClose,
+  stato,
 }: {
-  onImport: (post: ScheduledPost) => void | Promise<unknown>;
+  stato: StatoPubblicazioneSocial | null;
+  onImport: (post: ScheduledPost) => Promise<boolean>;
   onClose: () => void;
 }) {
   const t = useT();
   const MAX_BULK = 30;
   const [csvText, setCsvText] = useState("");
+  const [importate, setImportate] = useState<number[]>([]);
   const [parsed, setParsed] = useState<BulkPost[]>([]);
   const [step, setStep] = useState<"input" | "preview" | "done">("input");
   const [importing, setImporting] = useState(false);
@@ -3835,20 +3845,26 @@ function BulkScheduleModal({
   const parseCsv = (raw: string): BulkPost[] => parseSocialBulkCsv(raw, PLATFORMS);
 
   const handlePreview = () => {
-    const rows = parseCsv(csvText);
+    const accounts = paginePronte(stato);
+    const rows = parseCsv(csvText).map(row => preparaRigaSocial(row, PLATFORMS, accounts));
     setParsed(rows);
     setStep("preview");
   };
 
   const handleImport = async () => {
     if (importing) return; // anti doppio-submit
-    const okRows = parsed.filter((p) => p.status === "ok");
-    const droppedForCap = Math.max(0, okRows.length - MAX_BULK);
-    const validPosts: ScheduledPost[] = okRows
-      .slice(0, MAX_BULK) // cap dichiarato (max 30 post per import)
+    const accounts = paginePronte(stato);
+    const okRows = parsed.filter(p => p.status === "ok").slice(0, MAX_BULK);
+    // Non cambiare pagina rispetto all’anteprima se il collegamento è cambiato.
+    const confermate = okRows.filter(p => {
+      const attuale = preparaRigaSocial(p, PLATFORMS, accounts);
+      return attuale.status === "ok" && p.platforms.every(id => p.targetPageIds?.[id] === attuale.targetPageIds?.[id]);
+    });
+    const validPosts: ScheduledPost[] = confermate
       .map((p, i) => ({
         id: `bulk-${Date.now()}-${i}`,
         platforms: p.platforms,
+        targetPageIds: p.targetPageIds,
         contentType: "post",
         text: p.text,
         hashtags: p.hashtags,
@@ -3859,10 +3875,9 @@ function BulkScheduleModal({
       }));
     setImporting(true);
     try {
-      await Promise.all(validPosts.map((post) => Promise.resolve(onImport(post))));
-      if (droppedForCap > 0) {
-        toast.warning(t("Importati i primi {MAX_BULK} post. {droppedForCap} riga/e in eccesso non importate.", { MAX_BULK: String(MAX_BULK ?? ""), droppedForCap: String(droppedForCap ?? "") }));
-      }
+      const risultati = await Promise.allSettled(validPosts.map(post => onImport(post)));
+      setImportate(risultati.flatMap((esito, i) =>
+        esito.status === "fulfilled" && esito.value ? [confermate[i].row] : []));
       setStep("done");
     } finally {
       setImporting(false);
@@ -3876,6 +3891,7 @@ function BulkScheduleModal({
   };
 
   const okCount = parsed.filter((p) => p.status === "ok").length;
+  const escluse = parsed.filter(p => !importate.includes(p.row));
   const errCount = parsed.filter((p) => p.status === "error").length;
 
   return (
@@ -3887,7 +3903,7 @@ function BulkScheduleModal({
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">{t("Importa post da CSV")}</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">{t("Carica fino a 30 post programmati in una volta sola")}</p>
           </div>
-          <button type="button" onClick={onClose} className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
+          <button type="button" disabled={importing} onClick={onClose} className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -3903,10 +3919,10 @@ function BulkScheduleModal({
                 <div className="overflow-x-auto rounded-lg bg-slate-900 px-3 py-2">
                   <code className="whitespace-pre font-mono text-[10px] text-emerald-400">{`piattaforme,testo,hashtag,data_ora,immagine_url
 
-• piattaforme: instagram;facebook;linkedin (sep. ;)
+• piattaforme: instagram;facebook (sep. ;)
 • testo:       tra "virgolette" se contiene virgole
 • hashtag:     #hashtag1 #hashtag2 (spazio-separati)
-• data_ora:    2026-06-02T09:00  (ISO 8601)
+• data_ora:    YYYY-MM-DDTHH:MM  (ISO 8601)
 • immagine_url: URL https o vuoto`}</code>
                 </div>
               </div>
@@ -3917,7 +3933,7 @@ function BulkScheduleModal({
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">{t("Incolla il contenuto CSV o carica file:")}</label>
                   <div className="flex gap-2">
                     <button type="button"
-                      onClick={() => setCsvText(CSV_EXAMPLE)}
+                      onClick={() => setCsvText(esempioCsv())}
                       className="rounded-lg border border-slate-200 px-2.5 py-1 text-[10px] font-semibold text-slate-500 hover:bg-slate-50 dark:border-white/15 dark:text-slate-400">
                       {t("Carica esempio")}
                     </button>
@@ -3997,10 +4013,14 @@ function BulkScheduleModal({
 
           {step === "done" && (
             <div className="flex flex-col items-center gap-4 py-8 text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-3xl">✅</div>
-              <div>
-                <p className="text-lg font-bold text-slate-800 dark:text-slate-100">{t("{okCount} post importati!", { okCount: String(okCount ?? "") })}</p>
-                <p className="text-sm text-slate-500 dark:text-slate-400">{t("Puoi vederli nel Calendario e modificarli singolarmente.")}</p>
+              <div role="status">
+                <p className="text-lg font-bold">{importate.length
+                  ? importate.length === 1 ? t("Post programmato") : t("{okCount} post importati!", { okCount: String(importate.length) })
+                  : t("Importazione non riuscita")}</p>
+                {importate.length > 0 && <p className="text-sm">{t("Puoi vederli nel Calendario e modificarli singolarmente.")}</p>}
+                {escluse.length > 0 && <p className="mt-2 max-h-32 overflow-auto text-sm text-amber-800 dark:text-amber-300">
+                  {escluse.length === 1 ? t("1 riga non importata") : t("{n} righe non importate", { n: escluse.length })} · {escluse.map(p => "R" + p.row).join(", ")}
+                </p>}
               </div>
             </div>
           )}
@@ -4009,7 +4029,7 @@ function BulkScheduleModal({
 
         {/* Footer */}
         <div className="flex items-center justify-between border-t px-6 py-4">
-          <button type="button" onClick={onClose}
+          <button type="button" disabled={importing} onClick={onClose}
             className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-500 transition hover:bg-slate-50 dark:border-white/15 dark:text-slate-400">
             {step === "done" ? t("Chiudi") : t("Annulla")}
           </button>
@@ -4022,13 +4042,13 @@ function BulkScheduleModal({
           )}
           {step === "preview" && (
             <div className="flex gap-2">
-              <button type="button" onClick={() => setStep("input")}
+              <button type="button" disabled={importing} onClick={() => setStep("input")}
                 className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-50 dark:border-white/15 dark:text-slate-400">
                 {t("← Modifica")}
               </button>
               <button type="button" onClick={handleImport} disabled={okCount === 0 || importing}
                 className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-2 text-sm font-bold text-white shadow-sm transition hover:from-emerald-600 hover:to-teal-600 disabled:opacity-40">
-                {importing ? t("Importazione…") : t("✓ Importa {valore} post", { valore: Math.min(okCount, 30) })}
+                {importing ? t("Importazione…") : t("✓ Importa {valore} post", { valore: Math.min(okCount, MAX_BULK) })}
               </button>
             </div>
           )}
@@ -4175,7 +4195,7 @@ function GestioneSocial({
   }, [companyId, queryClient, t]);
 
   /** true se il post è salvato: il composer si svuota solo allora. Con modificaId aggiorna quel post. */
-  const handlePostScheduled = useCallback(async (post: ScheduledPost, modificaId?: string): Promise<boolean> => {
+  const handlePostScheduled = useCallback(async (post: ScheduledPost, modificaId?: string, subito = false): Promise<boolean> => {
     let saved: ScheduledPost | null | undefined;
     try {
       if (modificaId) {
@@ -4204,12 +4224,9 @@ function GestioneSocial({
       // errore di salvataggio già notificato dall'onError della mutation
       return false;
     }
-    // Pubblicazione reale "adesso": i post con scheduled_at <= ora vengono
-    // inviati subito via edge `social-publish` (FB/IG). I post programmati nel
-    // futuro restano 'scheduled' e li pubblica il cron `social-publish-scheduler`.
     const id = saved?.id;
-    const dueNow = saved?.scheduled_at ? new Date(saved.scheduled_at).getTime() <= Date.now() + 60_000 : false;
-    if (SOCIAL_LIVE_PUBLISHING_ENABLED && dueNow && isUuidPost(id) && saved?.status === "scheduled") {
+    // Un caricamento lento non deve anticipare un post programmato.
+    if (SOCIAL_LIVE_PUBLISHING_ENABLED && subito && isUuidPost(id) && saved?.status === "scheduled") {
       await pubblicaSubito(id);
     }
     return true;
@@ -4429,6 +4446,7 @@ function GestioneSocial({
         {/* ─── BULK SCHEDULE MODAL ─────────────────────────────────────── */}
         {bulkModalOpen && (
           <BulkScheduleModal
+            stato={statoPubblicazione.stato}
             onImport={handlePostScheduled}
             onClose={() => setBulkModalOpen(false)}
           />
@@ -4445,6 +4463,13 @@ function GestioneSocial({
         />
 
         {/* Un errore vero si dice: prima la pagina mostrava i dati rimasti nel browser. */}
+        {socialData.soloBrowser && !erroreDati && (
+          <p role="status" className="flex items-center gap-2 text-sm">
+            <AlertTriangle aria-hidden="true" className="h-4 w-4" />
+            {t("Bozze")} · {t("Solo su questo browser")}
+            <Button size="sm" variant="outline" onClick={riprovaDati}>{t("Riprova")}</Button>
+          </p>
+        )}
         {erroreDati && (
           <p role="alert" className="flex flex-wrap items-center gap-2 px-1 text-sm text-red-700 dark:text-red-300">
             <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />{t("Non riesco a caricare post e file social.")}

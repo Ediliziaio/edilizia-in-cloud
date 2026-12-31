@@ -1,0 +1,2067 @@
+{
+ "cant-rapportino-materiali-noli": [
+  {
+   "campo": "requisiti",
+   "vecchio": "",
+   "nuovo": " Per il blocco «Voci e costi» ti serve anche il permesso di vedere i costi: senza, il blocco non compare."
+  }
+ ],
+ "cant-rendiconti-da-confermare": [
+  {
+   "campo": "risposta",
+   "vecchio": "attiva «Solo da confermare». Restano le bozze da rileggere.",
+   "nuovo": "in «Stato» scegli «Da confermare». Restano le bozze e i confermati corretti dopo da un collega."
+  },
+  {
+   "campo": "passi[4]",
+   "vecchio": "Attiva «Solo da confermare». In alternativa apri «Stato», dove all’inizio leggi «Stati», e scegli «Bozza». Basta una delle due azioni.",
+   "nuovo": "Apri «Stato», dove all’inizio leggi «Stati», e scegli «Da confermare». Se in alto vedi il numero «Da confermare», puoi premere quello: fa la stessa cosa."
+  },
+  {
+   "campo": "passi[6]",
+   "vecchio": "disattiva «Solo da confermare». Verifica che il campo torni su «Stati».",
+   "nuovo": "riapri «Stato» e scegli «Stati»."
+  },
+  {
+   "campo": "verifica",
+   "vecchio": "Con il filtro attivo leggi «Bozza» nel campo Stato e su tutte le righe rimaste. Disattivandolo",
+   "nuovo": "Con il filtro attivo leggi «Da confermare» nel campo Stato. Sulle righe leggi «Bozza», oppure «Da ricontrollare» se un collega ha corretto un rendiconto già confermato. Togliendo il filtro"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Riattiva «Solo da confermare».",
+   "nuovo": "Scegli di nuovo «Da confermare»."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Vedo «Da approvare» invece di «Solo da confermare».",
+   "nuovo": "Vedo «Da approvare» invece di «Da confermare»."
+  }
+ ],
+ "comm-azzerare-filtri-ricerca": [
+  {
+   "campo": "passi[3]",
+   "vecchio": "Premi «Azzera filtri» vicino a «Filtri».",
+   "nuovo": "Premi «Azzera filtri». Su molti portatili il nome non si legge: vedi solo una X, e passandoci sopra compare «Cancella tutti i filtri»."
+  },
+  {
+   "campo": "passi[3]",
+   "vecchio": "Verifica anche il periodo indicato.",
+   "nuovo": "Il periodo torna all’anno in corso più i lavori precedenti ancora da gestire."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Controlla il periodo e riprova",
+   "nuovo": "Nel periodo scegli «Tutti gli anni»: i lavori chiusi degli anni passati non si vedono con il periodo di partenza. Poi riprova"
+  }
+ ],
+ "comm-controlli-prima-chiusura": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "Premi «Verifiche aperte».",
+   "nuovo": "Premi «Verifiche aperte». Se non ci sono avvisi il pulsante si chiama «Verifiche economiche»."
+  },
+  {
+   "campo": "requisiti",
+   "vecchio": "Devi poter vedere costi e rapportini.",
+   "nuovo": "Devi poter vedere importi, costi, margini e rapportini: senza, il pulsante «Conto economico» non compare."
+  }
+ ],
+ "comm-sal-quantita-eseguite": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "premi «Nuovo verbale».",
+   "nuovo": "premi «Nuovo verbale». Se è il primo SAL della commessa, il pulsante si chiama «Crea verbale»."
+  }
+ ],
+ "comm-responsabile-assegnare": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "In «Cerca per codice, descrizione o cliente» scrivi",
+   "nuovo": "Nel campo «Cerca commesse» scrivi"
+  },
+  {
+   "campo": "passi[2]",
+   "vecchio": "fai clic su «Altre azioni».",
+   "nuovo": "fai clic su «Altre azioni». Dal telefono il pulsante si chiama «Altro»."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "usa il comando «Apri lavorazioni e squadra».",
+   "nuovo": "apri «Cantiere» e poi «Lavorazioni»."
+  }
+ ],
+ "comm-fine-prevista-modificare": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "In «Cerca per codice, descrizione o cliente» scrivi",
+   "nuovo": "Nel campo «Cerca commesse» scrivi"
+  }
+ ],
+ "comm-nuova": [
+  {
+   "campo": "attenzione",
+   "vecchio": "Se la commessa nasce da un preventivo, al salvataggio il preventivo passa a Vinto.",
+   "nuovo": "Se la commessa nasce da un preventivo, prima segna il preventivo come vinto: una bozza non diventa commessa."
+  }
+ ],
+ "comm-fasi": [
+  {
+   "campo": "attenzione",
+   "vecchio": "Se ne vanno però le sue sottofasi, le voci previste e le note.",
+   "nuovo": "Se ne vanno però le sue sottofasi, le voci previste, le note e le squadre assegnate alla fase. Una fase collegata a lavori extra, verifiche o subappalti non si elimina."
+  }
+ ],
+ "comm-squadra-settimana": [
+  {
+   "campo": "attenzione",
+   "vecchio": "In Programmazione compaiono solo le persone con l’app; le altre si assegnano dalla fase.",
+   "nuovo": "Puoi mettere in programma anche chi non ha l’app, ma «Pubblica» non lo avvisa: mandagli tu il programma con «Manda su WhatsApp»."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "",
+   "nuovo": " Questi passi sono per il computer. Dal telefono i pulsanti sono «Programma un lavoro», «Chi ci va» e «Anche altri giorni»."
+  }
+ ],
+ "comm-squadra-pubblica": [
+  {
+   "campo": "attenzione",
+   "vecchio": "In Programmazione compaiono solo le persone con l’app; le altre si assegnano dalla fase.",
+   "nuovo": "Puoi mettere in programma anche chi non ha l’app, ma «Pubblica» non lo avvisa: mandagli tu il programma con «Manda su WhatsApp»."
+  },
+  {
+   "campo": "risposta",
+   "vecchio": "Solo allora la squadra vede il programma.",
+   "nuovo": "Solo allora chi ha l’app vede il programma. Chi non ce l’ha va avvisato con un messaggio."
+  },
+  {
+   "campo": "passi[3]",
+   "vecchio": "premi «Pubblica» nella finestra.",
+   "nuovo": "premi «Pubblica» nella finestra. Se qualcuno non ha l’app premi invece «Pubblica e comunica»: pubblica e apre i messaggi da mandare."
+  },
+  {
+   "campo": "verifica",
+   "vecchio": "Leggi «Giornata pubblicata».",
+   "nuovo": "Leggi «Giornata pubblicata». Sotto trovi quante persone sono state avvisate e quante sono senza app."
+  }
+ ],
+ "cant-rapportino-ufficio": [
+  {
+   "campo": "requisiti",
+   "vecchio": "Le persone devono essere assegnate al cantiere.",
+   "nuovo": "«Tutti quelli della commessa» propone solo chi è assegnato al cantiere. Gli altri si aggiungono uno a uno."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "",
+   "nuovo": " Se scrivi il rapportino a tuo nome non puoi approvarlo tu, a meno che tu sia amministratore: lo approva un collega abilitato."
+  }
+ ],
+ "comm-sal": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "Premi «Crea verbale».",
+   "nuovo": "Premi «Crea verbale». Dal secondo SAL si chiama «Nuovo verbale»."
+  },
+  {
+   "campo": "passi[5]",
+   "vecchio": "Spunta «Certificato di pagamento» per vedere ritenuta e acconto.",
+   "nuovo": "Controlla «Certificato di pagamento»: se c’è un acconto o una ritenuta è già spuntato. Lascialo spuntato."
+  },
+  {
+   "campo": "passi[6]",
+   "vecchio": "Scrivi «Ritenuta di garanzia %» e «Recupero acconto (totale a oggi)».",
+   "nuovo": "Controlla «Ritenuta di garanzia %» e «Recupero acconto (totale a oggi)». I valori in grigio sono già calcolati: scrivi solo se vanno cambiati."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "",
+   "nuovo": " Se il cliente ha già pagato un acconto, non togliere il «Certificato di pagamento»: senza, l’acconto viene fatturato una seconda volta."
+  }
+ ],
+ "comm-sal-emetti": [
+  {
+   "campo": "errori",
+   "vecchio": "C’è già una bozza aperta. Continua quella, o eliminala se non serve.",
+   "nuovo": "C’è una bozza con un numero più basso di un SAL già emesso. Non si può continuare: apri il menu della bozza e premi «Elimina SAL»."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "Emetterlo può far maturare la rata collegata.",
+   "nuovo": "Emetterlo può far maturare la rata collegata. Se la tua azienda aspetta l’approvazione del cliente, la rata matura solo dopo «Segna approvato»."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "",
+   "nuovo": " Se c’è un acconto già pagato, prima della fattura controlla che il SAL abbia il «Certificato di pagamento»: senza, l’acconto si fattura due volte."
+  }
+ ],
+ "comm-variante": [
+  {
+   "campo": "esempio",
+   "vecchio": "Scrivi il lavoro, controlli il PDF e glielo mandi. Quando firma, il contratto",
+   "nuovo": "Ha già firmato il foglio. Scrivi il lavoro, controlli il PDF, carichi la foto del foglio firmato e registri l’accettazione. Il contratto"
+  },
+  {
+   "campo": "requisiti",
+   "vecchio": "Prepara descrizione, prezzo, nome ed email di chi firma.",
+   "nuovo": "Prepara descrizione, prezzo, copia firmata (massimo 10 MB), nome di chi ha firmato e data."
+  }
+ ],
+ "comm-foto-documenti": [
+  {
+   "campo": "passi[8]",
+   "vecchio": "Se segui il cantiere dal telefono, apri il cantiere, tocca la matita della fase,",
+   "nuovo": "Se sei capocantiere, dal telefono apri «Cantieri da seguire» e il cantiere, tocca la matita della fase,"
+  },
+  {
+   "campo": "requisiti",
+   "vecchio": "Dal telefono il cantiere deve essere assegnato a te.",
+   "nuovo": "Dal telefono il cantiere deve essere assegnato a te. La matita della fase compare solo al capocantiere o a chi è abilitato alla scheda del cantiere: gli altri usano «Foto»."
+  }
+ ],
+ "cant-foto-telefono": [
+  {
+   "campo": "passi[4]",
+   "vecchio": "Con il cestino la togli.",
+   "nuovo": "Con il cestino togli solo le foto fatte da te, e non si recuperano."
+  }
+ ],
+ "comm-cliente-indirizzo-sbagliato": [
+  {
+   "campo": "passi[3]",
+   "vecchio": "apri la fattura, premi «Emetti NC» e scegli «Storno totale automatico». Poi preparane",
+   "nuovo": "apri la fattura. Se non è mai stata inviata allo SDI premi «Annulla fattura»: non serve la nota di credito. Se è già stata inviata premi «Emetti NC» e scegli «Storno totale automatico»: si apre la nota di credito, controllala ed emettila. Poi prepara"
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "ognuna va stornata con una nota di credito e rifatta.",
+   "nuovo": "quelle già inviate allo SDI vanno stornate con una nota di credito e rifatte."
+  }
+ ],
+ "comm-lavori-gia-avviati": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "importo, IVA, rate e date.",
+   "nuovo": "importo, IVA, rate e date. L’importo totale va scritto senza IVA. Acconti e saldo vanno scritti con l’IVA."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "Una riga con un'email che non è fra i clienti viene scartata.",
+   "nuovo": "Una riga viene scartata se l'email non è fra i clienti, se il codice esiste già o se manca l'IVA."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Controlla che l'email nel file sia identica a quella del cliente.",
+   "nuovo": "Leggi il motivo accanto alla riga scartata. Spesso l'email nel file non è identica a quella del cliente, oppure il codice esiste già."
+  }
+ ],
+ "comm-istruzioni-squadra": [
+  {
+   "campo": "passi[3]",
+   "vecchio": "Scrivi in «Nota per gli operai» e scegli",
+   "nuovo": "Premi il pulsante per aggiungere la nota. Nella finestra «Nota per gli operai» scrivi in «Cosa devono sapere» e scegli"
+  }
+ ],
+ "comm-riduzione-lavori": [
+  {
+   "campo": "passi[3]",
+   "vecchio": "Scrivi l'importo in «Importo da sottrarre, IVA esclusa (€)».",
+   "nuovo": "Scrivi il titolo, la descrizione dei lavori tolti e l'importo in «Importo da sottrarre, IVA esclusa (€)»."
+  }
+ ],
+ "comm-chiusa-saldo-aperto": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "Leggi «Prima di chiudere la commessa», poi premi «Conferma cambio stato» e «Conferma».",
+   "nuovo": "Si apre la finestra «Conferma cambio stato». Se compare «Prima di chiudere la commessa», leggi gli avvisi. Poi premi «Conferma»."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "Alla chiusura il programma avvisa di materiali e fatture fornitore, non del saldo del cliente: controllalo tu prima.",
+   "nuovo": "Alla chiusura il programma ti avvisa anche di quanto resta da incassare dal cliente, ma non ti ferma. Se non hai il permesso «Venduto e importi» leggi solo di controllare il saldo, senza la cifra."
+  }
+ ],
+ "comm-quanto-costera": [
+  {
+   "campo": "attenzione",
+   "vecchio": "Prima di cambiare una stima scarica l'«Excel»: il programma non conserva il budget di partenza.",
+   "nuovo": "La stima che scrivi cambia «A finire» e «Finale», non il «Budget». Se vuoi una copia dei numeri di prima, scarica l'«Excel» dal computer."
+  }
+ ],
+ "comm-rinviare-lavoro-fase": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "Apri la fase e in «Date fase» cambia «dal» e «al».",
+   "nuovo": "Apri la fase e guarda «Date fase». Se rinvii il lavoro cambia prima «al» e poi «dal». Se lo anticipi cambia prima «dal» e poi «al». Ogni data si salva da sola."
+  }
+ ],
+ "cant-tempo-viaggio": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "Scrivi mezzo,",
+   "nuovo": "Premi «Aggiungi mezzo» e scrivi mezzo,"
+  },
+  {
+   "campo": "requisiti",
+   "vecchio": "",
+   "nuovo": "In ufficio, per aprire «Rapportino trasporti», serve il permesso di vedere i costi o gli acquisti."
+  }
+ ],
+ "cant-telefono-bozze-invii": [
+  {
+   "campo": "risposta",
+   "vecchio": "Apri «Invii» sul telefono",
+   "nuovo": "Apri «Invii e bozze» sul telefono"
+  },
+  {
+   "campo": "passi[0]",
+   "vecchio": "apri «Invii»",
+   "nuovo": "apri «Invii e bozze»"
+  },
+  {
+   "campo": "passi[2]",
+   "vecchio": "Se resta fermo, controlla con l’ufficio prima di usare «Riprova invio».",
+   "nuovo": "Parte da solo: non devi premere niente. Se resta fermo, tieni aperta l’app con la rete attiva e avvisa l’ufficio."
+  },
+  {
+   "campo": "passi[3]",
+   "vecchio": "correggi i dati indicati prima di riprovare.",
+   "nuovo": "correggi i dati indicati. Poi premi «Riprova invio»."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "",
+   "nuovo": "Non premere «Parti da un modulo vuoto» se la bozza ti serve: cancella i dati e le foto."
+  },
+  {
+   "campo": "esempio",
+   "vecchio": "riapri «Invii» sullo",
+   "nuovo": "riapri «Invii e bozze» sullo"
+  }
+ ],
+ "cant-telefono-foto-notifiche": [
+  {
+   "campo": "passi[0]",
+   "vecchio": "«Scatta»",
+   "nuovo": "«Scatta foto»"
+  }
+ ],
+ "cant-segnalare-problema": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "Scegli «Un problema».",
+   "nuovo": "Scegli «Un problema». Se parti dalla Home scegli anche il cantiere: all'inizio è su «Nessun cantiere specifico»."
+  },
+  {
+   "campo": "passi[2]",
+   "vecchio": "o premi «Parla».",
+   "nuovo": "o premi «Parla», che funziona solo con un cantiere scelto."
+  }
+ ],
+ "cant-ore-giorno-sbagliato": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "Leggi «Giornata di lavoro» e correggila se serve.",
+   "nuovo": "Prima di scrivere, scegli il giorno giusto in «Giornata di lavoro». Se la cambi dopo, si apre il rapportino di un altro giorno: quello che hai scritto non si sposta e resta nella bozza del giorno di prima."
+  },
+  {
+   "campo": "requisiti",
+   "vecchio": "Questi passaggi valgono per una bozza modificabile.",
+   "nuovo": "Questi passaggi valgono per un rapportino non ancora inviato."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "guardala prima di inviare.",
+   "nuovo": "guardala prima di compilare. Se cambi giorno, le firme vanno raccolte di nuovo."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Avvisa l'ufficio: può rifiutarlo con il motivo e tu lo correggi da «Da controllare».",
+   "nuovo": "Avvisa l'ufficio e chiedi di rifiutare quello sbagliato. Poi scrivi un rapportino nuovo sul giorno giusto. Correggere quello rifiutato non gli cambia la data."
+  }
+ ],
+ "comm-sal-gia-fatturato": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "metti le percentuali giuste.",
+   "nuovo": "metti le percentuali giuste. Nelle voci misurate cambia «Quantità a oggi»: la percentuale si calcola da sola."
+  },
+  {
+   "campo": "passi[5]",
+   "vecchio": "scrivi il «Motivo storno»",
+   "nuovo": "scegli il «Motivo storno»"
+  },
+  {
+   "campo": "requisiti",
+   "vecchio": "",
+   "nuovo": "Per la nota di credito usa il computer: sul telefono, nella fattura, «Emetti NC» non c'è."
+  }
+ ],
+ "cant-rendiconto-senza-costi": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "scegli «Dal» e «Al» e premi «Crea».",
+   "nuovo": "scegli «Dal» e «Al». Se cambi le date premi «Ricalcola», poi «Crea»."
+  }
+ ],
+ "comm-consegna-firmata": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "Premi «Genera anteprima» e poi «Apri PDF».",
+   "nuovo": "Premi «Genera anteprima» e leggi il PDF. Per vederlo grande premi «Apri il PDF in una nuova scheda»."
+  },
+  {
+   "campo": "passi[5]",
+   "vecchio": "carica il file e scegli",
+   "nuovo": "carica il file, apri il menu con i tre puntini e scegli"
+  }
+ ],
+ "ass-seconda-uscita": [
+  {
+   "campo": "passi[3]",
+   "vecchio": "Dopo la seconda uscita aggiungi un altro rapportino da «Rapportini», «Nuovo».",
+   "nuovo": "Dopo la seconda uscita apri «Lavoro», poi «Rapportini», e premi «Nuovo». Se il problema è risolto lascia «Stato chiusura» su «Completato»."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "",
+   "nuovo": "Quando compili il rapportino della prima uscita metti «Stato chiusura» su «In lavorazione». Di partenza c'è «Completato», che chiude l'intervento."
+  }
+ ],
+ "mezzi-scadenze": [
+  {
+   "campo": "verifica",
+   "vecchio": "In alto sulla scheda del mezzo leggi la prossima scadenza. Nell'elenco la vedi in «Scadenza da guardare».",
+   "nuovo": "In «Scadenze» trovi la riga con la data. Quando la scadenza è vicina o passata la leggi anche in alto sulla scheda del mezzo e nell'elenco, in «Scadenza da guardare»."
+  }
+ ],
+ "mezzi-chi-lo-guida": [
+  {
+   "campo": "errori",
+   "vecchio": "Elimina il periodo con il cestino e rifallo con «Periodo passato».",
+   "nuovo": "Se il periodo è finito, eliminalo con il cestino e rifallo con «Periodo passato». Il periodo in corso non ha il cestino: si chiude quando cambi la persona."
+  }
+ ],
+ "mezzi-viaggio-gasolio": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "«Consumo medio (L/100 km)» metti in",
+   "nuovo": "«Consumo medio (L/100 km)», metti in"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Manca qualcosa: di solito gli orari o i chilometri di una tratta.",
+   "nuovo": "Manca qualcosa. Controlla chi ha guidato, gli orari, i chilometri di ogni tratta e che nessuna sia rimasta su «Da attribuire in ufficio»."
+  }
+ ],
+ "ass-dopo-lavori": [
+  {
+   "campo": "attenzione",
+   "vecchio": "e quando la chiudi non torna indietro. Rimetti tu lo stato giusto.",
+   "nuovo": "e quando chiudi l'ultima assistenza aperta torna da sola allo stato di prima. Se nel frattempo hai cambiato lo stato a mano, resta il tuo."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "può ricevere un'email a ogni cambio di stato.",
+   "nuovo": "può ricevere un'email a ogni cambio di stato. Per il ritorno automatico non parte."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Non torna indietro da sola. Dalla commessa apri il menu dello stato e rimetti quello di prima.",
+   "nuovo": "Controlla se c'è un'altra assistenza ancora aperta: torna indietro solo quando sono tutte chiuse. Se sono tutte chiuse, apri il menu dello stato e rimetti tu quello di prima."
+  },
+  {
+   "campo": "passi[8]",
+   "vecchio": "se vuoi scrivere cosa hai fatto,",
+   "nuovo": "se vuoi scrivere cosa hai fatto e lascia «Stato chiusura» su «Completato»,"
+  }
+ ],
+ "mezzi-attrezzo-a-operaio": [
+  {
+   "campo": "verifica",
+   "vecchio": "leggi «Con» e il nome dell'operaio.",
+   "nuovo": "leggi «Con» e il nome dell'operaio. Se hai scelto anche un cantiere leggi il cantiere e il nome."
+  },
+  {
+   "campo": "requisiti",
+   "vecchio": "",
+   "nuovo": "«Riporta» c'è per gli attrezzi contati come «Un pezzo», non per quelli «A quantità»."
+  }
+ ],
+ "cant-selezionare-subappalto": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "Per scegliere la voce usa quella che indica «Seleziona».",
+   "nuovo": "Per scegliere la voce usa quella a sinistra del nome."
+  },
+  {
+   "campo": "passi[3]",
+   "vecchio": "a sinistra. Lascia",
+   "nuovo": "a sinistra. Sul telefono si apre con il pulsante «Fasi e voci». Lascia"
+  }
+ ],
+ "comm-materiali-computo": [
+  {
+   "campo": "passi[0]",
+   "vecchio": "«Cerca per codice, descrizione o cliente»",
+   "nuovo": "«Cerca commesse»"
+  },
+  {
+   "campo": "passi[2]",
+   "vecchio": "Premi «Genera i materiali».",
+   "nuovo": "Premi «Genera i materiali». Se non c'è, dal computer premi «Genera dal computo»."
+  }
+ ],
+ "comm-piano-acquisti": [
+  {
+   "campo": "passi[0]",
+   "vecchio": "«Cerca per codice, descrizione o cliente»",
+   "nuovo": "«Cerca commesse»"
+  },
+  {
+   "campo": "passi[1]",
+   "vecchio": "premi «Genera i materiali».",
+   "nuovo": "premi «Genera i materiali». Se non c'è, dal computer premi «Genera dal computo»."
+  }
+ ],
+ "mezzi-nuovo-mezzo": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "Se vedi «Come si conta», hai aperto",
+   "nuovo": "Se vedi «Un pezzo» e «A quantità», hai aperto"
+  },
+  {
+   "campo": "passi[5]",
+   "vecchio": "Lascia vuoto «Codice etichetta»",
+   "nuovo": "Dal computer lascia vuoto «Codice etichetta»"
+  },
+  {
+   "campo": "passi[8]",
+   "vecchio": "In «Costi» inserisci",
+   "nuovo": "Dal computer, in «Costi» inserisci"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Chiudi con «Annulla», seleziona",
+   "nuovo": "Chiudi con «Annulla», o con la X sul telefono, seleziona"
+  }
+ ],
+ "mezzi-nuovo-attrezzo": [
+  {
+   "campo": "passi[3]",
+   "vecchio": "In «Come si conta» lascia «Un pezzo»",
+   "nuovo": "Lascia scelto «Un pezzo»"
+  },
+  {
+   "campo": "passi[8]",
+   "vecchio": "In «Costi» inserisci",
+   "nuovo": "Dal computer, in «Costi» inserisci"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Vedo la targa e manca «Come si conta»",
+   "nuovo": "Vedo la targa e manca «Un pezzo»"
+  }
+ ],
+ "CAN-1831": [
+  {
+   "campo": "passi[3]",
+   "vecchio": "In «Cerca per cliente, telefono, indirizzo o codice» cancella",
+   "nuovo": "Nella casella «Cliente, indirizzo, codice o telefono…» cancella"
+  },
+  {
+   "campo": "passi[17]",
+   "vecchio": "Apri «Data del sopralluogo».",
+   "nuovo": "Sotto «Data» premi «Da programmare»."
+  }
+ ],
+ "pers-ferie-malattia": [
+  {
+   "campo": "errori",
+   "vecchio": "«La data fine deve essere dopo la data inizio»",
+   "nuovo": "«La data di fine non può precedere la data di inizio»"
+  }
+ ],
+ "pers-ferie-telefono": [
+  {
+   "campo": "errori",
+   "vecchio": "Leggi «Profilo HR non configurato»",
+   "nuovo": "Leggi «Non riesco a leggere la tua scheda. Riprova tra poco.»"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Manca la scheda collegata. Chiedi all’amministratore di completarla.",
+   "nuovo": "La richiesta non è partita. Aspetta un momento e premi di nuovo «Invia richiesta»."
+  },
+  {
+   "campo": "requisiti",
+   "vecchio": "Chi chiede deve avere un accesso e una scheda del personale collegata.",
+   "nuovo": "Chi chiede deve avere un accesso. Senza una scheda del personale collegata la richiesta parte lo stesso, ma l'ufficio deve collegarla prima di approvarla e non puoi allegare il documento."
+  }
+ ],
+ "acq-richiesta-non-ordine": [
+  {
+   "campo": "passi[0]",
+   "vecchio": "dal menu «…» del fornitore scegli «Ho già l'offerta» e scrivilo nel confronto.",
+   "nuovo": "sulla scheda del fornitore premi «Ho l’offerta». Se la richiesta non è ancora partita, scegli «Ho già l'offerta» dal menu «…». Poi scrivi il prezzo nel confronto."
+  },
+  {
+   "campo": "requisiti",
+   "vecchio": " Il permesso «Approva ordini» si può assegnare ma oggi non blocca nulla.",
+   "nuovo": ""
+  }
+ ],
+ "acq-chiudere-ordine-parziale": [
+  {
+   "campo": "errori",
+   "vecchio": "lascia l'ordine parziale e scrivi all'assistenza.",
+   "nuovo": "premi «Rettifica quantità» sotto la quantità della riga, scrivi quella arrivata e premi «Salva rettifica». Se così non manca più niente, l'ordine diventa «Ricevuto» da solo."
+  }
+ ],
+ "acq-manca-materiale": [
+  {
+   "campo": "passi[4]",
+   "vecchio": "aggiungi il materiale, poi ordinalo.",
+   "nuovo": "aggiungi il materiale, poi ordinalo. Poi apri la segnalazione in «Assistenza», «Materiali», «Ordini d’acquisto»: nel riquadro «Merce» scegli «Ordinata, in arrivo»."
+  },
+  {
+   "campo": "verifica",
+   "vecchio": "chi l'ha mandata vede se è ordinato o arrivato.",
+   "nuovo": "chi l'ha mandata vede se è ordinato o arrivato, quando l'ufficio aggiorna il riquadro «Merce» della segnalazione."
+  }
+ ],
+ "mag-spostare-altro-cantiere": [
+  {
+   "campo": "passi[0]",
+   "vecchio": "In Magazzino premi «Reso da cantiere».",
+   "nuovo": "In Magazzino premi «Reso». Se non vedi il tasto, premi i tre puntini e scegli «Reso da cantiere»."
+  }
+ ],
+ "pers-aumento-costo-data": [
+  {
+   "campo": "errori",
+   "vecchio": "Salva di nuovo con la data giusta e controlla i rapportini approvati nel frattempo.",
+   "nuovo": "Rifare solo la data non si può: se il costo non cambia, «Salva il costo» resta spento. Prima scrivi il costo vecchio con la stessa data sbagliata e salva. Poi scrivi il costo nuovo con la data giusta e salva. Controlla i rapportini approvati nel frattempo."
+  }
+ ],
+ "acc-aiuto-persona": [
+  {
+   "campo": "risposta",
+   "vecchio": "Apri Assistenza, poi «Silvio Assistente AI» e «Apri ticket al supporto»: scegli",
+   "nuovo": "Apri Assistenza, poi «Silvio Assistente AI», e scrivi il problema. Quando Silvio lo propone, premi «Apri ticket al supporto»: scegli"
+  },
+  {
+   "campo": "passi[1]",
+   "vecchio": "Premi «Apri ticket al supporto».",
+   "nuovo": "Scrivi il problema a Silvio. Quando compare, premi «Apri ticket al supporto». Se non compare, torna indietro e scegli «Chat con il team»."
+  },
+  {
+   "campo": "passi[2]",
+   "vecchio": "Scrivi in quale pagina",
+   "nuovo": "Metti un «Titolo». Nella «Descrizione» scrivi in quale pagina"
+  }
+ ],
+ "acq-reso-gia-pagato": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "scrivi solo l'importo reso.",
+   "nuovo": "scrivi solo l'importo reso. Conferma con «Riduci il debito» o «Collega e riduci il debito»."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "premi «Togli il collegamento».",
+   "nuovo": "premi «Cambia o togli il collegamento», poi «Togli il collegamento»."
+  }
+ ],
+ "acq-ordine-fornitore": [
+  {
+   "campo": "passi[8]",
+   "vecchio": "Quando il materiale arriva apri «Altre azioni», premi «Arrivata merce» e poi «Compila ora».",
+   "nuovo": "Quando il materiale arriva premi «Arrivata merce»: è in alto, oppure in «Altre azioni» se l'ordine è ancora «Inviato». Poi premi «Carica o compila bolla», se lo vedi, e «Compila ora»."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Hai cliccato fuori. Riaprila e riscrivi le quantità.",
+   "nuovo": "L'hai chiusa con la X o con il tasto Esc. Riaprila e riscrivi le quantità."
+  }
+ ],
+ "acq-bolla-ricevuta": [
+  {
+   "campo": "passi[4]",
+   "vecchio": "Scegli dove va la merce: «In magazzino» oppure «Direttamente in cantiere».",
+   "nuovo": "Premi «Compila ora»."
+  },
+  {
+   "campo": "passi[5]",
+   "vecchio": "Premi «Compila ora».",
+   "nuovo": "Scegli dove va la merce: «In magazzino» oppure «Direttamente in cantiere». Per il cantiere serve la commessa."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "La bolla caricata non aumenta il magazzino finché non confermi la consegna.",
+   "nuovo": "La bolla caricata non aumenta il magazzino finché non confermi la consegna. Fa eccezione la casella «Carica in magazzino», vicino a «Registra bolla»: se la spunti, le righe riconosciute entrano subito in giacenza. Spuntala solo se la merce è arrivata."
+  }
+ ],
+ "mag-carico": [
+  {
+   "campo": "errori",
+   "vecchio": "Hai cliccato fuori. Riapri",
+   "nuovo": "L'hai chiusa con la X o con il tasto Esc. Riapri"
+  }
+ ],
+ "mag-scarico-commessa": [
+  {
+   "campo": "errori",
+   "vecchio": "Guarda prima fra le «Uscite merce» se è già registrata.",
+   "nuovo": "Dal computer guarda prima in «Arrivi e uscite», «Uscite», se è già registrata."
+  },
+  {
+   "campo": "verifica",
+   "vecchio": "l'uscita è in «Arrivi e uscite».",
+   "nuovo": "l'uscita è in «Arrivi e uscite» (solo dal computer)."
+  }
+ ],
+ "mag-inventario": [
+  {
+   "campo": "errori",
+   "vecchio": "«Aggiorna giacenza»",
+   "nuovo": "«Rileggi giacenza»"
+  }
+ ],
+ "mag-reso-fornitore": [
+  {
+   "campo": "errori",
+   "vecchio": "Vai in «Arrivi e uscite»",
+   "nuovo": "Dal computer vai in «Arrivi e uscite»"
+  }
+ ],
+ "acq-arrivo-parziale": [
+  {
+   "campo": "passi[0]",
+   "vecchio": "Apri «Ordini e Acquisti» e poi l'ordine al fornitore.",
+   "nuovo": "Apri «Commesse», premi «Ordini e Acquisti» (su schermi piccoli «Acquisti») e poi apri l'ordine al fornitore."
+  },
+  {
+   "campo": "passi[1]",
+   "vecchio": "Premi «Arrivata merce».",
+   "nuovo": "Premi «Arrivata merce». Se in alto vedi «Registra conferma fornitore», lo trovi dentro «Altre azioni»."
+  },
+  {
+   "campo": "passi[5]",
+   "vecchio": "Controlla il «Magazzino di destinazione».",
+   "nuovo": "Se hai più magazzini, controlla il «Magazzino di destinazione»."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "È già arrivato tutto, oppure l'ordine è ancora in bozza. Prima segna che l'hai mandato al fornitore.",
+   "nuovo": "Guarda in «Altre azioni»: finché il fornitore non ha confermato sta lì. Se non c'è neanche lì, è già arrivato tutto oppure l'ordine è ancora in bozza. Se è in bozza, prima segna che l'hai mandato al fornitore."
+  }
+ ],
+ "fornitore-quanto-devo": [
+  {
+   "campo": "passi[3]",
+   "vecchio": "Guarda «Fatture da pagare»: è quello che devi ancora. Gli acconti sono già tolti.",
+   "nuovo": "Guarda «Fatture da pagare»: gli acconti sono già tolti. Se leggi un avviso con fatture da registrare, quelle non sono nel totale: vanno aggiunte."
+  },
+  {
+   "campo": "verifica",
+   "vecchio": "La somma dei residui è uguale a «Fatture da pagare».",
+   "nuovo": "La somma dei residui è uguale a «Fatture da pagare», senza contare le fatture «Da registrare»."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "Prima di pagare controlla anche lo «Scadenzario».",
+   "nuovo": "«Fatture da pagare» può non essere tutto il debito: le fatture «Da registrare» restano fuori e le note di credito non ancora collegate sono tolte solo nella riga sotto, «Tolte le note di credito». Registra e collega prima di pagare, poi controlla anche lo «Scadenzario»."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Hai già dato un acconto. In «Residuo» leggi quanto manca.",
+   "nuovo": "Hai già dato un acconto. In «Residuo» leggi quanto manca. Se la fattura è scaduta leggi «Scaduta» anche con un acconto già dato."
+  }
+ ],
+ "att-cosa-da-fare": [
+  {
+   "campo": "attenzione",
+   "vecchio": "Se la dai a un collega, gli arriva un'email. Controlla il nome prima di crearla.",
+   "nuovo": "Se la dai a un collega, riceve un avviso nel programma. L'email arriva solo se l'ha accesa nei suoi avvisi. Controlla il nome prima di crearla."
+  }
+ ],
+ "pers-nuovo-operaio": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "Scegli «Dipendente», «Collaboratore» oppure «Ditta».",
+   "nuovo": "Scegli «Dipendente» o «Collaboratore». Se è una ditta premi «Ditta»: ti porta all'elenco dei subappaltatori, e la aggiungi lì."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "non le manda niente. L'accesso si dà a parte.",
+   "nuovo": "non le manda niente, a meno che tu scriva il suo numero WhatsApp: in quel caso può partire l'invito. L'accesso al programma si dà a parte."
+  }
+ ],
+ "pers-ferie-operaio": [
+  {
+   "campo": "risposta",
+   "vecchio": "Se c'è zero, i giorni",
+   "nuovo": "Se c'è un trattino «—», i giorni"
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "Il programma ti fa vedere chi manca già, ma non ti ferma.",
+   "nuovo": "Il programma ti fa vedere chi manca già, ma per questo non ti ferma. Ti ferma invece se i giorni di ferie non bastano: l'approvazione viene bloccata."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Le ferie non sono mai state scritte. Mettile in «Ferie Residue (gg)».",
+   "nuovo": "Le ferie sono finite, oppure non sono mai state scritte: in quel caso nella scheda vedi «—». Se il numero è sbagliato correggilo in «Ferie Residue (gg)»."
+  }
+ ],
+ "pers-operaio-se-ne-va": [
+  {
+   "campo": "risposta",
+   "vecchio": "e salva: diventa «Cessato».",
+   "nuovo": "e salva. È l'ultimo giorno di lavoro: diventa «Cessato» dal giorno dopo."
+  },
+  {
+   "campo": "passi[4]",
+   "vecchio": "Scrivi la data in «Fine del rapporto» e premi «Salva».",
+   "nuovo": "Scrivi in «Fine del rapporto» l'ultimo giorno di lavoro e premi «Salva»."
+  },
+  {
+   "campo": "verifica",
+   "vecchio": "Accanto al nome leggi «Cessato». In «Storia» trovi «Fine del rapporto» con la data.",
+   "nuovo": "Se l'ultimo giorno è già passato, accanto al nome leggi «Cessato» e in «Storia» trovi «Fine del rapporto» con la data. Se è oggi o più avanti la persona resta attiva: ricontrolla la scheda il giorno dopo."
+  },
+  {
+   "campo": "esempio",
+   "vecchio": "Scrivi la data nella sua scheda e lui diventa «Cessato».",
+   "nuovo": "Scrivi la data nella sua scheda: dal 28 dicembre è «Cessato»."
+  }
+ ],
+ "ordini-aspetto-pdf": [
+  {
+   "campo": "requisiti",
+   "vecchio": "Devi poter modificare le impostazioni dell'azienda.",
+   "nuovo": "Devi poter modificare le impostazioni dell'azienda. La pagina si apre dal computer o dal tablet, non dal telefono."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "In «Aspetto e logo» premi «Ripristina standard» e poi «Salva modello».",
+   "nuovo": "La versione di prima non si recupera: correggi a mano e salva di nuovo. «Ripristina standard» rimette l'aspetto e i testi iniziali del programma e cancella quelli scritti da te: copiali prima."
+  }
+ ],
+ "mag-valore-totale": [
+  {
+   "campo": "passi[5]",
+   "vecchio": "premi «Azioni» in fondo alla riga.",
+   "nuovo": "premi i tre puntini in fondo alla riga."
+  },
+  {
+   "campo": "requisiti",
+   "vecchio": "Devi poter vedere i costi.",
+   "nuovo": "Devi poter vedere i costi. La vista «Valore» c'è dal computer o dal tablet, non dal telefono."
+  }
+ ],
+ "mag-chi-ha-preso": [
+  {
+   "campo": "passi[5]",
+   "vecchio": "premi «Ritiri dal cantiere».",
+   "nuovo": "premi «Ritiri dal cantiere». Questa vista c'è dal computer o dal tablet, non dal telefono."
+  }
+ ],
+ "acq-sposta-consegna": [
+  {
+   "campo": "passi[0]",
+   "vecchio": "premi «Acquisti»",
+   "nuovo": "premi «Ordini e Acquisti» (su schermi piccoli «Acquisti»)"
+  }
+ ],
+ "acq-annulla-ordine": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "premi «Acquisti»",
+   "nuovo": "premi «Ordini e Acquisti» (su schermi piccoli «Acquisti»)"
+  },
+  {
+   "campo": "verifica",
+   "vecchio": "L'ordine resta nell'elenco.",
+   "nuovo": "L'ordine resta: lo ritrovi scegliendo «Annullati», non fra gli ordini in corso."
+  },
+  {
+   "campo": "requisiti",
+   "vecchio": "La merce non deve essere già arrivata.",
+   "nuovo": "La merce non deve essere già arrivata e all'ordine non deve essere collegata una bolla."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "L'ordine è già annullato o la merce è già arrivata.",
+   "nuovo": "L'ordine è già annullato, ha una bolla collegata o la merce è già arrivata."
+  }
+ ],
+ "acq-ordine-su-commessa": [
+  {
+   "campo": "passi[0]",
+   "vecchio": "premi «Acquisti»",
+   "nuovo": "premi «Ordini e Acquisti» (su schermi piccoli «Acquisti»)"
+  },
+  {
+   "campo": "passi[5]",
+   "vecchio": "Guarda «Impatto sulla commessa»: ti dice",
+   "nuovo": "Se puoi vedere i margini, guarda «Impatto sulla commessa»: ti dice"
+  }
+ ],
+ "acq-nota-credito-fornitore": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "Premi «Note da collegare».",
+   "nuovo": "Premi «Note da collegare». Dal telefono questo filtro non c'è: cerca la nota, aprila e premi «Collega alla fattura»."
+  }
+ ],
+ "acq-addebito-automatico": [
+  {
+   "campo": "requisiti",
+   "vecchio": "",
+   "nuovo": "Lavora dal computer o dal tablet: dal telefono «Addebiti SEPA e carte» non c'è. Serve anche il permesso di vedere i costi."
+  }
+ ],
+ "acq-fattura-doppia": [
+  {
+   "campo": "requisiti",
+   "vecchio": "Devi poter vedere le fatture ricevute.",
+   "nuovo": "Devi poter vedere le fatture ricevute. Lavora dal computer o dal tablet: dal telefono «Controlli» non c'è."
+  }
+ ],
+ "acc-decidere-permessi": [
+  {
+   "campo": "attenzione",
+   "vecchio": "Per nasconderli davvero spegni «Costi» e «Margini».",
+   "nuovo": "Per nasconderli davvero spegni «Costi» e «Margini». Se «Costi» non si spegne, togli prima «Gestione acquisti». Con «Fatturazione» accesa la persona apre anche le «Fatture Ricevute» dei fornitori, quindi vede quanto spendi."
+  },
+  {
+   "campo": "esempio",
+   "vecchio": "Laura fa le fatture ma non deve sapere quanto guadagni: accendi «Fatturazione» e lasci spenti «Costi» e «Margini».",
+   "nuovo": "Laura fa le fatture: accendi «Fatturazione» e lasci spenti «Costi» e «Margini». Sulle commesse non vede costi e margini, ma le fatture dei fornitori le vede. Se non deve vederle, non accendere «Fatturazione»."
+  }
+ ],
+ "acc-togliere-accesso": [
+  {
+   "campo": "attenzione",
+   "vecchio": "i suoi documenti restano senza il suo nome.",
+   "nuovo": "i suoi documenti restano senza il suo nome, se nella conferma non scegli a chi passarli."
+  }
+ ],
+ "acc-prima-volta": [
+  {
+   "campo": "passi[3]",
+   "vecchio": "Premi «Accedi al gestionale».",
+   "nuovo": "Premi «Accedi al gestionale». Se sei un operaio il pulsante si chiama «Accedi»."
+  }
+ ],
+ "acc-password-dimenticata": [
+  {
+   "campo": "passi[3]",
+   "vecchio": "Premi «Invia link di reset».",
+   "nuovo": "Premi «Invia link di reset». Nella pagina degli operai il pulsante si chiama «Invia istruzioni»."
+  }
+ ],
+ "costi-computo-prezzo-subappaltatore": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "Attiva «Solo con prezzo».",
+   "nuovo": "Nel menu «Tutti i prezzi» scegli «Con prezzo ditta»."
+  },
+  {
+   "campo": "passi[1]",
+   "vecchio": "la data di validità e «Prezzo della ditta»",
+   "nuovo": "la data in «Valido dal» e il «Prezzo ditta (€)»"
+  },
+  {
+   "campo": "passi[1]",
+   "vecchio": "Il «Costo nostro» di 28 €/mq",
+   "nuovo": "Il «Costo aziendale» di 28 €/mq"
+  }
+ ],
+ "costi-ditta-aggiungere-lavorazione": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "Disattiva «Solo con prezzo» se è acceso. In «Cerca nel listino» scrivi",
+   "nuovo": "Controlla che il menu dei prezzi sia su «Tutti i prezzi». Nel campo «Cerca voce, codice o capitolo» scrivi"
+  },
+  {
+   "campo": "passi[2]",
+   "vecchio": "Controlla anche la categoria.",
+   "nuovo": "Controlla che il menu delle lavorazioni sia su «Tutte le lavorazioni»."
+  },
+  {
+   "campo": "passi[2]",
+   "vecchio": "la sua colonna «Prezzo della ditta»",
+   "nuovo": "la sua colonna «Prezzo ditta (€)»"
+  },
+  {
+   "campo": "passi[6]",
+   "vecchio": "nella colonna «Prezzo della ditta»",
+   "nuovo": "nella colonna «Prezzo ditta (€)»"
+  },
+  {
+   "campo": "verifica",
+   "vecchio": "Controlla «Voce sua», la data, «mq» e il prezzo di 4,50 € nella colonna della ditta.",
+   "nuovo": "Nella colonna «Listino» leggi «Solo ditta». Controlla anche la data, «mq» e il prezzo di 4,50 € in «Prezzo ditta (€)»."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "«Voce sua» indica",
+   "nuovo": "«Solo ditta» indica"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "scegli «Tutte le categorie».",
+   "nuovo": "scegli «Tutte le lavorazioni» e «Tutti i prezzi»."
+  }
+ ],
+ "costi-scoprire-differenza-categoria": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "lascia selezionato «Ad oggi»",
+   "nuovo": "scegli «Ad oggi»"
+  },
+  {
+   "campo": "requisiti",
+   "vecchio": "Ti serve l’accesso agli importi della commessa.",
+   "nuovo": "Ti serve l’accesso a importi, costi e margini della commessa: senza, «Conto economico» non compare."
+  }
+ ],
+ "fatt-invio-bloccato": [
+  {
+   "campo": "risposta",
+   "vecchio": "se è «Invio in corso» premi «Aggiorna stato» e aspetta la risposta.",
+   "nuovo": "se leggi «Invio in corso…» aspetta, il programma controlla da solo. Se leggi «In elaborazione allo SDI» è partita: premi «Aggiorna stato» per avere la risposta."
+  },
+  {
+   "campo": "passi[2]",
+   "vecchio": "In «Stato fattura elettronica», se è «Invio in corso», premi «Aggiorna stato».",
+   "nuovo": "Se è «Invio in corso…» aspetta qualche minuto e ricarica la pagina: qui «Aggiorna stato» non c’è. Se è «In elaborazione allo SDI» premi «Aggiorna stato»."
+  },
+  {
+   "campo": "esempio",
+   "vecchio": "Se è ancora in corso, aggiorna lo stato senza premere di nuovo il comando di invio.",
+   "nuovo": "Se è ancora «Invio in corso…», aspetta e ricarica la pagina, senza inviarla di nuovo."
+  }
+ ],
+ "cassa-saldo-diverso-banca": [
+  {
+   "campo": "passi[0]",
+   "vecchio": "scheda «Conti»",
+   "nuovo": "scheda «Conti e banche» («Conti» sugli schermi piccoli)"
+  },
+  {
+   "campo": "passi[4]",
+   "vecchio": "nella scheda «Movimenti»",
+   "nuovo": "nella scheda «Movimenti e riconciliazione» («Movimenti» sugli schermi piccoli)"
+  }
+ ],
+ "fatt-pagata-prima-nota": [
+  {
+   "campo": "risposta",
+   "vecchio": "Se lo segni dalla commessa devi premere anche «Registra in Prima Nota».",
+   "nuovo": "Se segni incassata dalla commessa una rata senza fattura del programma, devi premere anche «Registra in Prima Nota»."
+  },
+  {
+   "campo": "passi[1]",
+   "vecchio": "scegli «Incassata» e poi premi «Registra in Prima Nota».",
+   "nuovo": "scegli «Incassata» (dal telefono «Segna incassata»). Se compare «Registra in Prima Nota», premilo. Se la rata ha una fattura del programma non compare: l’incasso lo scrive la fattura."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "",
+   "nuovo": "Una rata già registrata in Prima Nota non si riapre dalla commessa: prima elimina l’incasso dalla Prima Nota."
+  }
+ ],
+ "fatt-crea-invia": [
+  {
+   "campo": "verifica",
+   "vecchio": "lo stato cambia in «Inviata allo SDI».",
+   "nuovo": "leggi «In elaborazione allo SDI» e poi «Inviata»."
+  }
+ ],
+ "fatt-scartata-sdi": [
+  {
+   "campo": "verifica",
+   "vecchio": "leggi «Inviata allo SDI».",
+   "nuovo": "leggi «Inviata»."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Fai una nota di credito e poi una fattura nuova.",
+   "nuovo": "Qui «Emetti NC» non compare. Premi «Nuovo documento», scegli «Nota di Credito» e indica la fattura in «Fattura di riferimento». Poi fai la fattura nuova. Prima senti il commercialista."
+  }
+ ],
+ "fatt-nota-credito": [
+  {
+   "campo": "verifica",
+   "vecchio": "la fattura risulta «Stornata». Dopo l'invio leggi «Inviata allo SDI».",
+   "nuovo": "con lo storno totale la fattura risulta «Stornata». Dopo l'invio leggi «In elaborazione allo SDI» e poi «Inviata»."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Al suo posto vedi «Annulla fattura»",
+   "nuovo": "Vedi anche «Annulla fattura»"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Puoi annullarla senza nota di credito.",
+   "nuovo": "Non fare la nota di credito: premi «Annulla fattura». Va nel cestino e il suo numero passa alla prossima fattura."
+  }
+ ],
+ "fatt-bozza-correggi-elimina": [
+  {
+   "campo": "passi[4]",
+   "vecchio": "dal menu della riga premi «Sposta nel cestino» e conferma. Se la bozza è aperta il pulsante si chiama «Elimina».",
+   "nuovo": "dal menu della riga premi «Elimina» e conferma con «Sposta nel cestino». Se la bozza è aperta premi «Elimina» e poi «Elimina bozza»."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "La finestra dice che l'eliminazione è definitiva",
+   "nuovo": "Hai eliminato la bozza per sbaglio"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "La bozza finisce comunque nel «Cestino». Da lì la puoi riprendere.",
+   "nuovo": "La trovi nel «Cestino». Premi «Ripristina» entro 14 giorni."
+  }
+ ],
+ "fatt-da-piu-ddt": [
+  {
+   "campo": "requisiti",
+   "vecchio": "I DDT devono essere già emessi e dello stesso cliente.",
+   "nuovo": "I DDT devono essere già emessi, dello stesso cliente e con «Causale trasporto» «Vendita»."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Apri quel DDT, premi «Emetti» e riprova.",
+   "nuovo": "Apri quel DDT, premi «Modifica», poi «Emetti», e riprova."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "",
+   "nuovo": "Con una causale diversa da «Vendita» leggi «la causale non è una vendita» e la bozza non nasce."
+  }
+ ],
+ "fatt-commessa-acconto-sal-saldo": [
+  {
+   "campo": "requisiti",
+   "vecchio": "il verbale deve essere già emesso e approvato dal cliente.",
+   "nuovo": "il verbale deve essere già emesso: il programma non aspetta l'approvazione del cliente."
+  }
+ ],
+ "fatt-ritenuta-acconto": [
+  {
+   "campo": "passi[2]",
+   "vecchio": " Premi proprio l'interruttore: la scritta accanto non funziona.",
+   "nuovo": ""
+  }
+ ],
+ "fatt-ritenuta-garanzia": [
+  {
+   "campo": "passi[0]",
+   "vecchio": "",
+   "nuovo": "Prima controlla nell'elenco che non ci sia già: la ritenuta di un SAL o di un rendiconto fatto nel programma può entrare da sola."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "",
+   "nuovo": "Se emetti nel programma un SAL col certificato, o un rendiconto, la ritenuta entra da sola nel registro quando lo fa un amministratore. Non aggiungerla a mano: risulterebbe due volte. Se manca, nel SAL premi «Registra la ritenuta»."
+  },
+  {
+   "campo": "requisiti",
+   "vecchio": "Serve il permesso di vedere le commesse e quello di registrare le ritenute.",
+   "nuovo": "Le ritenute le registra e le svincola solo un amministratore."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Non vedi «Nuova ritenuta»",
+   "nuovo": "«Nuova ritenuta» è spento"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Ti manca il permesso. Chiedi a chi amministra l'azienda.",
+   "nuovo": "Lo può usare solo un amministratore. Chiedi a chi amministra l'azienda."
+  },
+  {
+   "campo": "esempio",
+   "vecchio": "Il committente trattiene il 5% di un SAL da 20.000 €: registri",
+   "nuovo": "Il committente trattiene il 5% di un SAL da 20.000 € che non hai fatto nel programma: registri"
+  }
+ ],
+ "fatt-cambiare-iva-riga": [
+  {
+   "campo": "passi[4]",
+   "vecchio": "clicca prima dentro la ricerca, scrivi «subappalto»",
+   "nuovo": "lascia aperto l'elenco, scrivi «subappalto»"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Correggilo, poi clicca dentro la ricerca dell'IVA prima di scrivere.",
+   "nuovo": "Correggilo, poi premi «Altro» e scrivi solo quando l'elenco dell'IVA è aperto."
+  }
+ ],
+ "fatt-pagare-fornitore": [
+  {
+   "campo": "verifica",
+   "vecchio": "Sulla riga leggi «Pagata il» con la data.",
+   "nuovo": "Sulla riga leggi «Pagata» con la data. Guardala senza cliccarla."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "",
+   "nuovo": "Non cliccare la scritta verde «Pagata» con la data nell'elenco: può annullare subito il pagamento, senza chiederti conferma. Se succede, registralo di nuovo con «Paga»."
+  }
+ ],
+ "fatt-cliente-non-ricevuta": [
+  {
+   "campo": "verifica",
+   "vecchio": "nello stato leggi «Inviata allo SDI».",
+   "nuovo": "nello stato leggi «Inviata»."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Leggi «XML da caricare»",
+   "nuovo": "Leggi «XML da caricare a mano»"
+  }
+ ],
+ "scad-da-pagare": [
+  {
+   "campo": "errori",
+   "vecchio": "Apri la riga e premi «Modifica scadenza». Se ha più rate, si cambia dalla fattura.",
+   "nuovo": "Se viene da una fattura, apri la fattura e premi «Cambia data» accanto alla scadenza. «Modifica scadenza» compare solo sulle scadenze scritte a mano e non ancora pagate."
+  }
+ ],
+ "fatt-fornitore-su-commessa": [
+  {
+   "campo": "attenzione",
+   "vecchio": "",
+   "nuovo": " Se dividi la fattura, la parte che non assegni a nessuna commessa va nelle spese generali: controlla che non resti niente fuori."
+  }
+ ],
+ "banca-importa-estratto": [
+  {
+   "campo": "requisiti",
+   "vecchio": "",
+   "nuovo": " Serve il computer: dal telefono «Importa estratto conto» non c’è."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "",
+   "nuovo": " Se il programma avvisa che alcuni movimenti potrebbero essere già presenti, fermati e controlla: con «Importa comunque» entrano due volte e il saldo è sbagliato."
+  }
+ ],
+ "banca-abbina-fattura": [
+  {
+   "campo": "errori",
+   "vecchio": "La fattura torna da incassare. Poi collega quella giusta.",
+   "nuovo": "Se l’incasso era nato da questo abbinamento, la fattura torna da incassare. Se invece l’avevi già registrato a mano, l’incasso resta: annullalo dalla fattura, in «Incassi e banca». Poi collega quella giusta."
+  },
+  {
+   "campo": "verifica",
+   "vecchio": "In alto leggi «Riconciliata» e «da abbinare 0,00 €». La fattura risulta pagata, e la commessa è collegata al movimento.",
+   "nuovo": "Leggi «Riconciliata» e sotto «Da abbinare» vedi 0,00 €. La fattura risulta pagata. Se la fattura ha una commessa, la vedi anche sul movimento."
+  }
+ ],
+ "costi-fissi-ricorrenti": [
+  {
+   "campo": "passi[3]",
+   "vecchio": "accendi l'interruttore: deve leggersi «Importo Ivato (lordo)».",
+   "nuovo": "accendi l'interruttore «L'importo comprende già l'IVA»."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Accendi l'interruttore finché leggi «Importo Ivato (lordo)».",
+   "nuovo": "Accendi l'interruttore «L'importo comprende già l'IVA»."
+  },
+  {
+   "campo": "risposta",
+   "vecchio": "Il programma crea da solo le scadenze dei mesi dopo.",
+   "nuovo": "Con la data di fine contratto il programma crea subito tutte le scadenze. Senza data di fine tieni accesa «Generazione automatica»: le crea un po’ alla volta."
+  },
+  {
+   "campo": "passi[6]",
+   "vecchio": "scrivi la data in «Fine contratto (facoltativa)».",
+   "nuovo": "scrivi la data in «Fine contratto (facoltativa)». Se non finisce, controlla che «Generazione automatica» sia accesa."
+  },
+  {
+   "campo": "verifica",
+   "vecchio": "Nell'elenco vedi una riga per ogni mese, con la sua scadenza.",
+   "nuovo": "Se hai scritto la fine del contratto, vedi una riga per ogni mese. Se non l'hai scritta, le scadenze nuove arrivano fino al mese prossimo, mese dopo mese."
+  }
+ ],
+ "cassa-previsione": [
+  {
+   "campo": "requisiti",
+   "vecchio": "",
+   "nuovo": " La scheda «Scenari» si vede solo con il suo permesso."
+  }
+ ],
+ "note-spese-rimborso": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "scrivi il titolo con il nome della persona e premi «Crea».",
+   "nuovo": "scrivi il titolo, metti il nome della persona in «A chi va il rimborso» e premi «Crea»."
+  }
+ ],
+ "fatt-incasso-sbagliato": [
+  {
+   "campo": "requisiti",
+   "vecchio": "",
+   "nuovo": " «Incassi e banca» nei tre puntini c’è solo dal computer. Dal telefono, o se non lo trovi, apri la fattura: gli incassi con «Annulla» sono anche lì."
+  }
+ ],
+ "iva-quanto-versare": [
+  {
+   "campo": "requisiti",
+   "vecchio": "",
+   "nuovo": " Dal telefono nella riga vedi solo il periodo e lo «Stato»: premi la riga per leggere gli importi."
+  }
+ ],
+ "fatt-quanto-ho-fatturato": [
+  {
+   "campo": "attenzione",
+   "vecchio": "Il «Riepilogo» non toglie le note di credito e non conta le fatture ancora da inviare allo SDI. «Report fiscali» toglie le note e conta anche quelle da inviare: i due numeri possono essere diversi.",
+   "nuovo": "Il «Riepilogo» e «Report fiscali» tolgono tutti e due le note di credito e contano anche le fatture emesse ancora da inviare allo SDI. «Report fiscali» si apre sugli ultimi 12 mesi: per confrontarli scegli lo stesso periodo."
+  },
+  {
+   "campo": "passi[7]",
+   "vecchio": "Per il numero con le note di credito già tolte premi i tre puntini in alto e poi «Report fiscali»: leggi «Fatturato», senza IVA.",
+   "nuovo": "Per il dettaglio premi i tre puntini in alto e poi «Report fiscali». Scegli «Anno corrente» e leggi «Fatturato», senza IVA."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Non è ancora partita per lo SDI. Quando la invii entra nel conto.",
+   "nuovo": "Forse è ancora una bozza, oppure lo SDI l'ha scartata: queste non contano. Conta dopo che l'hai emessa."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Controlla le note di credito: nel «Riepilogo» non sono tolte. Guarda «Report fiscali».",
+   "nuovo": "Il primo numero è con l'IVA: confronta «Imponibile», che è senza IVA e senza le note di credito."
+  }
+ ],
+ "fatt-righe-a-mano": [
+  {
+   "campo": "verifica",
+   "vecchio": "A destra leggi il totale e vedi la fattura come la riceve il cliente.",
+   "nuovo": "Leggi il totale nel riepilogo. Per vedere la fattura come la riceve il cliente premi «Anteprima». Su uno schermo piccolo il totale è in basso, accanto a «Da pagare»."
+  }
+ ],
+ "fatt-fare-sconto": [
+  {
+   "campo": "verifica",
+   "vecchio": "Nel riepilogo a destra vedi la riga «Sconto» e il totale già scontato.",
+   "nuovo": "Lo sconto su tutta la fattura ha la sua riga «Sconto» nel riepilogo. Lo sconto di una voce si vede solo nell'importo di quella voce. Il totale è già scontato."
+  }
+ ],
+ "fatt-cliente-nuovo": [
+  {
+   "campo": "errori",
+   "vecchio": "Leggi la scritta rossa: dice che cosa manca.",
+   "nuovo": "Leggi la scritta arancione «Manca»: dice che cosa manca."
+  }
+ ],
+ "fatt-nota-e-allegato": [
+  {
+   "campo": "verifica",
+   "vecchio": "La nota si legge nell'anteprima a destra.",
+   "nuovo": "La nota si legge premendo «Anteprima»."
+  }
+ ],
+ "fatt-fornitore-estero": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "premi «Integra».",
+   "nuovo": "premi «Integra». Se la fattura ha un PDF allegato, lo stesso comando si chiama «Da regolarizzare»."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Sulla fattura manca il Paese del fornitore, oppure",
+   "nuovo": "Se la fattura ha un PDF allegato, cerca «Da regolarizzare». Altrimenti sulla fattura manca il Paese del fornitore, oppure"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Correggilo nei dati aziendali.",
+   "nuovo": "Correggilo in «Dettagli bancari» e in «Impostazioni», «Fatturazione», «Conto e pagamenti»."
+  }
+ ],
+ "costi-listino-ditta-importare": [
+  {
+   "campo": "passi[7]",
+   "vecchio": "Attiva «Solo con prezzo». Trova la lavorazione e controlla la colonna «Prezzo della ditta»",
+   "nuovo": "Apri il filtro «Tutti i prezzi» e scegli «Con prezzo ditta». Trova la lavorazione e controlla la colonna «Prezzo ditta (€)»"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Attiva «Solo con prezzo»",
+   "nuovo": "Apri il filtro «Tutti i prezzi» e scegli «Con prezzo ditta»"
+  },
+  {
+   "campo": "verifica",
+   "vecchio": "il costo nostro",
+   "nuovo": "il «Costo aziendale»"
+  }
+ ],
+ "costi-listini-ditte-separati": [
+  {
+   "campo": "passi[6]",
+   "vecchio": "Attiva «Solo con prezzo». Trova la lavorazione e controlla la colonna «Prezzo della ditta»",
+   "nuovo": "Apri il filtro «Tutti i prezzi» e scegli «Con prezzo ditta». Trova la lavorazione e controlla la colonna «Prezzo ditta (€)»"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Leggi «Prezzo della ditta». Il «Costo nostro»",
+   "nuovo": "Leggi «Prezzo ditta (€)». Il «Costo aziendale»"
+  }
+ ],
+ "costi-listino-ditta-aggiornare": [
+  {
+   "campo": "risposta",
+   "vecchio": "Modifica «Prezzo della ditta»",
+   "nuovo": "Modifica «Prezzo ditta (€)»"
+  },
+  {
+   "campo": "passi[2]",
+   "vecchio": "Attiva «Solo con prezzo» se la tariffa esiste già.",
+   "nuovo": "Se la tariffa esiste già, apri il filtro «Tutti i prezzi» e scegli «Con prezzo ditta»."
+  },
+  {
+   "campo": "passi[3]",
+   "vecchio": "Nella colonna «Prezzo della ditta»",
+   "nuovo": "Nella colonna «Prezzo ditta (€)»"
+  },
+  {
+   "campo": "passi[6]",
+   "vecchio": "Attiva «Solo con prezzo». Trova la lavorazione e controlla la colonna «Prezzo della ditta»",
+   "nuovo": "Apri il filtro «Tutti i prezzi» e scegli «Con prezzo ditta». Trova la lavorazione e controlla la colonna «Prezzo ditta (€)»"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Disattiva «Solo con prezzo» se",
+   "nuovo": "Rimetti il filtro su «Tutti i prezzi» se"
+  }
+ ],
+ "costi-confronto-prezzi-ditte": [
+  {
+   "campo": "risposta",
+   "vecchio": "«Prezzo della ditta»",
+   "nuovo": "«Prezzo ditta (€)»"
+  },
+  {
+   "campo": "passi[2]",
+   "vecchio": "Attiva «Solo con prezzo». Trova la lavorazione e controlla la colonna «Prezzo della ditta»",
+   "nuovo": "Apri il filtro «Tutti i prezzi» e scegli «Con prezzo ditta». Trova la lavorazione e controlla la colonna «Prezzo ditta (€)»"
+  },
+  {
+   "campo": "passi[4]",
+   "vecchio": "attiva «Solo con prezzo»",
+   "nuovo": "scegli il filtro «Con prezzo ditta»"
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "«Sul nostro» confronta",
+   "nuovo": "La colonna «Δ costo %» confronta"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Disattiva «Solo con prezzo»",
+   "nuovo": "Rimetti il filtro su «Tutti i prezzi»"
+  }
+ ],
+ "VEN-computo-confrontare-revisioni": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "In «Cerca preventivi» scrivi",
+   "nuovo": "Nel campo di ricerca («Cerca numero, cliente o commerciale…» sul computer, «Cerca preventivi» sul telefono) scrivi"
+  },
+  {
+   "campo": "passi[1]",
+   "vecchio": "Apri la bozza corretta, controlla il nominativo e premi «Computo».",
+   "nuovo": "Fai clic sulla bozza corretta: si apre il riepilogo. Controlla il nominativo e premi «Modifica preventivo» (sul telefono «Modifica»). Nell’editor apri «Computo»."
+  },
+  {
+   "campo": "risposta",
+   "vecchio": "Sotto «Differenze» trovi le righe cambiate",
+   "nuovo": "Nella tabella sotto trovi le righe cambiate"
+  },
+  {
+   "campo": "passi[7]",
+   "vecchio": "Leggi «Differenze». Verifica quante voci sono cambiate",
+   "nuovo": "Leggi la tabella sotto i due menu. Verifica quante voci sono cambiate"
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "",
+   "nuovo": "Il confronto usa il totale delle lavorazioni prima di sconto e IVA: se cambi solo lo sconto o l’IVA qui non lo vedi. Si conservano al massimo 20 revisioni: oltre, spariscono le più vecchie."
+  }
+ ],
+ "VEN-computo-correggere-misura": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "In «Cerca preventivi» scrivi",
+   "nuovo": "Nel campo di ricerca («Cerca numero, cliente o commerciale…» sul computer, «Cerca preventivi» sul telefono) scrivi"
+  },
+  {
+   "campo": "passi[1]",
+   "vecchio": "Apri la bozza corretta, controlla il nominativo e premi «Computo».",
+   "nuovo": "Fai clic sulla bozza corretta: si apre il riepilogo. Controlla il nominativo e premi «Modifica preventivo» (sul telefono «Modifica»). Nell’editor apri «Computo»."
+  },
+  {
+   "campo": "passi[3]",
+   "vecchio": "Premi «Mostra misure» accanto alla voce. Se leggi già «Nascondi misure», la tabella è aperta.",
+   "nuovo": "Accanto alla voce premi l’icona del righello («Misure e formule nella riga»), sul telefono «Misure». Se vedi già le righe con «Riferimento» e «Lung.», la tabella è aperta."
+  }
+ ],
+ "VEN-computo-pdf-senza-prezzi": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "In «Cerca preventivi» scrivi",
+   "nuovo": "Nel campo di ricerca («Cerca numero, cliente o commerciale…» sul computer, «Cerca preventivi» sul telefono) scrivi"
+  },
+  {
+   "campo": "passi[1]",
+   "vecchio": "Apri la bozza corretta, controlla il nominativo e premi «Computo».",
+   "nuovo": "Fai clic sulla bozza corretta: si apre il riepilogo. Controlla il nominativo e premi «Modifica preventivo» (sul telefono «Modifica»). Nell’editor apri «Computo»."
+  },
+  {
+   "campo": "risposta",
+   "vecchio": "scegli «Computo senza prezzi»",
+   "nuovo": "scegli «Senza prezzi»"
+  },
+  {
+   "campo": "passi[2]",
+   "vecchio": "Premi «Documento» e apri «Anteprima».",
+   "nuovo": "Premi «Documento». Sul computer l’anteprima è già aperta: se premi «Anteprima» la nascondi. Sul telefono premi «Anteprima» per vederla."
+  },
+  {
+   "campo": "passi[3]",
+   "vecchio": "scegli «Computo dettagliato con prezzi e misure»",
+   "nuovo": "scegli «Computo dettagliato»"
+  },
+  {
+   "campo": "passi[5]",
+   "vecchio": "seleziona «Computo senza prezzi»",
+   "nuovo": "seleziona «Senza prezzi»"
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "",
+   "nuovo": "La scelta «Senza prezzi» resta salvata nella bozza e vale anche per il PDF che mandi al cliente e per la firma. Finita la copia di cantiere, rimetti «Preventivo cliente» o «Computo dettagliato» e controlla che gli importi siano tornati. Gli allegati conservano i loro prezzi: aprili prima di consegnare la copia."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "la selezione «Computo senza prezzi»",
+   "nuovo": "la selezione «Senza prezzi»"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Passa a «Computo dettagliato con prezzi e misure»",
+   "nuovo": "Passa a «Computo dettagliato»"
+  }
+ ],
+ "VEN-computo-recuperare-prezzo": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "In «Cerca preventivi» scrivi",
+   "nuovo": "Nel campo di ricerca («Cerca numero, cliente o commerciale…» sul computer, «Cerca preventivi» sul telefono) scrivi"
+  },
+  {
+   "campo": "passi[1]",
+   "vecchio": "Apri la bozza corretta, controlla il nominativo e premi «Computo».",
+   "nuovo": "Fai clic sulla bozza corretta: si apre il riepilogo. Controlla il nominativo e premi «Modifica preventivo» (sul telefono «Modifica»). Nell’editor apri «Computo»."
+  },
+  {
+   "campo": "passi[3]",
+   "vecchio": "«Subtotale valorizzato»",
+   "nuovo": "«subtotale valorizzato»"
+  }
+ ],
+ "VEN-computo-scarto-centesimi": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "In «Cerca preventivi» scrivi",
+   "nuovo": "Nel campo di ricerca («Cerca numero, cliente o commerciale…» sul computer, «Cerca preventivi» sul telefono) scrivi"
+  },
+  {
+   "campo": "passi[1]",
+   "vecchio": "Apri la bozza corretta, controlla il nominativo e premi «Computo».",
+   "nuovo": "Fai clic sulla bozza corretta: si apre il riepilogo. Controlla il nominativo e premi «Modifica preventivo» (sul telefono «Modifica»). Nell’editor apri «Computo»."
+  },
+  {
+   "campo": "passi[6]",
+   "vecchio": "scegli il computo dettagliato con prezzi e misure",
+   "nuovo": "scegli «Computo dettagliato»"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Seleziona «Computo dettagliato con prezzi e misure»",
+   "nuovo": "Seleziona «Computo dettagliato»"
+  }
+ ],
+ "VEN-computo-sottrarre-porta": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "In «Cerca preventivi» scrivi",
+   "nuovo": "Nel campo di ricerca («Cerca numero, cliente o commerciale…» sul computer, «Cerca preventivi» sul telefono) scrivi"
+  },
+  {
+   "campo": "passi[1]",
+   "vecchio": "Apri la bozza corretta, controlla il nominativo e premi «Computo».",
+   "nuovo": "Fai clic sulla bozza corretta: si apre il riepilogo. Controlla il nominativo e premi «Modifica preventivo» (sul telefono «Modifica»). Nell’editor apri «Computo»."
+  },
+  {
+   "campo": "passi[2]",
+   "vecchio": "Apri «Mostra misure» sulla stessa riga.",
+   "nuovo": "Sulla stessa riga premi l’icona del righello («Misure e formule nella riga»), sul telefono «Misure»."
+  }
+ ],
+ "VEN-computo-voce-libera": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "Cerca prima la bozza in «Cerca preventivi».",
+   "nuovo": "Cerca prima la bozza nell’elenco. Se esiste, fai clic sulla riga e premi «Modifica preventivo» (sul telefono «Modifica»)."
+  },
+  {
+   "campo": "passi[3]",
+   "vecchio": "In «Descrizione» scrivi «Tinteggiatura parete sala». In «Unità» scrivi mq",
+   "nuovo": "Nella colonna «Lavorazione» scrivi «Tinteggiatura parete sala». In «U.M.» scrivi mq"
+  },
+  {
+   "campo": "passi[4]",
+   "vecchio": "In «Prezzo» inserisci 12",
+   "nuovo": "In «Prezzo unit. €» (sul telefono «Prezzo €») inserisci 12"
+  },
+  {
+   "campo": "passi[4]",
+   "vecchio": "apri «Mostra misure» sulla riga e premi «Misura»",
+   "nuovo": "sulla riga premi l’icona del righello («Misure e formule nella riga»), sul telefono «Misure», poi premi «Misura»"
+  }
+ ],
+ "cli-azienda-referente-note": [
+  {
+   "campo": "passi[6]",
+   "vecchio": "Se il programma propone di attivare un accesso, verifica prima le opzioni e non inviare inviti per registrare una nota.",
+   "nuovo": "Se il portale è attivo, «Crea account portale» parte acceso e l’email diventa obbligatoria: spegnilo se ti serve solo l’anagrafica."
+  },
+  {
+   "campo": "passi[7]",
+   "vecchio": "Premi «Crea cliente» una sola volta.",
+   "nuovo": "Premi «Crea cliente» una sola volta. Se al suo posto leggi «Crea comunque», il programma ha trovato un cliente simile: aprilo e controlla prima di confermare."
+  }
+ ],
+ "cli-correggere-righe-importazione": [
+  {
+   "campo": "passi[6]",
+   "vecchio": "Se stai solo controllando il file premi «Chiudi».",
+   "nuovo": "Se stai solo controllando il file, chiudi la finestra con la X in alto a destra. Per importare premi «Continua (3 valide)», controlla le opzioni e poi premi «Importa 3 clienti»."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "",
+   "nuovo": "Se il portale clienti è attivo, nelle opzioni «Crea account portale per ogni cliente» è già spuntata: togli la spunta se vuoi solo l’anagrafica. Con la spunta ogni riga deve avere l’email. Una riga con il nome ma senza cognome, o il contrario, risulta valida in anteprima e viene poi respinta: per una persona compila entrambi."
+  }
+ ],
+ "come-fatture": [
+  {
+   "campo": "attenzione",
+   "vecchio": "Una fattura già inviata non si corregge: si fa una nota di credito.",
+   "nuovo": "Una fattura accettata dallo SDI non si corregge: si fa una nota di credito. Se invece lo SDI la scarta («Scartata dallo SDI»), non risulta emessa: niente nota di credito. Correggila e premi «Rimanda allo SDI» entro 5 giorni, con lo stesso numero e la stessa data."
+  },
+  {
+   "campo": "passi[1]",
+   "vecchio": "Quando la emetti prende il numero.",
+   "nuovo": "Quando la emetti prende il numero. Finché non l’hai inviata allo SDI e non ha incassi puoi ancora correggere il contenuto, non numero e data."
+  }
+ ],
+ "come-magazzino": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "Carichi in magazzino: la giacenza cambia alla conferma.",
+   "nuovo": "Se nella bolla scegli il magazzino, la giacenza sale da sola quando confermi: non fare un secondo carico a mano. Se la merce va dritta in cantiere, non entra in giacenza."
+  }
+ ],
+ "VEN-1843": [
+  {
+   "campo": "passi[0]",
+   "vecchio": "In «Cerca preventivi» scrivi",
+   "nuovo": "Nel campo di ricerca («Cerca numero, cliente o commerciale…» sul computer, «Cerca preventivi» sul telefono) scrivi"
+  },
+  {
+   "campo": "passi[7]",
+   "vecchio": "In «Cerca computi salvati» scrivi",
+   "nuovo": "In «Cerca per titolo o cliente» scrivi"
+  },
+  {
+   "campo": "verifica",
+   "vecchio": "premi «Apri preventivo» in basso a destra",
+   "nuovo": "premi «Modifica preventivo» in basso a destra (sul telefono «Modifica»)"
+  }
+ ],
+ "VEN-computo-tecnico-importare-csv": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "In «Cerca preventivi» scrivi",
+   "nuovo": "Nel campo di ricerca («Cerca numero, cliente o commerciale…» sul computer, «Cerca preventivi» sul telefono) scrivi"
+  },
+  {
+   "campo": "passi[1]",
+   "vecchio": "Se esiste, aprila e verifica",
+   "nuovo": "Se esiste, fai clic sulla riga, premi «Modifica preventivo» (sul telefono «Modifica») e verifica"
+  },
+  {
+   "campo": "passi[8]",
+   "vecchio": "Controlla «Totale lavori» e attendi «Salvato».",
+   "nuovo": "Controlla «Imponibile» in alto (senza sconto è il totale dei lavori) e attendi «Salvato»."
+  }
+ ],
+ "VEN-1832": [
+  {
+   "campo": "passi[8]",
+   "vecchio": "L’asterisco accanto a «Telefono» scompare. Lascia vuoto",
+   "nuovo": "Basta uno dei due recapiti: lascia vuoto"
+  },
+  {
+   "campo": "passi[9]",
+   "vecchio": "In «Note» scrivi",
+   "nuovo": "Sul telefono premi prima «Altri dati». In «Note» scrivi"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Vedo un asterisco sia su «Telefono» sia su «Email».",
+   "nuovo": "Non so se servono sia «Telefono» sia «Email»."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Quando entrambi sono vuoti possono sembrare necessari tutti e due. Inserisci l’email e controlla che l’asterisco sul telefono scompaia. Non inventare un recapito.",
+   "nuovo": "Ne basta uno: lo dice la frase «Inserisci almeno un'email o un telefono». Scrivi l’email e lascia vuoto il telefono. Non inventare un recapito."
+  }
+ ],
+ "VEN-1839": [
+  {
+   "campo": "verifica",
+   "vecchio": "Qui leggi «Note (1)».",
+   "nuovo": "Accanto a «Note» leggi il numero 1."
+  }
+ ],
+ "VEN-1844": [
+  {
+   "campo": "passi[0]",
+   "vecchio": "In «Cerca preventivi» scrivi",
+   "nuovo": "Nel campo di ricerca («Cerca numero, cliente o commerciale…» sul computer, «Cerca preventivi» sul telefono) scrivi"
+  },
+  {
+   "campo": "passi[4]",
+   "vecchio": "Premi «Apri preventivo».",
+   "nuovo": "Premi «Modifica preventivo» (sul telefono «Modifica»)."
+  },
+  {
+   "campo": "passi[13]",
+   "vecchio": "Nel riquadro «Sconto e IVA» controlla",
+   "nuovo": "Nella parte «IVA» controlla"
+  }
+ ],
+ "VEN-listino-nuovo-preventivi-vecchi": [
+  {
+   "campo": "requisiti",
+   "vecchio": "",
+   "nuovo": "Serve un computer o un tablet e il permesso di gestire i prezzi del listino."
+  },
+  {
+   "campo": "passi[1]",
+   "vecchio": "Accendi «Importa anche i prezzi di vendita dal file».",
+   "nuovo": "Scegli prima che cosa importi, poi spunta «Importa anche i prezzi di vendita dal file»: se cambi il tipo dopo, la spunta si toglie."
+  },
+  {
+   "campo": "passi[3]",
+   "vecchio": "Premi «Importa» solo",
+   "nuovo": "Vai avanti con «Avanti». All’ultimo passo premi il pulsante «Importa» con il numero di voci, solo"
+  },
+  {
+   "campo": "passi[5]",
+   "vecchio": "premi «Applica»",
+   "nuovo": "premi «Applica» con il numero di modifiche"
+  }
+ ],
+ "VEN-versione-accettata": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "Premi «Confronta versioni» per vedere che cosa cambia.",
+   "nuovo": "Se c’è «Confronta versioni», lì vedi solo i totali salvati in precedenza per il preventivo aperto. Per sapere quali lavori cambiano apri i PDF delle due versioni e confrontali."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "Se hai mandato una versione per errore spostala nel cestino prima di mandare quella giusta.",
+   "nuovo": "Se hai mandato una versione per errore avvisa subito il cliente di non firmarla. Non contare sul cestino per spegnere il link: può restare attivo. I computi poi non hanno cestino: «Elimina» li cancella per sempre."
+  }
+ ],
+ "mkt-promemoria-doppio": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "Apri il calendario dell'appuntamento e controlla",
+   "nuovo": "Apri le impostazioni del calendario dell'appuntamento. In «Promemoria, firma e mittente» premi «Mostra» e controlla"
+  }
+ ],
+ "mkt-automazione-pausa": [
+  {
+   "campo": "errori",
+   "vecchio": "In «Impostazioni» del flusso attiva «Fermati quando diventa cliente»: scatta con la trattativa vinta, non col solo preventivo accettato.",
+   "nuovo": "In «Impostazioni» del flusso apri la tendina «Fermati quando diventa cliente» e scegli la pipeline giusta. All'inizio è su «No, continua comunque». Si ferma quando la trattativa è vinta in quella pipeline."
+  }
+ ],
+ "mkt-escludere-clienti": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "Nella campagna apri «Destinatari» e scegli quell'etichetta.",
+   "nuovo": "Nella campagna, in «Destinatari», scegli «Filtra per segmento». In «Filtra per tag» scrivi quell'etichetta. Se resta «Invia a tutti i contatti iscritti», la campagna va a tutti."
+  },
+  {
+   "campo": "passi[3]",
+   "vecchio": "Premi «Verifica destinatari» e leggi numero e nomi.",
+   "nuovo": "Premi «Verifica destinatari» e leggi il numero. Con «Mostra · Campione prima delle esclusioni» vedi solo cinque nomi."
+  },
+  {
+   "campo": "verifica",
+   "vecchio": "Nell'elenco non c'è nessuno che ha già una commessa.",
+   "nuovo": "In «Contatti» filtra per quell'etichetta: non deve esserci nessuno che ha già una commessa. Il numero deve tornare con quello della campagna, tolti i contatti senza email e i disiscritti."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "Controlla sempre l'elenco dei destinatari.",
+   "nuovo": "La campagna non mostra tutti i nomi: controllali in «Contatti», filtrando per l'etichetta."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Trovo un cliente nell'elenco",
+   "nuovo": "Trovo un cliente fra i contatti con l'etichetta"
+  }
+ ],
+ "VEN-contatto-in-cliente": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "apri il contatto e in «Azioni rapide» premi «Crea cliente».",
+   "nuovo": "apri il contatto dal computer. Nella scheda «Azioni», in alto, premi «Crea cliente»."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "Il controllo automatico guarda solo l'email.",
+   "nuovo": "Se nome, telefono, partita IVA o codice fiscale somigliano a un cliente che c'è già, leggi un avviso, ma puoi creare lo stesso. Il blocco vero scatta solo con la stessa email."
+  }
+ ],
+ "VEN-1842": [
+  {
+   "campo": "passi[9]",
+   "vecchio": "Premi «Aggiorna» in fondo alla scheda.",
+   "nuovo": "Premi «Aggiorna» in fondo alla scheda. Se compare «Ci sono impegni da controllare», leggi quali sono. «Chiudi comunque» salva la perdita e lascia gli impegni come sono. «Torna alla scheda» non salva."
+  }
+ ],
+ "cli-nuovo": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "Scegli «Cliente». Usa «Committente» solo per un'impresa che ti passa lavori in appalto.",
+   "nuovo": "Se vedi «Cliente» e «Committente», scegli «Cliente». «Committente» è solo per un'impresa che ti passa lavori in appalto. Se non li vedi, vai avanti."
+  },
+  {
+   "campo": "passi[2]",
+   "vecchio": "Per una persona scrivi «Nome» e «Cognome». Per una ditta scrivi «Ragione sociale».",
+   "nuovo": "Per una persona scegli «Privato» e scrivi «Nome» e «Cognome»: servono tutti e due. Per una ditta scegli «Azienda» e scrivi «Ragione sociale»."
+  },
+  {
+   "campo": "passi[5]",
+   "vecchio": "Apri «Fattura elettronica» se hai già PEC o codice destinatario.",
+   "nuovo": "Per una ditta apri «Fattura elettronica» se hai già PEC o codice destinatario. Per un privato non compare."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "Se accendi «Crea account portale» il cliente avrà un accesso. Con «Invia email di benvenuto» gli parte un'email: lasciala spenta se non vuoi scrivergli.",
+   "nuovo": "Se la tua azienda usa il portale clienti, «Crea account portale» e «Invia email di benvenuto» sono già accesi: il cliente avrà un accesso e gli parte un'email. Spegnili prima di premere «Crea cliente» se non vuoi. Con l'accesso vedi anche una password: copiala subito, poi non la vedi più."
+  }
+ ],
+ "cli-importa-excel": [
+  {
+   "campo": "passi[0]",
+   "vecchio": "Apri «Clienti» e dal menu",
+   "nuovo": "Dal computer apri «Clienti» e dal menu"
+  },
+  {
+   "campo": "passi[6]",
+   "vecchio": "Lascia spento «Crea account portale per ogni cliente» se vuoi solo salvare i dati.",
+   "nuovo": "Guarda «Crea account portale per ogni cliente»: se la tua azienda usa il portale è già spuntato. Togli la spunta se vuoi solo salvare i dati."
+  },
+  {
+   "campo": "verifica",
+   "vecchio": "Il resoconto «Import completato» può non comparire.",
+   "nuovo": "Se compare «Import completato», leggi quanti sono entrati, chi c'era già e gli errori riga per riga."
+  },
+  {
+   "campo": "requisiti",
+   "vecchio": "Nella prima riga del file devono esserci i nomi delle colonne.",
+   "nuovo": "Dal telefono il comando non c'è. Usa un file .xlsx o .csv. Nella prima riga devono esserci i nomi delle colonne. Se la tua azienda usa il portale clienti, le righe senza email risultano con errori."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Leggi «Nome/cognome o ragione sociale mancanti»",
+   "nuovo": "L'anteprima dice che ci sono righe con errori"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Nel file manca il nome. Per le ditte serve la colonna «Ragione Sociale», per le persone «Nome» e «Cognome».",
+   "nuovo": "L'anteprima dice quante sono, non perché. Controlla il nome: per le ditte serve la colonna «Ragione Sociale», per le persone «Nome» e «Cognome», tutti e due. Poi controlla che le email siano scritte bene."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Leggi «Email non valida»",
+   "nuovo": "Il pulsante «Continua» dice «0 valide» e resta spento"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Correggi l'indirizzo nel file, oppure svuota la cella.",
+   "nuovo": "Se la tua azienda usa il portale clienti, ogni riga deve avere l'email, e senza email non vai avanti. Aggiungi le email nel file, oppure chiedi all'amministratore di spegnere il portale prima di importare."
+  }
+ ],
+ "finanz-carica-tabella": [
+  {
+   "campo": "passi[1]",
+   "vecchio": "Premi «Nuova tabella». Scegli la finanziaria e scrivi il «Nome prodotto».",
+   "nuovo": "Premi «Nuova tabella». Scegli la finanziaria; se non è in elenco premi «Nuova finanziaria» e scrivi il nome. Poi scrivi il «Nome prodotto»."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Manca il file con le righe. Caricalo e riprova.",
+   "nuovo": "Nella prima pagina manca la finanziaria o il «Nome prodotto», oppure una data è sbagliata. Nella seconda manca il file, o nel file non c'è nessuna riga giusta."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Per quella durata la tabella non arriva a quell'importo.",
+   "nuovo": "Per quella durata la tabella non copre quell'importo: è troppo basso o troppo alto."
+  },
+  {
+   "campo": "esempio",
+   "vecchio": "totale 12.100 €",
+   "nuovo": "totale 12.096 €"
+  }
+ ],
+ "VEN-1840": [
+  {
+   "campo": "passi[3]",
+   "vecchio": "Qui leggi «Nessun invio confermato».",
+   "nuovo": "Qui leggi «Nessun invio confermato». Se al suo posto trovi «Invii e firma», il documento non è ancora stato preparato per l'invio."
+  }
+ ],
+ "VEN-1846": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "Passa sulla prima icona in basso a sinistra della scheda e clicca su «Apri Computo».",
+   "nuovo": "Clicca sulla prima icona in basso a sinistra della scheda: passandoci sopra leggi «Apri preventivo»."
+  }
+ ],
+ "VEN-1835": [
+  {
+   "campo": "attenzione",
+   "vecchio": "La bozza resta da inviare.",
+   "nuovo": "La bozza resta da inviare. Quando il cliente accetta questo preventivo, il valore della trattativa diventa il totale accettato, qui 188,10 €. Se il bagno completo è ancora da vendere, apri una trattativa a parte per i soli miscelatori."
+  }
+ ],
+ "VEN-1838": [
+  {
+   "campo": "risposta",
+   "vecchio": "«Le mie attività» → «Prossimi giorni»",
+   "nuovo": "«Le mie» → «Prossimi 7 giorni»"
+  },
+  {
+   "campo": "passi[6]",
+   "vecchio": "In «Le mie attività» seleziona «Elenco»",
+   "nuovo": "Scegli «Le mie» e poi «Elenco»"
+  },
+  {
+   "campo": "passi[7]",
+   "vecchio": "Cerca il riquadro «Prossimi giorni».",
+   "nuovo": "Nell'elenco cerca il gruppo «Prossimi 7 giorni». Se a destra è aperto il calendario, lo trovi anche lì sotto «Prossimi giorni»."
+  },
+  {
+   "campo": "verifica",
+   "vecchio": "mostrato in «Prossimi giorni»",
+   "nuovo": "mostrato in «Prossimi 7 giorni»"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "vai in «Attività» e cerca «Prossimi giorni».",
+   "nuovo": "vai in «Attività» e cerca «Prossimi 7 giorni». Se il richiamo è più lontano, guarda in «Più avanti»."
+  }
+ ],
+ "VEN-1828": [
+  {
+   "campo": "passi[20]",
+   "vecchio": "Premi «Chiudi».",
+   "nuovo": "Chiudi la finestra con la X in alto a destra."
+  },
+  {
+   "campo": "passi[29]",
+   "vecchio": "premi «Azzera tutto».",
+   "nuovo": "premi «Azzera filtri». Se l'elenco è vuoto, il pulsante al centro si chiama «Azzera tutto»."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Premi «Azzera tutto» e cerca",
+   "nuovo": "Premi «Azzera filtri» e cerca"
+  }
+ ],
+ "VEN-1829": [
+  {
+   "campo": "errori",
+   "vecchio": "apri il riepilogo e leggi «Invii e firma».",
+   "nuovo": "apri il riepilogo e leggi «Ultimo invio email». Se trovi solo «Invii e firma», il documento non è stato ancora preparato per l'invio."
+  }
+ ],
+ "VEN-1837": [
+  {
+   "campo": "passi[6]",
+   "vecchio": "Cerca «Invii e firma».",
+   "nuovo": "Cerca «Invii e firma». Se il documento è già stato preparato, al suo posto trovi «Ultimo invio email»."
+  },
+  {
+   "campo": "passi[7]",
+   "vecchio": "il menu «Stato commerciale: Inviato al cliente»",
+   "nuovo": "il menu «Stato: Inviato al cliente»"
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Verifica gli eventi in «Invii e firma» prima",
+   "nuovo": "Verifica «Invii e firma» o «Ultimo invio email» prima"
+  }
+ ],
+ "VEN-1836": [
+  {
+   "campo": "passi[4]",
+   "vecchio": "apri «Azioni per OFF-2026-048».",
+   "nuovo": "premi i tre puntini."
+  }
+ ],
+ "VEN-1845": [
+  {
+   "campo": "passi[2]",
+   "vecchio": "Premi «Azioni per Computo» in fondo a quella riga.",
+   "nuovo": "Premi i tre puntini in fondo a quella riga."
+  }
+ ],
+ "VEN-1841": [
+  {
+   "campo": "passi[7]",
+   "vecchio": "Scegli «In percentuale» e leggi subito il numero nel campo. Se trovi 60 da una prova in euro, adesso lo sconto è del 60%. Seleziona tutto il numero prima di sostituirlo.",
+   "nuovo": "Scegli «In percentuale». Il campo si svuota da solo: finché non scrivi il numero, lo sconto è zero."
+  },
+  {
+   "campo": "passi[12]",
+   "vecchio": "In «Tipo di sconto» scegli «In euro». Controlla il numero nel campo. Se trovi 10, ora stai togliendo 10 € anziché il 10%.",
+   "nuovo": "In «Tipo di sconto» scegli «In euro». Il campo si svuota e lo sconto del 10% non c'è più: scrivi la cifra nuova."
+  },
+  {
+   "campo": "errori",
+   "vecchio": "Scegli «In percentuale», ricontrolla il numero e cerca",
+   "nuovo": "Scegli «In percentuale», riscrivi 10 e cerca"
+  }
+ ]
+}

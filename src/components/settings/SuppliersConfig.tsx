@@ -1,3 +1,6 @@
+import { apriServizio } from "@/modules/servizi/apriServizio";
+import { usePulsantePagina } from "@/modules/servizi/PulsanteServizio";
+import { collegamentoDa } from "@/modules/servizi/posizioni";
 import { INFO_TIPO_FORNITORE, isTipoFornitore, type TipoFornitore } from "@/lib/fornitori/tipiFornitore";
 import { categorieFornitore, fornitoreInCategoria, normalizzaCategorie } from "@/lib/fornitori/categorieFornitore";
 import { Link } from "react-router-dom";
@@ -343,6 +346,9 @@ function SupplierTable({
   const t = useT();
   const mobile = useIsMobile();
   const haComandi = !!onEdit || !!onDelete;
+  const {effectiveCompany,user,role} = useAuth();
+  const regola = usePulsantePagina(effectiveCompany?.id || "",user?.id || "",role==="company_admin" && location.pathname==="/azienda/impostazioni/fornitori" && !new URLSearchParams(location.search).has("commercialistaMode") ? "fornitori":undefined);
+  const servizio = (s:Supplier) => regola && s.is_active && <button type="button" aria-haspopup="dialog" className="block w-fit text-xs font-medium text-orange-700 hover:underline" onClick={e=>{e.stopPropagation();apriServizio(collegamentoDa(regola,"fornitori",s.id))}}>{regola.titolo} →</button>;
 
   const nome = (s: Supplier, className = "") =>
     onApri ? (
@@ -392,7 +398,7 @@ function SupplierTable({
           return (
             <article key={s.id} className="px-3 py-1.5" onClick={onApri ? suRiga(() => onApri(s.id)) : undefined}>
               <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 flex-1">{nome(s, "block truncate")}</div>
+                <div className="min-w-0 flex-1">{nome(s, "block truncate")}{servizio(s)}</div>
                 {!s.is_active && <StatoFornitore attivo={false} testo={t("Inattivo")} />}
                 {haComandi && comandi(s)}
               </div>
@@ -451,6 +457,7 @@ function SupplierTable({
                   {nome(supplier, "min-w-0 truncate")}
                   {!supplier.is_active && <StatoFornitore attivo={false} testo={t("Inattivo")} />}
                 </span>
+                {servizio(supplier)}
               </TableCell>
               <TableCell>{supplier.city || <Vuoto />}</TableCell>
               <TableCell className="text-xs tabular-nums">{supplier.vat_number || <Vuoto />}</TableCell>

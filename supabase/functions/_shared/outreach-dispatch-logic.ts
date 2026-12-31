@@ -426,3 +426,24 @@ export function stickyDaStorico(
   }
   return esito;
 }
+
+// Evita che una lettura parziale sia scambiata per un elenco di blocchi vuoto.
+export function verificaLettura(risultato: { error: unknown; data: unknown }, fonte: string) {
+  if (risultato.error || !Array.isArray(risultato.data)) {
+    throw new Error(`Outreach sospeso per questo giro. Verifica non disponibile (${fonte}).`);
+  }
+}
+
+export function riferimentiVerificati(
+  riga: { contact_id?: string | null; enrollment_id?: string | null; brand_id?: string | null },
+  contatti: ReadonlyMap<string, unknown>,
+  iscrizioni: ReadonlyMap<string, { sequence_id: string }>,
+  sequenze: ReadonlyMap<string, string>,
+  brand: ReadonlyMap<string, unknown>,
+): boolean {
+  if (riga.contact_id && !contatti.has(riga.contact_id)) return false;
+  if (riga.brand_id && !brand.has(riga.brand_id)) return false;
+  if (!riga.enrollment_id) return true;
+  const iscrizione = iscrizioni.get(riga.enrollment_id);
+  return !!iscrizione && !!sequenze.get(iscrizione.sequence_id);
+}

@@ -1,3 +1,4 @@
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { normalizzaMetadatiMessaggio } from "@/lib/chat/normalizzaMetadatiMessaggio";
 /**
  * SilvioAIPage (Beta) — interfaccia stile ChatGPT/Claude per Silvio AI.
@@ -1402,9 +1403,10 @@ export default function SilvioAIPage() {
         onDrop={handleDrop}
       >
         {dragOver && activeId && (
-          <div className="absolute inset-0 z-50 m-3 rounded-2xl border-2 border-dashed border-orange-400 bg-orange-50/80 flex items-center justify-center pointer-events-none">
-            <div className="flex items-center gap-2 font-medium text-orange-700">
-              <Paperclip className="h-5 w-5" /> {tr("Rilascia per allegare")}
+          <div className="area-caricamento-sopra pointer-events-none absolute inset-0 z-50 m-3 flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-primary bg-background/90 backdrop-blur-sm">
+            <FogliCaricamento />
+            <div className="font-medium text-primary">
+              {tr("Rilascia per allegare")}
             </div>
           </div>
         )}

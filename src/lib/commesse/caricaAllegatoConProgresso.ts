@@ -7,13 +7,17 @@ export function oggettoGiaCaricato(errore: unknown) {
 }
 
 /** Usa gli stessi permessi dell'upload SDK, esponendo i byte inviati dal browser. */
-export async function caricaAllegatoConProgresso(bucket: string, percorso: string, file: File, progresso: (percentuale: number) => void) {
+export async function caricaAllegatoConProgresso(bucket: string, percorso: string, file: File, progresso: (percentuale: number) => void, segnale?: AbortSignal) {
   const { data: { session }, error } = await supabase.auth.getSession();
   if (error || !session) throw new Error("Accedi di nuovo per caricare i documenti");
   const base = import.meta.env.VITE_SUPABASE_URL.replace(/\/$/, "");
   const path = percorso.split("/").map(encodeURIComponent).join("/");
+  if (segnale?.aborted) throw new Error("Caricamento interrotto");
   await new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
+    const interrompi = () => xhr.abort();
+    segnale?.addEventListener("abort", interrompi, { once: true });
+    xhr.addEventListener("loadend", () => segnale?.removeEventListener("abort", interrompi));
     xhr.upload.addEventListener("progress", (event) => {
       if (event.lengthComputable && event.total) progresso(Math.floor(event.loaded / event.total * 100));
     });

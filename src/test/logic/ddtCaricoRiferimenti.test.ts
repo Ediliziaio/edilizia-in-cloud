@@ -94,3 +94,16 @@ it("un prodotto con un'unità diversa rimane da verificare", async () => {
     { qta_residua: 40, qta_bolla: 0 },
   ] } });
 });
+
+it("porta sulla riga l'unità com'è scritta e il prezzo di una unità; quello che manca resta vuoto", async () => {
+  const righe = async (riga: Record<string, unknown>) => {
+    const r = await buildDdtCarico(database(), {
+      id: "documento", company_id: "azienda", email_id: null, fornitore_match_id: fornitore,
+      campi: { data: { valore: "2026-11-03" }, fornitore_ragione_sociale: { valore: "Fornitore prova" }, righe: [{ descrizione: "Materiale", qta: 5, ...riga }] },
+    }, null);
+    return (r as unknown as { carico: { righe: unknown[] } }).carico.righe[0];
+  };
+  expect(await righe({ unita_misura: "Mq", prezzo: "1.234,50" })).toMatchObject({ unita_misura: "Mq", prezzo_unitario: 1234.5 });
+  expect(await righe({ unita_misura: "pz", prezzo_unitario: 3.2 })).toMatchObject({ unita_misura: "pz", prezzo_unitario: 3.2 });
+  expect(await righe({ prezzo: 0 })).toMatchObject({ unita_misura: null, prezzo_unitario: null });
+});

@@ -188,7 +188,7 @@ export function HeroReportVisual({
           <div className="grid gap-3 sm:grid-cols-3">
             <MacroAreaGauge label="Essere" value={macroAreas.essere} color="#1E3A5F" detail="Concentrazione obiettivi" />
             <MacroAreaGauge label="Fare" value={macroAreas.fare} color={BRAND_ORANGE} detail="Azione concreta" />
-            <MacroAreaGauge label="Avere" value={macroAreas.avere} color="#7C3AED" detail="Relazione e influenza" />
+            <MacroAreaGauge label="Avere" value={macroAreas.avere} color="#0F766E" detail="Relazione e influenza" />
           </div>
         </CardContent>
       </Card>

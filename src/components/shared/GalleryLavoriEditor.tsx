@@ -1,3 +1,4 @@
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Trash2, Upload, ImageIcon } from "lucide-react";
@@ -147,7 +148,7 @@ export function GalleryLavoriEditor({
             type="button"
             disabled={uploading}
             onClick={() => fileRef.current?.click()}
-            className="w-full flex items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border py-4 text-sm text-muted-foreground hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
+            className={casellaCaricamento("flex w-full items-center justify-center gap-2 py-4 text-sm font-medium")}
           >
             {uploading ? (
               <span className="animate-pulse">{t("Caricamento in corso…")}</span>

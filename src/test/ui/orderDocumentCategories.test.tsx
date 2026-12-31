@@ -3,8 +3,6 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DocumentFoldersNavigation, TUTTI_DOCUMENTI } from "@/components/orders/DocumentFoldersNavigation";
 import type { CartellaDocumenti } from "@/lib/commesse/documentiCommessa";
-import { setupRadixMenus, scegliNelMenu, apriMenu } from "@/test/helpers/radixMenus";
-setupRadixMenus();
 
 afterEach(cleanup);
 const folder = (id: string, nome: string, archived = false): CartellaDocumenti => ({id, nome, company_id: "company", posizione: 1, obbligatoria: false, visibile_cliente: false, archiviata_at: archived ? "2026-01-01" : null});
@@ -12,47 +10,49 @@ const folders = [folder("quote", "Preventivi"), folder("empty", "Pratiche"), fol
 const base = {cartelle: folders, conteggi: {quote: 2, old: 1}, totale: 3, senzaCartella: 0, mancanti: ["required"], selezione: TUTTI_DOCUMENTI, onSelect: vi.fn()};
 const draw = (props = {}) => render(<MemoryRouter><DocumentFoldersNavigation {...base} compact {...props} /></MemoryRouter>);
 
-describe("Categorie documenti: compatte senza perdere funzioni", () => {
-  it("mostra un filtro invece di una colonna di cartelle", async () => {
+const cartella = (name: string) => screen.getByRole("button", {name});
+
+describe("Categorie documenti: cartelle in fila, le vuote a richiesta", () => {
+  it("mostra subito le cartelle coi documenti e quelle obbligatorie mancanti", () => {
     draw();
-    expect(screen.getByRole("combobox", {name: "Categoria documenti"})).toHaveTextContent("Tutti i documenti");
-    expect(screen.queryByRole("button", {name: "Preventivi: 2 documenti"})).not.toBeInTheDocument();
-    await apriMenu("Categoria documenti");
-    expect(screen.getByRole("option", {name: "Preventivi (2)"})).toBeInTheDocument();
+    expect(cartella("Tutti i documenti: 3 documenti")).toHaveAttribute("aria-current", "true");
+    expect(cartella("Preventivi: 2 documenti")).not.toHaveAttribute("aria-current");
+    expect(cartella("Contratti: 0 documenti")).toContainElement(screen.getByLabelText("Cartella obbligatoria vuota"));
+    expect(screen.queryByRole("button", {name: "Pratiche: 0 documenti"})).not.toBeInTheDocument();
   });
-  it("raggruppa le vuote ma conserva quelle obbligatorie mancanti", async () => {
+  it("i fogli dicono quanti documenti ci sono: nessuno se è vuota, mai più di tre", () => {
+    draw({conteggi: {quote: 2, old: 40}});
+    const fogli = (name: string) => cartella(name).querySelectorAll(".cv-foglio").length;
+    expect(fogli("Contratti: 0 documenti")).toBe(0);
+    expect(fogli("Preventivi: 2 documenti")).toBe(2);
+    expect(fogli("Archivio · archiviata: 40 documenti")).toBe(3);
+  });
+  it("conserva i file archiviati e non espone archivi vuoti", () => {
     draw();
-    await apriMenu("Categoria documenti");
-    expect(screen.getByRole("option", {name: "Contratti (0) · obbligatoria, vuota"})).toBeInTheDocument();
-    const empty = screen.getByRole("group", {name: "Categorie vuote — disponibili per nuovi file"});
-    expect(empty).toHaveTextContent("Pratiche (0)");
-    expect(empty).not.toHaveTextContent("Contratti");
+    expect(cartella("Archivio · archiviata: 1 documenti")).toBeInTheDocument();
+    fireEvent.click(cartella("Mostra altre 1"));
+    expect(screen.queryByText(/Archivio vuoto/)).not.toBeInTheDocument();
   });
-  it("conserva i file archiviati e non espone archivi vuoti", async () => {
-    draw();
-    await apriMenu("Categoria documenti");
-    expect(screen.getByRole("option", {name: "Archivio (1) · archiviata"})).toBeInTheDocument();
-    expect(screen.queryByText("Archivio vuoto (0)")).not.toBeInTheDocument();
-  });
-  it("consente di selezionare anche una categoria vuota per il caricamento", async () => {
+  it("consente di selezionare anche una categoria vuota per il caricamento", () => {
     const select = vi.fn(); draw({onSelect: select});
-    await scegliNelMenu("Categoria documenti", "Pratiche (0)");
+    fireEvent.click(cartella("Mostra altre 1"));
+    fireEvent.click(cartella("Pratiche: 0 documenti"));
     expect(select).toHaveBeenCalledWith("empty");
+    fireEvent.click(cartella("Mostra meno"));
+    expect(screen.queryByRole("button", {name: "Pratiche: 0 documenti"})).not.toBeInTheDocument();
   });
-  it("recupera l'esplorazione e i target del trascinamento senza spostare dati", () => {
+  it("riceve i file trascinati, ma non in una cartella archiviata", () => {
     const drop = vi.fn(); draw({onDropCartella: drop});
-    fireEvent.click(screen.getByRole("button", {name: "Esplora cartelle"}));
-    fireEvent.drop(screen.getByRole("button", {name: "Pratiche: 0 documenti"}), {dataTransfer: {files: []}});
-    expect(drop).toHaveBeenCalledWith(expect.anything(), "empty");
-    fireEvent.click(screen.getByRole("button", {name: "Torna al filtro categorie"}));
-    expect(screen.getByRole("combobox")).toBeInTheDocument();
+    fireEvent.drop(cartella("Preventivi: 2 documenti"), {dataTransfer: {files: []}});
+    expect(drop).toHaveBeenCalledWith(expect.anything(), "quote");
+    fireEvent.drop(cartella("Archivio · archiviata: 1 documenti"), {dataTransfer: {files: []}});
+    expect(drop).toHaveBeenCalledTimes(1);
   });
-  it("mantiene senza categoria, selezione e permessi di configurazione", async () => {
+  it("mantiene senza categoria, selezione e permessi di configurazione", () => {
     draw({senzaCartella: 1, selezione: "empty", puoGestireCartelle: true});
-    expect(screen.getByRole("combobox")).toHaveTextContent("Pratiche (0)");
-    expect(screen.getByRole("link", {name: "Gestisci categorie"})).toHaveAttribute("href", "/azienda/impostazioni/cartelle-documenti");
-    await apriMenu("Categoria documenti");
-    expect(screen.getByRole("option", {name: "Senza categoria (1)"})).toBeInTheDocument();
+    expect(cartella("Pratiche: 0 documenti")).toHaveAttribute("aria-current", "true");
+    expect(cartella("Senza cartella: 1 documenti")).toBeInTheDocument();
+    expect(screen.getByRole("link", {name: "Gestisci cartelle"})).toHaveAttribute("href", "/azienda/impostazioni/cartelle-documenti");
   });
   it("non offre la configurazione senza il permesso", () => {
     draw(); expect(screen.queryByRole("link")).not.toBeInTheDocument();

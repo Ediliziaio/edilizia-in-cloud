@@ -1,0 +1,158 @@
+[
+ [
+  "615",
+  0,
+  "f2118b136e5d4b6f",
+  "Per i collegamenti AI vai in «Impostazioni» → «Avanzate» → «Da approvare». In «Decise di recente» confronta nome e ora. Se la sezione manca, l’esito qui non è verificabile. Per le proposte della barra superiore apri invece «Azioni proposte AI» → «Recenti»."
+ ],
+ [
+  "524",
+  1,
+  "c3c8ff34fd1cbd95",
+  "Con Gmail o Outlook conferma lo stesso indirizzo presso Google o Microsoft. Per IMAP controlla server e password, poi premi «Test connessione». Se risulta verificato solo IMAP, correggi il server in uscita e riprova. Premi «Salva account» solo dopo la conferma di IMAP e SMTP."
+ ],
+ [
+  "1284",
+  1,
+  "22b16cff93456982",
+  "Scegli «created» in «Tipo evento». In «Cerca proposal_id» inserisci parte del codice, ad esempio a1b2. Attendi la fine del caricamento e confronta data e codice. Se non trovi righe, riprova senza testo."
+ ],
+ [
+  "612",
+  0,
+  "5ab08a6491b0d0ac",
+  "Apri «Impostazioni» → «Avanzate» → «Da approvare» per le richieste dei collegamenti AI in modalità «proponi». Se l’elenco è vuoto ma in alto vedi un numero, apri «Azioni proposte AI» → «In attesa». Consulta entrambi senza confermare o rifiutare."
+ ],
+ [
+  "144",
+  2,
+  "c4e3da0b77014d96",
+  "Per una pausa annulla e segui la guida 142. Per rimuovere il messaggio conferma «Sposta nel cestino». Se manca già, cercalo in «Automazioni» → «Le mie automazioni» → «Cestino». Azzera la ricerca se necessario e chiudi con la X. «Ripristina» può riavviare gli invii."
+ ],
+ [
+  "1438",
+  0,
+  "2f8daa9a2348f58d",
+  "Apri «Approvazioni sconto» accanto a «Elenco». Attendi il caricamento e scegli «Tutti i commerciali». Il numero delle bozze riguarda i preventivi incompleti. Se manca la scheda, fai verificare il permesso di approvare sconti."
+ ],
+ [
+  "1744",
+  2,
+  "8db153980bdb2616",
+  "Confronta entrate e uscite previste, poi leggi «Saldo finale». Con soglia a 5.000 €, «Sotto la soglia dal 31 gen» indica il primo giorno da controllare. Per lo storico premi in alto «Panoramica» e cerca «Il saldo negli ultimi 90 giorni»."
+ ],
+ [
+  "1678",
+  0,
+  "fd322a73b3841c5f",
+  "Annota il codice e attendi la conferma del salvataggio. Cercalo in «Cerca preventivi» e verifica cliente e totale. Se manca, azzera i filtri, cancella il nome e aggiorna la pagina. Cerca per numero prima di creare una nuova bozza."
+ ],
+ [
+  "1264",
+  2,
+  "59abc5e097ef7d05",
+  "«Come la tabella» riporta le colonne da 13 a 10. Per ripristinare anche l’ordine cronologico scegli «Data di scadenza». In basso trovi Excel, PDF e CSV. Se stai solo provando, chiudi con la ×."
+ ],
+ [
+  "1234",
+  0,
+  "7ec52da600c7d4ab",
+  "In «Fatture Ricevute» verifica l’anno e cerca per numero o fornitore. Premi il nome del fornitore, poi «DDT e ordini»: la fattura può risultare letta. In «Documento da visualizzare» scegli il DDT e verificane il numero."
+ ],
+ [
+  "costi-commessa-preparare-budget",
+  3,
+  "53c7eb58a87ae6d8",
+  "Premi «Aggiungi articolo» → «Aggiungi riga libera». Compila «Articolo / posizione», quantità, unità e prezzo unitario. Tre pezzi da 40 € IVA esclusa valgono 120 € netti. Per scartare la prova togli la riga e chiudi. Per conservarla premi «Salva preparazione»."
+ ],
+ [
+  "1737",
+  2,
+  "087073915e74fad8",
+  "Verifica le scadenze nell’anno scelto. Nell’esempio di dicembre, 605 € netti in «Pianificazione» corrispondono a 738,10 € IVA inclusa in fondo alla tabella. Se i netti differiscono, verifica anche l’altro tipo di spesa in «Previsti». Premi «Pulisci»."
+ ],
+ [
+  "1669",
+  0,
+  "ea948d6172734f5c",
+  "Chiudi le righe aperte, che rimangono visibili anche fuori filtro. In «Computo» scegli «Tutti i capitoli» e «Tutte». Cerca «copertura» in «Cerca lavorazioni». Il filtro legge capitolo e descrizione breve. Controlla a parte il testo esteso e cancella la ricerca."
+ ],
+ [
+  "1244",
+  2,
+  "4d7d735e46ea3ff5",
+  "Deseleziona «Da pagare». Per il «Saldo netto atteso» sottrai le uscite aperte dagli incassi previsti. Un saldo positivo indica più entrate che uscite nel periodo. Per la disponibilità odierna consulta il conto bancario."
+ ],
+ [
+  "1178",
+  2,
+  "6a4b677f00fbed27",
+  "In «Movimenti» confronta fattura e bonifico. Su 3.235 € fatturati, un bonifico di 3.105,60 € lascia 129,40 € di differenza. Prima di sollecitare, chiedi alla contabilità se lo scarto è già documentato. Torna a «Dati»."
+ ],
+ [
+  "1265",
+  2,
+  "50876ec44aa945b4",
+  "Sotto «Cruscotto» apri la freccia accanto a «La vede chi ha il permesso». La riga evidenziata è la vista attuale. La stella con «si apre per prima» indica quella iniziale. Premi Esc per uscire senza cambiare vista."
+ ],
+ [
+  "iva-prodotto-unita-vendita",
+  4,
+  "079ea89be391b199",
+  "In «Unità di misura» scegli «mq» per il gres al metro quadrato. Controlla che non resti «pz» (pezzi). Le altre opzioni includono ml (metri lineari), mc (metri cubi), kg (chilogrammi) e a_corpo (totale unico)."
+ ],
+ [
+  "213",
+  2,
+  "70421bd785e4b3cc",
+  "Confronta le soglie, ad esempio 1% e 500 €. Premi Invio o esci dal campo per salvare. Solo superando entrambi i limiti parte l’avviso all’assistenza. L’azienda vede lo scarto nello scadenzario."
+ ],
+ [
+  "1233",
+  0,
+  "b296452659deae2f",
+  "In «Fatture Ricevute» verifica l’anno e cerca per numero o fornitore. Premi il nome del fornitore: la fattura può risultare letta. In «DDT e ordini» controlla il numero in «Documento da visualizzare» e scegli «Righe»."
+ ],
+ [
+  "1697",
+  0,
+  "3acd8d7fa419c546",
+  "Se il caricamento fallisce, premi «Riprova» prima di interpretare lo zero. Azzera la ricerca, scegli «Tutti gli stati» e annota «Documenti trovati». In «Aggiungi documento» → «URL» individua titolo e indirizzo."
+ ],
+ [
+  "522",
+  3,
+  "2d2a60149496b482",
+  "Ripeti «Test connessione» dopo ogni modifica. Se è verificato solo IMAP, controlla il server in uscita e riprova. Con «Connessione verificata (ricezione + invio)» premi «Salva account» e attendi «Account email salvato»."
+ ],
+ [
+  "1232",
+  0,
+  "5ddad336c2115806",
+  "In «Fatture Ricevute» verifica l’anno e cerca per numero o fornitore. Premi il nome del fornitore: la fattura può risultare letta. In «A cosa è collegata» leggi «Ordini d’acquisto» per il numero e «Conto di costo» per la categoria."
+ ],
+ [
+  "1187",
+  2,
+  "49d1b45338699373",
+  "Scegli «Rifiutate dall’ente» e leggi «Notifica» accanto ad «Azioni». Se la tabella è vuota, ripristina «Tutti gli stati», azzera la ricerca e verifica l’anno. L’assenza di righe non prova un rifiuto."
+ ],
+ [
+  "1741",
+  2,
+  "08bbc45acc63bcf8",
+  "In «Conti / casse manuali» annota nome e saldo. Cerca lo stesso conto in «Panoramica» → «I tuoi conti». Il saldo da solo non prova che la banca sia collegata. Lascia invariata la sincronizzazione."
+ ],
+ [
+  "1239",
+  0,
+  "6aa212c2900b8ad2",
+  "In «Fatture Ricevute» premi il nome del fornitore: la fattura può risultare letta. In «Pagamenti e residuo» scegli «Totale fornitore» e confronta «Totale fatturato», «Pagato» e «Da pagare». Con «tutti gli anni» il totale comprende documenti di anni diversi."
+ ],
+ [
+  "309",
+  0,
+  "7a583012a30b7df2",
+  "Vai in «Impostazioni» → «Preventivi e vendite» → «Appuntamenti e prenotazioni» → «Calendari». Verifica nome, stato, responsabile e orari del servizio. Sulla sua riga premi «Condividi il link di prenotazione»."
+ ]
+]

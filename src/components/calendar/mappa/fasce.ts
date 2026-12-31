@@ -33,3 +33,30 @@ export function erroreFasciaVicini(giorno: string, inizio: string, fine: string,
   if (giorno === oggi.giorno && inizio <= oggi.ora) return "Scegli un orario successivo a quello attuale.";
   return "";
 }
+
+import type { EsitoVicini } from "./servizio";
+
+export type Fascia = { giorno: string; inizio: string; fine: string };
+
+// Finestre del confronto manuale. Non modificano gli orari aziendali.
+export function finestreConfronto(fascia: Fascia, pausa: boolean) {
+  const dal = minuti(fascia.inizio), al = minuti(fascia.fine);
+  if (dal == null || al == null || al <= dal) return [];
+  const durata = al - dal;
+  const finestre: Fascia[] = [];
+  for (let ora = dal; ora + durata < 1440 && finestre.length < 3; ora += Math.max(30, durata)) {
+    if (pausa && ora < 840 && ora + durata > 780) {
+      ora = 840 - Math.max(30, durata);
+      continue;
+    }
+    finestre.push({ giorno: fascia.giorno, inizio: oraDaMinuti(ora), fine: oraDaMinuti(ora+durata) });
+  }
+  return finestre;
+}
+
+export function migliorePerFascia(esito: EsitoVicini, margine: number) {
+  if (esito.metodo !== "strada") return undefined;
+  return esito.risultati.filter(r => !r.motivo && r.secondi != null && r.margineArrivo != null &&
+    r.margineArrivo >= margine && (r.margineRientro == null || r.margineRientro >= margine))
+    .sort((a,b) => a.secondi! - b.secondi! || b.margineArrivo! - a.margineArrivo! || a.id.localeCompare(b.id))[0];
+}

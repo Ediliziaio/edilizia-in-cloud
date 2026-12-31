@@ -9,6 +9,20 @@ export const TIPI_DOCUMENTO_CANTIERE = {
 } as const;
 
 export type TipoDocumentoCantiere = keyof typeof TIPI_DOCUMENTO_CANTIERE;
+/** Il nome corto, per le cartelle: quello per esteso sta in TIPI_DOCUMENTO_CANTIERE. */
+export const NOME_CORTO_DOCUMENTO_CANTIERE: Record<TipoDocumentoCantiere, string> = {
+  pos: "POS", psc: "PSC", pimus: "PiMUS", sicurezza: "Sicurezza",
+  tavole: "Tavole e planimetrie", verbali: "Verbali e collaudi", altro: "Altro",
+};
+
+/** Come si leggono in cantiere: prima la sicurezza, che è ciò che chiede chi controlla. */
+export const GRUPPI_DOCUMENTO_CANTIERE = [
+  { nome: "Sicurezza", tipi: ["pos", "psc", "pimus", "sicurezza"] },
+  { nome: "Tavole e planimetrie", tipi: ["tavole"] },
+  { nome: "Verbali e collaudi", tipi: ["verbali"] },
+  { nome: "Altri documenti", tipi: ["altro"] },
+] as const satisfies readonly { nome: string; tipi: readonly TipoDocumentoCantiere[] }[];
+
 export const URL_DOCUMENTI_CANTIERE = "/documenti-cantiere";
 
 export function tipoDocumentoCantiere(nome: string): TipoDocumentoCantiere | null {

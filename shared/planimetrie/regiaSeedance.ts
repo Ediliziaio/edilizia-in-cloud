@@ -32,11 +32,13 @@ export function leggiRegia(v: unknown): Regia | undefined {
     typeof v !== "object" ||
     !("taglio" in v) ||
     typeof v.taglio !== "boolean"
-  )
+  ) {
     throw Error("Regia");
+  }
   if (!("fasi" in v) || v.fasi === undefined) return { taglio: v.taglio };
-  if (v.taglio || !Array.isArray(v.fasi) || v.fasi.length !== 2)
+  if (v.taglio || !Array.isArray(v.fasi) || v.fasi.length !== 2) {
     throw Error("Fasi");
+  }
   return {
     taglio: false,
     fasi: v.fasi.map((f) => {
@@ -46,8 +48,9 @@ export function leggiRegia(v: unknown): Regia | undefined {
         typeof f.y !== "string" ||
         !Object.hasOwn(orizzontali, f.x) ||
         !Object.hasOwn(inclinazioni, f.y)
-      )
+      ) {
         throw Error("Movimento");
+      }
       return { x: f.x, y: f.y };
     }),
   };
@@ -91,3 +94,19 @@ export function promptPilota(m: keyof typeof azioni, regia?: Regia) {
 export function haFilmatoDemo(pianta: string, versione: number) {
   return pianta === "b8b0e9d7-8c52-4895-ba6d-c6e94ee5e88d" && versione === 16;
 }
+
+export function promptCinema(m: keyof typeof azioni, regia?: Regia) {
+  return [
+    "Real estate cinematography, filmed on location in a finished home. Use the two CG frames as spatial guides. Replace synthetic shading from the first instant. No visible transition from CG to live action.",
+    promptPilota(m, regia),
+    "Prioritize architectural fidelity over decoration. Resolve the visible materials only: shallow seams and compressions in upholstery, small variations in wood pores following the boards, a fine matte wall finish, realistic bevels catching grazing light. Keep surfaces anchored while reflections shift with the lens.",
+    "Expose for the interior with a gentle highlight rolloff at the windows, soft penumbra beneath objects, indirect daylight colored by the floor. Keep verticals upright and focus deep. No zoom pulses, lens breathing, fisheye, flare, drifting furniture, moving doors or new light sources. Silent footage.",
+  ].join("\n");
+}
+
+export const promptFotografia = [
+  "One continuous five-second live-action architectural film. Start on the supplied photograph, which defines the actual finished home, every material and every object.",
+  "Make a restrained, perfectly stabilized 35 cm forward dolly with a slight lateral slide to the right at constant eye height. Produce true depth parallax between foreground and background. Keep the same focal length, deep focus and upright verticals. Ease gently to a stop.",
+  "Preserve the exact floor plan, door positions, cabinetry, furniture, upholstery seams, wood grain, wall texture and color palette. Keep all objects and doors still. Only subtle physically correct changes in reflections with camera travel. Keep sunlight and shadow direction, white balance and exposure constant.",
+  "No newly revealed spaces, no added decor, no people, no text, no zoom, no cuts, no bending lines, no texture drift. Silent.",
+].join("\n");

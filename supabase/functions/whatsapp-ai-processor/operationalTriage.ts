@@ -61,7 +61,7 @@ const RULES: Rule[] = [
     title: "Rapportino lavori",
     suggested_action: "Crea o aggiorna il rapportino del giorno e manda in approvazione.",
     priority: "media",
-    keywords: ["rapportino", "ore", "oggi", "lavori fatti", "abbiamo fatto", "materiali usati", "fine giornata", "lavorato"],
+    keywords: ["rapportino", "ore", "oggi", "lavori fatti", "abbiamo fatto", "materiali usati", "fine giornata", "lavorato", "informe de obra", "parte de trabajo", "raport de lucru"],
     mediaTypes: ["audio"],
   },
   {
@@ -107,7 +107,7 @@ const RULES: Rule[] = [
   },
 ];
 
-const FALLBACK: Record<OperationalIntent, Omit<Rule, "intent" | "keywords" | "mediaTypes">> = {
+export const FALLBACK: Record<OperationalIntent, Omit<Rule, "intent" | "keywords" | "mediaTypes">> = {
   rapportino: {
     route: "Rapportini cantiere",
     title: "Rapportino lavori",
@@ -250,6 +250,14 @@ export function classifyOperationalMessage(input: {
       title: intent === "scontrino" ? FALLBACK.scontrino.title : "Allegato da smistare",
       summary: input.contentText?.trim() || "Allegato conservato in WhatsApp.", signals: ["documento_in_ingresso"] };
   }
+  // Se si parla anche di ore o di una consegna la segnalazione urgente ha precedenza.
+  const urgenza = normalizeText(input.contentText ?? "").match(/\b(incidente|infortunio|ferito|emergenza|pericolo immediato|caduta)\b/);
+  if (urgenza) {
+    const rule = RULES.find(r => r.intent === "segnalazione")!;
+    return { intent: rule.intent, route: rule.route, title: rule.title, priority: "alta",
+      confidence: 0.66, requires_review: true, suggested_action: rule.suggested_action,
+      summary: input.contentText?.trim() ?? "", signals: [urgenza[0]] };
+  }
   const comando = ["text", "audio"].includes(messageType)
     ? segnalazioneEsplicita(input.contentText?.replace(/^\[Audio trascritto\]:\s*/i, "") ?? "") : null;
   if (comando) {
@@ -268,6 +276,23 @@ export function classifyOperationalMessage(input: {
     const scored = scoreRule(rule, text, messageType);
     if (scored.score > best.score) {
       best = { rule, score: scored.score, signals: scored.signals };
+    }
+  }
+
+  // Una dicitura oraria non trasforma una timbratura in un rapportino.
+  // Sono indizi per la revisione, mai autorizzazioni ad eseguire un'azione.
+  const parlato = text.replace(/^\[audio trascritto\]:\s*/, "").trim();
+  if (["text", "audio"].includes(messageType) && best.rule?.intent !== "segnalazione"
+      && !/\b(pericolo|rischio|dpi|ponteggio)\b/.test(text)) {
+    if (!parlato.includes("?") && /^(entrata|uscita|timbra(?:tura)? (?:entrata|uscita))\b/.test(parlato)
+        && !/\b(merce|materiali|ddt|bolla|rapportino)\b/.test(text)) {
+      best = { rule: RULES.find(rule => rule.intent === "presenze")!, score: 2, signals: ["timbratura_iniziale"] };
+    } else if (/^scontrino\b/.test(parlato) && !parlato.includes("?") && /\d/.test(parlato)) {
+      best = { rule: { ...FALLBACK.scontrino, intent: "scontrino", keywords: [] }, score: 2, signals: ["scontrino_con_importo"] };
+    } else if (/[,.:;]\s*(apri|crea) (un )?ticket[.!]?$/.test(parlato)) {
+      best = { rule: { ...FALLBACK.segnalazione, intent: "segnalazione", keywords: [], route: "Assistenza",
+        title: "Ticket cantiere", suggested_action: "Verifica la destinazione e salva la segnalazione." },
+        score: 2, signals: ["richiesta_ticket"] };
     }
   }
 

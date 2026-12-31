@@ -11,9 +11,11 @@ import { segnalaBloccoDaRisposta } from "@/lib/creditoEsaurito";
 import { authStorage } from "./authStorage";
 import { fetchWithTimeout } from "./timedFetch";
 import { creaFetchAuthConRipresa } from "./authFetch";
+import { creaFetchCaricamenti } from "@/lib/caricamenti/fetchCaricamenti";
 import { bloccoSessione } from "./bloccoSessione";
 import { creaFetchRinnovoUnico } from "./rinnovoUnico";
 import { protectedBankUrl } from "@/lib/finance/protectedBankRequests";
+import { urlCostiMagazzino } from "@/lib/magazzino/letturaCostiMagazzino";
 import { protectedOrderMoneyUrl } from "@/lib/orders/protectedOrderMoneyRequests";
 import { protectedOrderUrl } from "@/lib/orders/protectedOrderRequests";
 import { protectedPhaseUrl } from "@/lib/orders/protectedPhaseRequests";
@@ -66,7 +68,8 @@ async function fetchTraducendoGliErrori(originale: RequestInfo | URL, init?: Req
   // SAL: importi solo dalle viste (15/11/2026). Vedi lib/orders/protectedSalRequests.
   // Varianti: importi solo dalla vista (24/12/2026). Vedi lib/orders/protectedVariationRequests.
   const projected = protectedBankUrl(protectedVariationUrl(protectedSalUrl(protectedPhaseUrl(protectedOrderUrl(urlDi(originale), metodo), metodo), metodo), metodo), metodo);
-  const moneyProjected = protectedOrderMoneyUrl(projected, metodo);
+  // Magazzino: costo d'acquisto solo dalle viste. Vedi lib/magazzino/letturaCostiMagazzino.
+  const moneyProjected = urlCostiMagazzino(protectedOrderMoneyUrl(projected, metodo), metodo);
   const compatible = letturaSenzaPrezzi() ? urlSenzaPrezzi(moneyProjected, init?.method) : moneyProjected;
   const input = originale instanceof Request ? new Request(compatible, originale) : compatible;
   const res = await fetchConRipresaAuth(input, init);
@@ -101,7 +104,8 @@ async function fetchTraducendoGliErrori(originale: RequestInfo | URL, init?: Req
 
 export const supabase = createClient<AppDatabase>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   global: {
-    fetch: fetchTraducendoGliErrori,
+    // I file: interruzione, ripresa e avanzamento per ogni pagina. Vedi lib/caricamenti/fetchCaricamenti.
+    fetch: creaFetchCaricamenti(fetchTraducendoGliErrori),
   },
   auth: {
     // La sessione sta in un cookie sul dominio comune, non nella memoria del

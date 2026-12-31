@@ -17,7 +17,7 @@ export const NOMI_MESTIERE: Record<Mestiere, string> = {
 };
 /** Un colore per mestiere, lo stesso sul disegno, nel titolo e nell'elenco. */
 export const COLORI_MESTIERE: Record<Mestiere, string> = {
-  idraulico: "#0284c7", elettricista: "#15803d", muratore: "#dc2626", piastrellista: "#c026d3", montatori: "#7c3aed",
+  idraulico: "#0284c7", elettricista: "#15803d", muratore: "#dc2626", piastrellista: "#b45309", montatori: "#0f766e",
 };
 
 const ELETTRICI = new Set<TipoPunto>(["presa", "interruttore", "punto_luce", "aspiratore", "scatola_derivazione", "termostato", "quadro"]);

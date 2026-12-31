@@ -1,0 +1,102 @@
+{
+  "25": {
+    "file": "guide/248-sedi-limite-piano.mp4",
+    "nota": "La prova termina al limite di sedi previsto dal piano. Nell’elenco non viene aggiunta una sede."
+  },
+  "38": {
+    "file": "guide/58-utenti-team-nitido.mp4",
+    "nota": "Nel filmato il filtro si chiama «Tutti i team». Il gruppo di esempio è vuoto. Per rivedere tutti, azzera i filtri."
+  },
+  "131": {
+    "file": "guide/312-profilo-calendari-personali-nitido.mp4",
+    "nota": "Il video mostra dove scegliere il calendario. L’autorizzazione presso Google è descritta nei passaggi scritti."
+  },
+  "135": {
+    "file": "guide/311-profilo-sicurezza-personale-nitido.mp4",
+    "nota": "Il filmato indica dove avviare la verifica. Codici e configurazione personale restano fuori dalla registrazione."
+  },
+  "185": {
+    "file": "guide/349-confronto-compilazione.mp4",
+    "nota": "Il video confronta le opzioni e ripristina la prima. Per mantenere la tua scelta controlla quale opzione resta selezionata prima di salvare."
+  },
+  "188": {
+    "file": "guide/351-soglia-timbrature.mp4",
+    "nota": "Nel video si annulla la prova. Per applicare la scelta segui il passaggio finale della guida."
+  },
+  "192": {
+    "file": "guide/370-programmazione-metodi.mp4",
+    "nota": "La dimostrazione torna alla modalità tradizionale. Per iniziare con una giornata vuota verifica la modalità prima di salvare."
+  },
+  "230": {
+    "file": "guide/91-disattivare-modello-rilievo.mp4",
+    "nota": "Il video mostra la disattivazione reversibile. Il modello resta disponibile per l’anteprima."
+  },
+  "238": {
+    "file": "guide/96-qr-interno-nitido.mp4",
+    "nota": "Il QR di esempio è riservato agli utenti con accesso e viene creato disattivato. Controlla entrambe le colonne."
+  },
+  "266": {
+    "file": "guide/408-studio-cercare-modulo.mp4",
+    "nota": "Il video arriva alla scelta del modello Zanzariere. Per aprire e verificare il PDF prosegui con la guida scritta."
+  },
+  "290": {
+    "file": "guide/118-leggere-fasi-pipeline.mp4",
+    "nota": "Nella dimostrazione si legge il valore del 60% e si esce senza modifiche. Per aggiornare la probabilità segui la procedura scritta."
+  },
+  "291": {
+    "file": "guide/118-leggere-fasi-pipeline.mp4",
+    "nota": "La soglia di 14 giorni è quella dell’esempio. Il filmato termina senza cambiare la fase."
+  },
+  "329": {
+    "file": "guide/434-meta-verificare-ricezione-nitido.mp4",
+    "nota": "La dimostrazione si ferma prima dell’accesso a Meta. Continua con i passaggi scritti solo se puoi autorizzare il collegamento."
+  },
+  "396": {
+    "file": "guide/463-unico-socio-prova.mp4",
+    "nota": "La dimostrazione ripristina la scelta iniziale senza salvare. Verifica il dato della tua impresa prima di modificare la voce."
+  },
+  "397": {
+    "file": "guide/462-split-payment-prova.mp4",
+    "nota": "Nel video lo split payment viene riportato allo stato iniziale. Le modifiche di prova vengono scartate."
+  },
+  "400": {
+    "file": "guide/466-periodo-manuale-export.mp4",
+    "nota": "Il filmato mostra come selezionare le date per il CSV e si ferma prima del download."
+  },
+  "402": {
+    "file": "guide/469-prima-nota-trimestre.mp4",
+    "nota": "La dimostrazione controlla il trimestre selezionato. Per ottenere il file completa l’esportazione indicata nel testo."
+  },
+  "435": {
+    "file": "guide/1461-commesse-stella-piano.mp4",
+    "nota": "La stella resta vuota nella prova. Se la premi, la scelta per le nuove commesse viene salvata subito."
+  },
+  "488": {
+    "file": "guide/1482-gemini-assistenti-visibili.mp4",
+    "nota": "Nel profilo filmato Gemini è assente. I passaggi di collegamento valgono solo se nel tuo catalogo compare la scheda Gemini."
+  },
+  "493": {
+    "file": "guide/492-google-profilo-reputazione-nitido.mp4",
+    "nota": "Il video mostra dove cercare l’integrazione delle recensioni. L’autorizzazione Google va completata separatamente."
+  },
+  "497": {
+    "file": "guide/494-google-ads-collegamenti-nitido.mp4",
+    "nota": "Google Ads resta scollegato nella dimostrazione. Per collegarlo verifica l’account e i permessi indicati nella guida."
+  },
+  "535": {
+    "file": "guide/195-periodo-telepass.mp4",
+    "nota": "Il filmato mostra periodo e storico dei pedaggi. Per abbinare il dispositivo al mezzo segui i passaggi scritti."
+  },
+  "552": {
+    "file": "guide/201-programmi-fatture-nitido.mp4",
+    "nota": "Il video presenta i programmi disponibili e termina prima della configurazione di A-Cube."
+  },
+  "641": {
+    "file": "guide/239-webhook-verifica-dati.mp4",
+    "nota": "La prova usa dati fittizi e termina prima di creare l’ingresso. Controlla quali dati vengono riconosciuti prima di attivarlo."
+  },
+  "734": {
+    "file": "guide/299-marchio-preventivi.mp4",
+    "nota": "Nella prova mancano i colori del marchio e i comandi restano inattivi. Salva prima i colori aziendali per poterli applicare."
+  }
+}

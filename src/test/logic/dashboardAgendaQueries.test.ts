@@ -41,11 +41,13 @@ describe("Dashboard: agenda personale e team autorizzato", () => {
   it("legge tutte le attività personali, con identificativo commessa e ordine stabile", async () => {
     useDashboardTasks(); const rows = await state.options[0].queryFn(); expect(rows).toHaveLength(1101);
     called("tasks_personali_e_aree", "eq", ["company_id", "company"]);
-    called("tasks_personali_e_aree", "order", ["id"]); called("tasks_personali_e_aree", "range", [1000, 1249]);
+    called("tasks_personali_e_aree", "order", ["id"]); called("tasks_personali_e_aree", "range", [1000, 1499]);
     expect(state.calls.some(c => c.method === "neq")).toBe(false);
     const campi = state.calls.find(c => c.method === "select")?.args[0];
     expect(campi).toContain("order_id, stock_item_id");
     expect(campi).toContain("area_mia");
+    expect(campi).toContain("planned_start");
+    expect(state.calls.filter(c=>c.method==="range")).toHaveLength(3);
     expect(campi).toContain("updated_at");
   });
   it.each(["admin", "team", "teamCalendar", "people"] as const)("il permesso %s non allarga le attività personali", async permission => {

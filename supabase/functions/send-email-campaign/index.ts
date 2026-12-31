@@ -700,7 +700,7 @@ Deno.serve(async (req) => {
         const allowed = await Promise.all([
           adminClient.from("marketing_contacts").select("id,email")
             .eq("company_id",companyId).in("id",batch.map(c=>c.id))
-            .is("deleted_at",null).eq("unsubscribed",false).not("optout_email","is",true),
+            .is("deleted_at",null).eq("unsubscribed",false).not("optout_email","is",true).not("opt_out","is",true),
           getSuppressedEmailMap(adminClient,batch.map(c=>c.email),companyId,"marketing",true),
         ]).then(([fresh,blocked])=>{
           if (fresh.error || !fresh.data) return null;

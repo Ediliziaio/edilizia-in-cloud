@@ -1,3 +1,5 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { riduciFoto } from "@/lib/commesse/riduciFoto";
 import { useAuth } from "@/contexts/AuthContext";
@@ -300,7 +302,8 @@ export function OrderItemAttachments({
           <div className="space-y-4">
             {/* Upload section */}
             {editable && (
-              <div className="border-2 border-dashed rounded-lg p-4 text-center">
+              <div className={areaCaricamento(false, "cursor-default p-4")}>
+                <FogliCaricamento piccoli occupato={uploading} className="mx-auto mb-2" />
                 <input
                   ref={fileInputRef}
                   type="file"

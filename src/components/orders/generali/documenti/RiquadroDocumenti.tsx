@@ -2,8 +2,9 @@
 // In Panoramica, sotto i quattro numeri: «3 documenti mancanti, 1 in scadenza», e un tocco apre
 // la scheda Documenti. La Panoramica mostra soltanto gli avvisi da gestire.
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ChevronRight, Folder, FolderOpen } from "lucide-react";
+import { AlertTriangle, ChevronRight, FolderOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CartellaVetroMini } from "@/components/ui/cartella-vetro";
 import { SENZA_CARTELLA } from "@/components/orders/DocumentFoldersNavigation";
 import type { PropsScheda } from "@/components/orders/generali/tipiScheda";
 import { useCartelleDocumenti } from "@/hooks/useCartelleDocumenti";
@@ -85,9 +86,9 @@ export function ArchivioDocumentiPanoramica({ riepilogo }: PropsScheda) {
       </Button>
     </header>
     {cartelle.length > 0 && <div className="flex flex-wrap gap-1.5 border-t px-3 py-2 sm:px-4">
-      {cartelle.slice(0, 4).map(c => <Button key={c.id} asChild variant="outline" size="sm" className="h-8 min-w-0 max-w-full gap-1.5 text-xs">
+      {cartelle.slice(0, 4).map(c => <Button key={c.id} asChild variant="outline" size="sm" className="h-10 min-w-0 max-w-full gap-2 px-2.5 text-xs">
         <Link to={cercaArchivio(c.id)} aria-label={t("{nome} · {quanti} file", { nome: String(c.nome ?? ""), quanti: String(c.quanti ?? "") })}>
-          <Folder className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <CartellaVetroMini documenti={c.quanti} />
           <span className="truncate">{c.nome}</span>
           <span className="tabular-nums text-muted-foreground">{c.quanti}</span>
         </Link>

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { ChevronDown, Download, ExternalLink, FileSignature, FileText, Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -10,6 +10,10 @@ import { salvaDocumento } from "@/lib/mobile/salvaDocumento";
 import { createPdfPreviewUrl, revokePdfPreviewUrl } from "@/lib/pdfPreviewSource";
 import { generaPdfDalPopup, versioniPdf, type PdfPronto } from "@/lib/preventivi/pdfDalPopup";
 import type { UnifiedRow } from "./UnifiedPreventiviList";
+
+import { FINESTRA_DOCUMENTO, TestataDocumento } from "@/components/shared/FinestraDocumento";
+
+const PdfViewer = lazy(() => import("@/components/ui/pdf-viewer").then(m => ({ default: m.PdfViewer })));
 
 type Documento = { nome: string; nomeFile: string; blob: Blob; url: string };
 export type DocumentoFirmato = { nome: string; nota?: string; apri: () => Promise<PdfPronto> | void };
@@ -86,13 +90,14 @@ export function StampaPdf({ r, firmati = [] }: { r: UnifiedRow; firmati?: Docume
       </DropdownMenu>
       {documento && (
         <Dialog open onOpenChange={(v) => !v && mostra(null)}>
-          <DialogContent className="flex max-h-[94dvh] flex-col sm:max-w-4xl">
-            <DialogHeader className="pr-8 text-left">
-              <DialogTitle>{documento.nome}</DialogTitle>
-              <DialogDescription>{r.numero} · {r.cliente}</DialogDescription>
-            </DialogHeader>
-            <iframe ref={riquadro} title={t("Anteprima PDF")} src={`${documento.url}#navpanes=0&view=FitH`} className="hidden h-[70dvh] w-full rounded-lg border md:block" />
-            <DialogFooter className="gap-2">
+          <DialogContent className={FINESTRA_DOCUMENTO}>
+            <TestataDocumento titolo={documento.nome} descrizione={`${r.numero} · ${r.cliente}`} />
+            <div className="min-h-0 flex-1"><Suspense fallback={null}>
+              <PdfViewer leggi={async () => documento.blob} chiave={documento.url} nomeFile={documento.nomeFile} conScarica={false} />
+            </Suspense></div>
+            {/* Fuori dallo schermo: serve solo a «Stampa», che usa la stampa dei PDF del browser. */}
+            <iframe ref={riquadro} title={t("Stampa")} aria-hidden="true" tabIndex={-1} src={`${documento.url}#navpanes=0&view=FitH`} className="fixed -left-[300vw] top-0 hidden h-[70dvh] w-[56rem] md:block" />
+            <DialogFooter className="shrink-0 gap-2 border-t px-4 py-2.5">
               <Button asChild variant="outline">
                 <a href={documento.url} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-1.5 size-4" />{t("Apri in una nuova scheda")}</a>
               </Button>

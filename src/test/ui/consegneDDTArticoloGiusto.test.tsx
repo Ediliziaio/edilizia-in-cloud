@@ -23,7 +23,7 @@ vi.mock("@/hooks/useConsegneDDT", () => ({ useConsegneDDT: () => ({ data: [] as 
 vi.mock("@/hooks/useQuoteRicezioniDDT", () => ({ useQuoteRicezioniDDT: () => ({ data: [] as unknown[], isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useDDTRicezione", () => ({ useDDTRighe: () => ({ data: m.righe, isLoading: false, isError: false }) }));
 vi.mock("@/hooks/useControlloOrdiniDDT", () => ({
-  useControlloOrdiniDDT: () => ({ data: { ordini: [{ id: "oda", oda_number: "ODA-1", status: "parziale", order_id: "c1" }], righe: m.ordine, manuali: [] as unknown[], bolle: [] as unknown[] }, isLoading: false, isError: false }),
+  useControlloOrdiniDDT: () => ({ refetch: vi.fn(), data: { ordini: [{ id: "oda", oda_number: "ODA-1", status: "parziale", order_id: "c1" }], righe: m.ordine, manuali: [] as unknown[], bolle: [] as unknown[] }, isLoading: false, isError: false }),
   useResiduiDestinazioni: () => ({ data: {}, isError: false }),
 }));
 vi.mock("@/lib/ddt/documentiPersistenti", () => {
@@ -205,4 +205,19 @@ it("fattura senza deposito: attende la scelta e poi riconosce il codice del forn
   fireEvent.change(deposito, { target: { value: "w2" } });
   await screen.findByText(/Gres porcellanato · mq/);
   expect(await spedita()).toMatchObject({ stock_item_id: "scorta", warehouse_id: "w2", crea_articolo: false });
+});
+
+it("dichiara sempre se è un'altra consegna: di suo no, e sì solo con la spunta che appare quando la merce c'è già", async () => {
+  m.rpc.mockResolvedValueOnce({ data: null, error: { code: "PT409", message: "Merce già caricata: «Gres porcellanato» è entrata il 30/12/2026 con un carico senza bolla." } });
+  apri("magazzino");
+  await proponi();
+  expect(screen.queryByRole("checkbox", { name: /altra consegna/ })).toBeNull();
+  expect(await spedita()).toMatchObject({ arrivo_distinto: false });
+  fireEvent.click(await screen.findByRole("checkbox", { name: /altra consegna/ }));
+  const controllato = screen.getByRole("checkbox", { name: /Ho controllato quantità/ });
+  if (controllato.getAttribute("aria-checked") !== "true") fireEvent.click(controllato);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Conferma 1 consegna" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Conferma 1 consegna" }));
+  await waitFor(() => expect(m.rpc).toHaveBeenCalledTimes(2));
+  expect((m.rpc.mock.calls[1][1] as { p_righe: Riga[] }).p_righe[0]).toMatchObject({ arrivo_distinto: true });
 });

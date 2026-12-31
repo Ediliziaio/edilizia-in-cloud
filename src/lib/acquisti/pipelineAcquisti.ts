@@ -105,7 +105,7 @@ export const COLONNE: {
     id: "in_consegna",
     titolo: "In consegna",
     descrizione: "Arrivati in parte",
-    colore: "#7c3aed",
+    colore: "#1e3a5f",
   },
   {
     id: "consegnato",

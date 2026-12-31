@@ -9,13 +9,14 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { FileText, Search, User, HardHat, PencilLine, ExternalLink, Truck } from "lucide-react";
+import { FileText, Search, User, HardHat, PencilLine, ExternalLink, Truck, Undo2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useWarehouseUscite, type UscitaRow } from "@/hooks/warehouse/useWarehouseUscita";
 import { CreaDdtDaUscitaDialog } from "@/components/warehouse/CreaDdtDaUscitaDialog";
+import { AnnullaUscitaDialog } from "@/components/warehouse/AnnullaUscitaDialog";
 import { destinatarioLabel, uscitaPerDdt, type UscitaPerDdt } from "@/lib/magazzino/usciteDdt";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
@@ -36,6 +37,9 @@ export function WarehouseUsciteTab({ warehouseFilter, readOnly = false, sottoVis
   const navigate = useNavigate();
   const magazzino = useMagazzinoAuthorization();
   const canWrite = !readOnly && magazzino.scarico;
+  // Annullare fa rientrare la merce: serve anche il permesso di carico, come sul server.
+  const puoAnnullare = canWrite && magazzino.carico;
+  const [daAnnullare, setDaAnnullare] = useState<UscitaRow | null>(null);
   const { data: uscite = [], isLoading, isError, refetch } = useWarehouseUscite(warehouseFilter);
   const [search, setSearch] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("tutte");
@@ -62,7 +66,7 @@ export function WarehouseUsciteTab({ warehouseFilter, readOnly = false, sottoVis
         <VisteElenco label={t("Filtra le uscite")} valore={filtro} onCambia={setFiltro} viste={[
           { id: "tutte", nome: `${t("Tutte")} · ${isLoading || isError ? "—" : uscite.length}` },
           { id: "senza_ddt", nome: `${t("Senza bolla")} · ${isLoading || isError ? "—" : senzaDdt}` },
-          { id: "con_ddt", nome: `${t("Con bolla")} · ${isLoading || isError ? "—" : uscite.length - senzaDdt}` },
+          { id: "con_ddt", nome: `${t("Con bolla")} · ${isLoading || isError ? "—" : uscite.filter((u) => u.stato === "ddt_creato").length}` },
         ]} />
         {/* Era una striscia gialla sopra l'elenco (23/12/2026). */}
         {!isLoading && !isError && senzaDdt > 0 && (
@@ -109,6 +113,7 @@ export function WarehouseUsciteTab({ warehouseFilter, readOnly = false, sottoVis
                   <div className="text-xs text-muted-foreground mt-0.5">
                     {new Date(u.data).toLocaleDateString(intlCampo())} · {nRighe === 1 ? t("{n} articolo", { n: 1 }) : t("{n} articoli", { n: nRighe })}
                     {u.note ? ` · ${u.note}` : ""}
+                    {u.stato === "annullata" && u.motivo_annullo ? ` · ${t("Motivo")}: ${u.motivo_annullo}` : ""}
                   </div>
                 </div>
                 {u.stato === "registrata" && canWrite ? (
@@ -120,11 +125,17 @@ export function WarehouseUsciteTab({ warehouseFilter, readOnly = false, sottoVis
                     <ExternalLink className="h-3.5 w-3.5" /> {t("Apri bolla")}
                   </Button>
                 ) : null}
+                {puoAnnullare && u.stato !== "annullata" && (
+                  <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 text-muted-foreground" aria-label={t("Annulla l'uscita {numero}", { numero: u.numero })} title={t("Annulla uscita")} onClick={() => setDaAnnullare(u)}>
+                    <Undo2 className="h-3.5 w-3.5" aria-hidden />
+                  </Button>
+                )}
               </div>
             );
           })}
         </div>
       </CardContent>
+      {puoAnnullare && daAnnullare && <AnnullaUscitaDialog uscita={daAnnullare} onChiudi={() => setDaAnnullare(null)} />}
       <CreaDdtDaUscitaDialog uscita={canWrite ? perDdt : null} onOpenChange={(open) => !open && setPerDdt(null)} />
     </Card>
     </div>

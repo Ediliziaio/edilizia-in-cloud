@@ -19,3 +19,13 @@ describe("i passi di una guida", () => {
     expect(screen.getByRole("button", { name: "Passo 1 fatto" }).getAttribute("aria-pressed")).toBe("false");
   });
 });
+
+it("permette di seguire un passo per volta anche senza foto e tollera dati locali corrotti", () => {
+  localStorage.setItem("passi-solo-testo", "{}");
+  render(<PassiGuida passi={passi} foto={{}} chiave="passi-solo-testo" />);
+  fireEvent.click(screen.getByRole("button", { name: "Un passo alla volta" }));
+  fireEvent.click(screen.getByRole("button", { name: "Fatto, avanti" }));
+  expect(screen.getByRole("dialog").textContent).toContain(passi[1]);
+  fireEvent.click(screen.getByRole("button", { name: "Fatto, finisci" }));
+  expect(screen.getByRole("status").textContent).toContain("2 di 2 fatti");
+});

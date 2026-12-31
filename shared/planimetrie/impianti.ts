@@ -50,7 +50,7 @@ export const SFRIDO = 0.1;
  */
 export const COLORI_LINEE: Record<LineaImpianto, string> = {
   ...COLORI_RETI_ENERGIA,
-  elettrica: "#a21caf", acqua: "#2563eb", scarico: "#92400e", frigorifera: "#0891b2", condensa: "#4d7c0f", riscaldamento: "#ea580c",
+  elettrica: "#ca8a04", acqua: "#2563eb", scarico: "#92400e", frigorifera: "#0891b2", condensa: "#4d7c0f", riscaldamento: "#ea580c",
 };
 
 /** Altezza da terra del punto di arrivo (cm), quando il simbolo non la dice. */

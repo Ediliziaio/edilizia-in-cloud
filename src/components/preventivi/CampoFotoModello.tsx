@@ -5,6 +5,7 @@
  * salva il percorso del file, che si firma quando serve: un link firmato scade
  * (vedi supabase/functions/_shared/immaginiModelloPdf.ts).
  */
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ImageIcon, Loader2, Trash2 } from "lucide-react";
@@ -71,7 +72,7 @@ export function CampoFotoModello({ valore, onChange, bucket, cartella, localOnly
           type="button"
           disabled={carica}
           onClick={() => input.current?.click()}
-          className="flex aspect-[16/9] w-full flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed text-xs text-muted-foreground transition-colors hover:border-primary hover:text-primary disabled:opacity-50"
+          className={casellaCaricamento("flex aspect-[16/9] w-full flex-col items-center justify-center gap-1.5 text-xs font-medium")}
         >
           {carica ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImageIcon className="h-5 w-5" />}
           {carica ? t("Caricamento…") : t("Carica una vostra foto")}

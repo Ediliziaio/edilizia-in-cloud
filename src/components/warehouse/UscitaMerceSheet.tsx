@@ -7,7 +7,7 @@ import { materialiPrenotatiDaPrelevare, rigaMovimentoIniziale } from "@/lib/maga
  * Flusso:
  *   1. Compili l'uscita: destinatario (Cliente finale / Cantiere / Libero),
  *      magazzino sorgente, articoli (manuale + scanner), trasportatore.
- *   2. "Registra uscita" → RPC register_warehouse_uscita: scarico movimenti +
+ *   2. "Registra uscita" → RPC warehouse_register_uscita_v2: scarico movimenti +
  *      giacenza + seriali shipped. **NESSUN DDT** in questa fase.
  *   3. Il DDT è un passo separato (RPC create_ddt_from_uscita) = doppio
  *      controllo: si propone subito dopo la registrazione, con causale e dati

@@ -1323,7 +1323,7 @@ describe("Assistenti personali e modelli", () => {
     expect(await registra(args)).toEqual(risultato);
     const rpc=s.calls.filter(c=>c.name==="ddt_conferma_consegna");
     expect(rpc).toHaveLength(1);
-    expect(rpc[0].args).toMatchObject({p_id:REQUEST,p_ddt:ENTITY,p_righe:[{residuo_atteso:5,quantita:2,crea_articolo:false,accetta_eccedenza:false,stock_item_id:REQUEST}]});
+    expect(rpc[0].args).toMatchObject({p_id:REQUEST,p_ddt:ENTITY,p_righe:[{residuo_atteso:5,quantita:2,crea_articolo:false,accetta_eccedenza:false,arrivo_distinto:false,stock_item_id:REQUEST}]});
     s.rows.staff_permissions[0].can_edit_warehouse=false;
     expect((await registra(args)).isError).toBe(true);
   });

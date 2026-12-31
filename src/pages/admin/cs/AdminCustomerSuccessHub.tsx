@@ -18,6 +18,7 @@ import {
   BookOpen,
   HeartHandshake,
   Brain,
+  FileQuestion,
 } from "lucide-react";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { AccessDenied } from "@/components/admin/AccessDenied";
@@ -30,13 +31,14 @@ import GlobalTickets from "@/pages/admin/GlobalTickets";
 const AdminCSDashboard = lazy(() => import("@/pages/admin/AdminCSDashboard"));
 const CompanyLifecycle = lazy(() => import("@/pages/admin/CompanyLifecycle"));
 const CustomerSuccess = lazy(() => import("@/pages/admin/CustomerSuccess"));
+const DomandeGuideTab = lazy(() => import("./DomandeGuideTab"));
 const PlaybooksPage = lazy(() => import("@/pages/admin/PlaybooksPage"));
 // Cockpit Customer OS — daily brief + at-risk + upsell + action queue
 const CockpitTab = lazy(() => import("./CockpitTab").then((m) => ({ default: m.CockpitTab })));
 
-type CSTab = "cockpit" | "dashboard" | "assistenza" | "lifecycle" | "onboarding" | "playbook";
+type CSTab = "cockpit" | "dashboard" | "assistenza" | "domande" | "lifecycle" | "onboarding" | "playbook";
 
-const VALID_TABS: readonly CSTab[] = ["cockpit", "dashboard", "assistenza", "lifecycle", "onboarding", "playbook"];
+const VALID_TABS: readonly CSTab[] = ["cockpit", "dashboard", "assistenza", "domande", "lifecycle", "onboarding", "playbook"];
 
 function isValidTab(value: string | null): value is CSTab {
   return value != null && (VALID_TABS as readonly string[]).includes(value);
@@ -64,6 +66,13 @@ export default function AdminCustomerSuccessHub() {
       icon: Brain,
       show: permissions.can_manage_companies,
       description: "Clienti da seguire e proposte dell’intelligenza artificiale da verificare",
+    },
+    {
+      id: "domande" as const,
+      label: "Domande alle guide",
+      icon: FileQuestion,
+      show: permissions.can_manage_tickets,
+      description: "Che cosa cercano le aziende nelle guide e dove non trovano risposta",
     },
     {
       id: "dashboard" as const,
@@ -126,6 +135,7 @@ export default function AdminCustomerSuccessHub() {
           {activeTab === "cockpit" && <CockpitTab />}
           {activeTab === "dashboard" && <AdminCSDashboard />}
           {activeTab === "assistenza" && <GlobalTickets />}
+          {activeTab === "domande" && <DomandeGuideTab />}
           {activeTab === "lifecycle" && <CompanyLifecycle />}
           {activeTab === "onboarding" && <CustomerSuccess />}
           {activeTab === "playbook" && <PlaybooksPage />}

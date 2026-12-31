@@ -14,7 +14,7 @@ export const COLORI_GRAFICO = {
   blu: "hsl(var(--chart-1))",
   verde: "hsl(var(--chart-2))",
   arancio: "hsl(var(--chart-3))",
-  viola: "hsl(var(--chart-4))",
+  petrolio: "hsl(var(--chart-4))",
   rosso: "hsl(var(--chart-5))",
 } as const;
 

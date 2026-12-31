@@ -3,11 +3,11 @@ import { TabellaContabile } from "./TabellaContabile";
  * Rimanenze finali al 31/12 nella contabilità generale (11/11/2026, docs/piano-assestamenti-fine-anno.md, lotto 1).
  *
  * Lavori in corso su ordinazione (proposti dalle commesse: maturato meno fatturato, gli stessi del
- * Controllo di gestione) e materiali di magazzino (giacenza × costo medio). «Registra» salva i valori
+ * Controllo di gestione) e materiali di magazzino (quantità al 31/12 × costo medio di allora, le stesse righe della stampa). «Registra» salva i valori
  * e scrive la scrittura al 31/12: chiude le iniziali e apre le finali sulla variazione
  * (contabilita_rimanenze). I conti li sceglie l'azienda, una volta, fra quelli del suo piano.
  */
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -30,6 +30,8 @@ export const RUOLI_RIMANENZE: readonly RuoloConto[] = [
 ];
 
 interface Parte { iniziali: number; finali: number | null; proposta: number }
+const RimanenzeAllaData = lazy(() => import("@/components/warehouse/RimanenzeAllaData"));
+
 export interface EsitoRimanenze { lavori: Parte; materiali: Parte; registrata: boolean; da_aggiornare: boolean; conti_mancanti: string[] }
 
 /** La risposta della funzione, letta in modo sicuro. */
@@ -54,6 +56,7 @@ export function RimanenzeFineAnno({ companyId, anno, chiuso }: { companyId: stri
   // Le stesse chiavi della contabilità generale: registrare aggiorna scritture e bilancio.
   const chiaveRim = ["contabilita-generale", companyId, "rimanenze", anno];
   const [lavori, setLavori] = useState<string | null>(null);
+  const [elenco, setElenco] = useState(false);
   const [materiali, setMateriali] = useState<string | null>(null);
 
   const anteprima = useQuery({
@@ -124,10 +127,12 @@ export function RimanenzeFineAnno({ companyId, anno, chiuso }: { companyId: stri
           </thead>
           <tbody>
             {riga("Lavori in corso su ordinazione", a.lavori, lavori, setLavori, "rim-lavori", "Proposta: maturato delle commesse meno fatturato (Controllo di gestione), calcolata a OGGI con le sole fatture collegate alle commesse: per il 31/12 controlla l'avanzamento a quella data.")}
-            {riga("Materiali di magazzino", a.materiali, materiali, setMateriali, "rim-materiali", "Proposta: giacenza di oggi × costo medio. A fine anno contala davvero.")}
+            {riga("Materiali di magazzino", a.materiali, materiali, setMateriali, "rim-materiali", "Proposta: quello che c'era al 31/12 × il costo medio di allora. Se conti a gennaio, scegli il 31/12 come giorno della conta.")}
           </tbody>
         </table>
       </TabellaContabile>
+      <Button variant="link" className="h-auto p-0 text-sm" onClick={() => setElenco(true)}>{t("Vedi e stampa i materiali al 31/12")}</Button>
+      {elenco && <Suspense fallback={null}><RimanenzeAllaData companyId={companyId} dataIniziale={`${anno}-12-31`} onClose={() => setElenco(false)} /></Suspense>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
           {a.da_aggiornare ? <strong className="text-orange-700">{t("Da aggiornare: i valori di oggi non sono quelli registrati. Premi «Registra».")}</strong>

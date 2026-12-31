@@ -282,11 +282,11 @@ export function useAssumiCandidato() {
 /** Pipeline di partenza per l'edilizia: poi ognuno la piega alla sua. */
 const FASI_DEFAULT: Array<{ nome: string; colore: string }> = [
   { nome: "Candidatura ricevuta", colore: "#3B82F6" },
-  { nome: "Screening CV", colore: "#6366F1" },
+  { nome: "Screening CV", colore: "#1D4ED8" },
   { nome: "Primo colloquio", colore: "#F59E0B" },
   { nome: "Secondo colloquio", colore: "#F97316" },
   { nome: "Prova in cantiere", colore: "#0D9488" },
-  { nome: "Offerta", colore: "#8B5CF6" },
+  { nome: "Offerta", colore: "#1E3A5F" },
 ];
 
 /**

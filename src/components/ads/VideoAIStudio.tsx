@@ -11,25 +11,12 @@
  * Setup: l'admin deve inserire REPLICATE_API_TOKEN nei Supabase Secrets.
  */
 
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useCallback, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  CheckCircle2,
-  Clapperboard,
-  Copy,
-  Download,
-  ExternalLink,
-  Film,
-  ImagePlus,
-  Info,
-  Loader2,
-  Play,
-  Sparkles,
-  Timer,
-  Trash2,
-  Upload,
-  X,
-  Zap,
+  CheckCircle2, Clapperboard, Copy, Download, ExternalLink, Film, ImagePlus, Info, Loader2, Play, Sparkles, Timer, Trash2, X, Zap,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,12 +43,12 @@ interface Effect {
 
 const EFFECTS: Effect[] = [
   { id: "zoom-slow",    label: "Zoom lento",      emoji: "🔍", desc: "Avvicinati al soggetto",           motionPrompt: "ultra smooth slow zoom in, cinematic depth",                bgFrom: "#1e3a5f", bgTo: "#2563eb", category: "base"     },
-  { id: "reveal",       label: "Reveal",           emoji: "✨", desc: "Svela la scena con stile",         motionPrompt: "slow pull back zoom out reveal, dramatic",                  bgFrom: "#4a1d96", bgTo: "#7c3aed", category: "base"     },
+  { id: "reveal",       label: "Reveal",           emoji: "✨", desc: "Svela la scena con stile",         motionPrompt: "slow pull back zoom out reveal, dramatic",                  bgFrom: "#155e75", bgTo: "#4d7c0f", category: "base"     },
   { id: "drone-rise",   label: "Drone rise",       emoji: "🚁", desc: "Ascesa cinematografica",           motionPrompt: "drone camera slowly rising vertically, aerial construction view", bgFrom: "#0c4a6e", bgTo: "#0284c7", category: "cantiere" },
   { id: "dolly-in",     label: "Dolly forward",    emoji: "🎬", desc: "Entra nello spazio",               motionPrompt: "smooth dolly forward tracking into the space",              bgFrom: "#1c1917", bgTo: "#44403c", category: "cinematic"},
   { id: "pan-pan",      label: "Panoramica",       emoji: "🌄", desc: "Scorri da sinistra a destra",      motionPrompt: "smooth horizontal panoramic camera pan right",              bgFrom: "#064e3b", bgTo: "#059669", category: "base"     },
   { id: "before-after", label: "Prima/Dopo",       emoji: "↔️", desc: "Wipe prima e dopo lavori",         motionPrompt: "horizontal wipe transition revealing transformation, split screen", bgFrom: "#7c2d12", bgTo: "#ea580c", category: "cantiere" },
-  { id: "float",        label: "Float up",         emoji: "☁️", desc: "Fluttuante verso l'alto",          motionPrompt: "gentle upward floating camera movement, soft drift",         bgFrom: "#312e81", bgTo: "#6366f1", category: "base"     },
+  { id: "float",        label: "Float up",         emoji: "☁️", desc: "Fluttuante verso l'alto",          motionPrompt: "gentle upward floating camera movement, soft drift",         bgFrom: "#164e63", bgTo: "#a16207", category: "base"     },
   { id: "orbital",      label: "Orbital",          emoji: "🔄", desc: "Orbita attorno al soggetto",       motionPrompt: "slow orbital rotation around the subject",                  bgFrom: "#881337", bgTo: "#e11d48", category: "cinematic"},
   { id: "golden-hour",  label: "Golden hour",      emoji: "🌅", desc: "Luce dorata serale",               motionPrompt: "warm golden hour light rays, gentle slow drift, sunset glow", bgFrom: "#78350f", bgTo: "#d97706", category: "cantiere" },
   { id: "handheld",     label: "Handheld",         emoji: "📹", desc: "Camera a spalla, autentico",       motionPrompt: "authentic handheld camera movement, documentary feel",       bgFrom: "#134e4a", bgTo: "#0d9488", category: "base"     },
@@ -393,13 +380,8 @@ export function VideoAIStudio({ companyId, libraryImages = [] }: Props) {
                       const f = e.dataTransfer.files?.[0];
                       if (f) handleImageFile(f);
                     }}
-                    className={cn(
-                      "flex w-full flex-col items-center gap-3 rounded-xl border-2 border-dashed px-6 py-8 text-center transition",
-                      isDragging ? "border-orange-400 bg-orange-50" : "border-gray-200 bg-gray-50 hover:border-gray-300"
-                    )}>
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gray-100">
-                      <Upload className="h-6 w-6 text-gray-400" />
-                    </div>
+                    className={areaCaricamento(isDragging, "flex w-full flex-col items-center gap-3 px-6 py-8")}>
+                    <FogliCaricamento />
                     <div>
                       <p className="font-semibold text-gray-700">{t("Trascina la foto del cantiere")}</p>
                       <p className="text-xs text-gray-500">{t("JPG, PNG, WebP · max 15 MB")}</p>

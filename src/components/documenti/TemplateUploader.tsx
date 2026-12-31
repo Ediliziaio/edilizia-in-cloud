@@ -1,3 +1,6 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
+import { FileScelto } from "@/components/shared/caricamento/FileCaricamento";
 import { useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Loader2, Upload, FileText, X } from 'lucide-react';
+import { Loader2, Upload, X } from 'lucide-react';
 import type { DocumentoTipo } from '@/types/fea';
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -98,13 +101,7 @@ export function TemplateUploader({ onUpload, isLoading }: TemplateUploaderProps)
     <form onSubmit={handleSubmit} className="space-y-4">
       {/* Drop zone */}
       <div
-        className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors ${
-          isDragging
-            ? 'border-orange-400 bg-orange-50'
-            : file
-            ? 'border-green-400 bg-green-50'
-            : 'border-slate-300 hover:border-slate-400'
-        }`}
+        className={areaCaricamento(isDragging, "p-8")}
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
@@ -125,16 +122,10 @@ export function TemplateUploader({ onUpload, isLoading }: TemplateUploaderProps)
           className="w-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           {file ? (
-            <div className="flex items-center justify-center gap-3">
-              <FileText className="h-8 w-8 text-green-600" />
-              <div className="text-left">
-                <p className="font-medium text-slate-800">{file.name}</p>
-                <p className="text-sm text-slate-500">{formatFileSize(file.size)}</p>
-              </div>
-            </div>
+            <FileScelto nome={file.name} file={file} dettaglio={formatFileSize(file.size)} />
           ) : (
             <div className="space-y-2">
-              <Upload className="h-10 w-10 text-slate-400 mx-auto" />
+              <FogliCaricamento className="mx-auto" />
               <p className="font-medium text-slate-700">{tr("Trascina qui il documento o clicca per selezionare")}</p>
               <p className="text-sm text-slate-400">{tr("PDF o DOCX, max 10 MB")}</p>
             </div>

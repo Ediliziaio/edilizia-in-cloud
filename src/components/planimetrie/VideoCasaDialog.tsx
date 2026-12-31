@@ -1,3 +1,4 @@
+import { TourCinema, type ScelteCinema, type ClipCinema } from "./TourCinema";
 import type { StileVideo } from "./tred/allestisciVideo";
 import { LUCI_RENDER_LOCALE, NOMI_LUCE_RENDER_LOCALE, type LuceRenderLocale } from "../../../shared/planimetrie/renderLocale";
 import { leggiAspetto } from "@/lib/planimetrie/tred/aspettoOpzioni";
@@ -42,6 +43,7 @@ import { scaricaBlob } from "@/components/orders/generali/vendita/scarica";
 
 export default function VideoCasaDialog({
   documento,
+  pianoFoto,
   pilota,
   memoria,
   ambito,
@@ -50,6 +52,7 @@ export default function VideoCasaDialog({
   chiudi,
 }: {
   documento: Planimetria;
+  pianoFoto?:import("./StudioFotografico").PianoFoto;
   pilota?: {pianta:string;versione:number};
   memoria?: string;
   ambito: string;
@@ -214,6 +217,37 @@ export default function VideoCasaDialog({
       mostra("");
     }
   }
+  const [erroreCinema, segnalaCinema] = useState("");
+  async function cinema(op: ScelteCinema, aggiungi: (c: ClipCinema) => void) {
+    if (stop.current) return;
+    const c = new AbortController();
+    stop.current = c;
+    mostra("Preparo le inquadrature…");
+    segnalaCinema("");
+    segnala("");
+    mostraFoto(undefined);
+    salva(undefined);
+    try {
+      const { filmatoCasa } = await import("./tred/filmatoCasa");
+      const { allestisciVideo } = await import("./tred/allestisciVideo");
+      const base = scene.length ? scene : tourAutomatico(stanze, []);
+      const scelte = allestisciVideo(documento, base, op.stile, vista === "fatto" ? undefined : ambito.slice(9));
+      const n = op.programma === "confronto" ? base.length * 2 : base.length + Number(op.esterno);
+      for (const taglio of op.tagli) {
+        c.signal.throwIfAborted();
+        const film = await filmatoCasa(scelte, vista, taglio, true, c.signal,
+          (i,p)=>mostra(taglio + " · Scena " + i + " di " + n + " · " + Math.round(((i-1)*100+p)/n) + "%"),
+          op.qualita !== "rapida", op.programma !== "immobiliare", op.luce, true, true, { ...op, piani, decora: op.stile !== "originale" });
+        c.signal.throwIfAborted();
+        aggiungi({ formato: taglio, blob: film.blob });
+      }
+    } catch (e) {
+      if (!c.signal.aborted) segnalaCinema(e instanceof Error ? e.message : "Tour non disponibile.");
+    } finally {
+      stop.current = undefined;
+      mostra("");
+    }
+  }
   async function crea(film: boolean) {
     if (stop.current || !scene.length) return;
     mostraFoto(undefined);
@@ -256,18 +290,29 @@ export default function VideoCasaDialog({
         if (!v) chiudi();
       }}
     >
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-5xl">
+      <DialogContent className="auto-rows-max max-h-[94dvh] w-[96vw] gap-4 overflow-y-auto overscroll-contain p-3 sm:max-w-6xl sm:p-6">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Film className="size-5" />
             Video della casa
           </DialogTitle>
           <DialogDescription>
-            Scegli fino a 5 scene sulla pianta. Usa «Aggiungi dettaglio» per
-            riprendere la stessa stanza da più angoli.
+            Genera il tour con le stanze suggerite oppure personalizza il percorso sulla pianta.
           </DialogDescription>
         </DialogHeader>
-        {pilota && vista==="fatto" && <FilmatoDemo {...pilota} />}
+        <TourCinema pianoFoto={pianoFoto ? {...pianoFoto,documento} : undefined} key={ambito} piano={pilota} scene={scene.length?scene:tourAutomatico(stanze,[])} memoria={chiave} riordina={(da,a)=>{
+            const lista=[...(scene.length ? scene : tourAutomatico(stanze, []))];
+            lista.splice(a,0,...lista.splice(da,1));modifica(lista)
+          }} riproduci={async (op,signal)=>{
+            const { filmatoCasa }=await import("./tred/filmatoCasa");
+            const { allestisciVideo }=await import("./tred/allestisciVideo");
+            signal.throwIfAborted()
+            const scelte=allestisciVideo(documento,scene.length?scene:tourAutomatico(stanze,[]),op.stile,vista==="fatto"?undefined:ambito.slice(9));
+            await filmatoCasa(scelte,vista,op.tagli[0],true,signal,()=>{},false,op.programma!=="immobiliare",op.luce,false,true,{...op,qualita:"rapida",piani,decora:op.stile!=="originale"})
+          }}
+          progetto={vista === "progetto"} occupato={!!stato} stato={stato} errore={erroreCinema}
+          sequenza={JSON.stringify(scene.map(s=>[s.id,s.movimento,s.arredoId,s.tratto]))} automatica={!scene.length} nomi={(scene.length ? scene : tourAutomatico(stanze, [])).map(s=>s.nome)} avvia={cinema} interrompi={()=>stop.current?.abort()}/>
+        <h3 className="text-lg font-semibold">Personalizza il percorso</h3>
         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
           <span role="status">{nota}</span>
           {scene.length > 0 && (
@@ -281,8 +326,8 @@ export default function VideoCasaDialog({
             </Button>
           )}
         </div>
-        <div className="grid gap-5 md:grid-cols-[1.2fr_1fr]">
-          <div className="min-w-0 space-y-3">
+        <div className="grid gap-5 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-3 md:sticky md:top-0 md:self-start">
             <div className="flex flex-wrap gap-2">
               {piani.map((p) => (
                 <Button
@@ -303,7 +348,7 @@ export default function VideoCasaDialog({
               {precedente && <Button size="sm" variant="ghost" disabled={!!stato} onClick={()=>{modifica(precedente);ricorda(undefined);}}>Annulla modifica</Button>}
               <span className="text-xs text-muted-foreground">{scene.length}/{massimoScene} scene · {presenti.filter(s=>ordine(s.id)<0).length} ambienti fuori sequenza sul piano</span>
             </div>
-            <p className="text-xs text-muted-foreground">Il tour conserva le scene scelte e completa la sequenza con ambienti diversi, anche su più piani. Le linee indicano l’ordine di montaggio.</p>
+            <p className="text-xs text-muted-foreground">Seleziona fino a cinque scene. Le linee mostrano l’ordine delle riprese.</p>
             <div className="grid min-h-48 place-items-center rounded-xl border bg-slate-50 p-3">
               {presenti.length ? (
                 <svg
@@ -415,6 +460,8 @@ export default function VideoCasaDialog({
                 <option value="9:16">9:16 Verticale</option>
               </select>
             </div>
+            <details className="space-y-3 rounded-xl border p-3">
+              <summary className="cursor-pointer text-sm font-medium">Opzioni del video singolo e dell’anteprima</summary>
             <label className="flex flex-wrap items-center justify-between gap-2 text-sm">
               Qualità video 3D
               <select aria-label="Qualità video 3D" className="max-w-full rounded border bg-background p-2" value={hd?"hd":"rapida"}
@@ -463,13 +510,14 @@ export default function VideoCasaDialog({
               Mostra nome, m² e pianta della stanza nel video 3D
             </label>
             {hd && <p className="text-xs text-muted-foreground">La qualità HD richiede più tempo e memoria. Tieni aperta la scheda durante la creazione.</p>}
+            </details>
             {!scene.length && (
               <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
-                Tocca il + della prima stanza per iniziare.
+                Il tour usa le stanze suggerite. Seleziona una stanza sulla mappa per iniziare una sequenza manuale.
               </p>
             )}
             {scene.map((s, i) => (
-              <div key={s.id + i} className="rounded-xl border p-2 space-y-2">
+              <div key={s.id + i} className="space-y-2 rounded-xl border bg-card p-3 shadow-sm">
                 <div className="flex items-center gap-1">
                   <span className="mr-auto truncate text-sm font-medium">
                     {i + 1}. {s.nome}
@@ -592,11 +640,6 @@ export default function VideoCasaDialog({
                 )}
               </div>
             ))}
-            <p className="text-xs text-muted-foreground">
-              Le linee indicano l’ordine delle scene. Il video 3D alterna le
-              inquadrature con stacchi. Per Seedance puoi scaricare immagini e
-              istruzioni. Nessun invio automatico.
-            </p>
           </fieldset>
         </div>
         {errore && (
@@ -604,7 +647,12 @@ export default function VideoCasaDialog({
             {errore}
           </p>
         )}
-        {pilota && !stato && <VideoCasaAI {...pilota} key={JSON.stringify([formato,scene.map(s=>[s.id,s.movimento,s.arredoId,s.tratto])])} vista={vista} formato={formato} scene={scene}/>}
+        {pilota && <details className="rounded-xl border p-3">
+          <summary className="cursor-pointer text-sm font-medium">Video AI e simulazioni</summary>
+          {vista==="fatto" && <FilmatoDemo {...pilota} />}
+          {!stato && <VideoCasaAI {...pilota}/>}
+        </details>}
+        <h3 className="text-sm font-semibold">Esporta la sequenza manuale · {formato}</h3>
         {file && (
           <video
             controls

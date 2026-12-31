@@ -119,9 +119,9 @@ const TYPE_META: Record<NormalizedType, { label: string; icon: typeof Package; c
 const CATEGORY_META: Record<NormalizedCategory, { label: string; color: string }> = {
   fornitore: { label: "Errore fornitore", color: "hsl(var(--destructive))" },
   misura: { label: "Errore misura", color: "hsl(var(--primary))" },
-  quantita: { label: "Errore quantità", color: "hsl(260, 75%, 58%)" },
+  quantita: { label: "Errore quantità", color: "hsl(190, 75%, 36%)" },
   lavorazione: { label: "Errore lavorazione", color: "hsl(35, 85%, 50%)" },
-  comunicazione: { label: "Comunicazione", color: "hsl(280, 60%, 55%)" },
+  comunicazione: { label: "Comunicazione", color: "hsl(172, 60%, 32%)" },
   difetto_prodotto: { label: "Difetto prodotto", color: "hsl(0, 78%, 58%)" },
   difetto_materiale: { label: "Difetto materiale", color: "hsl(20, 84%, 52%)" },
   danno_materiale: { label: "Danno materiale", color: "hsl(12, 80%, 55%)" },
@@ -1356,7 +1356,7 @@ export default function GlobalErrors() {
               <Tooltip formatter={(v: number) => formatCurrency(v)} />
               <Legend />
               <Bar dataKey="fornitura" name="Fornitura/merce" stackId="a" fill="hsl(20, 84%, 52%)" />
-              <Bar dataKey="esecuzione" name="Esecuzione" stackId="a" fill="hsl(260, 75%, 58%)" />
+              <Bar dataKey="esecuzione" name="Esecuzione" stackId="a" fill="hsl(190, 75%, 36%)" />
               <Bar dataKey="logistica" name="Logistica" stackId="a" fill="hsl(205, 80%, 50%)" />
               <Bar dataKey="altro" name="Altro" stackId="a" fill="hsl(var(--muted-foreground))" radius={[4, 4, 0, 0]} />
             </BarChart>

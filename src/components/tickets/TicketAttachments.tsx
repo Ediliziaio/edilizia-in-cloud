@@ -1,3 +1,4 @@
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import {
   allegatoTicket,
   TICKET_ATTACHMENTS_BUCKET,
@@ -273,8 +274,8 @@ function AllegatiPerTicket({
       onDrop={canUpload ? handleDrop : undefined}
     >
       {isDragging && (
-        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-primary/10 border-2 border-dashed border-primary rounded-lg backdrop-blur-sm">
-          <Upload className="h-8 w-8 text-primary mb-2" />
+        <div className="area-caricamento-sopra pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-primary bg-background/90 backdrop-blur-sm">
+          <FogliCaricamento />
           <p className="text-sm font-medium text-primary">
             {t("Rilascia per caricare")}
           </p>

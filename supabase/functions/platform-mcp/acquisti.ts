@@ -492,8 +492,15 @@ async function arrivoDdt(
       crea_articolo: false,
       accetta_eccedenza: false,
       conferma_unita: false,
+      arrivo_distinto: false,
     }],
   });
+  // Risposta certa del database: niente è stato scritto, e a decidere è una persona.
+  if (error?.code === "PT409" && /già caricata/i.test(error.message ?? "")) {
+    throw new ToolError(
+      "Merce già caricata per un'altra strada: niente è stato registrato. Se è un'altra consegna, confermala dalla pagina della bolla.",
+    );
+  }
   if (error || data?.righe !== 1) {
     throw new ToolError(
       "Esito non confermato. Verifica gli ingressi del DDT prima di riprovare.",

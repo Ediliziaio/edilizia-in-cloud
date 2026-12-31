@@ -304,10 +304,11 @@ it("mostra il risultato e l'originale; la riapertura riparte dalla scelta senza 
   fireEvent.click(screen.getByRole("button", {name: "Analizza e prepara importazione"}));
   expect(await screen.findByRole("heading", {name: "Documento riconosciuto"})).toBeInTheDocument();
   expect(onAnalysisReady).toHaveBeenCalledWith(file);
-  expect(screen.getByAltText("originale.jpg")).toHaveAttribute("src", "blob:document-1");
+  expect(screen.getByAltText("originale.jpg")).toHaveAttribute("src", expect.stringMatching(/^blob:document-\d+$/));
   expect(mocks.invoke.mock.calls[0][1].body).toMatchObject({original_file_name: "originale.jpg", original_file_size: 3, original_mime_type: "image/jpeg"});
   rerender(<SmartDocumentImportModal open={false} initialFile={file} onOpenChange={vi.fn()} />);
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:document-1");
+  // Anche quello della tesserina nell'elenco: chiudendo non ne resta nessuno.
+  for (const { value } of vi.mocked(URL.createObjectURL).mock.results) expect(URL.revokeObjectURL).toHaveBeenCalledWith(value);
   rerender(<SmartDocumentImportModal open initialFile={file} onOpenChange={vi.fn()} />);
   expect(screen.getByRole("button", {name: "Analizza e prepara importazione"})).toBeEnabled();
   expect(screen.queryByRole("heading", {name: "Documento riconosciuto"})).not.toBeInTheDocument();

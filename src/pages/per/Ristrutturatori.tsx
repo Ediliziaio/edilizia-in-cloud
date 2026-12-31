@@ -28,7 +28,7 @@ const config: PerTipoConfig = {
     { initials: "RM", name: "Ristrutturazioni Marchetti", city: "Bologna", months: 14, gradient: "from-[#0d8f79] to-[#0a6b5a]" },
     { initials: "EC", name: "Edil Conti Srl", city: "Roma", months: 9, gradient: "from-eic-orange to-[#c85e0a]" },
     { initials: "BF", name: "Bonus & Fix Srl", city: "Milano", months: 18, gradient: "from-[#1a6fad] to-[#0d4f80]" },
-    { initials: "TR", name: "Tecnoristruttura Snc", city: "Torino", months: 11, gradient: "from-[#7c3aed] to-[#5b21b6]" },
+    { initials: "TR", name: "Tecnoristruttura Snc", city: "Torino", months: 11, gradient: "from-[#0e7490] to-[#155e75]" },
   ],
 
   problemsTitle: "Il vero problema non è trovare lavoro — è guadagnarlo davvero.",

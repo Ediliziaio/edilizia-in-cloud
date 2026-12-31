@@ -21,6 +21,9 @@ const operations = [
   { operation: "reso", label: "Reso da cantiere", rpc: "warehouse_return_material_v2" },
   { operation: "transfer", label: "Trasferimento tra magazzini", rpc: "warehouse_transfer_v3" },
   { operation: "inventory-count", label: "Conteggio inventario", rpc: "warehouse_inventory_count_v3" },
+  { operation: "inventory-count-date", label: "Conteggio inventario", rpc: "warehouse_inventory_count_v4" },
+  { operation: "inventory-session-open", label: "Apertura della conta", rpc: "magazzino_conta_apri" },
+  { operation: "inventory-session-apply", label: "Conta del magazzino", rpc: "magazzino_conta_applica" },
   { operation: "inventory-apply", label: "Rettifica inventario", rpc: "warehouse_inventory_apply_v3" },
   { operation: "reorder", label: "Bozza di riordino", rpc: "warehouse_reorder_v3" },
 ] as const;

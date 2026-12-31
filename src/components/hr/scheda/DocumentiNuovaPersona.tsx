@@ -1,6 +1,9 @@
 /** Nuova persona → Documenti: si scelgono tutti insieme, si dice che cosa sono e quando scadono, e partono con «Crea la scheda». */
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
+import { IconaFile } from "@/components/shared/caricamento/FileCaricamento";
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { FileText, Upload, X } from "lucide-react";
+import { X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +13,6 @@ import { verificaLeggibilitaPersonale } from "@/lib/documenti/leggibilitaPersona
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { categoriaDalNome, type DocumentoDaCaricare } from "@/lib/personale/documentiNuovaPersona";
-import { cn } from "@/lib/utils";
 import { CATEGORIA_DOC, type HrDocumentoCategoria } from "@/types/hrDocumenti";
 import { SezioneScheda } from "./CampiScheda";
 
@@ -33,8 +35,8 @@ export function DocumentiNuovaPersona({ documenti, onCambia, proposta }: { /** I
       <button type="button" onClick={() => scelta.current?.click()}
         onDragOver={(e) => { e.preventDefault(); setSopra(true); }} onDragLeave={() => setSopra(false)}
         onDrop={(e) => { e.preventDefault(); setSopra(false); void aggiungi(Array.from(e.dataTransfer.files)); }}
-        className={cn("flex w-full flex-col items-center gap-1 rounded-xl border border-dashed px-4 py-6 text-center transition-colors hover:border-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", sopra && "border-primary bg-primary/5")}>
-        <Upload className="h-5 w-5 text-primary" aria-hidden="true" />
+        className={areaCaricamento(sopra, "flex w-full flex-col items-center gap-1.5 px-4 py-6")}>
+        <FogliCaricamento />
         <span className="text-sm font-medium">{t("Scegli i file")}<span className="max-sm:hidden"> {t("o trascinali qui")}</span></span>
         <span className="text-xs text-muted-foreground">{t("PDF, foto, Word o Excel: massimo 15 MB l'uno.")}</span>
       </button>
@@ -44,7 +46,7 @@ export function DocumentiNuovaPersona({ documenti, onCambia, proposta }: { /** I
         <ul className="divide-y rounded-lg border">
           {documenti.map((d) => (
             <li key={d.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
-              <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <IconaFile nome={d.file.name} file={d.file} />
               <span className="min-w-0 flex-1 truncate text-sm font-medium" title={d.file.name}>{d.file.name}</span>
               <Button type="button" size="icon" variant="ghost" className="h-8 w-8 shrink-0 sm:order-last" aria-label={t("Togli {nome}", { nome: d.file.name })} onClick={() => onCambia(documenti.filter((x) => x.id !== d.id))}><X className="h-4 w-4" aria-hidden="true" /></Button>
               <span className="flex items-center gap-2 max-sm:w-full max-sm:flex-wrap">

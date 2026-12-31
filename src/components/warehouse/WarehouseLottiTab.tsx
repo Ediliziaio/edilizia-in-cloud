@@ -16,6 +16,7 @@
  *  - Data scadenza
  *  - Note
  */
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { useState, useMemo, useRef, type ChangeEvent, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -250,6 +251,7 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
     },
     onSuccess: () => {
       toast.success(t("Lotto eliminato"));
+      queryClient.invalidateQueries({ queryKey: ["wh"] }); // scadenze e valore leggono gli stessi lotti
       queryClient.invalidateQueries({ queryKey: ["warehouse-lotti-list-full", companyId] });
       queryClient.invalidateQueries({ queryKey: ["warehouse-lotti-list", companyId] });
       setDeleteTarget(null);
@@ -275,6 +277,7 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
     },
     onSuccess: () => {
       toast.success(t("Foto del lotto aggiornata"));
+      queryClient.invalidateQueries({ queryKey: ["wh"] }); // scadenze e valore leggono gli stessi lotti
       queryClient.invalidateQueries({ queryKey: ["warehouse-lotti-list-full", companyId] });
     },
     onError: (e: Error) => toast.error(e.message || t("Errore caricamento foto")),
@@ -358,6 +361,7 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
       setForm(emptyForm);
       setFotoFile(null);
       setFotoPreview(null);
+      queryClient.invalidateQueries({ queryKey: ["wh"] }); // scadenze e valore leggono gli stessi lotti
       queryClient.invalidateQueries({ queryKey: ["warehouse-lotti-list-full", companyId] });
       queryClient.invalidateQueries({ queryKey: ["warehouse-lotti-list", companyId] });
     } finally {
@@ -750,7 +754,7 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
                   </Button>
                 </div>
               ) : (
-                <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed p-3 text-sm text-muted-foreground hover:bg-muted/40">
+                <label className={casellaCaricamento("flex items-center gap-2 p-3 text-sm")}>
                   <Camera className="h-4 w-4" />
                   {t("Scatta o carica una foto del bancale")}
                   <input

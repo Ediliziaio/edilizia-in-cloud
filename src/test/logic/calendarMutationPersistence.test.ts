@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { ripristinaOrari } from "@/lib/calendar/disponibilita";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
@@ -6,30 +7,31 @@ import { describe, expect, it, vi } from "vitest";
 import { rollbackAppointmentTiming } from "@/lib/marketing/appointmentEdit";
 import { addMinutesToTimeStr, timeToMin } from "@/lib/marketingCalendarConstants";
 
-type Row = { id: string; company_id: string; appointment_date: string; appointment_time: string; appointment_end_time: string; description: string };
+type Row = { updated_at: string; id: string; company_id: string; appointment_date: string; appointment_time: string; appointment_end_time: string; description: string };
 function scenario(name: string, succeeds = false, managed = false, readOnly = false) {
   const filename = name === "handleStatusChange" ? "src/components/marketing/MarketingAppointmentsList.tsx" : "src/pages/azienda/marketing/MarketingCalendar.tsx";
   const source = ts.createSourceFile(filename, readFileSync(filename, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let initializer: ts.Expression | undefined;
   const visit = (node: ts.Node): void => { if (ts.isVariableDeclaration(node) && node.name.getText(source) === name) initializer = node.initializer; ts.forEachChild(node, visit); }; visit(source);
   if (!initializer) throw new Error(`Gestore mancante: ${name}`);
-  const initial: Row[] = [{ id: "apt-a", company_id: "company-a", appointment_date: "2026-11-12", appointment_time: "09:00:00", appointment_end_time: "09:30:00", description: "Nota originale" }, { id: "apt-b", company_id: "company-a", appointment_date: "2026-11-12", appointment_time: "11:00:00", appointment_end_time: "11:30:00", description: "Altra nota" }];
+  const initial: Row[] = [{ updated_at: "v1", id: "apt-a", company_id: "company-a", appointment_date: "2026-11-12", appointment_time: "09:00:00", appointment_end_time: "09:30:00", description: "Nota originale" }, { updated_at: "v1", id: "apt-b", company_id: "company-a", appointment_date: "2026-11-12", appointment_time: "11:00:00", appointment_end_time: "11:30:00", description: "Altra nota" }];
   let cache = structuredClone(initial), stored = structuredClone(initial[0]), beforeReply = (): void => {};
   const sync = vi.fn(), refetch = vi.fn(), refresh = vi.fn();
   const toast = Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), info: vi.fn() });
   const db = { from: () => {
     const filters: Record<string, string> = {}; let payload: Partial<Row> = {};
     const query = { update: (value: Partial<Row>) => { payload = value; return query; }, eq: (key: string, value: string) => { filters[key] = value; return query; }, select: () => query,
-      single: async (): Promise<{ data: { id: string } | null; error: null }> => {
+      maybeSingle: () => query.single(),
+      single: async (): Promise<{data: {id:string; updated_at:string} | null; error:null}> => {
         beforeReply(); beforeReply = (): void => {};
         const matches = Object.entries(filters).every(([key, value]) => String(stored[key as keyof Row]).slice(0, key.includes("time") ? 5 : undefined) === (key.includes("time") ? value.slice(0, 5) : value));
         if (!succeeds || !matches) return { data: null, error: null };
-        stored = { ...stored, ...payload }; return { data: { id: stored.id }, error: null };
+        stored = { ...stored, ...payload, updated_at: stored.updated_at + "+" }; return { data: { id: stored.id, updated_at: stored.updated_at }, error: null };
       } }; return query;
   } };
   const commercialRpc = vi.fn(async () => succeeds ? {id: "apt-a", outbox_managed: managed} : null);
   const context = vm.createContext({
-    commercialRpc, readOnly,
+    commercialRpc, readOnly, ripristinaOrari, via: async () => true, queryKeys: {appointments:{all:["appointments"]}},
     console, appointments: initial, companyId: "company-a", permissions: { onlyAssigned: false, solaLettura: readOnly }, user: { id: "u1" }, showOperativi: false, sharedCalendarIds: [], dateRange: { start: "2026-11-01", end: "2026-11-30" },
     queryClient: { getQueryData: () => cache, setQueryData: (_key: unknown, update: unknown): void => { cache = typeof update === "function" ? update(cache) : update as Row[]; }, invalidateQueries: (): void => {} },
     supabase: db, toast, rollbackAppointmentTiming, addMinutesToTimeStr, timeToMin, refetchAppointments: refetch, onRefresh: refresh,
@@ -71,6 +73,21 @@ describe("calendario: zero righe aggiornate e concorrenza", () => {
       expect(f.sync).not.toHaveBeenCalled();
       expect(f.stored()).toMatchObject({appointment_date:"2026-11-12",appointment_end_time:"09:30:00"});
     }
+  });
+  it.each(["handleDropAppointment","handleResizeAppointment"])("%s respinge una versione superata anche a parità di orario", async name => {
+    const f = scenario(name, true);
+    f.setStored({updated_at: "v2"});
+    await f.run("apt-a", name === "handleDropAppointment" ? "2026-11-13" : "10:30");
+    expect(f.stored()).toMatchObject({updated_at:"v2",appointment_date:"2026-11-12",appointment_end_time:"09:30:00"});
+    expect(f.sync).not.toHaveBeenCalled();
+    expect(f.refetch).toHaveBeenCalled();
+  });
+  it("annulla solo la versione appena scritta", async () => {
+    const f = scenario("handleDropAppointment", true);
+    await f.run("apt-a","2026-11-13","10:00");
+    await f.toast.success.mock.calls[0][1].action.onClick();
+    expect(f.stored()).toMatchObject({appointment_date:"2026-11-12",appointment_time:"09:00:00"});
+    expect(f.sync).toHaveBeenCalledTimes(2);
   });
   it("Annulla spostamento non sovrascrive un nuovo spostamento del collega", async () => {
     const f = scenario("handleDropAppointment", true); await f.run("apt-a", "2026-11-13", "10:00");

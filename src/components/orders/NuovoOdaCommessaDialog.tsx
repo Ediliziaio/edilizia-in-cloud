@@ -491,7 +491,7 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId: orderIdFis
         </section>
 
         {origine && chiediDocumento && (
-          <section className="space-y-1.5 rounded-lg border border-dashed px-3 py-2" aria-label={tr("Documento dell'ordine")}>
+          <section className="space-y-1.5 rounded-xl border-2 border-dashed border-primary/30 bg-primary/[0.04] px-3 py-2" aria-label={tr("Documento dell'ordine")}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Label>{tr(ODA_ORIGINE_INFO[origine].documentoLabel ?? "Documento")}</Label>
               <div className="flex gap-2">

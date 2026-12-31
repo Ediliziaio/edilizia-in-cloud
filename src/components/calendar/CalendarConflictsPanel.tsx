@@ -17,18 +17,19 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   groups: CalendarConflictGroup[];
+  onMap?: (id: string, date: string) => void;
   onAppointment: (id: string) => void;
 }
 export function CalendarConflictsPanel({
   open,
   onOpenChange,
   groups,
-  onAppointment,
+  onAppointment, onMap,
 }: Props) {
   const t = useT();
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-md">
+      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 text-orange-700" />
@@ -75,8 +76,8 @@ export function CalendarConflictsPanel({
               <div className="space-y-1">
                 {group.events.map((event, j) =>
                   event.type === "order" ? (
+                    <div key={j} className="rounded border bg-background">
                     <Link
-                      key={j}
                       to={calendarWorkLocation(event.orderId || event.id)}
                       onClick={() => onOpenChange(false)}
                       className="flex items-start justify-between gap-2 rounded bg-background p-2 text-xs text-primary hover:underline"
@@ -92,6 +93,11 @@ export function CalendarConflictsPanel({
                       </span>
                       <ExternalLink className="h-3 w-3 shrink-0" />
                     </Link>
+                    {onMap && <Button type="button" className="min-h-10 w-full" size="sm" variant="ghost"
+                      onClick={() => { onOpenChange(false); onMap(event.orderId || event.id, group.date); }}>
+                      {t("Cerca alternative sulla mappa")}
+                    </Button>}
+                    </div>
                   ) : (
                     <Button
                       key={j}

@@ -73,27 +73,73 @@ Il gateway in EIC-Piano-Servizi/lab usa funzioni-locali.cjs per lo stato TOTP e 
 
 Sul laboratorio già configurato eseguire posizioni.sql e, una volta sola, catalogo-locale.sql. Il secondo script conserva la prima fotografia delle schede in eic_servizi.prima_selezione, sospende dieci schede demo e aggiorna descrizioni e posizioni iniziali delle altre dieci. Ripeterlo sovrascrive le scelte di pubblicazione e posizionamento effettuate successivamente. Richieste e documenti sono indipendenti dalla pubblicazione.
 
-Le tre schede API sono simulazioni locali. I prezzi sono quelli del listino dimostrativo. La richiesta viene registrata per il Super Admin senza chiamare Openapi, acquistare documenti, eseguire firme o inviare PEC. I pulsanti usano la funzione servizi_pulsante che controlla azienda, ruolo e disponibilità. Il primo servizio disponibile per posizione nel catalogo ha la precedenza. La pagina di destinazione mantiene i permessi previsti dal gestionale.
+Le tre schede API sono simulazioni locali. I prezzi sono quelli del listino dimostrativo. La richiesta viene registrata per il Super Admin senza chiamare Openapi, acquistare documenti, eseguire firme o inviare PEC. I pulsanti usano la funzione servizi_pulsante che controlla azienda, ruolo e disponibilità. Dopo regole-pulsanti.sql viene scelta la regola disponibile più specifica. La pagina di destinazione mantiene i permessi previsti dal gestionale.
 
 ### Visura ordinaria delle società di capitali
 
 Applicare visura.sql dopo le migrazioni locali precedenti. Il gateway su 58980 deve inoltrare /functions/v1/visura-test al modulo server visura.cjs con req, res e il lettore di segreti locale. Il laboratorio è già configurato. La funzione SQL di elaborazione è riservata al ruolo di servizio. Il gateway verifica l'utente con GoTrue e il database verifica autore, impresa, ruolo e tipo di pratica.
 
-Il server legge OPENAPI_IT_TOKEN_SANDBOX oppure il solo token sandbox nel file riservato EIC-Piano-Servizi/lab/work/qa5/openapi-sandbox nella home, fuori dal repository. Non usare variabili VITE per i segreti. L'unico host esterno è test.visurecamerali.openapi.it, con reindirizzamenti disabilitati. Abilitare POST ordinaria-societa-capitale, GET della richiesta e GET degli allegati. Contratto di riferimento https://docs.openapi.it/visurecamerali-redoc-static.html
+Il laboratorio isolato legge solo OPENAPI_IT_TOKEN_SANDBOX dall’ambiente del server. Non copiare segreti dal Vault remoto. In assenza di credenziali di test è disponibile solo il facsimile. Non usare variabili VITE per i segreti. Per la visura viene usato test.visurecamerali.openapi.it, con reindirizzamenti disabilitati. Abilitare POST ordinaria-societa-capitale, GET della richiesta e GET degli allegati. Contratto di riferimento https://docs.openapi.it/visurecamerali-redoc-static.html
 
-Dal catalogo scegliere Visura camerale. Il test usa la partita IVA di esempio della documentazione. Il facsimile locale genera un PDF di prova senza contatti esterni. La sandbox registra l'identificativo, legge lo stato e apre il primo PDF dello ZIP in memoria (limite 8 MB). Dopo l’invio confermato il gateway locale esegue fino a 24 controlli in background anche uscendo dalla scheda. Se il gateway viene riavviato o il documento è ancora in preparazione, l’autore può riaprire la pratica per riprendere il controllo. L'invio iniziale con esito incerto non viene ripetuto automaticamente. Non esiste un passaggio automatico dalla sandbox al facsimile. Le altre tipologie di visura restano richieste locali.
+Dal catalogo scegliere Visura camerale. Il test usa la partita IVA di esempio della documentazione. Il facsimile locale genera un PDF di prova senza contatti esterni. La sandbox registra l'identificativo, legge lo stato e apre il primo PDF dello ZIP in memoria (limite 8 MB). Dopo l’invio confermato il gateway locale esegue fino a 24 controlli in background anche uscendo dalla scheda. Se il gateway viene riavviato o il documento è ancora in preparazione, l’autore può riaprire la pratica per riprendere il controllo. L'invio iniziale con esito incerto non viene ripetuto automaticamente. Non esiste un passaggio automatico dalla sandbox al facsimile. Anche l’ispezione per immobile e la verifica IBAN supportano la sandbox. Le prestazioni restanti sono simulazioni locali.
 
 Test del connettore con risposte simulate tramite `node --test dev/servizi/visura.test.cjs`.
 
 
 La scheda Documenti elenca le consegne visibili all'impresa, incluse quelle dei servizi ora sospesi. La ricerca considera codice pratica, titolo, prestazione, fornitore della consegna, nome file, cantiere e partita IVA della visura. Il documento viene richiesto alla funzione di download autorizzata solo quando si sceglie Anteprima o Scarica. PDF.js visualizza una pagina alla volta nel browser.
 
-### Token Openapi dal Super Admin
-
-Nel laboratorio locale aprire [Servizi per le imprese → Openapi](http://127.0.0.1:58985/admin/servizi-imprese#openapi). Se serve una sessione, entrare prima da http://127.0.0.1:58985/entra. Usare un token di test dedicato con accesso alla lista delle richieste, alla creazione, allo stato e agli allegati delle visure ordinarie di società di capitali.
-
 Il gateway di riferimento è dev/servizi/gateway.cjs. Per il laboratorio già configurato si avvia con node dev/servizi/gateway.cjs al posto della copia in lab. Dipende da GoTrue, PostgREST e Vite sulle porte locali già descritte. Usa gli stessi file privati fuori dal repository. Non esporre questo gateway né il suo accesso automatico su una rete condivisa.
 
-Il pulsante Verifica e salva esegue GET sulla lista delle richieste usando il nuovo token. Solo una risposta valida consente la sostituzione atomica del file locale con permessi 0600. Il file contiene il token in chiaro e deve rimanere sul Mac. Il server restituisce solo lo stato. Un test di lettura riuscito non garantisce il permesso di creare o scaricare visure. Il token configurato tramite variabile d'ambiente è in sola lettura. Rimuovi token cancella la copia locale e lascia inalterata la credenziale presso Openapi.
-
 Test senza credenziali reali con `node --test dev/servizi/*.test.cjs`.
+
+Dopo catalogo-locale.sql, applicare una volta enea-pratica-rapida.sql nel laboratorio per associare il partner ENEA e il costo concordato di 60 € più IVA. Il logo originale proviene da https://www.praticarapida.it/pratica-rapida-logo.png. I ruoli e gli accessi restano quelli di prova.
+
+Applicare una volta listino-consigliato.sql dopo enea-pratica-rapida.sql. Tutte le pratiche ENEA costano 60 € + IVA anche all’impresa. La verifica IBAN è solo una simulazione con dati fittizi.
+
+
+### IBAN, elenco note e pulsanti contestuali
+
+Dopo listino-consigliato.sql applicare servizi-rapidi.sql una sola volta nel laboratorio e aggiornare visura.sql. Il primo script toglie firma elettronica e verifica formale duplicata dagli invii, conserva le richieste storiche e aggiunge Opportunità alle posizioni marketing. Nel Super Admin le posizioni restano modificabili. Il CRM deve essere attivo per l’impresa di prova.
+
+Il gateway accetta solo l’ID di una richiesta autorizzata. I dati dei due esempi sono fissi sul server. Per Trust servono POST /iban-vop e GET /iban-vop/{id} su test.trust.openapi.com. Il PDF riepiloga l’esito di prova, senza avviare pagamenti. Per Catasto servono POST /ipotecarie-elenco-note, GET /ipotecarie/{id} e GET /ipotecarie/{id}/documento su test.catasto.openapi.it. Il documento proviene dalla sandbox. Specifiche di riferimento https://console.openapi.com/oas/it/trust.openapi.json e https://console.openapi.com/oas/it/catasto.openapi.json.
+
+La disponibilità del token sul gateway non garantisce validità o permessi. In caso di errore controllare lo stato prima di effettuare un nuovo invio. Non inviare dati reali. Per le prove senza credenziali selezionare esplicitamente Facsimile locale.
+
+
+### Pulsanti per settore
+
+Nel solo laboratorio applicare regole-pulsanti.sql dopo servizi-rapidi.sql. La prima esecuzione importa le assegnazioni di pagina dal catalogo. Non ripetere gli script di inizializzazione del catalogo. Per aggiornare le regole aprire /admin/servizi-imprese#pulsanti sul Super Admin locale. La combinazione pagina e settore è unica anche per una regola in pausa. Se manca una regola specifica utilizzabile viene valutata quella generale. Per non mostrare alcun pulsante evitare anche la regola generale su quella pagina. La prestazione è facoltativa. Se viene rimossa dal catalogo, correggere la regola per ripristinarla.
+
+collaudo-regole.sql usa le identità dimostrative di Cantieri Verdi e del Super Admin locale e annulla i cambiamenti con rollback.
+
+### Suggerimenti e richieste precompilate
+
+Solo nel laboratorio locale, dopo regole-pulsanti.sql e la pipeline demo, applicare contesto.sql. Le regole di pagina e quelle automatiche hanno posizioni distinte. Per riprodurre le prove su Cantieri Verdi applicare esempi-contesto.sql e poi collaudo-contesto.sql con le soglie iniziali nella stessa giornata. Il collaudo annulla le proprie modifiche, i dati di esempio restano disponibili.
+
+Per il riepilogo Cantieri servono anche private.commesse_incassi_senza_rata_calcola e public.commesse_incassi_senza_rata dalla migrazione 20300131203000_commessa_incassi_e_scadenze_coerenti.sql. Aggiornare la cache dello schema PostgREST dopo il ripristino.
+
+Provare Preventivi, Cantieri, Fornitori e Scadenzario con l'amministratore aziendale demo. Aprire il suggerimento e controllare i campi prima di inviare. Le verifiche in sandbox usano dati di prova separati dai riferimenti interni.
+
+### Fase 4 · Per te e Risultati
+
+Dopo contesto.sql applicare risultati.sql solo nel laboratorio locale. Con gli esempi iniziali eseguire collaudo-risultati.sql (rollback). Aprire /azienda/servizi?vista=consigli e /admin/servizi-imprese#risultati. Per te propone al massimo una scheda per regola automatica e mostra la pratica aperta se collegata. I rimandati di questa vista restano nella sessione della scheda del browser.
+
+Le statistiche partono dalla prima apertura registrata. Una visita corrisponde al caricamento di un dettaglio con origine verificata. La conversione considera gli invii nello stesso dettaglio, non quelli da una bozza riaperta o dal catalogo generico. Il periodo è riferito alla data di apertura. Il tracciamento è indipendente dal salvataggio della pratica, quindi può sottostimare gli invii in caso di disconnessione. Nessuna stima di fatturato.
+
+### Margini del Super Admin
+
+Nel laboratorio locale applicare margini.sql. Per replicare gli esempi sulle pratiche demo esistenti usare esempi-margini.sql e poi collaudo-margini.sql (rollback). La scheda /admin/servizi-imprese#margini parte dal registro manuale. I movimenti di prova sono separati con il selettore Dati di esempio.
+
+Inserire importi IVA esclusa per pratica con la data del movimento. Usare Rimborso per ridurre gli incassi e Storno costo per ridurre i costi. Il partner viene rilevato dalla pratica al momento della registrazione. Il registro non sincronizza banche, fatture o stati di pagamento simulati. Il margine di periodo include solo i movimenti datati nel periodo selezionato. Un costo mancante rende provvisorio il margine, un costo esplicito di zero lo conferma. Non sono incluse spese generali.
+
+### Popup per servizio
+
+In Super Admin aprire Servizi per le imprese → Servizi → Popup. Le personalizzazioni sono sotto popup nella scheda JSON esistente, salvata con la stessa revisione del catalogo. Non occorre una migrazione. Lasciare un campo vuoto per il valore predefinito. Il pulsante della singola prestazione ha precedenza su quello del servizio. Le descrizioni sono associate al nome della prestazione, quindi vanno ricontrollate dopo una rinomina.
+
+La foto dedicata può provenire dalla libreria oppure da JPEG, PNG o WebP fino a 10 MB. Il ritaglio viene elaborato nel browser prima del salvataggio. La scheda intera resta soggetta al limite del listino locale. Le regole di apertura per pagina e settore restano nella scheda Pulsanti. L’anteprima non invia richieste.
+
+### Assistente AI per i popup
+
+Solo nel laboratorio macOS con Foundation Models disponibile, compilare dalla radice con `swiftc -parse-as-library dev/servizi/CopyPopup.swift -o "$HOME/EIC-Piano-Servizi/lab/copy-popup"`. La configurazione Vite locale carica il middleware copyLocale.ts. La richiesta richiede la sessione del Super Admin locale su 58985 e la verifica dei permessi su Supabase locale. Nessun servizio AI remoto. In caso di indisponibilità restano utilizzabili i campi manuali.
+
+Dal popup del Super Admin selezionare Assistente AI, prestazione, obiettivo e settore. La generazione non salva il contenuto. Rivedere i testi e selezionare i campi prima di applicare alla bozza e salvare la scheda. Titolo e introduzione riguardano il servizio, descrizione e invio la sola prestazione. Le varianti sono memorizzate in popup.settori e applicate dal contesto aziendale. In assenza di settore viene usata la versione generale.

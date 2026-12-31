@@ -31,7 +31,7 @@ export function useSchermate(url: string | undefined, momenti: DettaglioGuida["s
       tela.height = Math.round(tela.width * video.videoHeight / video.videoWidth);
       for (let i = 0; i < momenti.length && vivo; i++) {
         const momento = momenti[i];
-        if (!momento) continue;
+        if (!momento || momento[0] < 0 || momento[0] >= video.duration) continue;
         const arrivato = aspetta("seeked");
         video.currentTime = momento[0];
         await arrivato;

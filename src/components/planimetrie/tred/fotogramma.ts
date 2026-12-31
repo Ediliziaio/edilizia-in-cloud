@@ -12,7 +12,7 @@ import { costruisciScena, scenaEdificio, metadatiFotogramma, type PianoPer3D, ty
 import { applicaTelecamera, adattaAmbiente, attendiTexture, cameraPerFotogramma, creaGruppo, liberaGruppo, preparaAmbiente } from "./scenaThree";
 import { caricaPrato } from "./paesaggio";
 import { creaAspetto, finestraPerLuce } from "./aspetto";
-import type { OpzioniAspetto } from "@/lib/planimetrie/tred/aspettoOpzioni";
+import { ammetteAlberiDiContesto, type OpzioniAspetto } from "@/lib/planimetrie/tred/aspettoOpzioni";
 import { posizioniArrediInquadrati } from "@/lib/planimetrie/tred/inquadraturaArredi";
 
 export interface RichiestaFotogramma {
@@ -37,6 +37,10 @@ export interface RichiestaFotogramma {
   scena?: Scena3D;
   quotaPiano?: number;
   animaInterni?: boolean;
+  cinema?: boolean;
+  urbano?: boolean;
+  portaLibera?: string;
+  decora?: boolean;
 }
 
 export interface Fotogramma {
@@ -72,7 +76,7 @@ export function catturaVistaProgetto(r: RichiestaVistaProgetto & { localeId?: st
 
 type Ripresa = (canvas: HTMLCanvasElement, disegna: (vista: Telecamera3D, tempo?: number) => void) => Promise<void>;
 export async function riprendiStanza(r: RichiestaFotogramma, ripresa: Ripresa) {
-  return disegnaFotogramma(r, ripresa);
+  await disegnaFotogramma(r, ripresa);
 }
 
 async function disegnaFotogramma(r: RichiestaVistaProgetto & { localeId?: string }, ripresa?: Ripresa) {
@@ -94,32 +98,59 @@ async function disegnaFotogramma(r: RichiestaVistaProgetto & { localeId?: string
   const ambiente = preparaAmbiente(renderer, scene);
   adattaAmbiente(ambiente, scena);
   const gruppo = creaGruppo(scena);
+  if (r.portaLibera) {
+    for (const o of gruppo.children) {
+      if (o.userData.id === "ante-porta:"+r.portaLibera || o.userData.id === "ferramenta-porta:"+r.portaLibera) o.visible = false;
+    }
+  }
   scene.add(gruppo);
   const camera = cameraPerFotogramma(r.telecamera, larghezza / altezza);
   // con l'aspetto scelto (facciata, infissi, cielo, ora, alberi) la vista è quella del 3D realistico
   const aspetto = r.aspetto?.realistico ? creaAspetto({ renderer, scene, camera }) : null;
+  let erba: { aggiorna: (t:number)=>void; libera:()=>void } | undefined;
+  let liberaSet: (() => void) | undefined;
   try {
-    const [foto] = await Promise.all([aspetto && r.aspetto?.alberi ? caricaPrato() : undefined, attendiTexture(gruppo)]);
+    const [foto] = await Promise.all([aspetto && r.aspetto?.alberi ? caricaPrato(r.urbano ? "piazza" : "prato") : undefined, attendiTexture(gruppo)]);
     if (aspetto && r.aspetto) {
       aspetto.dimensiona(larghezza, altezza);
       aspetto.applica(gruppo, scena, r.aspetto, ambiente, r.aspetto.dentro && r.localeId ? finestraPerLuce(r.pianta, r.localeId, vista, r.quotaPiano) : undefined,
-        { foto, pianta: opzioni.elementi ? r.pianta : undefined, quota: r.quotaPiano });
+        { foto, urbano:r.urbano, pianta: opzioni.elementi ? r.pianta : undefined, quota: r.quotaPiano });
+      if (r.cinema && r.localeId && r.aspetto.dentro) {
+        const { preparaSet } = await import("./setCinema");
+        liberaSet = preparaSet(scene, gruppo, r.pianta, r.localeId, ambiente.sole,
+          finestraPerLuce(r.pianta, r.localeId, vista, r.quotaPiano), !!r.decora);
+        ambiente.sole.shadow.needsUpdate = renderer.shadowMap.needsUpdate = true;
+      }
+      if (r.cinema && !r.aspetto.dentro && !r.urbano && r.aspetto.alberi && ambiente.terreno.visible && ammetteAlberiDiContesto(scena)) {
+        const { erbaAlVento } = await import("./setCinema");
+        erba = erbaAlVento(scene, scena.limiti);
+      }
       aspetto.disegna();
     } else {
       renderer.render(scene, camera);
     }
     const anima = ripresa && r.animaInterni && r.localeId ? movimentoInterni(gruppo, r.pianta, r.localeId, vista) : undefined;
+    const lampade = r.cinema && r.aspetto?.luce === "sera"
+      ? scene.children.filter((o): o is THREE.PointLight => o instanceof THREE.PointLight)
+        .map(luce => ({ luce, intensita: luce.intensity })) : [];
     if (ripresa) await ripresa(canvas, (vista, tempo = 0) => {
       if (renderer.getContext().isContextLost()) throw Error("Memoria grafica insufficiente. Prova con meno scene.");
+      erba?.aggiorna(tempo);
       if (anima) {
         anima(tempo);
         renderer.shadowMap.needsUpdate = ambiente.sole.shadow.needsUpdate = true;
       }
+      for (const { luce, intensita } of lampade)
+        luce.intensity = intensita * (.32 + .68 * THREE.MathUtils.smoothstep(tempo, .03, .31));
       applicaTelecamera(camera, vista);
       if (aspetto) aspetto.disegna(); else renderer.render(scene, camera);
     });
+    // La callback ha già consumato i fotogrammi. Evita la copia PNG finale, anche in 4K.
+    if (ripresa) return new Blob();
     return await new Promise<Blob>((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error("Immagine non creata."))), "image/png"));
   } finally {
+    erba?.libera();
+    liberaSet?.();
     aspetto?.libera();
     liberaGruppo(gruppo);
     ambiente.libera();

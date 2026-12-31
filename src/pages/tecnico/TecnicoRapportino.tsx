@@ -1,3 +1,4 @@
+import "@/components/shared/caricamento/caricamento.css";
 import { jsonPayload } from "@/lib/jsonPayload";
 import { useRef, useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -547,7 +548,7 @@ export default function TecnicoRapportino() {
               <h2 className="text-white text-xl font-bold">Foto (opzionale)</h2>
               <p className="text-slate-400 text-sm mt-1">Massimo 5 foto</p>
 
-              <label className="mt-3 w-full bg-slate-800 border border-dashed border-slate-600 rounded-xl p-5 flex flex-col items-center justify-center gap-2 active:bg-slate-750 cursor-pointer block min-h-[100px]">
+              <label className="mt-3 w-full casella-caricamento bg-slate-800 border-2 border-dashed border-slate-500 rounded-xl p-5 flex flex-col items-center justify-center gap-2 active:bg-slate-750 cursor-pointer block min-h-[100px]">
                 <Camera className="h-8 w-8 text-slate-400" />
                 <span className="text-slate-300 font-medium text-base">AGGIUNGI FOTO</span>
                 <input

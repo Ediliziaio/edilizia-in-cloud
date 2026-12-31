@@ -25,7 +25,8 @@ vi.mock("@/hooks/controlloGestione/useMarginalitaCommesse", () => ({
 vi.mock("@/hooks/controlloGestione/useCompanyStructure", () => ({ useCompanyStructure: () => ({ data: null as unknown }) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo" } }) }));
 vi.mock("@tanstack/react-query", async (orig) => ({ ...(await orig<object>()), useQuery: () => ({ data: undefined as unknown }) }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: true }) }));
+vi.mock("@/hooks/useOrderAuthorization", () => ({ useOrderAuthorization: () => ({ read: true }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: true, canViewOrders: true }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/components/controllo-gestione/ui/EsportaMenu", () => ({ EsportaMenu: (): null => null }));
 import { TabCommesse } from "@/components/controllo-gestione/tabs/TabCommesse";
@@ -43,6 +44,8 @@ describe("scheda Commesse del Controllo di gestione", () => {
 
   it("percentuali con la virgola, righe che aprono la commessa, pregresso segnalato", () => {
     render(<MemoryRouter><TabCommesse anno={2026} /></MemoryRouter>);
+    expect(screen.getAllByRole("link", { name: /Rapportini · 2026/ }).some(a =>
+      a.getAttribute("href") === "/azienda/ordini?tab=rapportini&rap_periodo=personalizzato&rap_da=2026-01-01&rap_a=2026-12-31&rap_cantiere=job")).toBe(true);
     expect(screen.getAllByText("18,6%").length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: /C1/ })[0]).toHaveAttribute("href", "/azienda/ordini/job");
     expect(screen.getByText(/Del 2023 · rate da incassare/)).toBeInTheDocument();

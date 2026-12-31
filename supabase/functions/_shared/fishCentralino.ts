@@ -1,3 +1,4 @@
+import {identityPrompt,voiceIdentity} from "./voiceIdentity.ts";
 import {fishRoutingCheck} from "./fishRoutingCheck.ts";
 import { fishRetryConsent,fishActionConsent,fishHasOptoutRequest,fishCallbackNumberAllowed } from "./fishActionConsent.ts";
 import { fishLeadBusiness,fishMunicipalityKey } from "./fishLeadBusiness.ts";
@@ -334,6 +335,8 @@ export function createFishToolHandler(deps: FishRuntimeDeps) {
       if (body.tool==="passa_a_operatore" && !enabledFishTools(agent).includes("memoria_pratica"))
         delete params.ticket_id;
       if (def.required.some(key => !params[key])) return json({ risposta: "Prima di procedere devo raccogliere tutti i dati richiesti.", missing: def.required.filter(k => !params[k]) });
+      if (["stato_consegna","stato_preventivo"].includes(body.tool) &&
+        !await voiceIdentity(deps.db,binding.company_id,phone,params,Array.isArray(session.items)?session.items:[])) return json(identityPrompt);
       if (body.tool === "richiesta_richiamo") {
         try { params.recapito = fishPhone(params.recapito); }
         catch { return json({ risposta: "Confermi il recapito completo per il richiamo, con prefisso internazionale?", missing: ["recapito"] }); }

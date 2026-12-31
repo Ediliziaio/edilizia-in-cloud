@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CaricaFileDriveDialog } from "@/components/documenti/CaricaFileDriveDialog";
 
 const mock = vi.hoisted(() => ({ upload: vi.fn(), insert: vi.fn() }));
@@ -23,9 +24,9 @@ const pdf = (name: string) => new File(["contenuto di prova"], name, { type: "ap
 
 function apri(iniziali: File[] = []) {
   const archiviati = vi.fn();
-  render(<CaricaFileDriveDialog open companyId="demo" userId="utente" iniziali={iniziali}
+  render(<QueryClientProvider client={new QueryClient()}><CaricaFileDriveDialog open companyId="demo" userId="utente" iniziali={iniziali}
     cartelle={[{ id: "verbali", name: "Verbali" }]} cartellaIniziale="verbali"
-    onClose={vi.fn()} onArchiviati={archiviati} onAnalizza={vi.fn()} analizzati={new Set()} />);
+    onClose={vi.fn()} onArchiviati={archiviati} onAnalizza={vi.fn()} analizzati={new Set()} /></QueryClientProvider>);
   return archiviati;
 }
 
@@ -51,7 +52,7 @@ it("archivia tutti i file trascinati nella cartella corrente e completa la barra
     expect(row).toMatchObject({ folder_id: "verbali", shared: false, storage_path: `demo/utente/${row.id}` });
   }
   expect(screen.getByRole("progressbar", { name: "Avanzamento archivio" })).toHaveAttribute("aria-valuenow", "100");
-  expect(archiviati).toHaveBeenCalledWith("verbali");
+  expect(archiviati).toHaveBeenCalledWith("verbali", false);
 });
 
 it("riprova solo il salvataggio fallito e conserva il percorso del file", async () => {
@@ -63,4 +64,19 @@ it("riprova solo il salvataggio fallito e conserva il percorso del file", async 
   expect(mock.upload).toHaveBeenCalledTimes(2);
   expect(mock.insert).toHaveBeenCalledTimes(3);
   expect(mock.insert.mock.calls[2][0]).toEqual(mock.insert.mock.calls[0][0]);
+});
+
+it("si può fermare un solo file mentre parte: gli altri proseguono e quello si riprova", async () => {
+  mock.upload.mockImplementationOnce((_bucket, _path, _file, progresso, segnale) => new Promise<void>((_, rifiuta) => {
+    progresso(45);
+    segnale.addEventListener("abort", () => rifiuta(new Error("Caricamento interrotto")));
+  }));
+  apri([pdf("POS.pdf"), pdf("Verbale.pdf")]);
+  fireEvent.click(screen.getByRole("button", { name: "Archivia 2 file" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Annulla caricamento: POS.pdf" }));
+  await screen.findByText("Caricamento interrotto");
+  await screen.findByText("1 file archiviati · 1 da riprovare");
+  expect(mock.insert).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Riprova 1 file" }));
+  await screen.findByText("2 file archiviati");
 });

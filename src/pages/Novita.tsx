@@ -26,7 +26,7 @@ interface ReleaseMonth {
 }
 
 const AREA_META: Record<ReleaseArea, { icon: React.ElementType; color: string }> = {
-  AI: { icon: Bot, color: "#8b5cf6" },
+  AI: { icon: Bot, color: "#0f766e" },
   Commesse: { icon: Wrench, color: "#F97415" },
   Dashboard: { icon: LayoutDashboard, color: "#0ea5e9" },
   Mobile: { icon: Smartphone, color: "#10b981" },

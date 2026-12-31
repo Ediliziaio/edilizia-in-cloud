@@ -116,7 +116,7 @@ describe("pianoBolla", () => {
 });
 
 /** Un database finto che fa quello che fa ddt_conferma_consegna: crea l'articolo e chiude la riga. */
-function dbFinto(stato: { righe: RigaBolla[]; stock: ArticoloProponibile[]; consegne: { id: string; riga_id: string; ddt_id: string; quantita: number }[]; ordini?: { id: string; deleted_at: string | null }[]; magazzini?: { id: string }[] }, fallisce = new Set<string>()) {
+function dbFinto(stato: { righe: RigaBolla[]; stock: ArticoloProponibile[]; consegne: { id: string; riga_id: string; ddt_id: string; quantita: number }[]; ordini?: { id: string; deleted_at: string | null }[]; magazzini?: { id: string }[] }, fallisce = new Set<string>(), messaggio = "Quantità cambiata") {
   const tab = () => ({
     ddt_righe: stato.righe,
     ddt_consegne: stato.consegne,
@@ -142,7 +142,7 @@ function dbFinto(stato: { righe: RigaBolla[]; stock: ArticoloProponibile[]; cons
   const rpc = vi.fn(async (nome: string, a: { p_ddt: string; p_righe: RigaInvio[] }) => {
     if (nome === "ddt_quote_ricezioni_azienda") return { data: [], error: null };
     chiamate.push({ ddt: a.p_ddt, righe: a.p_righe });
-    if (fallisce.has(a.p_ddt)) return { error: { message: "Quantità cambiata" } };
+    if (fallisce.has(a.p_ddt)) return { error: { message: messaggio } };
     for (const r of a.p_righe) {
       const riga = stato.righe.find((x) => x.id === r.riga_id)!;
       if (r.crea_articolo) stato.stock.push({ id: `ws-${stato.stock.length}`, name: riga.descrizione, unita_misura: riga.unita_misura, warehouse_id: r.warehouse_id });
@@ -194,5 +194,16 @@ describe("confermaPiani", () => {
       { ddt_id: "D1", numero: "D1", righe: 0, errore: "Quantità cambiata" },
       { ddt_id: "D2", numero: "D2", righe: 1 },
     ]);
+  });
+
+  it("la merce già caricata ferma solo la sua bolla, col motivo del database; si manda sempre la dichiarazione", async () => {
+    const stato = { righe: [rigaDi("D1", "a", "Sabbia"), rigaDi("D2", "b", "Colla"), rigaDi("D3", "c", "Ghiaia")], stock: [] as ArticoloProponibile[], consegne: [] as { id: string; riga_id: string; ddt_id: string; quantita: number }[] };
+    const { db, chiamate } = dbFinto(stato, new Set(["D2"]), "Merce già caricata: «Colla» è entrata il 30/12/2026 con un carico senza bolla.");
+    const piani = [mag("D1"), mag("D2"), mag("D3")].map((b) => pianoBolla({ bolla: b, righe: stato.righe.filter((r) => r.ddt_ricezione_id === b.id), gia: new Map(), articoliCommessa: [], articoliStock: [] }));
+    const esiti = await confermaPiani(piani, db);
+    expect(esiti.map((e) => [e.numero, e.righe, e.errore])).toEqual([
+      ["D1", 1, undefined], ["D2", 0, expect.stringContaining("«Colla» è entrata il 30/12/2026")], ["D3", 1, undefined],
+    ]);
+    expect(chiamate.flatMap((c) => c.righe.map((r) => r.arrivo_distinto))).toEqual([false, false, false]);
   });
 });

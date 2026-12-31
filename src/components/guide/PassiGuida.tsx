@@ -5,6 +5,11 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { DettaglioGuida } from "@/lib/guide/archivio";
 import { cn } from "@/lib/utils";
 
+// Mantiene il numero del passo e il riferimento alla schermata anche nei testi lunghi.
+function testoLeggibile(testo: string) {
+  return testo.length <= 220 ? testo : testo.replace(/([.!?]) +(?=Apri |Premi |Se |Verifica |Controlla |Torna |Scegli |Annota |Per esempio|Confronta |Lascia |Salva |Attendi |In |Non |Poi |Nel |Dopo )/g, "$1\n");
+}
+
 type Momento = NonNullable<DettaglioGuida["schermate"]>[number];
 
 /** Quanto si ingrandisce attorno al punto da premere, dove la schermata intera sarebbe illeggibile. */
@@ -32,7 +37,10 @@ function Schermata({ src, momento, alt, grande }: { src: string; momento: Moment
 }
 
 function leggiFatti(chiave: string): number[] {
-  try { return JSON.parse(localStorage.getItem(chiave) ?? "[]"); } catch { return []; }
+  try {
+    const valori: unknown = JSON.parse(localStorage.getItem(chiave) ?? "[]");
+    return Array.isArray(valori) ? [...new Set(valori.filter((i): i is number => Number.isInteger(i) && i >= 0))] : [];
+  } catch { return []; }
 }
 
 /** I passi spuntati restano su questo dispositivo: chi chiude la guida a metà riparte da dove era. */
@@ -58,9 +66,12 @@ export function PassiGuida({ passi, momenti, foto, chiave, vaiAlVideo }: {
         <h4 className="text-sm font-semibold">Come si fa</h4>
         {fatti.length === 0 ? <p className="text-xs text-muted-foreground">Premi il numero quando hai fatto un passo</p>
           : <p className="text-xs text-muted-foreground" role="status">{fatti.length} di {passi.length} fatti · <button type="button" className="underline" onClick={() => segna([])}>Ricomincia</button></p>}
-        {Object.keys(foto).length > 1 && (
+        {passi.length > 1 && (
           <Button type="button" size="sm" variant="outline" onClick={() => apri(Math.max(0, primo))}><Maximize2 aria-hidden className="mr-1.5 h-3.5 w-3.5" />Un passo alla volta</Button>
         )}
+      </div>
+      <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted">
+        <div className="h-full bg-emerald-600" style={{width: (100*fatti.length/Math.max(1,passi.length))+"%"}} />
       </div>
       <ol className="space-y-4">
         {passi.map((testo, i) => {
@@ -74,7 +85,7 @@ export function PassiGuida({ passi, momenti, foto, chiave, vaiAlVideo }: {
                   {fatto ? <Check aria-hidden className="h-4 w-4" /> : i + 1}
                 </button>
                 <div className="min-w-0 flex-1 pt-1">
-                  <p className={fatto ? "text-muted-foreground" : undefined}>{testo}</p>
+                  <p className={cn("whitespace-pre-line", fatto && "text-muted-foreground")}>{testoLeggibile(testo)}</p>
                   {momento && vaiAlVideo && !fatto && (
                     <button type="button" className="mt-1 inline-flex min-h-8 items-center gap-1 text-xs font-medium text-primary" onClick={() => vaiAlVideo(momento[0])}>
                       <Play aria-hidden className="h-3.5 w-3.5" />Guarda nel video
@@ -102,13 +113,12 @@ export function PassiGuida({ passi, momenti, foto, chiave, vaiAlVideo }: {
           {aperta !== undefined && <>
             <div className="flex items-start gap-3 pr-8">
               <span aria-hidden className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white", fatti.includes(aperta) ? "bg-emerald-600" : "bg-primary")}>{aperta + 1}</span>
-              <DialogTitle className="pt-1 text-base font-medium leading-snug">{passi[aperta]}</DialogTitle>
+              <DialogTitle className="whitespace-pre-line pt-1 text-base font-medium leading-snug">{testoLeggibile(passi[aperta])}</DialogTitle>
             </div>
-            <div className="flex min-h-0 flex-1 items-center justify-center">
-              {foto[aperta] ? <Schermata key={aperta} grande src={foto[aperta]} momento={momenti?.[aperta] ?? null} alt={`Schermata del passo ${aperta + 1}`} />
-                : <p className="py-10 text-sm text-muted-foreground">Questo passo non ha una schermata.</p>}
-            </div>
-            <div className="flex items-center gap-2">
+            {foto[aperta] && <div className="flex min-h-0 flex-1 items-center justify-center">
+              <Schermata key={aperta} grande src={foto[aperta]} momento={momenti?.[aperta] ?? null} alt={`Schermata del passo ${aperta + 1}`} />
+            </div>}
+            <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="outline" disabled={aperta === 0} onClick={() => apri(aperta - 1)}><ArrowLeft aria-hidden className="mr-1.5 h-4 w-4" />Indietro</Button>
               <p className="flex-1 text-center text-sm text-muted-foreground">Passo {aperta + 1} di {passi.length}</p>
               <Button type="button" onClick={avanti}>{aperta + 1 < passi.length ? "Fatto, avanti" : "Fatto, finisci"}<ArrowRight aria-hidden className="ml-1.5 h-4 w-4" /></Button>

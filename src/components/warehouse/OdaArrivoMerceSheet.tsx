@@ -1,3 +1,5 @@
+import { merceGiaCaricata } from "@/lib/ddt/bollaDaCarico";
+import { AltraConsegna } from "./AltraConsegna";
 import { format } from "date-fns";
 import { aggiornaSaldi } from "@/lib/magazzino/aggiornaSaldi";
 /**
@@ -110,6 +112,7 @@ export function OdaArrivoMerceSheet({
   const [numeroBolla, setNumeroBolla] = useState("");
   const [dataBolla, setDataBolla] = useState(oggiIso());
   const [note, setNote] = useState("");
+  const [altraConsegna, setAltraConsegna] = useState(false);
   const [analisiInCorso, setAnalisiInCorso] = useState(false);
   const [magazzinoScelto, setMagazzinoScelto] = useState<string | null>(null);
   const [richiestaPendente, setRichiestaPendente] = useState(true);
@@ -256,6 +259,7 @@ export function OdaArrivoMerceSheet({
       setNumeroBolla("");
       setDataBolla(oggiIso());
       setNote("");
+      setAltraConsegna(false);
     }
     onOpenChange(v);
   };
@@ -343,7 +347,7 @@ export function OdaArrivoMerceSheet({
           throw new Error("Collega prima ogni riga dell'ordine all'articolo del magazzino scelto: la proposta per nome o codice va verificata.");
         }
         if (!dataBolla) throw new Error("Indica la data effettiva di ricezione.");
-        const scans = payload.map(r => ({ oda_item_id: r.item_id, stock_item_id: r.stock_item_id, quantity: r.quantity, expected_received: Number(daRicevere.find(item => item.id === r.item_id)?.quantity_received ?? 0), serial_numbers: [] as string[] }));
+        const scans = payload.map(r => ({ oda_item_id: r.item_id, stock_item_id: r.stock_item_id, quantity: r.quantity, expected_received: Number(daRicevere.find(item => item.id === r.item_id)?.quantity_received ?? 0), serial_numbers: [] as string[], arrivo_distinto: altraConsegna }));
         const contenuto = JSON.stringify({ companyId, odaId, warehouseId: magazzinoId, scans, data: dataBolla, note: note.trim() || null });
         const requestId = preparaRichiestaRicezione(sessionStorage, chiaveRichiesta, contenuto, () => crypto.randomUUID());
         setRichiestaPendente(true);
@@ -431,13 +435,15 @@ export function OdaArrivoMerceSheet({
     ? t("Le quantità sono già quelle che mancavano. Se è arrivato tutto conferma, altrimenti correggi solo la riga che non torna.")
     : null;
   const azioneRegistra = <Button className="w-full min-h-11" disabled={registra.isPending || richiestaPendente || !!numeroBolla.trim() || righeSelezionate === 0 || !user?.id || !magazzino.carico} onClick={()=>registra.mutate()}>{registra.isPending && <Loader2 className="h-4 w-4 animate-spin" />}{mancaQualcosa ? t("Conferma ricezione parziale senza bolla") : t("Conferma ricezione senza bolla")}</Button>;
+  const sceltaAltraConsegna = (altraConsegna || merceGiaCaricata(registra.error instanceof Error ? registra.error.message : (registra.error as { message?: string } | null)?.message))
+    && <AltraConsegna checked={altraConsegna} onChange={setAltraConsegna} disabled={registra.isPending} />;
   const apriBolla = !onOpenDdt ? null : popup ? () => setModalitaDdt("scelta") : onOpenDdt;
   const azioneBolla = apriBolla
     ? <Button className="w-full min-h-11" onClick={apriBolla}>{t("Registra la bolla")}</Button>
     : popup
       ? <p className="text-xs text-muted-foreground">{t("Per registrarla serve il permesso di caricare le bolle.")}</p>
       : <Button asChild className="w-full min-h-11"><Link to={`/azienda/ordini-acquisto/${odaId}?arrivo=1`}>{t("Registra la bolla")}</Link></Button>;
-  const azione = inLettura || daRicevere.length === 0 ? null : soloBolla ? azioneBolla : azioneRegistra;
+  const azione = inLettura || daRicevere.length === 0 ? null : soloBolla ? azioneBolla : <div className="w-full space-y-2">{sceltaAltraConsegna}{azioneRegistra}</div>;
   const corpo = (
     <>
         {richiestaPendente && <div role="alert" className="mt-3 space-y-2 rounded-lg border border-orange-200 bg-card p-3 text-sm"><p>{t("Una ricezione precedente non ha un esito confermato. Riprendi la stessa richiesta per verificare senza registrarla due volte.")}</p><Button type="button" variant="outline" disabled={riprendi.isPending || !magazzino.carico} onClick={() => riprendi.mutate()}>{t("Verifica la ricezione precedente")}</Button></div>}

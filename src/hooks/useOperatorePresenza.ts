@@ -50,13 +50,14 @@ export function useOperatorePresenza() {
           .eq("company_id", companyId!),
         supabase
           .from("passaggi_chiamata")
-          .select("operatore_id, stato")
+          .select("operatore_id, stato, creato_il")
           .eq("company_id", companyId!)
           .or(`stato.eq.risposto,and(stato.eq.in_attesa,creato_il.gt.${since})`)
           .is("chiuso_il", null)
           .eq("contesto_ai->>provider", "fish_audio"),
       ]);
       if (presence.error || busy.error) throw presence.error || busy.error;
+      const pending=(busy.data??[]).filter(r=>r.stato==="in_attesa").sort((a,b)=>Date.parse(a.creato_il)-Date.parse(b.creato_il));
       return statoInterni(
         presence.data ?? [],
         new Set(
@@ -70,7 +71,10 @@ export function useOperatorePresenza() {
             .filter((r) => r.stato === "in_attesa")
             .map((r) => r.operatore_id ?? ""),
         ),
-      );
+      ).map(row=>{
+        const position=pending.findIndex(r=>r.operatore_id===row.user_id);
+        return {...row,attesaDa:position<0?null:pending[position].creato_il,ordineAttesa:position+1};
+      });
     },
   });
 

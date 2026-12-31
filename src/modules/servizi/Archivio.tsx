@@ -1,12 +1,12 @@
+import { archivioVisibile, nomeDocumento } from "./presentazione";
 import { Anteprima } from "./Documenti";
-import { avviaVisura, servizioTest } from "./Visura";
+import { avviaVisura, servizioTest, provaDisponibile } from "./Visura";
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Pannello } from "./Pannello";
 import { Catalogo } from "./Catalogo";
 import type { Dati, Salva, Azione, Scarica, FileLocale } from "./modello";
 
-// RPC disponibile unicamente nello schema di prova caricato su Supabase locale.
 type Versione = Dati & { revisione: number };
 type Rpc = (
   nome: string,
@@ -16,25 +16,36 @@ type Rpc = (
     versione: number;
   },
 ) => PromiseLike<{ data: Versione | null; error: unknown }>;
+type Corpo = (dati: Dati, salva: Salva, scarica: Scarica) => React.ReactNode;
+function Contenuto({
+  render,
+  dati,
+  salva,
+  scarica,
+}: {
+  render: Corpo;
+  dati: Dati;
+  salva: Salva;
+  scarica: Scarica;
+}) {
+  return render(dati, salva, scarica);
+}
 export function Archivio({
   azienda,
   scope,
   nome,
+  corpo,
 }: {
   azienda?: string;
   scope?: string;
   nome?: string;
+  corpo?: Corpo;
 }) {
   const [dati, set] = useState<Versione>();
   const [errore, avvisa] = useState("");
   const letturaInCorso = useRef(false);
   const giro = useRef(0);
   const blocco = useRef(false);
-  const locale =
-    import.meta.env.DEV &&
-    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(
-      import.meta.env.VITE_SUPABASE_URL,
-    );
   const rpc = (
     azione: Azione | { tipo: "scarica"; dati: { id: string } } | null,
     versione: number,
@@ -45,8 +56,11 @@ export function Archivio({
       versione,
     });
   useEffect(() => {
-    if (!locale) return;
     let attivo = true;
+    let aggiornato = 0;
+    function alRientro() {
+      if (Date.now() - aggiornato > 5000) void carica();
+    }
     async function carica() {
       if (
         blocco.current ||
@@ -65,35 +79,41 @@ export function Archivio({
           lettura === giro.current &&
           !document.querySelector("[data-editor-servizi]")
         ) {
-          set(data);
+          aggiornato = Date.now();
+          const nuovo = archivioVisibile(data);
+          set((precedente) =>
+            precedente && JSON.stringify(precedente) === JSON.stringify(nuovo)
+              ? precedente
+              : nuovo,
+          );
           avvisa("");
         }
       } catch {
         if (attivo && lettura === giro.current)
           avvisa(
-            "Archivio non disponibile. Verifica lo schema locale e i permessi.",
+            "Archivio non disponibile. Controlla la connessione e i permessi.",
           );
       } finally {
         letturaInCorso.current = false;
       }
     }
     const avvio = window.setTimeout(carica, 0);
-    const timer = window.setInterval(carica, 15000);
-    window.addEventListener("focus", carica);
+    const timer = window.setInterval(alRientro, 30000);
+    window.addEventListener("focus", alRientro);
     window.addEventListener("servizi:aggiorna", carica);
-    document.addEventListener("visibilitychange", carica);
+    document.addEventListener("visibilitychange", alRientro);
     return () => {
       attivo = false;
       letturaInCorso.current = false;
       window.clearTimeout(avvio);
       window.clearInterval(timer);
-      window.removeEventListener("focus", carica);
+      window.removeEventListener("focus", alRientro);
       window.removeEventListener("servizi:aggiorna", carica);
-      document.removeEventListener("visibilitychange", carica);
+      document.removeEventListener("visibilitychange", alRientro);
     };
-  }, [azienda, locale]);
+  }, [azienda]);
   const salva: Salva = async (azione) => {
-    if (!locale || !dati || blocco.current) return false;
+    if (!dati || blocco.current) return false;
     giro.current++;
     blocco.current = true;
     try {
@@ -102,14 +122,10 @@ export function Archivio({
         dati.revisione,
       );
       if (error || !data) throw Error();
-      set(data);
+      set(archivioVisibile(data));
       if (azienda && servizioTest && azione.tipo === "richiesta") {
         const r = data.richieste.find((x) => x.id === azione.op);
-        if (
-          r?.servizio === "visure" &&
-          r.voce === "Visura camerale ordinaria" &&
-          r.risposte?.Ambiente
-        ) {
+        if (r && provaDisponibile(r.servizio, r.voce) && r.risposte?.Ambiente) {
           void avviaVisura(r.id).catch(() => {
             /* La pratica consente di riprendere il controllo. */
           });
@@ -145,12 +161,12 @@ export function Archivio({
       });
       if (anteprima) {
         if (!valido) throw Error();
-        mostraPdf({ nome: f.nome, blob });
+        mostraPdf({ nome: nomeDocumento(f.nome), blob });
         return;
       }
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
-      link.download = f.nome;
+      link.download = nomeDocumento(f.nome);
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     } catch {
@@ -159,13 +175,6 @@ export function Archivio({
       carica(false);
     }
   };
-  if (!locale)
-    return (
-      <p>
-        Per questa prova è necessario Supabase locale. Nessuna connessione
-        esterna effettuata dal modulo Servizi.
-      </p>
-    );
   return (
     <>
       {pdf && <Anteprima file={pdf} chiudi={() => mostraPdf(undefined)} />}
@@ -183,7 +192,14 @@ export function Archivio({
         </p>
       )}
       {dati ? (
-        azienda ? (
+        corpo ? (
+          <Contenuto
+            render={corpo}
+            dati={dati}
+            salva={salva}
+            scarica={scarica}
+          />
+        ) : azienda ? (
           <Catalogo
             scope={scope!}
             azienda={azienda}

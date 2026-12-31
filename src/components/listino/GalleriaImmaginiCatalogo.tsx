@@ -1,3 +1,5 @@
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { alleggerisciFoto } from "@/lib/commesse/riduciFoto";
 import { useEffect, useId, useRef } from "react";
@@ -44,7 +46,7 @@ export function GalleriaImmaginiCatalogo({ value, onChange, disabled = false }: 
     </div>
     <input ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp" className="hidden" aria-label={t("Seleziona immagini della linea")}
       disabled={disabled} onChange={e => { aggiungi(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
-    {value.length === 0 && <div className="border border-dashed p-5 text-center text-sm text-muted-foreground">{t("Nessuna immagine caricata")}</div>}
+    {value.length === 0 && <button type="button" disabled={disabled} onClick={() => input.current?.click()} className={casellaCaricamento("flex w-full flex-col items-center gap-1.5 p-5 text-sm text-muted-foreground")}><FogliCaricamento piccoli />{t("Nessuna immagine caricata")}</button>}
     <div className="grid gap-3 sm:grid-cols-2">
       {value.map((immagine, index) => <div key={immagine.id} className="min-w-0 space-y-2 rounded-md border p-3">
         <div className="aspect-[4/3] overflow-hidden bg-white"><img src={immagine.url} alt={immagine.didascalia || t("Immagine {index} della linea", { index: index + 1 })} className="h-full w-full object-contain" /></div>

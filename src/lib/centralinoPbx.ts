@@ -4,6 +4,9 @@ export type GruppoPbx = {
   modalita: "linear" | "ringall";
   squillo: number;
   attesa: number;
+  pausa?: number;
+  annunci?: boolean;
+  recupero?: string;
 };
 
 export function preparaPbx(gruppi: GruppoPbx[]) {
@@ -60,6 +63,16 @@ export function preparaPbx(gruppi: GruppoPbx[]) {
       throw Error(
         "Aumenta l’attesa per dare a ogni interno il tempo di rispondere, con due secondi tra i tentativi.",
       );
+    const pausa = g.pausa ?? 0;
+    if (!Number.isInteger(pausa) || pausa < 0 || pausa > 180)
+      throw Error("Pausa operatore da 0 a 180 secondi.");
+    if (
+      g.recupero &&
+      (!/^[1-9][0-9]{1,4}$/.test(g.recupero) || ids.includes(g.recupero))
+    )
+      throw Error(
+        "Usa un interno di riserva diverso dai membri della coda, da 2 a 5 cifre.",
+      );
     ids.forEach((id) => targets.add(id));
     menu.push("Per " + name + " premi " + key + ".");
     if (gruppi.length > 1)
@@ -79,6 +92,15 @@ export function preparaPbx(gruppi: GruppoPbx[]) {
       "timeoutpriority=app",
       "retry=2",
       "maxlen=10",
+      "wrapuptime=" + pausa,
+      ...(g.annunci
+        ? [
+            "announce-frequency=30",
+            "min-announce-frequency=15",
+            "announce-position=yes",
+            "announce-holdtime=yes",
+          ]
+        : []),
       "joinempty=yes",
       "leavewhenempty=no",
       ...ids.map((id) => "member => PJSIP/" + id),
@@ -86,7 +108,13 @@ export function preparaPbx(gruppi: GruppoPbx[]) {
     );
     routes.push(
       "exten => " + key + ",1,Queue(eic-" + key + ",t,,," + g.attesa + ")",
-      " same => n,Hangup()",
+      ...(g.recupero
+        ? [
+            ' same => n,GotoIf($["${QUEUESTATUS}" = "TIMEOUT" | "${QUEUESTATUS}" = "FULL" | "${QUEUESTATUS}" = "JOINEMPTY" | "${QUEUESTATUS}" = "LEAVEEMPTY"]?riserva:fine)',
+            " same => n(riserva),Dial(PJSIP/" + g.recupero + ",20,t)",
+            " same => n(fine),Hangup()",
+          ]
+        : [" same => n,Hangup()"]),
     );
   });
   if (gruppi.length === 1) entry.push(" same => n,Goto(eic-reparti,1,1)");
@@ -106,6 +134,15 @@ export function preparaPbx(gruppi: GruppoPbx[]) {
   return {
     "eic-extensions.conf": entry.join("\n") + "\n",
     "eic-queues.conf": queues.join("\n") + "\n",
+    "eic-trasferimenti.txt": [
+      "Trasferimento con consultazione · sezione [featuremap] di features.conf",
+      "Verificare che il codice sia libero prima di integrarlo nella sezione esistente.",
+      "atxfer => *2",
+      "Durante una chiamata ricevuta dalla coda, l’operatore digita *2 e l’interno del collega.",
+      "Presentare la richiesta in privato. Riagganciare solo dopo l’accettazione del collega.",
+      "Verificare anche il ritorno al chiamante se il collega rifiuta o non risponde.",
+      "Interni ammessi: " + Array.from(targets).join(", "),
+    ].join("\n"),
     "ISTRUZIONI.txt": [
       "Bozza per il tecnico Asterisk 20 · usare prima su un impianto di prova isolato.",
       "Controllare disponibilità e identità degli endpoint PJSIP numerici. Non sono i codici vocali Fish e non si sincronizzano con la rubrica.",
@@ -115,7 +152,7 @@ export function preparaPbx(gruppi: GruppoPbx[]) {
         ? "Registrare custom/eic-menu nella lingua della linea. Testo suggerito: " +
           menu.join(" ")
         : "Ingresso diretto in coda, senza tastierino.",
-      "Collegare solo il numero pilota a s@eic-ingresso. Verificare tasti, squilli, musica, trasferimento e fine attesa. Tasto errato, coda piena o attesa esaurita terminano la chiamata. Nessun inoltro esterno automatico.",
+      "Collegare solo il numero pilota a s@eic-ingresso. Verificare tasti, squilli, musica, trasferimento e fine attesa. Per gli annunci installare le voci italiane e verificare la stima di attesa. Se impostata, la riserva deve essere un endpoint interno disponibile anche a browser chiuso, eventualmente collegato a un agente AI. Verificare che non rientri nella stessa coda. Senza riserva la chiamata termina a fine attesa. Nessun inoltro esterno automatico.",
       "Ripristino: scollegare il pilota e ripristinare i file precedenti. Nessuna modifica remota viene eseguita da questa esportazione.",
     ].join("\n"),
   };

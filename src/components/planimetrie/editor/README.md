@@ -45,7 +45,7 @@ Ingresso e uscita del componente sono il documento della fase 1:
   porta all'oggetto.
 - **Com'è oggi / Progetto**: nel progetto le pareti di oggi non si spostano: si
   demoliscono (gialle, un secondo clic le rimette) e quelle nuove nascono rosse.
-- **Misure stimate**: a righe viola, in corsivo con «≈»; si confermano una per
+- **Misure stimate**: a righe azzurre, in corsivo con «≈»; si confermano una per
   stanza o tutte insieme. Scrivere una misura la rende rilevata.
 - **Annulla / ripeti**: bottoni e Ctrl/⌘+Z, Ctrl/⌘+Maiusc+Z, Ctrl+Y.
 - **Zoom e spostamento**: rotella (con Ctrl il pinch del trackpad), trascinare il

@@ -43,7 +43,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     auth: { getUser: async () => ({ data: { user: { id: "office" } } }) },
     from: () => ({
       insert: mocks.insert,
-      update: () => ({ eq: () => ({ eq: vi.fn() }) }),
+      update: () => ({ eq: () => ({ eq: () => ({eq: async () => ({error:null as Error | null})}) }) }),
     }),
   },
 }));
@@ -195,7 +195,7 @@ describe("Postazione browser", () => {
   it("l'isola: rifiuta in arrivo, si riduce solo a chiamata aperta e si riespande", async () => {
     mocks.insert.mockReturnValue({
       select: () => ({ single: async () => ({ data: { id: "log" } }) }),
-      then: (fatto: () => void) => fatto(),
+      then: (fatto: (r:{error:null}) => void) => fatto({error:null}),
     });
     fireEvent.click(screen.getByText("listen"));
     await screen.findByText("registered");

@@ -140,7 +140,7 @@ export function ConfiguraPartner({
           })}
         </div>
       </fieldset>
-      <fieldset className="space-y-2 rounded-lg bg-muted/50 p-3">
+      {import.meta.env.DEV && <fieldset className="space-y-2 rounded-lg bg-muted/50 p-3">
         <legend className="font-semibold">Portale partner</legend>
         {partner.account && (
           <label className="!flex items-center">
@@ -175,7 +175,7 @@ export function ConfiguraPartner({
         ) : (
           <p>Profilo dimostrativo con accesso automatico.</p>
         )}
-      </fieldset>
+      </fieldset>}
     </>
   );
 }

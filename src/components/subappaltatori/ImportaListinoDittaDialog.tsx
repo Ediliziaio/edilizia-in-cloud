@@ -1,3 +1,5 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * «Carica listino» della ditta (10/11/2026, lotto 7 di docs/piano-subappalto-computo-listino.md).
@@ -11,7 +13,7 @@ import { conPrezzoAtteso, type PrezziVoce } from "@/lib/subappaltatori/listinoDi
 import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { FileUp, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -120,8 +122,8 @@ export function ImportaListinoDittaDialog({ prezzi, companyId, anagraficaId, nom
         </DialogHeader>
 
         {!proposte ? (
-          <label className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed p-8 text-sm text-muted-foreground hover:bg-muted/40">
-            {leggi.isPending ? <Loader2 className="h-6 w-6 animate-spin" /> : <FileUp className="h-6 w-6" />}
+          <label className={areaCaricamento(false, "flex flex-col items-center gap-2 p-8 text-sm focus-within:ring-2 focus-within:ring-primary")}>
+            <FogliCaricamento occupato={leggi.isPending} />
             {leggi.isPending ? t("Leggo {nomeFile}…", { nomeFile: String(nomeFile ?? "") }) : t("Scegli il file del listino (.xlsx, .csv, .pdf)")}
             <input type="file" accept=".xlsx,.xlsm,.csv,.tsv,.pdf,.docx" className="sr-only" aria-label={t("File del listino")} disabled={leggi.isPending}
               onChange={(e) => { const f = e.target.files?.[0]; if (f) { setNomeFile(f.name); leggi.mutate(f); } e.target.value = ""; }} />

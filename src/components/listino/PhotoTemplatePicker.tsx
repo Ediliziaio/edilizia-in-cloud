@@ -394,7 +394,7 @@ function CompanyPhotoTab({
   return (
     <div className="h-full flex flex-col gap-3">
       {/* Box upload (sempre visibile in alto) */}
-      <div className="border-2 border-dashed border-orange-200 rounded-md p-3 bg-orange-50/40 shrink-0">
+      <div className="shrink-0 rounded-xl border-2 border-dashed border-primary/30 bg-primary/[0.04] p-3">
         {!pendingFile ? (
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="text-xs text-muted-foreground flex-1 min-w-[200px]">
@@ -415,7 +415,6 @@ function CompanyPhotoTab({
               type="button"
               size="sm"
               variant="outline"
-              className="border-orange-300 text-orange-700 hover:bg-orange-100"
               onClick={() => fileInputRef.current?.click()}
             >
               <Upload className="h-3.5 w-3.5 mr-1.5" />

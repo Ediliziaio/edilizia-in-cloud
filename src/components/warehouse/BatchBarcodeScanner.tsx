@@ -23,7 +23,7 @@ import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
  * l'utente conferma.
  */
 
-import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback, type ReactNode } from "react";
 import {
   Sheet,
   SheetContent,
@@ -112,6 +112,9 @@ export interface BatchScanEntry {
    * (badge "da verificare" in revisione), NON blocca la conferma.
    */
   ambiguous?: boolean;
+  /** Riga letta dalla bolla: codice e descrizione come li scrive il fornitore. */
+  codiceBolla?: string | null;
+  descrizioneBolla?: string | null;
 }
 
 export type BatchScanMode = "carico" | "scarico" | "oda_receive" | "lookup";
@@ -132,7 +135,14 @@ interface BatchBarcodeScannerProps {
   /** Forza GS1 parser anche senza euristica (suppliers.uses_gs1=true). */
   supplierUsesGs1?: boolean;
   /** Solo modalità oda_receive: filtra/valida scansioni contro queste righe. */
-  allowedOdaItems?: Array<{ stockItemId: string | null; odaItemId: string; qtyPending: number }>;
+  allowedOdaItems?: Array<{ stockItemId: string | null; odaItemId: string; qtyPending: number; descrizione?: string | null }>;
+  /**
+   * Solo oda_receive: l'articolo letto non è su nessuna riga, ma nell'ordine ci sono righe senza articolo
+   * collegato. Chi riceve dice qual è e la riga si collega: prima finiva come «extra» e l'ordine restava aperto.
+   */
+  onCollegaRiga?: (odaItemId: string, stockItemId: string) => void;
+  /** Avviso o scelta da mostrare sopra il pulsante di conferma. */
+  avvisoConferma?: ReactNode;
   /**
    * mode='scarico': valida che ogni scansione corrisponda
    * a un articolo presente nelle righe ordine, e che la qty residua non sia
@@ -212,6 +222,8 @@ function BatchBarcodeScannerSession({
   supplierId,
   supplierUsesGs1,
   allowedOdaItems,
+  onCollegaRiga,
+  avvisoConferma,
   allowedOrderItems,
   initialEntries,
   onEntriesChange,
@@ -232,6 +244,10 @@ function BatchBarcodeScannerSession({
   const setLookupResult = useCallback((value: BatchScanEntry | null) => { lookupResultRef.current = value; setLookupResultState(value); }, []);
   // confirmEachScan: oda_item_id della scansione in attesa di conferma.
   const [pendingOda, setPendingOda] = useState<string | null>(null);
+  // Articolo in attesa che si scelga su quale riga dell'ordine va.
+  const daCollegareRef = useRef<BatchScanEntry | null>(null);
+  const [daCollegare, setDaCollegareState] = useState<BatchScanEntry | null>(null);
+  const setDaCollegare = useCallback((value: BatchScanEntry | null) => { daCollegareRef.current = value; setDaCollegareState(value); }, []);
   const [manualMode, setManualMode] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
   const [manualCode, setManualCode] = useState("");
@@ -277,7 +293,7 @@ function BatchBarcodeScannerSession({
     trackDuplicate,
     noMatchCount,
   } = useBatchScannerEntries({ initialEntries, onEntriesChange });
-  const scannerPaused = userPaused || isConfirming || ((mode === "lookup" || confirmEachScan) && !!lookupResult);
+  const scannerPaused = userPaused || isConfirming || !!daCollegare || ((mode === "lookup" || confirmEachScan) && !!lookupResult);
   const latestEntry = entries.reduce<BatchScanEntry | null>((last, entry) => !last || entry.scannedAt >= last.scannedAt ? entry : last, null);
   const pendingMaxQuantity = useMemo(() => {
     if (!lookupResult?.stockItemId) return Infinity;
@@ -319,7 +335,7 @@ function BatchBarcodeScannerSession({
   // v8.6.121 — Drena la prossima scansione accodata (FIFO). Chiamata sia nel
   // finally del lookup sia sul ramo multi-seriale (che esce prima del try).
   const drainQueue = useCallback(() => {
-    if (!scanActiveRef.current || lookupResultRef.current || lookupInFlightRef.current) return;
+    if (!scanActiveRef.current || lookupResultRef.current || daCollegareRef.current || lookupInFlightRef.current) return;
     const queued = scanQueueRef.current.shift();
     if (queued) void handleScanRef.current(queued.code, queued.scanFormat, true);
   }, []);
@@ -329,7 +345,7 @@ function BatchBarcodeScannerSession({
     async (rawCode: string, scanFormat?: string, fromQueue = false) => {
       const code = rawCode.trim();
       if (!code || !open || userPaused || isConfirming) return;
-      if ((mode === "lookup" || confirmEachScan) && lookupResultRef.current) return;
+      if (daCollegareRef.current || ((mode === "lookup" || confirmEachScan) && lookupResultRef.current)) return;
       const scanSession = scanSessionRef.current;
 
       // Throttle duplicati: stesso codice in <2s viene ignorato silenziosamente.
@@ -519,6 +535,13 @@ function BatchBarcodeScannerSession({
         let odaItemId: string | null = null;
         if (mode === "oda_receive" && allowedOdaItems) {
           const allowed = allowedOdaItems.find((a) => a.stockItemId === resolvedItemId);
+          if (!allowed && onCollegaRiga
+            && !entries.some((e) => e.stockItemId === resolvedItemId && !e.odaItemId)
+            && allowedOdaItems.some((a) => !a.stockItemId)) {
+            setDaCollegare(nextEntry);
+            await successFeedback(); triggerFlash("green");
+            return;
+          }
           if (!allowed) {
             await errorFeedback(); triggerFlash("red");
             toast.warning(tr("Articolo non incluso in questa ODA"), {
@@ -574,6 +597,8 @@ function BatchBarcodeScannerSession({
       allowedOrderItems,
       appendEntry,
       confirmEachScan,
+      onCollegaRiga,
+      setDaCollegare,
       drainQueue,
       entries,
       lookup,
@@ -911,7 +936,22 @@ function BatchBarcodeScannerSession({
         {/* Risultato lookup single-shot / Entries list batch */}
         <ScrollArea className="flex-1 min-h-0" role="region" aria-label={tr("Articoli scansionati")}>
           <div className="p-4 space-y-2">
-            {confirmEachScan && lookupResult ? (
+            {daCollegare ? (
+              <ScegliRigaOrdine
+                articolo={daCollegare.itemName || daCollegare.rawCode}
+                righe={(allowedOdaItems ?? []).filter((a) => !a.stockItemId)}
+                onScegli={(odaItemId) => {
+                  const entry = daCollegare;
+                  onCollegaRiga?.(odaItemId, entry.stockItemId!);
+                  setDaCollegare(null);
+                  const residuo = allowedOdaItems?.find((a) => a.odaItemId === odaItemId)?.qtyPending ?? entry.quantity;
+                  if (confirmEachScan) { setPendingOda(odaItemId); setLookupResult(entry); }
+                  else mergeResolvedEntry({ ...entry, quantity: Math.min(entry.quantity, residuo) }, odaItemId);
+                }}
+                onExtra={() => { mergeResolvedEntry(daCollegare, null); setDaCollegare(null); }}
+                onAnnulla={() => setDaCollegare(null)}
+              />
+            ) : confirmEachScan && lookupResult ? (
               <ConfirmAddPanel
                 result={lookupResult}
                 canCreate={!!onRequestCreateItem}
@@ -1086,6 +1126,7 @@ function BatchBarcodeScannerSession({
                 <AlertDescription className="text-xs">{tr("{invalidSerializedCount} articolo serializzato senza seriale. Scansiona il QR/seriale dell'unità oppure rimuovi la riga prima di confermare.", { invalidSerializedCount: String(invalidSerializedCount ?? "") })}</AlertDescription>
               </Alert>
             )}
+            {avvisoConferma}
             {/* v8.6.119 — Footer CTA GROSSI su mobile (h-14 vs h-10) per
                 touch target generoso + visibilita sticky bottom.
                 safe-area-inset-bottom rispetta home indicator iPhone. */}
@@ -1134,6 +1175,37 @@ function BatchBarcodeScannerSession({
 // Articolo trovato → associa (+ quantità per i non-serializzati);
 // non trovato → crea articolo. Sostituisce l'aggiunta automatica.
 // ────────────────────────────────────────────────────────────
+/** L'ordine ha righe scritte a mano, senza articolo: si dice a quale corrisponde quello appena letto. */
+function ScegliRigaOrdine({ articolo, righe, onScegli, onExtra, onAnnulla }: {
+  articolo: string;
+  righe: Array<{ odaItemId: string; qtyPending: number; descrizione?: string | null }>;
+  onScegli: (odaItemId: string) => void;
+  onExtra: () => void;
+  onAnnulla: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className="space-y-3 rounded-xl border bg-card p-4">
+      <p className="text-sm font-semibold">{t("Quale riga dell’ordine è «{articolo}»?", { articolo })}</p>
+      <p className="text-xs text-muted-foreground">{t("Queste righe non hanno ancora un articolo di magazzino. Scegline una: l’ordine si aggiorna alla conferma.")}</p>
+      <ul className="space-y-2">
+        {righe.map((r) => (
+          <li key={r.odaItemId}>
+            <Button type="button" variant="outline" className="h-auto min-h-11 w-full justify-between gap-3 whitespace-normal py-2 text-left" onClick={() => onScegli(r.odaItemId)}>
+              <span className="min-w-0 break-words">{r.descrizione || t("Riga senza descrizione")}</span>
+              <span className="shrink-0 tabular-nums text-muted-foreground">{t("mancano {quantita}", { quantita: r.qtyPending.toLocaleString(intlCampo(), { useGrouping: true }) })}</span>
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="ghost" className="min-h-11 flex-1" onClick={onAnnulla}>{t("Annulla")}</Button>
+        <Button type="button" variant="ghost" className="min-h-11 flex-1 whitespace-normal" onClick={onExtra}>{t("Non è in questo ordine")}</Button>
+      </div>
+    </div>
+  );
+}
+
 function ConfirmAddPanel({
   result,
   canCreate,

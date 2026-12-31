@@ -110,7 +110,7 @@ const COLORI: Record<
   },
   firmato: {
     badge: "bg-violet-50 text-violet-700",
-    bordo: "#7c3aed",
+    bordo: "#1e3a5f",
     descrizione: "Pronti per il preventivo",
   },
   preventivo: {

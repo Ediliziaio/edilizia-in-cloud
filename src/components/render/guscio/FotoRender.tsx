@@ -2,8 +2,10 @@
  * La foto di partenza, uguale in tutti i render. Ogni problema si dice subito e lì dove si è caricata: formato che il
  * browser non legge (HEIC), file troppo pesante, foto troppo piccola. La foto si alleggerisce prima dell'invio.
  */
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
-import { AlertTriangle, Camera, ImagePlus, Images, Loader2 } from "lucide-react";
+import { AlertTriangle, Camera, Images, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { compressRenderPhoto, type CompressedRenderPhoto } from "@/lib/render/compressRenderPhoto";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -86,14 +88,9 @@ export function FotoRender({ anteprima, meta, titolo, suggerimento, onFoto, disa
             type="button"
             onClick={() => (telefono ? fotocamera : galleria).current?.click()}
             disabled={leggo}
-            className={cn(
-              "flex h-[clamp(260px,46dvh,460px)] w-full flex-col items-center justify-center gap-3 rounded-xl border-2 !border-dashed px-6 text-center transition-colors",
-              sopra ? "border-orange-500 bg-orange-100 dark:bg-orange-500/20" : "border-orange-300 bg-orange-50/60 hover:bg-orange-50 dark:border-orange-500/40 dark:bg-orange-500/10",
-            )}
+            className={areaCaricamento(sopra, "flex h-[clamp(260px,46dvh,460px)] w-full flex-col items-center justify-center gap-3 !border-dashed px-6")}
           >
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-card text-orange-600 shadow-sm dark:text-orange-300">
-              {leggo ? <Loader2 className="h-6 w-6 animate-spin" /> : telefono ? <Camera className="h-6 w-6" /> : <ImagePlus className="h-6 w-6" />}
-            </span>
+            <FogliCaricamento occupato={leggo} />
             <span>
               <span className="block font-semibold">{titolo}</span>
               <span className="mt-1 block text-sm text-muted-foreground">

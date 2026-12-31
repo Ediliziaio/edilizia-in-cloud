@@ -65,7 +65,7 @@ function RigaLavoro({ i, giorno, info, extra, modificabile, personaDi, mezzoDi, 
           })}
           {esterni.map((e) => {
             const dato: Trascinato = { kind: "esterno", id: e.id, da: i.id };
-            const gettone = <span className={cn(GETTONE, "pl-2", e.fuoriElenco && FUORI)} title={e.fuoriElenco ? `${e.nome}: ${e.fuoriElenco}` : e.nome}><span className="h-2 w-2 rounded-full" style={{ backgroundColor: e.colore || "#8B5CF6" }} aria-hidden="true" />{e.nome}
+            const gettone = <span className={cn(GETTONE, "pl-2", e.fuoriElenco && FUORI)} title={e.fuoriElenco ? `${e.nome}: ${e.fuoriElenco}` : e.nome}><span className="h-2 w-2 rounded-full" style={{ backgroundColor: e.colore || "#0F766E" }} aria-hidden="true" />{e.nome}
               {modificabile && <Togli nome={e.nome} onTogli={() => onCambia({ esterni: (i.esterni ?? []).filter((x) => x !== e.id) })} />}</span>;
             return e.fuoriElenco ? <span key={e.id}>{gettone}</span> : <Trascinabile key={e.id} disabled={!modificabile} dato={dato} scelto={preso(dato)} onScegli={() => onScegli(dato)} className="shrink-0 rounded-full">{gettone}</Trascinabile>;
           })}

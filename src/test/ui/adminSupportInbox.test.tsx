@@ -122,7 +122,7 @@ describe("Assistenza Clienti", () => {
     expect(await screen.findByRole("button", { name: /Apri ticket di Impresa Alfa/ }, { timeout: 5_000 })).toBeVisible();
     expect(screen.getByRole("tab", { name: "Ticket", selected: true })).toBeInTheDocument();
     expect(within(screen.getByRole("tablist", { name: "Sezioni assistenza clienti" })).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Ticket", "Priorità clienti", "Indicatori", "Avvio clienti", "Automazioni",
+      "Ticket", "Priorità clienti", "Domande alle guide", "Indicatori", "Avvio clienti", "Automazioni",
     ]);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Assistenza Clienti");
     expect(screen.getByText("Importazione allegati")).toBeVisible();

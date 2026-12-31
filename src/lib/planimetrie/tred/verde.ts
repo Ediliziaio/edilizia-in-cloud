@@ -9,6 +9,20 @@ const generatore = (seme: number) => {
 
 type Fabbrica = (materiale: string) => CostruttoreMesh;
 
+/** Foglia piegata sulla nervatura, con due facce inclinate in modo diverso. */
+function germoglio(mesh: CostruttoreMesh, base: V3, a: number, l: number, salita: number) {
+  const c = Math.cos(a), s = Math.sin(a);
+  const punto = (u: number, v: number, y: number): V3 => [
+    base[0] + l * (u*c - v*s), base[1] + y*l, base[2] + l * (u*s + v*c)];
+  const punta = punto(1, 0, salita), asse = punto(.43, 0, salita * .43 + .12);
+  for (const lato of [-1, 1]) {
+    const bordo = punto(.45, .26*lato, salita * .45);
+    const n: V3 = [-salita*c - lato*.46*s, 1, -salita*s + lato*.46*c];
+    mesh.poligono([base, bordo, asse], n);
+    mesh.poligono([asse, bordo, punta], n);
+  }
+}
+
 /**
  * Albero a chioma tonda: tronco che si assottiglia, due rami e una chioma fatta di più masse di due verdi.
  * `l` e `p` sono il diametro della chioma in pianta (il simbolo 2D), `h` l'altezza totale (0 = secondo la chioma).
@@ -28,17 +42,23 @@ export function costruisciAlbero(l: number, p: number, h: number, centro: { x: n
     const a = rnd() * Math.PI;
     corteccia.tubo([punto(0, fusto * .78, 0), punto(Math.cos(a) * raggio * .38 * verso, fusto + raggio * .32, Math.sin(a) * raggio * .38 * verso)], spessore * .55, 7);
   }
-  // la massa centrale, poi le masse intorno: più basse e larghe sotto, una più piccola in cima
-  const cuore = fusto + raggio * .78;
-  scure.sfera(...punto(0, cuore, 0), raggio * .74, 4);
-  const masse = 6;
-  for (let i = 0; i < masse; i++) {
-    const a = (i / masse) * Math.PI * 2 + rnd() * .5;
-    const fuori = raggio * (.42 + rnd() * .14), r = raggio * (.44 + rnd() * .12);
-    const y = cuore + raggio * (-.22 + rnd() * .34);
-    (i % 2 ? chiare : scure).sfera(...punto(Math.cos(a) * fuori * (l / (raggio * 2)), y, Math.sin(a) * fuori * (p / (raggio * 2))), r, 3);
+  // Palchi sfalsati con rametti e getti esterni. Il nucleo dà densità alla chioma.
+  const chioma = alto - fusto;
+  scure.sfera(...punto(0, fusto + chioma*.45, 0), Math.min(chioma*.37, raggio*.59), 5);
+  for (let i = 0; i < 17; i++) {
+    const a = i * 2.39996 + rnd() * .33;
+    const t = i / 16, fuori = (.61 + rnd()*.1) * Math.sqrt(1 - t*t);
+    const x = Math.cos(a)*fuori*l/2, z = Math.sin(a)*fuori*p/2;
+    const y = fusto + chioma * (.24 + t*.6);
+    const r = Math.min(raggio * (.28 + rnd()*.11), chioma * .15);
+    corteccia.tubo([punto(0, fusto*.77, 0), punto(x*.58, y-r, z*.58), punto(x,y,z)], spessore*.24, 5);
+    (i%3 ? scure : chiare).sfera(...punto(x,y,z), r*.89, 3);
+    for (let k=0; k<25; k++) {
+      const b = k * 2.39996, v = rnd()*2-1, d = Math.sqrt(1-v*v)*r;
+      germoglio(rnd() < .46 ? chiare : scure, punto(x+d*Math.cos(b), y+v*r, z+d*Math.sin(b)),
+        rotazione+b, r*(.24+.28*rnd()), rnd()-.32);
+    }
   }
-  chiare.sfera(...punto(raggio * .08, cuore + raggio * .55, -raggio * .05), raggio * .46, 3);
 }
 
 /**
@@ -58,6 +78,13 @@ export function costruisciSiepe(l: number, p: number, h: number, centro: { x: nu
     const x = -l / 2 + (i + .5) * (l / quanti);
     const r = p * (.36 + rnd() * .1);
     (rnd() < .45 ? chiare : scure).sfera(...punto(x + (rnd() - .5) * passo * .3, alto - r * .62, (rnd() - .5) * p * .25), r, 2);
+    for (let k=0; k<26; k++) {
+      const lato = k%2 ? 1 : -1;
+      const altoGetto = k%3 === 0;
+      const base = punto(x+(rnd()-.5)*l/quanti, altoGetto ? alto-p*.09 : alto*(.2+.76*rnd()),
+        altoGetto ? p*(rnd()-.5)*.8 : p*.45*lato);
+      germoglio(k%4 ? chiare : scure, base, rotazione+lato*1.57+rnd()-.5, Math.min(.13,p*.18), rnd());
+    }
     if (i % 2 === 0) scure.sfera(...punto(x, alto * (.35 + rnd() * .3), (rnd() < .5 ? -1 : 1) * p * .3), p * .3, 2);
   }
 }

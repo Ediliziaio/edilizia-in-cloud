@@ -8,6 +8,7 @@
  * - ciò che non è stato letto è `null`, mai zero;
  * - sotto `MINIMO_PER_GIUDICARE` contatti non si dice se il costo è buono o cattivo.
  */
+import { piattaformaDelContatto, type MetaAttributedContactLike } from "./crmAttribution";
 import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 
 /** Sotto questi contatti un costo medio cambia a ogni richiesta: si mostra, ma non si giudica. */
@@ -39,9 +40,12 @@ export interface RigaSpesa {
   nome: string | null;
   giorno: string;
   cent: number;
+  /** Solo Google in diretta. Si arrotonda dopo la somma del periodo. */
+  micros?: number;
+  copertura?: Periodo;
 }
 
-export interface ContattoInserzione {
+export interface ContattoInserzione extends MetaAttributedContactLike {
   id: string;
   created_at: string;
   first_name?: string | null;
@@ -85,13 +89,29 @@ export function periodoPrecedente({ da, a }: Periodo): Periodo {
   return { da: format(addDays(inizio, -giorni), "yyyy-MM-dd"), a: format(addDays(inizio, -1), "yyyy-MM-dd") };
 }
 
+/** Fonte CRM e clic concordano, ma manca il codice della campagna Google. */
+export function clicGoogleSenzaCodice(c: ContattoInserzione): boolean {
+  return !uguale(c.google_campaign_id) && /^(google[ _-]?ads|adwords)$/.test(uguale(c.source))
+    && [c.gclid, c.gbraid, c.wbraid].some(v => uguale(v) !== "");
+}
+
 /** La campagna di un contatto: prima il codice, poi il nome identico. Mai «il nome contiene». */
 export function campagnaDelContatto(c: ContattoInserzione, campagne: readonly CampagnaDaContare[]): string | null {
-  const codici = [c.meta_campaign_id, c.google_campaign_id, c.source_campaign_id, c.attr_campaign].map(uguale).filter(Boolean);
-  const perCodice = campagne.find((x) => codici.includes(uguale(x.id)) || (!!x.codice && codici.includes(uguale(x.codice))));
-  if (perCodice) return perCodice.id;
-  const stessoNome = campagne.filter((x) => uguale(x.nome).length >= 3 && codici.includes(uguale(x.nome)));
-  // Due campagne con lo stesso nome: non si sa quale, quindi nessuna.
+  if (clicGoogleSenzaCodice(c) && (c.meta_campaign_id || c.meta_ad_id || c.meta_adset_id
+    || /meta|facebook|instagram/.test(uguale(c.attr_source)) || /paid[_ ]social/.test(uguale(c.attr_medium)))) return null;
+  const esplicito = uguale(c.google_campaign_id || c.meta_campaign_id);
+  if (c.google_campaign_id && c.meta_campaign_id) return null;
+  const piattaforma = c.google_campaign_id ? "google" : c.meta_campaign_id ? "meta"
+    : piattaformaDelContatto({ ...c, source_campaign_id: null });
+  const candidate = campagne.filter(x => x.pubblicata && (!piattaforma || x.piattaforma === piattaforma));
+  const codici = [c.source_campaign_id, c.attr_campaign].map(uguale).filter(Boolean);
+  for (const codice of esplicito ? [esplicito] : codici) {
+    const elenco = candidate.filter(x => uguale(x.id) === codice || uguale(x.codice) === codice);
+    if (elenco.length) return elenco.length === 1 ? elenco[0].id : null;
+  }
+  // Un codice della piattaforma sconosciuto non va sostituito col nome di un'altra campagna.
+  if (esplicito) return null;
+  const stessoNome = candidate.filter(x => uguale(x.nome).length >= 3 && codici.includes(uguale(x.nome)));
   return stessoNome.length === 1 ? stessoNome[0].id : null;
 }
 
@@ -112,20 +132,39 @@ export function settimane({ da, a }: Periodo): Periodo[] {
   return v;
 }
 
-const costo = (spesa: number | null, contatti: number | null) =>
-  spesa === null || !contatti ? null : Math.round(spesa / contatti);
+const centesimi = (micros: number | null) => micros === null ? null : Math.round(micros / 10_000);
+const costo = (micros: number | null, contatti: number | null) =>
+  micros === null || !contatti ? null : centesimi(micros / contatti);
 
-function righeDi(c: CampagnaDaContare, spese: readonly RigaSpesa[]): RigaSpesa[] {
-  const letteDallaPiattaforma = spese.filter((r) => r.piattaforma === c.piattaforma && r.campagna !== null
-    && (uguale(r.campagna) === uguale(c.id) || (!!c.codice && uguale(r.campagna) === uguale(c.codice))));
-  if (letteDallaPiattaforma.length) return letteDallaPiattaforma;
-  // I costi scritti a mano valgono solo se la piattaforma non ha dato niente: insieme conterebbero due volte.
-  return spese.filter((r) => r.piattaforma === c.piattaforma && r.campagna === null && uguale(r.nome) === uguale(c.nome));
+/** Una sola scansione delle spese, anche nei conti con molte campagne e mesi di dati. */
+function indicizzaSpese(spese: readonly RigaSpesa[], campagne: readonly CampagnaDaContare[]) {
+  const indice = new Map<string, RigaSpesa[]>();
+  const ultimo = new Map<PiattaformaInserzione, string>();
+  const nomi = new Map<string, number>();
+  for (const c of campagne) {
+    const chiave = c.piattaforma + ":" + uguale(c.nome);
+    nomi.set(chiave, (nomi.get(chiave) ?? 0) + 1);
+  }
+  for (const r of spese) {
+    const chiave = r.piattaforma + (r.campagna === null ? ":nome:" + uguale(r.nome) : ":id:" + uguale(r.campagna));
+    const elenco = indice.get(chiave) ?? [];
+    elenco.push(r);
+    indice.set(chiave, elenco);
+    if ((ultimo.get(r.piattaforma) ?? "") < r.giorno) ultimo.set(r.piattaforma, r.giorno);
+  }
+  return (c: CampagnaDaContare) => {
+    const prefix = c.piattaforma + ":id:";
+    const righe = indice.get(prefix + uguale(c.id)) ?? (c.codice ? indice.get(prefix + uguale(c.codice)) : undefined);
+    const univoco = nomi.get(c.piattaforma + ":" + uguale(c.nome)) === 1;
+    const manuali = univoco ? indice.get(c.piattaforma + ":nome:" + uguale(c.nome)) : undefined;
+    return { righe: righe ?? manuali ?? [], ultimo: ultimo.get(c.piattaforma) ?? null };
+  };
 }
 
-function spesaNelPeriodo(righe: readonly RigaSpesa[], p: Periodo, ultimoGiorno: string | null): number | null {
+function microsNelPeriodo(righe: readonly RigaSpesa[], p: Periodo, ultimoGiorno: string | null): number | null {
   const nel = righe.filter((r) => dentro(r.giorno, p));
-  if (nel.length) return nel.reduce((s, r) => s + r.cent, 0);
+  if (nel.length) return nel.reduce((s, r) => s + (r.micros ?? r.cent * 10_000), 0);
+  if (righe.some(r => r.copertura && r.copertura.da <= p.da && r.copertura.a >= p.a)) return 0;
   // Nessuna riga: è uno zero vero solo se quei giorni sono stati letti e la campagna ha già una storia.
   if (!righe.length || !ultimoGiorno || ultimoGiorno < p.da) return null;
   return righe.some((r) => r.giorno < p.da) ? 0 : null;
@@ -137,16 +176,25 @@ export function calcolaNumeri({ campagne, spese, contatti, periodo }: {
   spese: readonly RigaSpesa[] | null;
   contatti: readonly ContattoInserzione[] | null;
   periodo: Periodo;
-}): { perCampagna: Map<string, NumeriCampagna>; totale: NumeriInserzione; senzaSpesa: string[]; contattiNonAbbinati: number } {
+}): { perCampagna: Map<string, NumeriCampagna>; totale: NumeriInserzione; senzaSpesa: string[]; contattiNonAbbinati: number; googleSenzaCampagna: number } {
   const prima = periodoPrecedente(periodo);
   const conta = new Map<string, { ora: number; prima: number }>();
+  let googleSenzaCampagna = 0, googlePrima = 0;
   let contattiNonAbbinati = 0;
+  const visti = new Set<string>();
   for (const c of contatti ?? []) {
+    if (visti.has(c.id)) continue;
+    visti.add(c.id);
     const g = giornoDi(c.created_at);
     const ora = dentro(g, periodo);
     if (!ora && !dentro(g, prima)) continue;
     const id = campagnaDelContatto(c, campagne);
-    if (!id) { if (ora) contattiNonAbbinati += 1; continue; }
+    if (!id) {
+      if (clicGoogleSenzaCodice(c)) {
+        if (ora) googleSenzaCampagna++; else googlePrima++;
+      } else if (ora) contattiNonAbbinati++;
+      continue;
+    }
     const n = conta.get(id) ?? { ora: 0, prima: 0 };
     if (ora) n.ora += 1; else n.prima += 1;
     conta.set(id, n);
@@ -155,19 +203,24 @@ export function calcolaNumeri({ campagne, spese, contatti, periodo }: {
   const perCampagna = new Map<string, NumeriCampagna>();
   const senzaSpesa: string[] = [];
   const oggi = format(new Date(), "yyyy-MM-dd");
+  const speseDi = indicizzaSpese(spese ?? [], campagne);
+  let totaleMicros: number | null = null, primaMicros: number | null = null;
+  let costoIncompleto = false, costoPrimaIncompleto = false;
   for (const c of campagne) {
-    const righe = spese ? righeDi(c, spese) : [];
-    const fonte = (spese ?? []).filter((r) => r.piattaforma === c.piattaforma);
-    const ultimo = fonte.reduce<string | null>((m, r) => (!m || r.giorno > m ? r.giorno : m), null);
-    const primoGiorno = righe.reduce<string | null>((m, r) => (!m || r.giorno < m ? r.giorno : m), null);
-    const spesaCent = spese ? spesaNelPeriodo(righe, periodo, ultimo) : null;
-    // Il confronto vale solo se i giorni di prima sono stati letti per intero.
-    const spesaPrimaCent = primoGiorno && primoGiorno <= prima.da ? spesaNelPeriodo(righe, prima, ultimo) : null;
+    const { righe, ultimo } = speseDi(c);
+    const micros = microsNelPeriodo(righe, periodo, ultimo);
+    const precedenti = righe.some(r => r.giorno <= prima.da) ? microsNelPeriodo(righe, prima, ultimo) : null;
+    if (micros !== null) totaleMicros = (totaleMicros ?? 0) + micros;
+    if (precedenti !== null) primaMicros = (primaMicros ?? 0) + precedenti;
+    const spesaCent = centesimi(micros);
+    const spesaPrimaCent = centesimi(precedenti);
     const n = contatti ? conta.get(c.id) ?? { ora: 0, prima: 0 } : null;
     const contattiOra = n && (c.pubblicata || n.ora > 0) ? n.ora : null;
+    if (contattiOra && spesaCent === null) costoIncompleto = true;
+    if (n?.prima && spesaPrimaCent === null) costoPrimaIncompleto = true;
     perCampagna.set(c.id, {
-      spesaCent, contatti: contattiOra, costoCent: costo(spesaCent, contattiOra),
-      spesaPrimaCent, contattiPrima: n ? n.prima : null, costoPrimaCent: costo(spesaPrimaCent, n?.prima ?? null),
+      spesaCent, contatti: contattiOra, costoCent: costo(micros, contattiOra),
+      spesaPrimaCent, contattiPrima: n ? n.prima : null, costoPrimaCent: costo(precedenti, n?.prima ?? null),
       motivo: spesaCent !== null ? undefined : c.pubblicata ? "non_letta" : "non_pubblicata",
     });
     // Appena partita: i primi dati arrivano dopo qualche ora, non è un guasto.
@@ -181,17 +234,20 @@ export function calcolaNumeri({ campagne, spese, contatti, periodo }: {
     return note.length ? note.reduce((s, v) => s + v, 0) : null;
   };
   // Manca la spesa di una campagna in corso: una somma parziale sembrerebbe quella vera.
-  const spesaCent = senzaSpesa.length ? null : somma((n) => n.spesaCent);
-  const conStoria = voci.filter((n) => n.spesaCent !== null);
-  const confrontabile = conStoria.length > 0 && conStoria.every((n) => n.spesaPrimaCent !== null);
-  const spesaPrimaCent = confrontabile && spesaCent !== null ? somma((n) => n.spesaPrimaCent) : null;
-  const contattiOra = contatti ? somma((n) => n.contatti) : null;
-  const contattiPrima = contatti ? somma((n) => n.contattiPrima) : null;
+  const coperto = (p: Periodo) => spese?.some(r => r.piattaforma === "google" && r.copertura
+    && r.copertura.da <= p.da && r.copertura.a >= p.a);
+  if (senzaSpesa.length || (googleSenzaCampagna && !coperto(periodo))) totaleMicros = null;
+  if (googlePrima && !coperto(prima)) primaMicros = null;
+  if (totaleMicros === null || voci.some(n => n.spesaCent !== null && n.spesaPrimaCent === null)) primaMicros = null;
+  const spesaCent = centesimi(totaleMicros);
+  const spesaPrimaCent = centesimi(primaMicros);
+  const contattiOra = googleSenzaCampagna ? googleSenzaCampagna + (somma(n => n.contatti) ?? 0) : somma(n => n.contatti);
+  const contattiPrima = googlePrima ? googlePrima + (somma(n => n.contattiPrima) ?? 0) : somma(n => n.contattiPrima);
   return {
-    perCampagna, senzaSpesa, contattiNonAbbinati,
+    perCampagna, senzaSpesa, contattiNonAbbinati, googleSenzaCampagna,
     totale: {
-      spesaCent, contatti: contattiOra, costoCent: costo(spesaCent, contattiOra),
-      spesaPrimaCent, contattiPrima, costoPrimaCent: costo(spesaPrimaCent, contattiPrima),
+      spesaCent, contatti: contattiOra, costoCent: costoIncompleto ? null : costo(totaleMicros, contattiOra),
+      spesaPrimaCent, contattiPrima, costoPrimaCent: costoPrimaIncompleto ? null : costo(primaMicros, contattiPrima),
     },
   };
 }

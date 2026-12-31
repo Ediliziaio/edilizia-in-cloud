@@ -12,6 +12,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: {
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, solaLettura: false, ...m.permessi }) }));
 vi.mock("@/hooks/warehouse/useWarehouseUscita", () => ({
   valoreUscita: () => 0,
+  useCostiUsciteByOrder: () => ({ data: undefined as undefined }),
   useUsciteByOrder: () => ({ data: [{ id: "u1", numero: "U-2026-0001", data: "2026-12-23", stato: "registrata", righe: [{ descrizione: "Gres", quantita: 2 }], vettore: null as null, note: null as null, documento_id: null as null }], isLoading: false, isError: false, isFetching: false, refetch: vi.fn() }),
 }));
 vi.mock("@/lib/distinta/rapportiniApprovati", () => ({ leggiRapportiniApprovati: () => Promise.resolve([]) }));

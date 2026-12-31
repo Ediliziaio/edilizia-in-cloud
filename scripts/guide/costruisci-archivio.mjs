@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { revisiona } from "./revisioni573.mjs";
+import { rivediFormazione } from "./testiFormazione.mjs";
 /**
  * Unisce le guide in un archivio che l'app scarica solo quando si apre il pannello.
  *
@@ -161,6 +163,28 @@ for (const { indice, dettaglio } of guide) {
   else if (s) console.warn(`Schermate scartate per ${indice.id}: video o passi cambiati`);
 }
 
+/** Una frase precisa in un campo: `passi[2]` è il terzo passo; senza `vecchio` si aggiunge in fondo. */
+function correggi(id, dove, campo, vecchio, nuovo) {
+  const [, nome, n] = /^(\w+)(?:\[(\d+)\])?$/.exec(campo);
+  let fatte = 0;
+  const cambia = v => {
+    if (Array.isArray(v)) return v.map(cambia);
+    if (typeof v !== "string" || !v.includes(vecchio)) return v;
+    fatte++;
+    return v.replace(vecchio, () => nuovo);
+  };
+  if (!vecchio) {
+    const aggiungi = v => [v, nuovo.trim()].filter(Boolean).join(" ");
+    if (n !== undefined) dove[nome] = dove[nome].map((p, i) => i === +n ? aggiungi(p) : p);
+    else if (Array.isArray(dove[nome])) throw new Error(`Correzione senza punto preciso: ${id} ${campo}`);
+    else dove[nome] = aggiungi(dove[nome]);
+    return;
+  }
+  if (n !== undefined) dove[nome] = dove[nome].map((p, i) => i === +n ? cambia(p) : p);
+  else dove[nome] = cambia(dove[nome]);
+  if (!fatte) throw new Error(`Testo cambiato, riguardare la correzione: ${id} ${campo} «${vecchio.slice(0, 60)}»`);
+}
+
 const ids = new Set();
 for (const { indice, dettaglio } of guide) {
   if (ids.has(indice.id)) throw new Error(`Guida doppia: ${indice.id}`);
@@ -182,8 +206,63 @@ for (const [vecchia, nuova] of tolte) {
 }
 for (const g of scelte) g.dettaglio.correlate = [...new Set(g.dettaglio.correlate.map(x => tolte.get(x) ?? x))].filter(x => x !== g.indice.id);
 for (const g of scelte) if (g.dettaglio.video) g.indice.video = true;
+const pubbliche = new Set(JSON.parse(readFileSync(new URL("./integrazioni-pubbliche.json", import.meta.url), "utf8")).id);
+for (const g of JSON.parse(readFileSync(new URL("./integrazioni573.json", import.meta.url), "utf8"))) {
+  if (scelte.some(v => v.indice.id === g.indice.id)) throw new Error("ID già presente: " + g.indice.id);
+  if (pubbliche.has(g.indice.id)) g.indice.verificata = true;
+  if (prova || pubbliche.has(g.indice.id)) scelte.push(g);
+}
 const presenti = new Set(scelte.map(g => g.indice.id));
 const blocchi = [];
+for (const { indice, dettaglio } of scelte) revisiona(indice, dettaglio);
+scelte.forEach(rivediFormazione);
+// «Vedi la guida 644» non dice niente a chi legge: il numero non si vede da nessuna parte. Si scrive il titolo,
+// fra virgolette alte: quelle basse indicano un comando della schermata.
+const titoloDi = new Map(scelte.map(({ indice: g }) => [g.id.replace(/^[A-Z]+-/, ""), g.titoloBreve ?? g.titolo]));
+const conTitoli = v => typeof v === "string" ? v.replace(/\b(guida) (\d{2,4})\b(?![.,]\d)/gi, (tutto, parola, n) => titoloDi.has(n) ? `${parola} “${titoloDi.get(n)}”` : tutto)
+  : Array.isArray(v) ? v.map(conTitoli) : v;
+for (const g of scelte) {
+  for (const campo of Object.keys(g.dettaglio)) if (campo !== "correlate" && campo !== "video") g.dettaglio[campo] = conTitoli(g.dettaglio[campo]);
+  g.indice.testo = conTitoli(g.indice.testo);
+}
+// Come i clienti raccontano il lavoro senza conoscere i nomi del programma: serve solo a cercare.
+const clienti = JSON.parse(readFileSync(new URL("./modi-clienti.json", import.meta.url), "utf8"));
+// Correzioni nate rileggendo ogni guida contro il programma. Se la fonte cambia ci si ferma: la correzione va riguardata.
+const rilettura = JSON.parse(readFileSync(new URL("./rilettura.json", import.meta.url), "utf8"));
+for (const { indice: i, dettaglio: d } of scelte) {
+  if (clienti[i.id]) i.domande = [...new Set([...(i.domande ?? []), ...clienti[i.id]])];
+  for (const { campo, vecchio, nuovo } of rilettura[i.id] ?? []) correggi(i.id, campo === "percorso" ? i : d, campo, vecchio, nuovo);
+}
+// Revisione di Codex del 31/12: riempie solo ciò che manca, dà titoli distinti alle guide gemelle
+// e dice che cosa il filmato condiviso non mostra (l'avviso vale solo finché il video è quello).
+const codex = JSON.parse(readFileSync(new URL("./codex-3112.json", import.meta.url), "utf8"));
+const vuoto = v => !v || (Array.isArray(v) && !v.length);
+for (const { indice: i, dettaglio: d } of scelte) {
+  const c = codex[i.id];
+  if (!c) continue;
+  for (const [campo, valore] of Object.entries(c.campi ?? {})) {
+    // Un rimando a un codice che non esiste non si vede: vale come mancante.
+    if (!vuoto(campo === "correlate" ? d.correlate.filter(x => presenti.has(x)) : d[campo])) continue;
+    d[campo] = valore;
+    if (campo === "faq" || campo === "errori") i.faq = [...new Set([...(i.faq ?? []), ...valore.map(x => x[0])])];
+  }
+  if (c.titolo) {
+    i.domande = [...new Set([...(i.domande ?? []), i.titolo, c.cerca])];
+    i.titolo = c.titolo;
+  }
+  if (c.avviso && d.video === c.video) d.attenzione = [d.attenzione, c.avviso].filter(Boolean).join(" ");
+}
+// Riprese nate dopo il testo (31/12): valgono anche per le guide dell'assistenza, che non hanno un video nella fonte.
+// Stanno dopo le revisioni, che per alcune guide dicevano «senza video».
+const nuovi = JSON.parse(readFileSync(new URL("./video-nuovi.json", import.meta.url), "utf8"));
+for (const { indice: i, dettaglio: d } of scelte) {
+  const n = nuovi[i.id];
+  if (!n) continue;
+  const origine = [join(fonte, n.file), join(scheda, n.file)].find(existsSync);
+  if (origine) daCaricare.set(n.nome, origine);
+  d.video = n.nome;
+  i.video = true;
+}
 const indice = scelte.map(({ indice: i, dettaglio }, n) => {
   const blocco = Math.floor(n / PER_BLOCCO);
   (blocchi[blocco] ??= {})[i.id] = { ...dettaglio, correlate: dettaglio.correlate.filter(x => presenti.has(x)) };

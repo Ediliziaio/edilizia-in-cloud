@@ -81,12 +81,21 @@ describe("outbound handler rejects false starts", () => {
     const db = database(q => ({ data: q.table === "ai_agents_v2"
       ? { id: "agent", nome: "Agent", stato: "attivo", elevenlabs_agent_id: "remote" }
       : q.table === "ai_phone_numbers_v2" ? lines : null, error: null }));
+    db.rpc.mockResolvedValue({data:false,error:null} as any);
     const app = runtime("supabase/functions/initiate-outbound-call/index.ts", db, {
       outboundVoiceRequest, saldoVoce: async () => ({ spendibile: 10, bloccato: false }),
       SOGLIA_MINIMA_CHIAMATA_EUR: 0.1,
     });
     return { db, app, body: { company_id: company, agent_id: "agent", phone_number: "+390000000001", skip_subscription_check: true } };
   }
+  it("blocks a suppressed raw number and fails closed on a missing check",async()=>{
+    const {app,body,db}=outbound();
+    db.rpc.mockResolvedValueOnce({data:true,error:null} as any);
+    expect((await app.run(body)).status).toBe(403);
+    db.rpc.mockResolvedValueOnce({error:null});
+    expect((await app.run(body)).status).toBe(503);
+    expect(app.fetch).not.toHaveBeenCalled();
+  });
   it("requires a line choice when multiple numbers are available", async () => {
     const { app, body } = outbound(["first", "second"].map(id => ({ elevenlabs_phone_id: id, provider: "telnyx" })));
     const result = await app.run(body);
