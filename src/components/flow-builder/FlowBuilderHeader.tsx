@@ -19,6 +19,7 @@ interface FlowBuilderHeaderProps {
   canRedo: boolean;
   activeTab: BuilderTab;
   onTabChange: (tab: BuilderTab) => void;
+  onPublishDraft?: () => void;
   onSave: () => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -44,7 +45,7 @@ const STATI: Record<string, { nome: string; punto: string }> = {
 };
 
 export function FlowBuilderHeader({
-  flow, nuova, isSaving, hasUnsavedChanges, canUndo, canRedo, activeTab, onTabChange, onSave, onUndo, onRedo, onTogglePublish, onUpdateName, onArchive, onTest, onBack, tabBadges,
+  flow, nuova, isSaving, hasUnsavedChanges, canUndo, canRedo, activeTab, onTabChange, onPublishDraft, onSave, onUndo, onRedo, onTogglePublish, onUpdateName, onArchive, onTest, onBack, tabBadges,
 }: FlowBuilderHeaderProps) {
   const tr = useT();
   const accesa = flow?.status === "published";
@@ -84,7 +85,7 @@ export function FlowBuilderHeader({
             <Pencil aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           </button>
         )}
-        {nome === null && <span className="ml-2 flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground"><span aria-hidden="true" className={cn("h-2 w-2 rounded-full", stato.punto)} />{tr(stato.nome)}</span>}
+        {nome === null && <span className="ml-2 flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground"><span aria-hidden="true" className={cn("h-2 w-2 rounded-full", stato.punto)} />{tr(stato.nome)}{accesa && flow?.version ? " · v" + flow.version : ""}</span>}
       </div>
 
       <nav aria-label={tr("Parti dell'automazione")} className="flex min-h-0 shrink-0 items-center rounded-lg bg-muted p-0.5 max-lg:order-last max-lg:w-full">
@@ -100,18 +101,21 @@ export function FlowBuilderHeader({
         })}
       </nav>
 
-      <div className="flex shrink-0 items-center gap-1 lg:flex-1 lg:justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-1">
         {/* Largo sempre uguale: lo stato cambia mentre si scrive e i comandi accanto non devono muoversi. */}
         <span role="status" className={cn("flex w-28 items-center justify-end gap-1 text-right text-xs", hasUnsavedChanges ? "text-orange-700 dark:text-orange-300" : "text-muted-foreground")}>
           {isSaving ? <><Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />{tr("Salvo…")}</>
             : hasUnsavedChanges ? <><CircleAlert aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />{tr("Da salvare")}</>
+            : flow?.draft_graph ? tr("Bozza salvata")
             : nuova ? tr("Non salvata")
             : <><Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />{tr("Tutto salvato")}</>}
         </span>
         {icona(tr("Annulla (Ctrl+Z)"), Undo2, onUndo, !canUndo)}
         {icona(tr("Ripeti (Ctrl+Y)"), Redo2, onRedo, !canRedo)}
         {icona(tr("Archivia"), Archive, onArchive, nuova)}
-        <Button variant="outline" size="sm" className="h-9 text-xs" onClick={onSave} disabled={isSaving || !hasUnsavedChanges}><Save className="h-4 w-4" /><span className="max-sm:sr-only">{tr("Salva")}</span></Button>
+        <Button variant="outline" size="sm" className="h-9 text-xs" onClick={onSave} disabled={isSaving || !hasUnsavedChanges}><Save className="h-4 w-4" /><span className="max-sm:sr-only">{accesa || flow?.draft_graph ? tr("Salva bozza") : tr("Salva")}</span></Button>
+        {accesa && (hasUnsavedChanges || flow?.draft_graph) && onPublishDraft &&
+          <Button size="sm" onClick={onPublishDraft} disabled={isSaving}>{tr("Pubblica modifiche")}</Button>}
         <Button variant="outline" size="sm" className="h-9 text-xs" onClick={onTest} title={tr("Fa vedere il percorso senza mandare niente")}><FlaskConical className="h-4 w-4" />{tr("Prova")}</Button>
         <Button size="sm" className="h-9 text-xs" variant={accesa ? "outline" : "default"} onClick={onTogglePublish} disabled={isSaving}>
           {accesa ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}{accesa ? tr("Spegni") : tr("Accendi")}

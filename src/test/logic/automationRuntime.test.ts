@@ -1,3 +1,4 @@
+import { MODELLI_IMPRESA } from "@/lib/automations/modelliImpresa";
 import { resolveTriggerEvent } from "../../../supabase/functions/_shared/automationTriggerEvent";
 import { prepareOperationsApproval, claimOperationsApproval, finishOperationsApproval, assertOperationsApproval } from "../../../supabase/functions/_shared/operationsApprovals";
 import { operationsTriggerDecision, checkOperationsExecution, readOperationsPolicy } from "../../../supabase/functions/_shared/operationsAutomationPolicy";
@@ -148,15 +149,23 @@ function loadSchedulerHandler(mock: ReturnType<typeof db>, globals: Record<strin
 const id = "00000000-0000-4000-a000-000000000001";
 const chosen = "00000000-0000-4000-a000-000000000002";
 const action = load("executeAction");
-const base = { trigger_event: "contact_created", company_id: "company", entity_id: id, entity_type: "contact", payload: {} };
+const base = { source_event_id:"event", _triggerLeaseToken:"token", trigger_event: "contact_created", company_id: "company", entity_id: id, entity_type: "contact", payload: {} };
 function triggerDb(configs: any[], existing: any[] = [], connections: any[] = []) {
-  return db(q => {
+  const mock = db(q => {
     if (q.table === "automation_flows") return { data: [{ id: "flow", version: 1 }], error: null };
     if (q.table === "automation_nodes") return { data: configs.map((config_json, i) => ({ id: `trigger${i}`, flow_id: "flow", config_json })), error: null };
     if (q.table === "automation_connections") return { data: connections, error: null };
     if (q.table === "automation_enrollments") return { data: has(q, "insert") ? { id: "enrollment" } : existing, error: null };
     return { data: [], error: null };
   });
+  const rpc = mock.rpc.bind(mock);
+  const receipts: any[] = [];
+  mock.rpc = async (name:string, args:any) => {
+    if(name !== "commercial_automation_trigger_enroll") return rpc(name,args);
+    receipts.push(args.p_input);
+    return { data: { enrolled: !existing.some(e => ["active","waiting","paused"].includes(e.status)), enrollment_id:"enrollment" }, error:null as null };
+  };
+  return Object.assign(mock,{receipts});
 }
 describe("automation runtime regressions (isolated)", () => {
   it.each(["issued","paid","sent_to_sdi",""])("generic field updates cannot alter a non-draft invoice: %s", async status=>{
@@ -601,8 +610,13 @@ describe("automation runtime regressions (isolated)", () => {
   it("preserves the event payload when queueing the first action", async () => {
     const mock = triggerDb([{ item_id: "contatto_creato" }], [], [{ flow_id: "flow", from_node_id: "trigger0", to_node_id: "action" }]);
     await load("handleTrigger")(mock, { ...base, payload: { source: "google", appointment_id: chosen } });
-    const queued = mock.calls.find(q => q.table === "automation_queue")!.steps.find(s => s[0] === "insert")![1];
-    expect(queued.context_json.payload).toMatchObject({ id, source: "google", appointment_id: chosen });
+    expect(mock.receipts[0].payload).toMatchObject({source:"google",appointment_id:chosen});
+  });
+  it("rejects a matching event without a lease before any enrollment write", async () => {
+    const mock = triggerDb([{item_id:"contatto_creato"}]);
+    await expect(load("handleTrigger")(mock, {...base,_triggerLeaseToken:null})).rejects.toThrow("presa in carico");
+    expect(mock.receipts).toHaveLength(0);
+    expect(mock.calls.some(q=>has(q,"insert"))).toBe(false);
   });
   it.each([10, 101])("goal evaluates the configured score (%s), not unconditional success", async score => {
     const condition = load("executeCondition");
@@ -1517,8 +1531,7 @@ describe("protezioni del motore: simulazioni sul motore vero", () => {
   it("l'iscrizione porta con sé la catena, e un evento che ha già attraversato l'automazione non la fa ripartire", async () => {
     const mock = triggerDb([{ item_id: "contatto_creato" }], [], [{ flow_id: "flow", from_node_id: "trigger0", to_node_id: "passo" }]);
     await load("handleTrigger")(mock, base);
-    const accodato = mock.calls.find(q => q.table === "automation_queue")!.steps.find(s => s[0] === "insert")![1];
-    expect(accodato.context_json.payload._catena).toEqual(["flow"]);
+    expect(mock.receipts[0].payload._catena).toEqual(["flow"]);
     expect((await load("handleTrigger")(triggerDb([{ item_id: "contatto_creato" }]), { ...base, payload: { _catena: ["altra", "flow"] } })).body.enrolled).toBe(0);
   });
   it.each([[19, 1], [20, 0]])("%i partenze nell'ultima ora sullo stesso elemento → iscritti: %i", async (partenze, attesi) => {
@@ -1541,6 +1554,9 @@ describe("protezioni del motore: simulazioni sul motore vero", () => {
       if (q.table === "automation_enrollments") return { data: has(q, "insert") ? { id: "enrollment" } : [], error: null };
       return { data: [], error: null };
     });
+    const rpc = mock.rpc.bind(mock);
+    mock.rpc = async (name:string, args:any) => name === "commercial_automation_trigger_enroll"
+      ? {data:{enrolled:true,enrollment_id:"enrollment"},error:null as null} : rpc(name,args);
     expect((await load("handleTrigger")(mock, { ...base, trigger_event: "ticket_created", entity_type: "ticket" })).body.enrolled).toBe(attesi);
     protezioniMotore.dimenticaPiani();
   });
@@ -1671,4 +1687,64 @@ it("riconosce solo il rifiuto definitivo per piano marketing Elastic scaduto", (
   expect(scaduto("resend", 400, errore)).toBe(false);
   expect(scaduto("elastic_email", 400, null)).toBe(false);
   expect(scaduto("elastic_email", 400, { MessageID: "other" })).toBe(false);
+});
+
+describe("ricevute degli invii in sandbox", () => {
+  const contatto = { id, phone:"+390000000000", optout_sms:false };
+  const contesto = {id:"q",context_json:{payload:{}}};
+  const base = { resolveAutomationRecord:async()=>contatto, resolveContactText:async(_db:unknown,text:string)=>text,
+    Deno:{env:{get:()=>"isolated-local"}} };
+  it.each([
+    ["rete interrotta",async()=>{throw new Error("offline")}],
+    ["risposta non JSON",async()=>new Response("invalid")],
+    ["conferma senza id",async()=>Response.json({success:true})],
+    ["ricevuta vuota",async()=>Response.json({success:true,message_id:"  "})],
+    ["esito mancante",async()=>Response.json({message_id:"receipt"})],
+    ["servizio irraggiungibile",async()=>Response.json({error:"timeout"},{status:503})],
+  ] as const)("sospende gli SMS se manca una conferma · %s",async(_caso,fetch)=>{
+    const send=load("executeAction",{...base,fetch});
+    const result=await send(db(),{action_type:"send_sms",sms_body:"Prova"},id,"company",contesto);
+    expect(result).toMatchObject({success:false,manualReviewRequired:true,output:{requires_review:true}});
+  });
+  it("conserva il rifiuto esplicito del fornitore SMS",async()=>{
+    const send=load("executeAction",{...base,fetch:async()=>Response.json({commercial_delivery_unknown:false,error:"Rifiutato"},{status:502})});
+    expect(await send(db(),{action_type:"send_sms",sms_body:"Prova"},id,"company",contesto)).toEqual({success:false,error:"Rifiutato"});
+  });
+  it("non registra l’attività Meta se manca la ricevuta",async()=>{
+    const mock=db(q=>({data:q.table==="marketing_contacts"?(has(q,"in")?[{id:chosen,optout_whatsapp:false}]:contatto):[]}));
+    const send=load("executeSendWhatsApp",{...base,numeroWhatsApp,fetch:async()=>Response.json({success:true})});
+    const res=await send(mock,{whatsapp_to:"+390000000001",whatsapp_body:"Prova",modello_whatsapp_numero:"number"},id,"company",contesto);
+    expect(res).toMatchObject({success:false,manualReviewRequired:true});
+    expect(mock.calls.some(q=>has(q,"insert"))).toBe(false);
+  });
+  it.each(["assigned","all_admins"])("distingue l’errore di lettura dai destinatari assenti · %s",async recipient=>{
+    const mock=db(()=>({data:null,error:{message:"Lettura non riuscita"}}));
+    const send=load("executeAction",base);
+    const res=await send(mock,{action_type:"send_notification",notification_recipient:recipient},id,"company",contesto);
+    expect(res).toMatchObject({success:false,error:"Lettura non riuscita"});
+    expect(mock.calls.some(q=>has(q,"insert"))).toBe(false);
+  });
+});
+
+describe("attività dei modelli di impresa nel motore",()=>{
+  const execute=load("executeAction",{
+    resolveTaskAssignee:load("resolveTaskAssignee"),collegamentiDelFlusso:load("collegamentiDelFlusso"),
+  });
+  const dati:Record<string,string>={
+    order_id:id,"rapportino.data":"31/12/2026","rapportino.id":"R123","lavorazione.nome":"Posa",
+    "mezzo.nome":"Escavatore",numero:"O123",giorni:"8",titolo:"Da controllare",order_code:"C123",
+    numero_sal:"S123",residuo:"50",rata_numero:"2",movimenti:"4",settimana:"52",
+  };
+  it.each(MODELLI_IMPRESA)("risolve tutti i riferimenti e assegna al responsabile · $nome",async m=>{
+    for(const n of m.nodes.filter(n=>n.nodeType==="action")){
+      const mock=db();
+      const cfg={...n.configJson,assegnato_a:chosen};
+      const source=["rapportino_rifiutato","rapportino_approvato","collaudo_firmato"].includes(m.triggerTipo)?"order":"task";
+      const result=await execute(mock,cfg,id,"company",{id:"q",entity_type:source,context_json:{payload:{...dati}}});
+      expect(result.success).toBe(true);
+      const insert=mock.calls.find(q=>q.table==="tasks")?.steps.find(s=>s[0]==="insert")?.[1];
+      const title=String(n.configJson.titolo).replace(/{{([\w.]+)}}/g,(_,key)=>key==="cantiere.id"?id:dati[key]);
+      expect(insert).toMatchObject({title,assigned_to:chosen,status:"da_fare"});
+    }
+  });
 });

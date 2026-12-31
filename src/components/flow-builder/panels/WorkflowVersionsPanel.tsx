@@ -47,8 +47,9 @@ export function WorkflowVersionsPanel({ flowId, onRestored, isSaving }: Props) {
       const connections = version.connections_snapshot ?? [];
 
       const { data: flow, error: flowError } = await supabase.from("automation_flows")
-        .select("company_id, updated_at").eq("id", flowId).single();
+        .select("*").eq("id", flowId).single();
       if (flowError) throw flowError;
+      if (flow.status === "published" || ("draft_graph" in flow && flow.draft_graph)) throw new Error("Per ripristinare una versione, pubblica la bozza e spegni prima il flusso.");
       if (isSaving) throw new Error("Attendi la fine del salvataggio prima di ripristinare.");
       const { data: saved, error } = await (supabase as any).rpc("save_automation_graph", {
         p_flow_id: flowId, p_company_id: flow.company_id, p_expected_updated_at: flow.updated_at,

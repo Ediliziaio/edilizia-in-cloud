@@ -21,10 +21,20 @@ beforeAll(async()=>{
   if(f.includes('20290801123100_'))await db.exec(`CREATE TABLE automation_execution_log(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL,flow_id uuid NOT NULL,enrollment_id uuid,node_id uuid,node_type text,status text NOT NULL DEFAULT 'ok',input_json jsonb,output_json jsonb,error_message text,created_at timestamptz NOT NULL DEFAULT now());GRANT ALL ON automation_execution_log TO service_role;ALTER TABLE automation_execution_log ENABLE ROW LEVEL SECURITY;`);
   await db.exec(readFileSync(f,'utf8'));
  }
-},60000);
+ await db.exec('CREATE TABLE campo_rapportini(id uuid primary key, company_id uuid, order_id uuid); GRANT SELECT ON campo_rapportini TO service_role;');
+ await db.exec(`
+   alter table automation_flows add column if not exists bulk_trigger_config jsonb;
+   create table if not exists automation_dead_letter(company_id uuid, flow_id uuid, resolved_at timestamptz);
+ `);
+ for (const migration of ['20300208100000_automazioni_bozza','20300208110000_automazioni_rapportini','20300208120000_automazioni_diagnosi']) {
+   const sql=readFileSync('supabase/migrations/'+migration+'.sql','utf8');
+   await db.exec(sql);
+   await db.exec(sql); // riapplicazione su schema già aggiornato
+ }
+}, process.env.EIC_SLOW_BUILD === "1" ? 180000 : 60000);
 afterAll(async()=>{await db?.close()});
 beforeEach(async()=>{
- await db.exec("RESET ROLE;SELECT set_config('request.jwt.claim.sub','',false);DROP FUNCTION IF EXISTS public.fixture_fail_trigger_insert() CASCADE;TRUNCATE automation_trigger_events,automation_enrollments,automation_queue,flow_execution_runs,automation_execution_log,automation_connections,automation_nodes,automation_flows,marketing_contacts,profiles,user_roles,companies CASCADE");
+ await db.exec("RESET ROLE;SELECT set_config('request.jwt.claim.sub','',false);DROP FUNCTION IF EXISTS public.fixture_fail_trigger_insert() CASCADE;TRUNCATE campo_rapportini,orders,automation_trigger_events,automation_enrollments,automation_queue,flow_execution_runs,automation_execution_log,automation_connections,automation_nodes,automation_flows,marketing_contacts,profiles,user_roles,companies CASCADE");
  await q('INSERT INTO companies(id)VALUES($1),($2)',[C,FOREIGN]);await q('INSERT INTO profiles(id,company_id)VALUES($1,$2)',[ADMIN,C]);await q("INSERT INTO user_roles(user_id,role)VALUES($1,'company_admin')",[ADMIN]);
  await q("INSERT INTO marketing_contacts(id,company_id,first_name)VALUES($1,$2,'Synthetic')",[CONTACT,C]);
  await q("INSERT INTO automation_flows(id,company_id,name,created_by,config_json,status,version)VALUES($1,$2,'Synthetic',$3,'{}','published',1)",[FLOW,C,ADMIN]);
@@ -130,4 +140,25 @@ it.runIf(process.env.COMMERCIAL_NATIVE_PG==='1')('serializes two HTTP retries of
   expect(new Set(results.map(r=>r.rows[0].result.event.id)).size).toBe(1);expect(results.filter(r=>r.rows[0].result.claimed)).toHaveLength(1);
   expect(await v('SELECT count(*)::int FROM automation_trigger_events')).toBe(2);
  }finally{for(const client of clients)await client.end();}
+});
+
+it.each([true,false])("valida i rapportini anche con blocco per commessa %s", async(per_commessa)=>{
+ const trigger={trigger_event:"report_submitted",allow_re_enrollment:true,per_commessa};
+ await db.exec("RESET ROLE");
+ await q("insert into orders(id,company_id) values ($1,$2)",[CONTACT,C]);
+ await q("insert into campo_rapportini values ($1,$2,$3),($4,$2,$3)",[id(81),C,CONTACT,id(82)]);
+ await q("update automation_nodes set config_json=$1 where id=$2",[JSON.stringify(trigger),TRIGGER]);
+ await q("insert into campo_rapportini values ($1,$2,$3)",[id(83),FOREIGN,CONTACT]);
+ await db.exec("SET ROLE service_role");
+ for(const [index,doc] of [81,82,81,83,81].entries()){
+   const event=id(91+index),payload={rapportino_id:id(doc),order_id:CONTACT};
+   await q("insert into automation_trigger_events(id,company_id,entity_id,entity_type,trigger_event,payload,processed,created_at) values ($1,$2,$3,'order','report_submitted',$4,false,now())",[event,C,CONTACT,JSON.stringify(payload)]);
+   await v("select commercial_automation_trigger_claim($1,$2,$3)",[C,event,A]);
+   if(index===4)payload.rapportino_id=id(82);
+   const request=v("select commercial_automation_trigger_enroll($1,$2,$3,$4,$5)",[C,event,A,FLOW,JSON.stringify({flow_version:1,flow_config:{},trigger_node:TRIGGER,trigger_config:trigger,scope:null,payload})]);
+   if(index>=3) await expect(request).rejects.toThrow("Rapportino non riconducibile");
+   else expect((await request).enrolled).toBe(index<(per_commessa?1:2));
+ }
+ expect(await v("select count(distinct report_id)::int from automation_enrollments")).toBe(per_commessa?0:2);
+ expect(await v("select count(*)::int from automation_queue")).toBe(per_commessa?1:2);
 });

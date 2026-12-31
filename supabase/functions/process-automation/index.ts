@@ -258,13 +258,12 @@ async function handleTrigger(supabase: any, body: any) {
   const flowIds = flows.filter((f: any) => allowedFlows.has(f.id)).map((f: any) => f.id);
   if (!flowIds.length) return jsonResponse({ enrolled: 0, message: "Nessuna automazione autorizzata per questo evento" });
 
-  // Batch pre-fetch: 3 queries total instead of 3N
-  const [nodesResult, enrollmentsResult, connectionsResult] = await Promise.all([
+  // La RPC legge gli archi nella transazione di iscrizione.
+  const [nodesResult, enrollmentsResult] = await Promise.all([
     supabase.from("automation_nodes").select("*").in("flow_id", flowIds).eq("node_type", "trigger"),
-    supabase.from("automation_enrollments").select("id, status, flow_id, created_at").in("flow_id", flowIds).eq("entity_id", entity_id),
-    supabase.from("automation_connections").select("*").in("flow_id", flowIds),
+    supabase.from("automation_enrollments").select("id, status, flow_id, created_at, report_id").in("flow_id", flowIds).eq("entity_id", entity_id),
   ]);
-  for (const result of [nodesResult, enrollmentsResult, connectionsResult]) if (result.error) throw result.error;
+  for (const result of [nodesResult, enrollmentsResult]) if (result.error) throw result.error;
 
   // Build lookup maps
   const nodesByFlow = new Map<string, AutomationNode[]>();
@@ -276,16 +275,10 @@ async function handleTrigger(supabase: any, body: any) {
   // Tutte le iscrizioni esistenti per flow (non solo l'ultima riga: con la
   // mappa "last-one-wins" un enrollment "active" poteva essere mascherato da
   // una riga successiva con status diverso, causando doppi arruolamenti).
-  const enrollmentsByFlow = new Map<string, Array<{ id: string; status: string; created_at?: string }>>();
+  const enrollmentsByFlow = new Map<string, Array<{ id: string; status: string; created_at?: string; report_id?: string }>>();
   for (const e of (enrollmentsResult.data ?? [])) {
     if (!enrollmentsByFlow.has(e.flow_id)) enrollmentsByFlow.set(e.flow_id, []);
     enrollmentsByFlow.get(e.flow_id)!.push(e);
-  }
-
-  const connectionsByFlow = new Map<string, AutomationConnection[]>();
-  for (const c of (connectionsResult.data ?? [])) {
-    if (!connectionsByFlow.has(c.flow_id)) connectionsByFlow.set(c.flow_id, []);
-    connectionsByFlow.get(c.flow_id)!.push(c);
   }
 
   let baseEnrichedPayload: Record<string, any> = await automationEventPayload(supabase, trigger_event, entity_type, entity_id, company_id, payload || {});
@@ -493,7 +486,9 @@ async function handleTrigger(supabase: any, body: any) {
     if (catenaBloccata(enrichedPayload, flow.id)) continue;
     // Ripetizioni: la stessa automazione, sullo stesso elemento, venti volte in un'ora è un
     // giro a vuoto. Si ferma e resta scritto nel registro, una volta sola per quell'ora.
-    const partenzeRecenti = (enrollmentsByFlow.get(flow.id) ?? []).map((e) => e.created_at);
+    const reportId = String(canonicalEvent).startsWith("report_") && entity_type === "order" ? payload?.rapportino_id : null;
+    const partenzeRecenti = (enrollmentsByFlow.get(flow.id) ?? [])
+      .filter(e => !reportId || !e.report_id || e.report_id === reportId).map(e => e.created_at);
     if (ripetizioneEccessiva(String(canonicalEvent), partenzeRecenti)) {
       const { data: giaScritto } = await supabase.from("automation_execution_log").select("id")
         .eq("flow_id", flow.id).eq("company_id", company_id).eq("node_type", "trigger").eq("status", "skipped")
@@ -542,9 +537,10 @@ async function handleTrigger(supabase: any, body: any) {
     // ultimi giorni, non riparte: niente doppio sollecito.
     const debito = chiaviDebito(String(canonicalEvent), String(entity_id), enrichedPayload);
     if (debito.length) {
-      const { data: partenze } = await supabase.from("automation_execution_log").select("input_json")
+      const { data: partenze, error: errorePartenze } = await supabase.from("automation_execution_log").select("input_json")
         .eq("flow_id", flow.id).eq("company_id", company_id).eq("node_type", "trigger").eq("status", "success")
         .gte("created_at", new Date(Date.now() - 3 * 86_400_000).toISOString()).order("created_at", { ascending: false }).limit(200);
+      if (errorePartenze) throw errorePartenze;
       if (debitoGiaSegnalato(String(canonicalEvent), debito, partenze ?? [])) continue;
       enrichedPayload = { ...enrichedPayload, _debito: debito };
     }
@@ -554,132 +550,17 @@ async function handleTrigger(supabase: any, body: any) {
     // Persisted events create their enrollment, initial queue and execution
     // record in one transaction. A crash/retry cannot leave a half enrollment
     // or re-enter a completed flow for the same source event.
-    if (body.source_event_id && body._triggerLeaseToken) {
-      await body._triggerLeaseGuard?.();
-      const { data: result, error } = await supabase.rpc("commercial_automation_trigger_enroll", {
-        p_company: company_id, p_event: body.source_event_id, p_token: body._triggerLeaseToken, p_flow: flow.id,
-        p_input: { flow_version: flow.version, flow_config: flow.config_json ?? {}, trigger_node: matchingTrigger.id,
-          trigger_config: matchingTrigger.config_json ?? {}, scope: commercialScope, payload: enrichedPayload },
-      });
-      if (error) throw error;
-      if (!result || typeof result.enrolled !== "boolean") throw new Error("Iscrizione dell’evento non confermata");
-      if (result.enrolled) { enrolled++;enrollmentIds.push(result.enrollment_id); }
-      continue;
-    }
-
-    // Check re-enrollment settings (from flow config or trigger config)
-    const flowSettings = flow.config_json?.settings || {};
-    // `allow_reentry` è la casella che l'interfaccia mostra nelle impostazioni
-    // del flusso: era salvata e mai letta, quindi spostarla non cambiava nulla.
-    const allowReEnrollment = flow.allow_reentry === true
-      || flowSettings.enable_reenrollment === true
-      || matchingTrigger.config_json?.allow_re_enrollment === true;
-
-    // Use in-memory lookup instead of per-flow query.
-    // Blocca se QUALSIASI iscrizione esistente è in uno stato bloccante.
-    const existingEnrollments = enrollmentsByFlow.get(flow.id) ?? [];
-    if (existingEnrollments.length > 0) {
-      const blockedStatuses = allowReEnrollment ? ["active", "waiting", "paused"] : ["active", "waiting", "paused", "completed"];
-      if (existingEnrollments.some((e) => blockedStatuses.includes(e.status))) continue; // Already enrolled or completed (no re-enrollment)
-    }
-
-    // Create enrollment
-    const { data: enrollment, error: enrollErr } = await supabase
-      .from("automation_enrollments")
-      .insert({
-        flow_id: flow.id,
-        company_id,
-      commercial_pipeline_id:commercialScope?.pipeline_id??null,commercial_calendar_id:commercialScope?.calendar_id??null,commercial_opportunity_id:commercialScope?.opportunity_id??null,
-        entity_id,
-        entity_type: entity_type || "contact",
-        flow_version: flow.version,
-        status: "active",
-      })
-      .select("id")
-      .single();
-
-    if (enrollErr) {
-      if (enrollErr.code === "23505") continue; // Another worker enrolled it first.
-      console.error("Enrollment error:", enrollErr);
-      // Onestà nel Registro: un enrollment fallito era invisibile (solo
-      // console.error) — così il CHECK entity_type ha nascosto per mesi il
-      // fatto che i trigger operativi non arruolavano MAI (fix 20271127000000).
-      await supabase.from("automation_execution_log").insert({
-        flow_id: flow.id,
-        company_id,
-      commercial_pipeline_id:commercialScope?.pipeline_id??null,commercial_calendar_id:commercialScope?.calendar_id??null,commercial_opportunity_id:commercialScope?.opportunity_id??null,
-        node_id: matchingTrigger.id,
-        node_type: "trigger",
-        status: "error",
-        input_json: { trigger_event, entity_id, entity_type },
-        error_message: `Iscrizione fallita: ${enrollErr.message ?? enrollErr}`,
-      });
-      throw enrollErr; // Do not mark the source event processed after an enrollment failure.
-    }
-
-    // Find the first node after the trigger (in-memory lookup + filter)
-    const connections = (connectionsByFlow.get(flow.id) ?? []).filter(
-      (c: AutomationConnection) => c.from_node_id === matchingTrigger.id
-    );
-
-    if (connections.length > 0) {
-      for (const conn of connections) {
-        await supabase.from("automation_queue").insert({
-          enrollment_id: enrollment.id,
-          flow_id: flow.id,
-          company_id,
-      commercial_pipeline_id:commercialScope?.pipeline_id??null,commercial_calendar_id:commercialScope?.calendar_id??null,commercial_opportunity_id:commercialScope?.opportunity_id??null,
-          current_node_id: conn.to_node_id,
-          entity_id,
-          entity_type: entity_type || "contact",
-          status: "pending",
-          execute_at: new Date().toISOString(),
-          context_json: { source_event_id:body.source_event_id??null, _commercial_scope: commercialScope, payload: { ...enrichedPayload, _commercial_scope: commercialScope, id: enrichedPayload.id ?? entity_id }, branch: conn.label },
-        });
-      }
-    }
-
-    // Log trigger execution
-    await supabase.from("automation_execution_log").insert({
-      flow_id: flow.id,
-      company_id,
-      commercial_pipeline_id:commercialScope?.pipeline_id??null,commercial_calendar_id:commercialScope?.calendar_id??null,commercial_opportunity_id:commercialScope?.opportunity_id??null,
-      enrollment_id: enrollment.id,
-      node_id: matchingTrigger.id,
-      node_type: "trigger",
-      status: "success",
-      input_json: { trigger_event, entity_id, payload:enrichedPayload },
-      output_json: { enrolled: true },
+    if (!body.source_event_id || !body._triggerLeaseToken)
+      throw new Error("Impossibile iscrivere senza evento registrato e presa in carico.");
+    await body._triggerLeaseGuard?.();
+    const { data: result, error } = await supabase.rpc("commercial_automation_trigger_enroll", {
+      p_company: company_id, p_event: body.source_event_id, p_token: body._triggerLeaseToken, p_flow: flow.id,
+      p_input: { flow_version: flow.version, flow_config: flow.config_json ?? {}, trigger_node: matchingTrigger.id,
+        trigger_config: matchingTrigger.config_json ?? {}, scope: commercialScope, payload: enrichedPayload },
     });
-
-    // Create execution run record for tracking
-    await supabase.from("flow_execution_runs").insert({
-      flow_id: flow.id,
-      company_id,
-      commercial_pipeline_id:commercialScope?.pipeline_id??null,commercial_calendar_id:commercialScope?.calendar_id??null,commercial_opportunity_id:commercialScope?.opportunity_id??null,
-      enrollment_id: enrollment.id,
-      trigger_type: trigger_event,
-      trigger_data: { entity_id, entity_type, payload:enrichedPayload },
-      status: "running",
-    });
-
-    // Nodo trigger "foglia" (nessuna connessione in uscita): non c'è nulla da
-    // accodare, quindi chiudi subito l'enrollment e la run — altrimenti
-    // resterebbero per sempre "active"/"running" (stesso comportamento dei
-    // nodi goal/end_automation e dei nodi foglia in queueNextNodes).
-    if (connections.length === 0) {
-      // In test mode chiudi come 'canceled': 'completed' bloccherebbe il
-      // futuro arruolamento REALE del contatto (blockedStatuses).
-      const leafStatus = payload?.test_mode || payload?.dry_run ? "canceled" : "completed";
-      await supabase
-        .from("automation_enrollments")
-        .update({ status: leafStatus, updated_at: new Date().toISOString() })
-        .eq("id", enrollment.id);
-      await completeExecutionRun(supabase, enrollment.id, "completed");
-    }
-
-    enrolled++;
-    enrollmentIds.push(enrollment.id);
+    if (error) throw error;
+    if (!result || typeof result.enrolled !== "boolean") throw new Error("Iscrizione dell’evento non confermata");
+    if (result.enrolled) { enrolled++;enrollmentIds.push(result.enrollment_id); }
   }
 
   // enrollment_id(s) in risposta: TestFlowDialog li usa per l'overlay
@@ -2190,6 +2071,8 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
   const entityPrefix: Record<string, string> = { contact: "contatto", opportunity: "opportunita", appointment: "appuntamento", order: "ordine", quote: "preventivo", invoice: "fattura", task: "task", ticket: "ticket" };
   const sourceType = queueItem?.entity_type || "contact";
   pPayload[`${sourceType}.id`] ??= entityId;
+  // Rapportini e collaudi usano la commessa come entità di origine.
+  if (sourceType === "order") pPayload["cantiere.id"] ??= entityId;
   if (entityPrefix[sourceType]) pPayload[`${entityPrefix[sourceType]}.id`] ??= entityId;
   for (const [kind, prefix] of Object.entries(entityPrefix)) {
     if (pPayload[`${kind}_id`]) pPayload[`${prefix}.id`] ??= pPayload[`${kind}_id`];
@@ -3131,24 +3014,27 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
       // Determine which company users should receive the notification
       let targetUserIds: string[] = [];
       if (recipient === "assigned") {
-        const { data: contact } = await supabase
+        const { data: contact, error: contactError } = await supabase
           .from("marketing_contacts")
           .select("assigned_to")
           .eq("id", entityId)
           .eq("company_id", companyId)
           .maybeSingle();
+        if (contactError) return { success: false, error: contactError.message };
         if (contact?.assigned_to) targetUserIds = [contact.assigned_to];
       } else if (recipient === "all_admins") {
-        const { data: profiles } = await supabase
+        const { data: profiles, error: profilesError } = await supabase
           .from("profiles")
           .select("id")
           .eq("company_id", companyId);
-        if (profiles) {
-          const { data: adminRoles } = await supabase
+        if (profilesError) return { success: false, error: profilesError.message };
+        if (profiles?.length) {
+          const { data: adminRoles, error: rolesError } = await supabase
             .from("user_roles")
             .select("user_id")
             .eq("role", "company_admin")
             .in("user_id", profiles.map((p: any) => p.id));
+          if (rolesError) return { success: false, error: rolesError.message };
           if (adminRoles) targetUserIds = adminRoles.map((r: any) => r.user_id);
         }
       } else {
@@ -3262,6 +3148,12 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
       const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
       const cronKey = Deno.env.get("INTERNAL_CRON_SECRET") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
+      // Dopo il POST l'assenza di una ricevuta non dimostra che l'SMS non sia partito.
+      const incerto = {
+        success: false, manualReviewRequired: true,
+        output: { action: "send_sms", held: true, requires_review: true },
+        error: "Consegna SMS non confermata. Verifica il messaggio esistente prima di riprovare.",
+      };
       try {
         const smsRes = await fetch(`${supabaseUrl}/functions/v1/telnyx-proxy`, {
           method: "POST",
@@ -3280,14 +3172,16 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
             },
           }),
         });
-        const smsResult = await smsRes.json();
-        if(smsResult?.commercial_delivery_unknown===true)return {success:false,manualReviewRequired:true,output:{action:"send_sms",held:true,requires_review:true},error:"Consegna SMS non confermata: verifica il messaggio esistente prima di riprovare"};
-        if (!smsRes.ok || smsResult?.error) {
-          return { success: false, error: smsResult?.error || `HTTP ${smsRes.status}` };
-        }
-        return { success: true, output: { action: "send_sms", message_id: smsResult?.message_id } };
-      } catch (e: any) {
-        return { success: false, error: e.message };
+        const smsResult = await smsRes.json().catch(() => null);
+        if (smsResult?.commercial_delivery_unknown === true || smsResult?.requires_review === true ||
+            smsRes.status === 408 || (smsRes.status >= 500 && smsResult?.commercial_delivery_unknown !== false))
+          return incerto;
+        if (!smsRes.ok) return { success: false, error: smsResult?.error || `HTTP ${smsRes.status}` };
+        if (smsResult?.success !== true || smsResult.error || typeof smsResult.message_id !== "string" ||
+            !smsResult.message_id.trim()) return incerto;
+        return { success: true, output: { action: "send_sms", message_id: smsResult.message_id } };
+      } catch {
+        return incerto;
       }
     }
 
@@ -5488,8 +5382,11 @@ async function executeSendWhatsApp(supabase: any, cfg: Record<string, any>, enti
   if (!res || res.status === 408 || res.status >= 500) {
     return { success: false, manualReviewRequired: true, error: "Esito WhatsApp Meta incerto: verifica manuale richiesta" };
   }
-  const esito = await res.json().catch(() => ({})) as { success?: boolean; meta_message_id?: string; error?: string; code?: string; message?: string;commercial_delivery_unknown?:boolean };
+  const esito = (await res.json().catch(() => null) ?? {}) as { success?: boolean; meta_message_id?: string; error?: string; code?: string; message?: string;commercial_delivery_unknown?:boolean };
   if(queueItem?.id&&(esito.commercial_delivery_unknown===true||['delivery_unknown','operation_unknown','operation_in_progress'].includes(esito.code??'')))return {success:false,manualReviewRequired:true,output:{action:'send_whatsapp',held:true,requires_review:true},error:'Consegna WhatsApp non confermata: verifica il messaggio esistente prima di riprovare'};
+  if (res.ok && (esito?.success !== true || typeof esito.meta_message_id !== "string" || !esito.meta_message_id.trim())) {
+    return { success: false, manualReviewRequired: true, error: "Ricevuta WhatsApp Meta incompleta. Verifica prima di riprovare." };
+  }
   if (!res.ok || !esito.success) {
     return { success: false, permanentFailure: res.status === 403, error: erroreInvioWhatsApp(res.status, esito) };
   }

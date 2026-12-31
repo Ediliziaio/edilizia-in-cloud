@@ -1241,7 +1241,10 @@ const preparazionePosa: FlowTemplate[] = [
   connections:T47.connections.map(edge=>({...edge})),
 }));
 
+import { MODELLI_IMPRESA } from "./automations/modelliImpresa";
+
 export const FLOW_TEMPLATES: FlowTemplate[] = [
+  ...MODELLI_IMPRESA,
   ...preparazionePosa,
   T46,
   T01, T02, T03, T04, T05, T06, T07,

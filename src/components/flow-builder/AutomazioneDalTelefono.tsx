@@ -107,6 +107,7 @@ export function AutomazioneDalTelefono({ flowId, elenco }: { flowId: string; ele
               })}
             </ol>
           </section>
+          {flow.draft_graph && <p className="text-sm">{t("Stai guardando una bozza. Le modifiche non sono ancora pubblicate.")}</p>}
           <p className="border-t pt-3 text-xs text-muted-foreground">{t("I passi si cambiano da computer o tablet.")}</p>
           <PrimaDiAccendere aperta={conferma} onChiudi={() => setConferma(false)} nome={flow.name} frase={frase} mancano={mancano} onAccendi={() => { setConferma(false); void togglePublish(); }} />
         </>

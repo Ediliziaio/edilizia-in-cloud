@@ -1,0 +1,25 @@
+# Automazioni aziendali · Cinque fasi
+
+Proposta di integrazione per `main`. Per gli esiti e i limiti delle prove consultare il [rapporto di collaudo](COLLAUDO_AUTOMAZIONI_3112.md). Nessuna migrazione è stata applicata a servizi remoti durante il collaudo.
+
+## Cosa cambia
+
+1. **Affidabilità.** La bozza resta separata dai passi in esecuzione. Impostazioni con regole di approvazione possono avanzare di una versione quando il flusso è libero e senza bozza pendente. Pubblicazione con controllo della revisione e dei collegamenti anche dal modello pronto. La creazione delle iscrizioni richiede un evento registrato e una presa in carico valida. La scrittura parziale riprodotta nell’audit riguardava il vecchio percorso alternativo, ora eliminato. Il percorso ordinario usava già una transazione. Non ci sono prove di perdite in produzione.
+2. **Configurazione guidata.** In Modelli pronti si sceglie una persona per le notifiche interne senza destinatario di 24 modelli e per le attività dei 14 nuovi modelli. È possibile continuare nell’editor. Il modello originale non cambia. Per i bivi numerici su un segnale con una sola partenza si può provare la soglia e il valore successivo senza invii.
+3. **Edilizia.** Il catalogo passa da 59 a 73 modelli. Le nuove attività riguardano rapportini approvati o respinti, lavorazioni in ritardo, mezzi guasti, ordini in ritardo o senza conferma, anomalie negli acquisti, margini, SAL da fatturare, incassi scaduti, fatture scartate, banca, varianti e collaudi. Quattro bivi distinguono consegne oltre 2 giorni, SAL oltre 7, incassi oltre 15 e varianti che allungano i tempi. Sono soglie iniziali modificabili. Le attività richiedono un controllo umano. Non eseguono pagamenti o scritture contabili.
+4. **Creazione assistita.** Genera proposta, descrivi le modifiche, aggiorna e salva esplicitamente in bozza. Ogni generazione o revisione utilizza il servizio AI. Il controllo preventivi senza risposta usa l’attesa dell’evento, da 1 a 60 giorni. Criteri e destinatari vanno confermati nell’editor. In un passo esistente “Modifica con una frase” usa comandi locali limitati ad attese fisse, priorità, scadenze e giorni di verifica di un preventivo. Mostra il cambiamento prima di applicarlo. La conversazione AI riguarda le nuove proposte, senza riscrivere un flusso pubblicato.
+5. **Diagnosi.** Aprire Diagnosi automazioni e premere Aggiorna per rileggere i dati accessibili. Mostra errori irrisolti, passi scaduti da oltre 15 minuti nei flussi pubblicati, tentativi falliti e notifiche senza destinatari nelle ultime 24 ore, bozze bloccate da esecuzioni aperte. I conteggi possono sovrapporsi. Controllare Registro e Cronologia prima di riprovare. Nessun riavvio automatico.
+
+## Rilascio e collaudo
+
+- Verificare su un ambiente di prova lo stato delle migrazioni. Applicare in ordine le migrazioni `20300208100000`, `20300208110000`, `20300208120000`. Se la prima è già stata applicata da una patch precedente, portare la nuova definizione di `guard_automation_publication` in una migrazione successiva. Poi distribuire `process-automation` e `ai-genera-automazione` insieme ai moduli condivisi, infine il frontend. Il motore richiede la colonna report_id.
+- Esaminare i flussi già attivi sui rapportini prima del rilascio. Per impostazione iniziale ogni documento distinto può avviare un caso, anche per la stessa commessa. Per conservare il blocco complessivo attivare “Un solo rapportino alla volta per commessa”. Le iscrizioni precedenti prive di identificativo continuano a valere per tutta la commessa secondo la regola di rientro. Non viene eseguito alcun recupero storico.
+- Provare due rapportini della stessa commessa, un duplicato, un documento di un’altra azienda, una bozza con caso in attesa, due editor aperti, un preventivo chiuso prima del termine e un utente senza permesso di leggere le esecuzioni. Verificare i permessi reali sul database di collaudo. Controllare l’arrivo dei dati nei titoli delle attività e l’assegnazione al collaboratore selezionato.
+- Le esecuzioni leggono ancora i passi correnti. Pubblicare modifiche al grafo resta bloccato con casi attivi, in attesa o in pausa. Nessun nuovo evento per rapportino mancante, consegna parziale, gare o sopralluoghi. Non sono stati verificati invii reali, il modello AI remoto o l’intera applicazione in produzione.
+
+## Verifiche locali
+
+- Vitest sul modulo, 51 file con 1.056 prove superate e due prove riservate a PostgreSQL nativo. Ripetuta la suite di creazione dopo le modifiche ai comandi locali, 21 prove superate.
+- Vitest su interfaccia delle cinque fasi, galleria operativa e automazioni di piattaforma, 78 prove superate in 3 file. Servizi esterni simulati.
+- PostgreSQL 17 isolato su socket locale, 16 prove superate in commercialTriggerLease, incluse entrambe le prove concorrenti. Copia di test adattata solo per il percorso del driver pg e la connessione locale.
+- TypeScript sul perimetro modificato e Deno sulle due funzioni server. Non è stata eseguita una build completa del gestionale.
