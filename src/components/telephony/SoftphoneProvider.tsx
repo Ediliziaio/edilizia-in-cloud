@@ -10,18 +10,11 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { toast } from "sonner";
-import {
-  Phone,
-  PhoneOff,
-  Mic,
-  MicOff,
-  Loader2,
-  Pause,
-  Play,
-  Grid3X3,
-} from "lucide-react";
+import { createPortal } from "react-dom";
+import { Phone, Mic, MicOff, Pause, Play, Grid3X3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { IsolaCaricata } from "@/components/shared/IsolaCaricata";
+import { useLivelloVoce } from "@/hooks/useLivelloVoce";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -36,6 +29,13 @@ import {
 type CallOptions = { name?: string; contactId?: string };
 type Status =
   "idle" | "incoming" | "connecting" | "ringing" | "active" | "ending";
+
+const NOTE: Partial<Record<Status, string>> = {
+  incoming: "Chiamata in arrivo",
+  connecting: "Connessione…",
+  ringing: "Sta squillando…",
+  ending: "Chiusura…",
+};
 
 interface SoftphoneApi {
   status: Status;
@@ -409,6 +409,12 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
     } else end();
   }, [end, listening]);
 
+  const nome = peer?.name || peer?.number || tr("Numero privato");
+  const livello = useLivelloVoce(
+    status === "active" && !held,
+    () => callRef.current?.remoteStream,
+  );
+
   return (
     <SoftphoneContext.Provider
       value={{
@@ -471,103 +477,84 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
       {/* elemento audio remoto: la voce dell'interlocutore esce da qui */}
       <audio id={REMOTE_AUDIO_ID} autoPlay />
 
-      {status !== "idle" && (
-        <div className="fixed bottom-4 right-4 z-[100] w-72 rounded-xl border bg-background shadow-2xl p-4">
-          <div className="flex items-center gap-3">
-            <div
-              className={cn(
-                "flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
+      {createPortal(
+        <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[100] flex justify-center">
+          <IsolaCaricata
+            // Si scarica alla scelta della linea o entrando in ricezione, non prima.
+            serve={needsLines || listening || status !== "idle"}
+            call={
+              status === "idle"
+                ? null
+                : {
+                    name: nome,
+                    phase: status,
+                    note: held ? tr("In attesa") : NOTE[status] && tr(NOTE[status]),
+                    time: status === "active" ? fmt(seconds) : undefined,
+                  }
+            }
+            level={livello}
+            compactIcon={muted ? <MicOff /> : held ? <Pause /> : <Phone />}
+            onAccept={() => void answer()}
+            onHangup={hangup}
+            labels={{
+              accept: tr("Rispondi"),
+              decline: tr("Rifiuta"),
+              hangup: tr("Riaggancia"),
+              minimize: tr("Riduci"),
+              expand: tr("Espandi"),
+              status:
                 status === "active"
-                  ? "bg-emerald-100 text-emerald-700"
-                  : "bg-primary/10 text-primary",
-              )}
-            >
-              {status === "connecting" || status === "ending" ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <Phone className="h-5 w-5" />
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">
-                {peer?.name || peer?.number}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {status === "incoming" && tr("Chiamata in arrivo")}
-                {status === "connecting" && tr("Connessione…")}
-                {status === "ringing" && tr("Sta squillando…")}
-                {status === "active" &&
-                  tr("In chiamata · {seconds}", { seconds: fmt(seconds) })}
-                {status === "ending" && tr("Chiusura…")}
-              </p>
-            </div>
-          </div>
-
-          {status === "active" && (
-            <div className="mt-2 flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={holding}
-                onClick={toggleHold}
-              >
-                {held ? <Play /> : <Pause />}
-                {tr(held ? "Riprendi" : "In attesa")}
-              </Button>
-              <Button
-                size="icon"
-                aria-label={tr("Tastierino")}
-                aria-expanded={pad}
-                variant="outline"
-                onClick={() => setPad(!pad)}
-              >
-                <Grid3X3 />
-              </Button>
-            </div>
-          )}
-          {status === "active" && pad && (
-            <div className="mt-2 grid grid-cols-3 gap-1">
-              {[..."123456789*0#"].map((d) => (
-                <Button
-                  variant="outline"
-                  disabled={held}
-                  key={d}
-                  onClick={() => callRef.current?.dtmf(d)}
-                >
-                  {d}
-                </Button>
-              ))}
-            </div>
-          )}
-          <div className="mt-3 flex items-center justify-end gap-2">
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-9 w-9"
-              onClick={toggleMute}
-              disabled={status !== "active"}
-              aria-label={muted ? tr("Riattiva microfono") : tr("Muto")}
-              title={muted ? tr("Riattiva microfono") : tr("Muto")}
-            >
-              {muted ? (
-                <MicOff className="h-4 w-4 text-destructive" />
-              ) : (
-                <Mic className="h-4 w-4" />
-              )}
-            </Button>
-            {status === "incoming" && (
-              <Button onClick={answer}>{tr("Rispondi")}</Button>
-            )}
-            <Button
-              variant="destructive"
-              size="sm"
-              className="h-9 gap-1.5"
-              onClick={hangup}
-            >
-              <PhoneOff className="h-4 w-4" /> {tr("Riaggancia")}
-            </Button>
-          </div>
-        </div>
+                  ? tr("In chiamata · {seconds}", { seconds: nome })
+                  : [nome, NOTE[status] && tr(NOTE[status])]
+                      .filter(Boolean)
+                      .join(" · "),
+            }}
+            actions={[
+              {
+                id: "muto",
+                label: tr("Muto"),
+                ariaLabel: muted ? tr("Riattiva microfono") : tr("Muto"),
+                icon: muted ? <MicOff /> : <Mic />,
+                on: muted,
+                onPress: toggleMute,
+              },
+              {
+                id: "attesa",
+                label: tr(held ? "Riprendi" : "In attesa"),
+                icon: held ? <Play /> : <Pause />,
+                on: held,
+                disabled: holding,
+                onPress: () => void toggleHold(),
+              },
+              {
+                id: "tastierino",
+                label: tr("Tastierino"),
+                icon: <Grid3X3 />,
+                on: pad,
+                expanded: pad,
+                onPress: () => setPad(!pad),
+              },
+            ]}
+            panel={
+              pad && (
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[..."123456789*0#"].map((d) => (
+                    <button
+                      type="button"
+                      key={d}
+                      disabled={held}
+                      onClick={() => callRef.current?.dtmf(d)}
+                      className="h-11 w-16 rounded-full bg-white/10 text-lg font-medium outline-none transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40 dark:bg-zinc-950/10 dark:hover:bg-zinc-950/20"
+                    >
+                      {d}
+                    </button>
+                  ))}
+                </div>
+              )
+            }
+          />
+        </div>,
+        document.body,
       )}
     </SoftphoneContext.Provider>
   );

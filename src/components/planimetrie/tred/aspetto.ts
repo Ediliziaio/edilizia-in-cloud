@@ -6,6 +6,7 @@
  * Non tocca la `Scena3D` (pura, quella degli export GLB/OBJ e dei render AI): lavora solo sugli oggetti three.js
  * della finestra 3D, e si spegne tornando com'era. Importa three.js: caricarlo solo dalla pagina del 3D.
  */
+import { contatti, lucePanorama } from "./paesaggio";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -328,9 +329,11 @@ export const ALTEZZA_ZOCCOLO_DECORATIVO = .6;
 
 // ─── Il motore dell'aspetto ──────────────────────────────────────────────────
 
+interface Dettagli { foto?: HTMLImageElement; pianta?: PiantaPer3D; quota?: number }
+
 export interface Aspetto {
   /** Applica (o toglie) l'aspetto alla scena: ricostruisce materiali, cielo, sole, alberi. Va chiamato dopo `adattaAmbiente`. */
-  applica(gruppo: THREE.Group | null, scena: Scena3D, opzioni: OpzioniAspetto & { sfondoNeutro?: boolean }, ambiente: { sole: THREE.DirectionalLight; terreno: THREE.Mesh; hemi: THREE.HemisphereLight | null }, finestra?: FinestraLuce): void;
+  applica(gruppo: THREE.Group | null, scena: Scena3D, opzioni: OpzioniAspetto & { sfondoNeutro?: boolean }, ambiente: { sole: THREE.DirectionalLight; terreno: THREE.Mesh; hemi: THREE.HemisphereLight | null }, finestra?: FinestraLuce, dettagli?: Dettagli): void;
   /** Disegna un fotogramma (con gli effetti se ci sono). */
   disegna(): void;
   dimensiona(larghezza: number, altezza: number): void;
@@ -406,6 +409,16 @@ export function telaTrama(id: string): HTMLCanvasElement | null {
 export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
   const texture = new Map<string, THREE.CanvasTexture>();
   const materiali = new Map<string, THREE.MeshStandardMaterial>();
+  let pratoFoto: THREE.Texture | undefined;
+  let impronte: ReturnType<typeof contatti>;
+  let piano: PiantaPer3D | undefined, quota: number | undefined;
+  const liberaImpronte = () => {
+    impronte?.removeFromParent();
+    impronte?.geometry.dispose();
+    impronte?.material.dispose();
+    impronte?.dispose();
+    impronte = undefined;
+  };
   let cielo: THREE.Mesh | null = null;
   let alberi: THREE.Group | null = null;
   let ambienteCielo: THREE.Texture | null = null;
@@ -520,7 +533,7 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
     return m;
   };
 
-  const costruisciCielo = (stato: StatoSole, raggioScena: number) => {
+  const costruisciCielo = (stato: StatoSole, raggioScena: number, luce: string, dentro: boolean, foto?: HTMLImageElement) => {
     if (cielo) { cielo.geometry.dispose(); (cielo.material as THREE.Material).dispose(); scene.remove(cielo); }
     const g = new THREE.SphereGeometry(Math.max(300, raggioScena * 8), 32, 20);
     const colori: number[] = [];
@@ -534,6 +547,20 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
     }
     g.setAttribute("color", new THREE.Float32BufferAttribute(colori, 3));
     cielo = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+    if (foto) {
+      if (!pratoFoto) {
+        pratoFoto = new THREE.Texture(foto);
+        pratoFoto.colorSpace = THREE.SRGBColorSpace;
+        pratoFoto.wrapS = THREE.RepeatWrapping;
+        pratoFoto.needsUpdate = true;
+      }
+      const materiale = cielo.material as THREE.MeshBasicMaterial;
+      materiale.vertexColors = false;
+      materiale.map = pratoFoto;
+      materiale.color.copy(lucePanorama(stato, luce, dentro));
+      // Il sole fotografato si trova al 60% della longitudine del panorama.
+      cielo.rotation.y = Math.atan2(stato.direzione[0], stato.direzione[2]) - Math.PI * .7;
+    }
     cielo.name = "Cielo";
     cielo.renderOrder = -10;
     scene.add(cielo);
@@ -676,8 +703,16 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
   };
 
   return {
-    applica(gruppo, scena, opz, ambiente, finestra) {
+    applica(gruppo, scena, opz, ambiente, finestra, dettagli) {
       const attiva = opz.realistico;
+      const pianta = attiva && opz.dentro ? dettagli?.pianta : undefined;
+      if (pianta !== piano || quota !== dettagli?.quota) {
+        liberaImpronte();
+        piano = pianta;
+        quota = dettagli?.quota;
+        if (piano) impronte = contatti(piano, quota);
+        if (impronte) scene.add(impronte);
+      }
       const luce = opz.luce ?? "giorno", sera = luce === "sera", diffusa = luce === "diffusa";
       renderer.shadowMap.needsUpdate = true;
       ambiente.sole.shadow.needsUpdate = true;
@@ -736,6 +771,14 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
       const r = Math.max(4, Math.hypot(max[0] - min[0], max[2] - min[2]) / 2);
       const cx = (min[0] + max[0]) / 2, cz = (min[2] + max[2]) / 2;
       const mt = ambiente.terreno.material as THREE.MeshStandardMaterial;
+      const foto = attiva && (opz.dentro || !opz.sfondoNeutro) && opz.alberi &&
+        dettagli?.foto && ammetteAlberiDiContesto(scena) ? dettagli.foto : undefined;
+      if (mt.vertexColors !== !!foto) {
+        mt.vertexColors = mt.transparent = !!foto;
+        mt.depthWrite = !foto;
+        ambiente.terreno.renderOrder = foto ? -5 : 0;
+        mt.needsUpdate = true;
+      }
       if (scenaLed !== scena) {
         scenaLed = scena;
         posizioniLed = sorgentiLed(scena);
@@ -756,7 +799,7 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
         luceVano.width = vano.larghezza;
         luceVano.height = vano.altezza;
         luceVano.color.set(sera ? "#92b8ff" : diffusa ? "#e5eeff" : "#fff3de");
-        luceVano.intensity = sera ? .65 : diffusa ? 3.2 : 4.5;
+        luceVano.intensity = sera ? .65 : diffusa ? 3.6 : 6.8;
         if (!luceVano.parent) scene.add(luceVano);
         // Approssimazione del primo rimbalzo in tempo reale, confinata alla vista interna.
         const quota = y - vano.altezza / 2 - vano.davanzale;
@@ -764,7 +807,7 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
         riflesso.lookAt(x - nx * 1.18, quota + 2.4, z - nz * 1.18);
         riflesso.width = Math.min(2.5, vano.larghezza);
         riflesso.height = 1.35;
-        riflesso.intensity = sera ? .025 : diffusa ? .36 : .82;
+        riflesso.intensity = sera ? .025 : diffusa ? .44 : 1.12;
         if (!riflesso.parent) scene.add(riflesso);
       } else {
         luceVano.removeFromParent();
@@ -827,25 +870,29 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
         return;
       }
       // il prato
-      ambiente.terreno.scale.setScalar(r * 12);
+      const estensione = r * (foto ? 2.6 : 12);
+      ambiente.terreno.scale.setScalar(estensione);
       const prato = trama("prato");
       if (prato) {
         tramaPrato ??= prato.clone();
-        if (raggioPrato !== r) {
-          tramaPrato.repeat.set((r * 24) / 3, (r * 24) / 3);
+        if (raggioPrato !== estensione) {
+          tramaPrato.repeat.set((estensione * 2) / 3, (estensione * 2) / 3);
           tramaPrato.needsUpdate = true;
-          raggioPrato = r;
+          raggioPrato = estensione;
         }
-        mt.map = tramaPrato; mt.color.set("#c8e6a8"); mt.needsUpdate = true;
+        mt.map = tramaPrato; mt.color.set(foto ? "#c7cf91" : "#c8e6a8"); mt.needsUpdate = true;
       }
-      if (opz.alberi && scenaAlberi !== scena) costruisciAlberi(scena);
-      else if (!opz.alberi && alberi) rimuoviAlberi();
+      if (opz.alberi && !foto && scenaAlberi !== scena) costruisciAlberi(scena);
+      else if ((!opz.alberi || foto) && alberi) rimuoviAlberi();
+      const chiave = [opz.ora, luce, scena.nord, !!foto, !!opz.dentro, r].join("/");
+      if (cielo) cielo.position.set(cx, 0, cz);
       if (opz.dentro) {
         scene.fog = new THREE.Fog(st.cielo.orizzonte, r * 3, r * 10);
         // dai vetri si vede il cielo dell'ora scelta, non una tinta piatta
-        const chiaveDentro = `${opz.ora}/${luce}`;
+        const chiaveDentro = chiave;
         if (oraCielo !== chiaveDentro || !cielo) {
-          costruisciCielo(st, r);
+          costruisciCielo(st, r, luce, true, foto);
+          cielo!.position.set(cx, 0, cz);
           oraCielo = chiaveDentro;
           ambienteCielo?.dispose();
           ambienteCielo = null;
@@ -856,7 +903,7 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
         renderer.toneMappingExposure = sera ? 1.18 : .95;
         if (ambiente.hemi) {
           ambiente.hemi.color.set(sera ? "#a8b7d1" : "#f5f0ee");
-          ambiente.hemi.intensity = sera ? .4 : finestra ? (diffusa ? .76 : .53) : diffusa ? 1.03 : .96;
+          ambiente.hemi.intensity = sera ? .4 : finestra ? (diffusa ? .71 : .42) : diffusa ? 1.03 : .96;
         }
         ambiente.sole.intensity = sera ? .06 : diffusa ? .27 : scena.nord !== undefined || finestra ? 2.55 : .46;
         ambiente.sole.color.set(st.colore);
@@ -879,9 +926,10 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
         return;
       }
       // cielo, nebbia, riflessi del cielo sui vetri
-      const chiaveCielo = `${opz.ora}/${luce}`;
+      const chiaveCielo = chiave;
       if (oraCielo !== chiaveCielo || !ambienteCielo || !cielo) {
-        costruisciCielo(st, r);
+        costruisciCielo(st, r, luce, false, foto);
+        cielo!.position.set(cx, 0, cz);
         oraCielo = chiaveCielo;
         ambienteCielo?.dispose();
         ambienteCielo = null;
@@ -889,6 +937,7 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
           const pm = new THREE.PMREMGenerator(renderer);
           const riflessi = new THREE.Scene();
           riflessi.add(cielo!.clone());
+          riflessi.children[0].position.set(0, 0, 0);
           ambienteCielo = pm.fromScene(riflessi, 0.02).texture;
           pm.dispose();
         } catch { /* si resta con l'ambiente di sempre */ }
@@ -921,6 +970,8 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
     libera() {
       spegniEffetti();
       texture.forEach((t) => t.dispose());
+      liberaImpronte();
+      pratoFoto?.dispose();
       tramaPrato?.dispose();
       materiali.forEach((m) => { if (!m.userData.mappeCondivise) m.map?.dispose(); m.dispose(); });
       luceVano.removeFromParent();

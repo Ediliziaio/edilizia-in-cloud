@@ -33,6 +33,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { IsolaRegistrazione } from "@/components/shared/IsolaRegistrazione";
 import { Button } from "@/components/ui/button";
 import {
   Send,
@@ -44,7 +45,6 @@ import {
   Paperclip,
   Mic,
   Camera,
-  Square,
   FileText,
   X,
   AudioLines,
@@ -1105,10 +1105,6 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
   };
 
   const recordingSeconds = useMemo(() => Math.floor(recordingMs / 1000), [recordingMs]);
-  const recordingLabel = useMemo(() => {
-    const s = Math.floor(recordingMs / 1000);
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-  }, [recordingMs]);
 
   // ── 7. Render single message ──
   // Vedi MessageBubble in fondo al file.
@@ -1375,20 +1371,15 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
         )}
 
         {/* Recording indicator */}
-        {recording && (
-          <div className="border-t bg-red-50 px-3 py-2.5 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-red-500 animate-pulse" />
-              <span className="text-xs font-semibold text-red-700">{tr("Registrazione · {durata}", { durata: recordingLabel })}</span>
-            </div>
-            <Button
-              size="sm"
-              variant="destructive"
-              onClick={stopRecording}
-              className="h-7 px-3"
-            >
-              <Square className="h-3 w-3 mr-1" /> {tr("Stop")}
-            </Button>
+        {recording && !holdRecording && (
+          <div className="flex justify-center border-t px-3 py-2">
+            <IsolaRegistrazione
+              secondi={recordingSeconds}
+              massimo={300}
+              flusso={() => mediaRecorderRef.current?.stream}
+              onFerma={stopRecording}
+              etichettaFerma={tr("Stop")}
+            />
           </div>
         )}
 
