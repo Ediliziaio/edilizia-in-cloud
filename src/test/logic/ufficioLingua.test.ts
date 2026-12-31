@@ -1263,6 +1263,11 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/layouts/SettingsSearch.tsx",
   ],
   "Attività (pagina di partenza)": [
+    "src/components/attivita/Margini.tsx",
+    "src/components/attivita/MaterialiInAttesa.tsx",
+    "src/components/attivita/PaginaPiano.tsx",
+    "src/components/attivita/PrimeTre.tsx",
+    "src/components/attivita/ProveCantiere.tsx",
     "src/pages/azienda/AttivitaStaff.tsx",
     "src/components/attivita/RegistroGiornata.tsx",
     "src/components/attivita/RegistroOverview.tsx",
