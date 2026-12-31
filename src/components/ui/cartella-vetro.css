@@ -1,0 +1,153 @@
+/* Cartelle di vetro (components/ui/cartella-vetro.tsx). Il colore dice l'argomento (lib/documenti/tintaCartella),
+   arancione quando è scelta, grigio se è vuota. Misure fisse: le due sagome sono tracciati in pixel. */
+.cartella-vetro,
+.cartella-vetro-mini {
+  --cv-tinta: #3f7fd0;
+  --cv-chiara: color-mix(in srgb, var(--cv-tinta) 45%, #fff);
+  --cv-foglio: #fff;
+  /* Il vetro prende un po' del colore che ha dietro: bianco pieno sembrava spento. */
+  --cv-vetro-alto: color-mix(in srgb, color-mix(in srgb, var(--cv-tinta) 30%, #fff) 45%, transparent);
+  --cv-vetro-basso: color-mix(in srgb, color-mix(in srgb, var(--cv-tinta) 15%, #fff) 95%, transparent);
+  --cv-filo: rgb(255 255 255 / .95);
+  --cv-testo: rgb(var(--brand-navy, 27 63 107));
+}
+:is(.cartella-vetro, .cartella-vetro-mini)[data-tinta="cielo"] { --cv-tinta: #35a7e0; }
+:is(.cartella-vetro, .cartella-vetro-mini)[data-tinta="acqua"] { --cv-tinta: #14a39c; }
+:is(.cartella-vetro, .cartella-vetro-mini)[data-tinta="verde"] { --cv-tinta: #4aa564; }
+:is(.cartella-vetro, .cartella-vetro-mini)[data-tinta="oro"] { --cv-tinta: #dba520; }
+.cartella-vetro[data-raccolta] { --cv-tinta: rgb(var(--brand-navy, 27 63 107)); }
+:is(.cartella-vetro, .cartella-vetro-mini)[data-vuota] { --cv-tinta: #aebacb; }
+:is(.cartella-vetro, .cartella-vetro-mini):is([data-attiva], [data-sopra]) { --cv-tinta: rgb(var(--brand-accent, 249 115 22)); }
+.dark :is(.cartella-vetro, .cartella-vetro-mini) {
+  --cv-foglio: #d9dee6;
+  --cv-vetro-alto: color-mix(in srgb, color-mix(in srgb, var(--cv-tinta) 35%, #17181b) 40%, transparent);
+  --cv-vetro-basso: color-mix(in srgb, color-mix(in srgb, var(--cv-tinta) 22%, #17181b) 93%, transparent);
+  --cv-filo: rgb(255 255 255 / .3);
+  --cv-testo: #f1f4f8;
+}
+.dark :is(.cartella-vetro, .cartella-vetro-mini)[data-vuota]:not([data-attiva], [data-sopra]) { --cv-tinta: #59636f; }
+
+.cartella-vetro {
+  --cv-alza: 0px;
+  --cv-apri: 0px;
+  --cv-gira: 0deg;
+  --cv-molla: cubic-bezier(.34, 1.36, .5, 1);
+  position: relative;
+  display: block;
+  flex: none;
+  width: 104px;
+  height: 86px;
+  border-radius: 9px;
+  text-align: left;
+  color: var(--cv-testo);
+  /* Un cliente può averne centinaia: quelle fuori vista non si disegnano. */
+  content-visibility: auto;
+  contain-intrinsic-size: 104px 86px;
+}
+.cartella-vetro:is(:hover, :focus-visible) { --cv-alza: -4px; --cv-apri: 2px; --cv-gira: 2deg; }
+.cartella-vetro:is([data-attiva], [data-sopra]) { --cv-alza: -8px; --cv-apri: 6px; --cv-gira: 4deg; }
+.cartella-vetro:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -1px; }
+
+/* Il pannello dietro: strisce di luce, come una foto mossa. */
+.cv-dietro {
+  position: absolute;
+  left: 0;
+  top: 12px;
+  width: 104px;
+  height: 71px;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / .28), transparent 30%),
+    linear-gradient(116deg, transparent 18%, var(--cv-chiara) 34%, transparent 47%, transparent 58%, rgb(255 255 255 / .5) 69%, transparent 82%),
+    var(--cv-tinta);
+  transition: background-color .25s;
+}
+.cartella-vetro[data-vuota]:not([data-attiva], [data-sopra]) .cv-dietro { opacity: .7; }
+
+.cv-foglio {
+  position: absolute;
+  left: 10px;
+  top: 20px;
+  width: 84px;
+  height: 50px;
+  border-radius: 4px;
+  background:
+    linear-gradient(rgb(27 63 107 / .24), rgb(27 63 107 / .24)) 6px 5px / 29px 2px no-repeat,
+    linear-gradient(rgb(27 63 107 / .12), rgb(27 63 107 / .12)) 6px 10px / 60px 1.5px no-repeat,
+    linear-gradient(rgb(27 63 107 / .12), rgb(27 63 107 / .12)) 6px 15px / 48px 1.5px no-repeat,
+    var(--cv-foglio);
+  box-shadow: 0 0 0 .5px rgb(15 23 42 / .16), 0 2px 5px -1px rgb(15 23 42 / .22);
+  transform-origin: 50% 100%;
+  transform: translate(calc(var(--cv-lato, 0) * var(--cv-apri)), calc(var(--cv-alza) - var(--cv-pila, 0px))) rotate(calc(var(--cv-lato, 0) * var(--cv-gira)));
+  transition: transform .45s var(--cv-molla);
+}
+/* Il primo foglio sta davanti; gli altri spuntano dietro, uno per lato. */
+.cv-foglio[data-foglio="0"] { z-index: 3; }
+.cv-foglio[data-foglio="1"] { z-index: 2; --cv-lato: 1; --cv-pila: 3px; }
+.cv-foglio[data-foglio="2"] { z-index: 1; --cv-lato: -1; --cv-pila: 5px; }
+
+.cv-davanti {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  top: 32px;
+  width: 104px;
+  height: 50.5px;
+  transform-origin: 50% 100%;
+  transition: transform .45s var(--cv-molla);
+}
+.cartella-vetro:is(:hover, :focus-visible) .cv-davanti { transform: perspective(420px) rotateX(-7deg); }
+.cartella-vetro:is([data-attiva], [data-sopra]) .cv-davanti { transform: perspective(420px) rotateX(-13deg); }
+.cv-vetro {
+  position: absolute;
+  inset: 0;
+  -webkit-backdrop-filter: blur(5px) saturate(1.4);
+  backdrop-filter: blur(5px) saturate(1.4);
+  background: linear-gradient(180deg, var(--cv-vetro-alto), var(--cv-vetro-basso) 62%);
+}
+.cv-bordo { position: absolute; inset: 0; width: 104px; height: 50.5px; overflow: visible; fill: none; stroke: var(--cv-filo); stroke-width: 1; }
+/* Il contorno che stacca il vetro chiaro dal fondo bianco della pagina. */
+.cv-davanti::after {
+  content: "";
+  position: absolute;
+  inset: 16px 0 0;
+  border: 1px solid color-mix(in srgb, var(--cv-tinta) 45%, transparent);
+  border-top: 0;
+  border-radius: 0 0 7px 7px;
+  pointer-events: none;
+}
+.cv-testo { position: absolute; inset: 11px 7px 5px; display: flex; align-items: flex-end; gap: 4px; }
+.cv-nome {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.cv-conto { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; line-height: 13px; font-variant-numeric: tabular-nums; opacity: .8; }
+.cv-avviso { width: 12px; height: 12px; color: rgb(234 88 12); }
+.cartella-vetro[data-vuota]:not([data-attiva], [data-sopra]) .cv-nome { font-weight: 500; opacity: .8; }
+
+.fila-cartelle { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px 10px; min-width: 0; }
+@media (max-width: 639px) {
+  .fila-cartelle { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .fila-cartelle > * { scroll-snap-align: start; }
+}
+
+/* Misura piccola, al posto dell'icona negli elenchi. Niente sfocatura: a 32 px non si vedrebbe. */
+.cartella-vetro-mini { position: relative; display: inline-block; flex: none; width: 32px; height: 26px; }
+.cartella-vetro-mini svg:first-child { display: block; width: 32px; height: 26px; overflow: visible; }
+.cvm-dietro { fill: var(--cv-tinta); }
+.cvm-foglio { fill: var(--cv-foglio); stroke: rgb(15 23 42 / .18); stroke-width: .5; }
+.cvm-davanti { fill: color-mix(in srgb, var(--cv-tinta) 24%, var(--cv-foglio)); fill-opacity: .93; stroke: color-mix(in srgb, var(--cv-tinta) 55%, var(--cv-foglio)); stroke-width: .7; }
+.dark .cvm-davanti { fill: color-mix(in srgb, var(--cv-tinta) 45%, #17181b); }
+.cartella-vetro-mini .cvm-icona { position: absolute; left: 10.5px; top: 12.5px; width: 11px; height: 11px; stroke-width: 2.4; color: color-mix(in srgb, var(--cv-tinta) 55%, #10233d); }
+.dark .cartella-vetro-mini .cvm-icona { color: #f1f4f8; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-foglio, .cv-davanti { transition: none; }
+}

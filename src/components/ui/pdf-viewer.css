@@ -1,0 +1,40 @@
+/* Visore PDF (components/ui/pdf-viewer.tsx). Il livello del testo viene da pdfjs-dist/web/pdf_viewer.css,
+   ridotto a ciò che serve per selezionare e cercare. */
+.pdf-viewer-testo {
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  color-scheme: only light;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: initial;
+  text-size-adjust: none;
+  transform-origin: 0 0;
+}
+.pdf-viewer-testo[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.pdf-viewer-testo[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+.pdf-viewer-testo[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
+.pdf-viewer-testo :is(span, br) { position: absolute; color: transparent; white-space: pre; cursor: text; transform-origin: 0 0; user-select: text; -webkit-user-select: text; }
+.pdf-viewer-testo > :not(.markedContent),
+.pdf-viewer-testo .markedContent span:not(.markedContent) {
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  z-index: 1;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.pdf-viewer-testo .markedContent { display: contents; }
+.pdf-viewer-testo ::selection { background: rgb(59 130 246 / .25); color: transparent; }
+::highlight(pdf-trovato) { background-color: rgb(253 224 71 / .5); color: transparent; }
+::highlight(pdf-trovato-attivo) { background-color: rgb(249 115 22 / .55); color: transparent; }
+
+.pdf-viewer-foglio { position: relative; background: #fff; border-radius: 3px; box-shadow: 0 0 0 1px rgb(15 23 42 / .07), 0 1px 2px rgb(15 23 42 / .08), 0 10px 24px -10px rgb(15 23 42 / .28); }
+.dark .pdf-viewer-foglio { box-shadow: 0 0 0 1px rgb(255 255 255 / .06), 0 12px 28px -8px rgb(0 0 0 / .7); }
+.pdf-viewer-foglio canvas { display: block; width: 100%; height: 100%; border-radius: inherit; }

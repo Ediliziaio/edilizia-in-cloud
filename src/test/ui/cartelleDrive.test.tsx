@@ -64,6 +64,9 @@ vi.mock("@/integrations/supabase/client", () => {
   } };
 });
 
+/** In cima al Drive ogni cartella c'è due volte: nella colonna e come cartella di vetro. */
+const nellaColonna = async (nome: RegExp) => (await screen.findAllByRole("button", { name: nome }))[0];
+
 afterEach(() => { cleanup(); scritture.files = []; scritture.rpc = []; });
 
 it("apre una cartella manuale e Mostra tutti azzera cartella e ricerca", async () => {
@@ -71,8 +74,9 @@ it("apre una cartella manuale e Mostra tutti azzera cartella e ricerca", async (
     <ContenutiMultimediali />
   </QueryClientProvider></MemoryRouter>);
   await screen.findByText("3 risultati");
-  fireEvent.click(await screen.findByRole("button", { name: /Verbali/ }));
+  fireEvent.click(within(await screen.findByRole("group", { name: "Cartelle" })).getByRole("button", { name: /Verbali/ }));
   await screen.findByText("1 risultato");
+  expect(screen.queryByRole("group", { name: "Cartelle" })).toBeNull();
   const ricerca = screen.getByPlaceholderText("Cerca per nome, tipo, area o collegamento...");
   fireEvent.change(ricerca, { target: { value: "inesistente" } });
   await screen.findByText("Nessun documento trovato");
@@ -88,7 +92,7 @@ it("entra nelle sottocartelle, torna su con le briciole e crea una cartella dent
   await screen.findByText("3 risultati");
   // Nel menu a sinistra solo la cartella in radice.
   expect(screen.queryByRole("button", { name: /^Cantiere Rossi/ })).toBeNull();
-  fireEvent.click(await screen.findByRole("button", { name: /^Verbali/ }));
+  fireEvent.click(await nellaColonna(/^Verbali/));
   await screen.findByText("1 risultato");
   fireEvent.click(await screen.findByRole("button", { name: /^Cantiere Rossi/ }));
   const percorso = await screen.findByRole("navigation", { name: "Percorso" });
@@ -107,7 +111,7 @@ it("entra nelle sottocartelle, torna su con le briciole e crea una cartella dent
   expect(scritture.insert[0]).toMatchObject({ name: "Getti", parent_id: "cartella-2", mode: "manual", company_id: "demo" });
 
   // Le briciole riportano su (il finto database non restituisce la cartella creata: si riapre a mano).
-  fireEvent.click(await screen.findByRole("button", { name: /^Verbali/ }));
+  fireEvent.click(await nellaColonna(/^Verbali/));
   fireEvent.click(await screen.findByRole("button", { name: /^Cantiere Rossi/ }));
   await vi.waitFor(() => expect(screen.getByRole("navigation", { name: "Percorso" })).toHaveTextContent("Cantiere Rossi"));
   fireEvent.click(within(screen.getByRole("navigation", { name: "Percorso" })).getByRole("button", { name: "Verbali" }));
@@ -187,7 +191,7 @@ it("filtra per formato nella cartella e passa da elenco a galleria",async()=>{
   fireEvent.click(screen.getByRole("button",{name:"Galleria"}));
   expect(screen.getByRole("button",{name:"Galleria"})).toHaveAttribute("aria-pressed","true");
   fireEvent.change(screen.getByLabelText("Ordina file"),{target:{value:"nome"}});
-  fireEvent.click(screen.getByRole("button",{name:/^Verbali/}));
+  fireEvent.click(await nellaColonna(/^Verbali/));
   await screen.findByText("1 risultato");
   fireEvent.change(screen.getByLabelText("Formato file"),{target:{value:"Immagini"}});
   fireEvent.click(screen.getByRole("button",{name:"Pulisci filtri e ricerca"}));

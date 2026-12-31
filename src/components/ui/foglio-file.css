@@ -1,0 +1,40 @@
+/* Il file come un foglio: angolo piegato, righe di testo e una linguetta col tipo (components/ui/foglio-file.tsx). */
+.foglio-file { --ff: #64748b; position: relative; display: inline-block; flex: none; width: 26px; height: 33px; filter: drop-shadow(0 1px 1.5px rgb(15 23 42 / .2)); }
+.foglio-file[data-tipo="pdf"] { --ff: #dc3545; }
+.foglio-file[data-tipo="image"] { --ff: #0b9c97; }
+.foglio-file[data-tipo="sheet"] { --ff: #1f9254; }
+.foglio-file[data-tipo="doc"] { --ff: #2f6fc4; }
+.foglio-file::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 71% 0, 100% 22%, 100% 100%, 0 100%);
+  border-radius: 4px;
+  background:
+    linear-gradient(to top right, color-mix(in srgb, var(--ff) 34%, #fff) 50%, transparent 50.5%) 100% 0 / 29.5% 22.5% no-repeat,
+    linear-gradient(#cfd8e3, #cfd8e3) 17% 25% / 38% 5% no-repeat,
+    linear-gradient(#e2e8f0, #e2e8f0) 40% 39% / 66% 4% no-repeat,
+    linear-gradient(#e2e8f0, #e2e8f0) 30% 50% / 54% 4% no-repeat,
+    #fff;
+}
+.foglio-file::after {
+  content: attr(data-est);
+  position: absolute;
+  left: -3px;
+  bottom: 5px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--ff);
+  color: #fff;
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  line-height: 11px;
+}
+.foglio-file.foglio-file-piccolo { width: 21px; height: 27px; margin-left: 2px; }
+.foglio-file.foglio-file-piccolo::after { left: -2px; bottom: 3px; padding: 0 2.5px; font-size: 6.5px; line-height: 9px; border-radius: 2px; }
+.foglio-file[data-grande] { width: 46px; height: 58px; filter: drop-shadow(0 4px 7px rgb(15 23 42 / .16)); }
+.foglio-file[data-grande]::before { border-radius: 5px; }
+.foglio-file[data-grande]::after { left: -5px; bottom: 8px; padding: 0 5px; border-radius: 3px; font-size: 10px; line-height: 15px; }
+.dark .foglio-file::before { filter: brightness(.88); }
+.sfondo-foglio { background: hsl(var(--muted) / .55); }

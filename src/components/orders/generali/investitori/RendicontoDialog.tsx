@@ -4,7 +4,7 @@
 // Si sceglie la versione del piano e se mettere il piano voce per voce; «Scarica» dà il PDF
 // con il piano, senza o tutti e due, e li salva nello storico (stato «scaricato»).
 // @react-pdf/renderer arriva con un import dinamico all'apertura: è il pezzo pesante del bundle.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Download, Loader2, Mail, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -29,6 +29,8 @@ import type { NumeriInvestitori } from "@/lib/orders/generali/pianoConti";
 import { nomeVersionePiano } from "@/lib/orders/generali/pianoLettura";
 import { logger } from "@/utils/logger";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+
+const PdfViewer = lazy(() => import("@/components/ui/pdf-viewer").then(m => ({ default: m.PdfViewer })));
 
 let moduloPdf: Promise<{
   pdf: typeof import("@react-pdf/renderer").pdf;
@@ -210,8 +212,8 @@ function Contenuto({ onOpenChange, riepilogo, fonteId, conti, numeriPiano, vendi
         <DialogDescription>{t("Controlla l'anteprima: è il PDF che riceverà. Parte solo quando premi «Invia».")}</DialogDescription>
       </DialogHeader>
       <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto md:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="relative min-h-[60vh] rounded-md border bg-muted/30">
-          {pdf && <iframe title={t("Anteprima del rendiconto")} src={pdf.url} className="h-full min-h-[60vh] w-full rounded-md" />}
+        <div className="relative h-[60vh] overflow-hidden rounded-xl border bg-muted/30 md:h-full md:min-h-[60vh]">
+          {pdf && <Suspense fallback={null}><PdfViewer leggi={async () => pdf.blob} chiave={pdf.url} nomeFile={nomeFile} conScarica={false} /></Suspense>}
           {(inPreparazione || azienda.isLoading) && (
             <div className="absolute inset-0 flex items-center justify-center gap-2 bg-background/60 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" /> {t("Preparo il PDF…")}

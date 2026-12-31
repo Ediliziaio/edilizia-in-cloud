@@ -1,5 +1,5 @@
 import { stageCommercialUpload } from "@/lib/commercial/storage";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, lazy, Suspense } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Upload, Download, Trash2, File, Image, FileSpreadsheet, FileText, Loader2, Landmark, Eye, Pencil, Check, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
@@ -18,6 +18,10 @@ import { OpenapiDocRequestDialog } from "./OpenapiDocRequestDialog";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+
+import { FINESTRA_DOCUMENTO, TestataDocumento } from "@/components/shared/FinestraDocumento";
+
+const PdfViewer = lazy(() => import("@/components/ui/pdf-viewer").then(m => ({ default: m.PdfViewer })));
 
 interface Props {
   contactId: string;
@@ -411,16 +415,20 @@ export function MarketingDocumentsPanel({ contactId, opportunityId, companyId, l
       )}
 
       <Dialog open={!!anteprima} onOpenChange={(v) => { if (!v) setAnteprima(null); }}>
-        <DialogContent className="max-w-4xl h-[85vh] flex flex-col gap-2">
-          <DialogHeader>
-            <DialogTitle className="truncate text-sm">{anteprima?.nome}</DialogTitle>
-          </DialogHeader>
+        <DialogContent className={FINESTRA_DOCUMENTO}>
+          <TestataDocumento titolo={anteprima?.nome} />
           {anteprima?.tipo === "immagine" ? (
-            <div className="flex-1 min-h-0 overflow-auto flex items-center justify-center bg-muted/30 rounded">
+            <div className="flex-1 min-h-0 overflow-auto flex items-center justify-center bg-slate-100 p-3 dark:bg-neutral-950">
               <img src={anteprima.url} alt={anteprima.nome} className="max-h-full max-w-full object-contain" />
             </div>
           ) : anteprima ? (
-            <iframe src={anteprima.url} title={anteprima.nome} className="flex-1 min-h-0 w-full rounded border" />
+            <div className="min-h-0 flex-1"><Suspense fallback={null}>
+              <PdfViewer chiave={anteprima.url} nomeFile={anteprima.nome} leggi={async () => {
+                const risposta = await fetch(anteprima.url);
+                if (!risposta.ok) throw new Error(t("Anteprima non disponibile"));
+                return risposta.blob();
+              }} />
+            </Suspense></div>
           ) : null}
         </DialogContent>
       </Dialog>
