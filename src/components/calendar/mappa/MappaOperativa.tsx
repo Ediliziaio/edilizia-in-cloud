@@ -1,3 +1,4 @@
+import { cercaTappe } from "./ricerca";
 import { stimaTrasferta } from "@/lib/marketing/agendaCommerciale";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -13,7 +14,7 @@ import { viaggiKey } from "@/hooks/useMezziViaggi";
 import { useCompanyBase } from "@/hooks/useCompanyBase";
 import { queryKeys } from "@/lib/queryKeys";
 import {
-  coordinate, dataAdiacente, kmDocumentati, ordineTappe, partiNelFuso, riepilogoPercorso, stimaRientro,
+  coordinate, dataAdiacente, kmDocumentati, metriInLinea, ordineTappe, partiNelFuso, riepilogoPercorso, stimaRientro,
   type Coordinate,
 } from "../../../../shared/mappa-operativa/calcoli";
 import CartografiaOperativa, { type InquadraturaMappa, type Pin } from "./CartografiaOperativa";
@@ -41,7 +42,7 @@ interface Props {
   onProposta?: (proposta: PropostaMappa, destinazione: Destinazione) => void;
   vendite?: boolean; lavori?: boolean; consumo?: boolean; nuovo?: () => void;
   /** In fondo alla barra dei filtri (es. «Mappa del giorno | Cantieri conclusi»). */
-  inBarra?: ReactNode;
+  inBarra?: ReactNode; daConflitto?: boolean;
 }
 
 const fascia = (inizio: number | null, fine: number | null, t: FnT) => inizio == null ? t("Orario non definito") :
@@ -81,7 +82,7 @@ const statoPresenza = (tipo: string) => tipo === "uscita" ? "Uscita registrata" 
 
 export default function MappaOperativa({
   giorno, onGiorno, state, onState, voci, ambito, personale = false, loading, erroreDati,
-  modifica, registroMezzi, onRiprova, onScheda, puoProporre, onProposta, vendite = false, lavori = false, consumo, nuovo, inBarra }: Props) {
+  modifica, registroMezzi, onRiprova, onScheda, puoProporre, onProposta, vendite = false, lavori = false, consumo, nuovo, inBarra, daConflitto }: Props) {
   const t = useT();
   const { effectiveCompany, company: home, user } = useAuth();
   const canConsultSites = Boolean(useActionPermissions().decide("trasversale.2.1", true).allowed);
@@ -96,7 +97,10 @@ export default function MappaOperativa({
   const [preferenze, setPreferenze] = useMemoriaMappa("giro", chiaveMemoria, preferenzeGiro);
   const { vista: vistaSalvata, profilo, trattaGruppo, scelteBase, personaGps, filtroProblemi, trattaScelta, tappaScelta } = preferenze;
   const puoVedereMezziMappa = ambito === "lavori" && Boolean(registroMezzi);
-  const vista = vistaSalvata === "mezzi" && !puoVedereMezziMappa ? "giornata" : vistaSalvata;
+  const [iniziaDaConflitto, setIniziaDaConflitto] = useState(!!daConflitto);
+  const [cerca, setCerca] = useState("");
+  const [zona, setZona] = useState({ origine: "", km: 0 });
+  const vista = iniziaDaConflitto ? "giornata" : vistaSalvata === "mezzi" && !puoVedereMezziMappa ? "giornata" : vistaSalvata;
   const vistaMezzi = vista === "mezzi";
   const preferisci = (patch: Partial<typeof preferenzeGiro>) => setPreferenze(p => ({ ...p, ...patch }));
   const [esitoPercorso, salvaGiro] = useMemoriaMappa<EsitoGiro | null>("ultimo-giro", chiaveMemoria, null);
@@ -282,11 +286,15 @@ export default function MappaOperativa({
       (!state.risorsa || v.attivita.some(a => a.risorse.some(r => idRisorsa(r) === state.risorsa))));
     return ordineTappe(filtrate);
   }, [mappate, state.cantiere, state.risorsa, state.stato]);
+  const centro = zona.km ? filtrate.find(v => v.id === zona.origine && !v.escluso && v.punto) : null;
+  const giornata = useMemo(() => vista === "giornata"
+    ? cercaTappe(filtrate, cerca, zona.origine, zona.km) : filtrate,
+    [filtrate, vista, cerca, zona]);
   const pinGiornata = useMemo(() => {
     let numero = 0;
-    return filtrate.flatMap(v => v.punto && !v.escluso
+    return giornata.flatMap(v => v.punto && !v.escluso
       ? [{ id: v.id, titolo: v.titolo, punto: v.punto, numero: ambito === "vendite" ? ++numero : undefined }] : []);
-  }, [filtrate, ambito]);
+  }, [giornata, ambito]);
 
   const gruppi = useMemo(() => {
     const mappa = new Map<string, string>();
@@ -408,6 +416,15 @@ export default function MappaOperativa({
   }, [firma, setPreferenze]);
   const selezioneTappa = tappe.find(t => t.id === tappaScelta && (t.voce?.id ?? null) === state.id)
     ?? tappe.find(t => t.voce?.id === state.id);
+  const conflittoIniziale = useRef(daConflitto ? state.id : null);
+  useEffect(() => {
+    if (!conflittoIniziale.current || state.id !== conflittoIniziale.current) return;
+    const riga = righe.current.get(state.id);
+    if (!riga) return;
+    conflittoIniziale.current = null;
+    riga.scrollIntoView({ block: "nearest" });
+    riga.focus({ preventScroll: true });
+  }, [giornata, state.id]);
   const selezione = vistaMezzi ? preferenze.mezzoScelto : vistaGps ? gpsScelto : vista === "percorso" ? selezioneTappa?.id ?? null : state.id;
   const criticita = tratte.filter(t => t.conflitto || (percorso && !routing && !t.tratta));
   const selezionaRiga = useCallback((id: string | null) => {
@@ -455,6 +472,7 @@ export default function MappaOperativa({
   };
   const cambiaData = (data: string) => {
     if (!data) return;
+    setCerca(""); setZona({origine:"", km:0});
     setDestinazione(null);
     setPosiziona(null);
     setBozza(null);
@@ -483,6 +501,7 @@ export default function MappaOperativa({
   const posa = posiziona && typeof posiziona !== "string" ? posiziona : undefined;
   const chiudiPosizione = () => { setPosiziona(null); setBozza(null); };
   const cambiaVista = (v: Vista) => {
+    setIniziaDaConflitto(false);
     preferisci({ vista: v });
     setGpsScelto(null);
     chiudiPosizione();
@@ -531,6 +550,7 @@ export default function MappaOperativa({
             <span className="text-xs tabular-nums text-muted-foreground">{fascia(v.inizio, v.fine, t)}</span>
           </span>
           <span className="block break-words text-xs text-muted-foreground">
+            {vista === "giornata" && centro?.punto && v.punto && <span className="font-medium">{formatoKm(metriInLinea(centro.punto, v.punto))} · </span>}
             {[riepilogoNomi, t(etichettaStato(v.stato)), ultimo && t("{stato} alle {ora}", { stato: t(statoPresenza(ultimo.tipo)), ora: partiNelFuso(ultimo.ora).ora })].filter(Boolean).join(" · ")}
           </span>
           {!attivo && (v.motivo || v.indirizzo || avvisi.length > 0) && <span className="block truncate text-xs text-muted-foreground">{avvisi.length ? avvisi.map(avviso => t(avviso)).join(" · ") : (v.motivo && t(v.motivo)) || v.indirizzo}</span>}
@@ -556,7 +576,7 @@ export default function MappaOperativa({
           {p.nome ?? t("Operaio")} · {t(statoPresenza(p.tipo))} · {partiNelFuso(p.ora).ora} · {p.fonte}
         </p>)}
         <div className="flex flex-wrap gap-1">
-          {ambito === "vendite" && !v.escluso && v.punto && <>
+          {ambito !== "campo" && !v.escluso && v.punto && <>
             <a className="rounded border p-2 text-xs" target="_blank" rel="noopener noreferrer"
               href={`https://www.google.com/maps/dir/?api=1&destination=${v.punto.lat},${v.punto.lng}`}>Google Maps ↗</a>
             <a className="rounded border p-2 text-xs" target="_blank" rel="noopener noreferrer"
@@ -606,23 +626,38 @@ export default function MappaOperativa({
       {inBarra && <div className="ml-auto max-sm:ml-0">{inBarra}</div>}
     </div>
 
+    {vista === "giornata" && <div className="flex flex-wrap items-center gap-2">
+      <Input type="search" className="min-h-10 w-full sm:max-w-sm" placeholder={t("Cerca luogo, cliente o persona")}
+        aria-label={t("Cerca luogo, cliente o persona")} value={cerca} onChange={e => setCerca(e.target.value)} />
+      {(centro || pin.some(p => p.id === selezione)) && <label className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
+        {t("Raggio in linea d’aria")}
+        <select className="min-h-10 rounded-md border bg-background px-2" value={centro ? zona.km : 0}
+          onChange={e => setZona({origine: centro?.id ?? selezione ?? "", km: Number(e.target.value)})}>
+          <option value="0">{t("Tutti")}</option>
+          {[1,5,10,25,50].map(k => <option key={k} value={k}>{k} km</option>)}
+        </select>
+        {centro && <strong className="max-w-56 truncate" title={centro.titolo}>{centro.titolo}</strong>}
+      </label>}
+      {(cerca || centro) && <Button variant="outline" type="button" onClick={() => {setCerca(""); setZona({origine:"", km:0});}}>{t("Azzera filtri")}</Button>}
+      <span role="status" className="text-xs tabular-nums text-muted-foreground">{giornata.length} / {filtrate.length}</span>
+    </div>}
     {(erroreDati || posizioni.isError || presenze.isError || assegnati.isError) && <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-2 text-sm text-amber-900">
       {t("Alcuni dati della mappa sono temporaneamente indisponibili.")} <button className="underline" onClick={() => { onRiprova?.(); if (ids.length) void posizioni.refetch();
         if (ordini.length) { void presenze.refetch(); if (!personale && lavori) void assegnati.refetch(); } }}>{t("Riprova")}</button>
     </p>}
     <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.65fr)_minmax(17rem,1fr)]">
-      {ambito === "vendite" && vista === "giornata" && !pin.length && !attesaPunti && !erroreDati && !posiziona && !bozza && filtrate.length > 0 ? (
+      {ambito === "vendite" && vista === "giornata" && !pin.length && !attesaPunti && !erroreDati && !posiziona && !bozza && giornata.length > 0 ? (
         <div className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-lg border bg-muted/25 p-5 text-center">
           <MapPin className="size-7 text-muted-foreground" />
           <h3 className="font-semibold">{t("Nessuna tappa da mostrare")}</h3>
-          <p className="text-sm text-muted-foreground">{t("Da remoto")} · {filtrate.filter(v => v.motivo === "Appuntamento da remoto").length}
+          <p className="text-sm text-muted-foreground">{t("Da remoto")} · {giornata.filter(v => v.motivo === "Appuntamento da remoto").length}
             {" · "}{t("Posizioni da completare")} · {posizioniDaCompletare}</p>
           {posizioniDaCompletare > 0 && <Button type="button" variant="outline" onClick={() => {
             preferisci({ vista: "problemi", filtroProblemi: "tutti" });
             setElencoAperto(true);
           }}>{t("Verifica posizioni")}</Button>}
         </div>
-      ) : <CartografiaOperativa pin={pin} selezionato={selezione} percorso={vista === "percorso" ? linee : nessuna}
+      ) : <CartografiaOperativa strumenti zona={vista === "giornata" && centro?.punto ? { punto: centro.punto, km: zona.km } : undefined} pin={pin} selezionato={selezione} percorso={vista === "percorso" ? linee : nessuna}
         trattaSelezionata={vista === "percorso" ? indiceTratta : null} onTratta={mostraTratta}
         tileConsentito={tilesConfermati === `${company}:${user?.id}:${ambito}`} erroreTiles={erroreTiles}
         bozza={bozza} attesaPunti={vistaMezzi ? mezzi.isPending : attesaPunti}
@@ -632,7 +667,7 @@ export default function MappaOperativa({
           <span className="text-xs text-muted-foreground">{vistaMezzi ? t("{n} {tipo} · {m} sulla mappa", { n: mezziVisibili.length, tipo: t(tipoRisorse[mezziVisibili.length === 1 ? 0 : 1]), m: mezziInMappa }) :
             vista === "percorso" ? t("{n} tappe · {m} sulla mappa", { n: tappe.length, m: pin.length }) :
             vista === "problemi" ? t("{n} da completare · {m} sulla mappa", { n: attivitaDaMostrare.length + viaggiDaMostrare.length, m: pin.length }) :
-              vistaGps ? t("{n} timbrature sulla mappa", { n: pin.length }) : t("{n} in elenco · {m} sulla mappa", { n: filtrate.length, m: pin.length })}</span>
+              vistaGps ? t("{n} timbrature sulla mappa", { n: pin.length }) : t("{n} in elenco · {m} sulla mappa", { n: giornata.length, m: pin.length })}</span>
           <Button type="button" size="sm" variant="ghost" className="lg:hidden" aria-expanded={elencoAperto}
             onClick={() => setElencoAperto(v => !v)}>{elencoAperto ? t("Nascondi elenco") : t("Mostra elenco")}</Button>
           <div role="group" aria-label={t("Contenuto elenco mappa")} className={`w-full flex-wrap gap-1 lg:flex ${elencoAperto ? "flex" : "hidden"}`}>
@@ -668,8 +703,8 @@ export default function MappaOperativa({
             limite={(gps.data?.length ?? 0) > 500} onSeleziona={selezionaRiga}
             registraRiga={(id, el) => { if (el) righe.current.set(id, el); else righe.current.delete(id); }} />}
           {vista === "giornata" && <>
-            {!loading && !filtrate.length && <p className="p-4 text-sm text-muted-foreground">{t("Nessuna attività per la giornata e i filtri scelti.")}</p>}
-            {filtrate.map(v => <div key={v.id}>{riga(v, numeriGiornata.get(v.id))}</div>)}
+            {!loading && !giornata.length && <p className="p-4 text-sm text-muted-foreground">{t("Nessuna attività per la giornata e i filtri scelti.")}</p>}
+            {giornata.map(v => <div key={v.id}>{riga(v, numeriGiornata.get(v.id))}</div>)}
           </>}
           {vista === "percorso" && <section aria-label={t("Percorso pianificato")}>
             <div className="space-y-2 border-b p-3">
@@ -838,6 +873,8 @@ export default function MappaOperativa({
         punto={bozza} onPunto={setBozza} onSalva={salvaPosizione} onChiudi={chiudiPosizione} />}
       {destinazione && <PianificaIntervento key={`${giorno}:${destinazione.voce?.id ?? "destinazione"}:${destinazione.punto.lat}:${destinazione.punto.lng}`}
         company={company} ambito={ambito} giorno={giorno} nomeDestinazione={destinazione.titolo} meta={destinazione.punto}
+        partenza={destinazione.voce?.inizio != null ? oraDaMinuti(destinazione.voce.inizio) : undefined}
+        fineIntervento={destinazione.voce?.fine != null && destinazione.voce.fine < 1440 ? oraDaMinuti(destinazione.voce.fine) : undefined}
         escludi={destinazione.voce?.tipo === "appuntamento" ? destinazione.voce.id : undefined}
         vendite={vendite} lavori={lavori} onChiudi={() => setDestinazione(null)}
         puoProporre={(tipo, id) => !!puoProporre?.(tipo, id, destinazione.voce)}

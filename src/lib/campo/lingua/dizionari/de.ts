@@ -2,6 +2,18 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Escludi la pausa": "Pause aussparen",
+  "Confronta fasce": "Zeitfenster vergleichen",
+  "Scegli un orario successivo a quello attuale.": "Spätere Uhrzeit wählen.",
+  "Nessuna proposta verificata": "Kein geprüfter Vorschlag",
+  "Cerca alternative sulla mappa": "Alternativen auf der Karte suchen",
+  "Ingrandisci gruppo": "Gruppe vergrößern",
+  "Inquadra tutti": "Alle Punkte anzeigen",
+  "Centra selezione": "Auswahl zentrieren",
+  "Cerca luogo, cliente o persona": "Ort, Kunde oder Person suchen",
+  "Raggio in linea d’aria": "Luftlinienradius",
+  "Disponibilità esterna incompleta. Verifica prima di assegnare.": "Externe Verfügbarkeit unvollständig. Vor der Zuweisung prüfen.",
+  "La durata supera la giornata. Scegli un altro orario.": "Die Dauer überschreitet das Tagesende. Andere Uhrzeit wählen.",
   "Competenza per le sostituzioni": "Qualifikation für Vertretungen",
   "Competenze non disponibili. Verificale prima di assegnare.": "Qualifikationen nicht verfügbar. Vor der Zuweisung prüfen.",
   "Simulazione attiva · Ripristina ore": "Simulation aktiv · Stunden zurücksetzen",

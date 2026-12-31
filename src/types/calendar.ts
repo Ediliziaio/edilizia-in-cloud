@@ -186,6 +186,7 @@ export interface CalendarManutenzione {
 }
 
 export interface CalendarAppointment {
+  updated_at?: string;
   id: string;
   title: string;
   description: string | null;

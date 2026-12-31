@@ -2,6 +2,18 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Escludi la pausa": "Excluir la pausa",
+  "Confronta fasce": "Comparar franjas",
+  "Scegli un orario successivo a quello attuale.": "Elige una hora posterior.",
+  "Nessuna proposta verificata": "Sin propuesta verificada",
+  "Cerca alternative sulla mappa": "Buscar alternativas en el mapa",
+  "Ingrandisci gruppo": "Ampliar grupo",
+  "Inquadra tutti": "Ver todos los puntos",
+  "Centra selezione": "Centrar selección",
+  "Cerca luogo, cliente o persona": "Buscar lugar, cliente o persona",
+  "Raggio in linea d’aria": "Radio en línea recta",
+  "Disponibilità esterna incompleta. Verifica prima di assegnare.": "Disponibilidad externa incompleta. Comprueba antes de asignar.",
+  "La durata supera la giornata. Scegli un altro orario.": "La duración supera el día. Elige otra hora.",
   "Competenza per le sostituzioni": "Competencia para sustituciones",
   "Competenze non disponibili. Verificale prima di assegnare.": "Competencias no disponibles. Verifícalas antes de asignar.",
   "Simulazione attiva · Ripristina ore": "Simulación activa · Restablecer horas",
