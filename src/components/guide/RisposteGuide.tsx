@@ -142,7 +142,7 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
           <div className="order-3 space-y-3">
             {accanto}
             {correlate.length > 0 && <Scelte titolo="Guide collegate" guide={correlate} apri={apri} />}
-            <GiudizioGuida key={voce.id} assistenza={assistenza} />
+            <GiudizioGuida key={voce.id} guida={voce.id} assistenza={assistenza} />
           </div>
         </div>
         <div className={LARGO.testo}>
@@ -200,12 +200,12 @@ export default function RisposteGuide({ ricerca, vociMenu, chiudi, assistenza, a
   const domanda = ricerca.trim();
   // L'indice si costruisce alla prima ricerca, non all'apertura del pannello.
   const cercando = domanda.length >= 3;
-  const { esito, trovati, inArrivo, incompleto } = useRicercaGuide(archivio, guide, domanda);
+  const { esito, segnaAperta, trovati, inArrivo, incompleto } = useRicercaGuide(archivio, guide, domanda);
 
   const { pathname, search } = useLocation();
   // La guida aperta vale per la domanda fatta, o per la pagina in cui si è se non si è chiesto niente.
   const chiave = cercando ? domanda : pathname + search;
-  const apri = (voce: VoceArchivio, dove?: Dove) => { metriche?.registra("apertura"); scegli({ domanda: chiave, voce, dove }); };
+  const apri = (voce: VoceArchivio, dove?: Dove) => { metriche?.registra("apertura"); if (cercando) segnaAperta(voce.id); scegli({ domanda: chiave, voce, dove }); };
   const aperta = scelta?.domanda === chiave ? guide.find(g => g.id === scelta.voce.id) : undefined;
   if (!archivio) return <>{archivio === null && <p role="alert">Non riesco a caricare le guide. Chiudi e riapri il pannello.</p>}{children(false)}</>;
   const comuni = { archivio, vicine: guide, apri, chiudi, assistenza, avvia };

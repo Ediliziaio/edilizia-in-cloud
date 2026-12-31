@@ -51,7 +51,7 @@ export default function GuideContenuto() {
   const corso = [...ruoli, ...giorni, ...aree].find(c => c.id === corsoAperto);
   const domanda = ricerca.trim();
   const cercando = domanda.length >= 3;
-  const { esito, trovati, inArrivo, incompleto } = useRicercaGuide(archivio, guide, domanda);
+  const { esito, segnaAperta, trovati, inArrivo, incompleto } = useRicercaGuide(archivio, guide, domanda);
   const chiedi = esito?.tipo === "nessuna" ? esito.chiedi : undefined;
   const simili = (!esito ? [] : esito.tipo === "trovata" ? [esito.guida, ...esito.altre]
     : esito.tipo === "nessuna" ? esito.vicine : esito.guide) as VoceArchivio[];
@@ -67,7 +67,7 @@ export default function GuideContenuto() {
   }
   const vai = (v?: VoceArchivio, dove?: Dove) => { segnaPunto(v && dove ? { id: v.id, dove } : undefined); naviga(corsoAperto, v); };
   /** Dai risultati della ricerca: fuori dal corso in cui si era. */
-  const apriTrovata = (v: VoceArchivio, dove?: Dove) => { segnaPunto(dove ? { id: v.id, dove } : undefined); naviga(undefined, v); };
+  const apriTrovata = (v: VoceArchivio, dove?: Dove) => { segnaAperta(v.id); segnaPunto(dove ? { id: v.id, dove } : undefined); naviga(undefined, v); };
   const entra = (id: string, lezione?: VoceArchivio) => { segnaCorso(id); naviga(id, lezione); };
   const fatte = (c: Corso) => c.lezioni.filter(g => viste.has(g.id)).length;
   // Da riprendere: il corso aperto per ultimo, se ha già lezioni fatte e non è finito.
