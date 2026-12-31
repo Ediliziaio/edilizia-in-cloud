@@ -251,6 +251,7 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
     },
     onSuccess: () => {
       toast.success(t("Lotto eliminato"));
+      queryClient.invalidateQueries({ queryKey: ["wh"] }); // scadenze e valore leggono gli stessi lotti
       queryClient.invalidateQueries({ queryKey: ["warehouse-lotti-list-full", companyId] });
       queryClient.invalidateQueries({ queryKey: ["warehouse-lotti-list", companyId] });
       setDeleteTarget(null);
@@ -276,6 +277,7 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
     },
     onSuccess: () => {
       toast.success(t("Foto del lotto aggiornata"));
+      queryClient.invalidateQueries({ queryKey: ["wh"] }); // scadenze e valore leggono gli stessi lotti
       queryClient.invalidateQueries({ queryKey: ["warehouse-lotti-list-full", companyId] });
     },
     onError: (e: Error) => toast.error(e.message || t("Errore caricamento foto")),
@@ -359,6 +361,7 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
       setForm(emptyForm);
       setFotoFile(null);
       setFotoPreview(null);
+      queryClient.invalidateQueries({ queryKey: ["wh"] }); // scadenze e valore leggono gli stessi lotti
       queryClient.invalidateQueries({ queryKey: ["warehouse-lotti-list-full", companyId] });
       queryClient.invalidateQueries({ queryKey: ["warehouse-lotti-list", companyId] });
     } finally {

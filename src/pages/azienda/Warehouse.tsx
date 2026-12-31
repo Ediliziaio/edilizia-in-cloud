@@ -42,6 +42,7 @@ import {
   ShoppingCart,
   Undo2,
   Boxes,
+  ClipboardCheck,
   ClipboardList,
   History,
   Truck,
@@ -144,6 +145,8 @@ import { PaginaVuota } from "@/components/dashboard/PezziCruscotti";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 // Aperto solo quando l'arrivo è legato a un ordine: fuori dal bundle del magazzino.
+const ContaMagazzino = lazy(() => import("@/components/warehouse/ContaMagazzino"));
+const RimanenzeAllaData = lazy(() => import("@/components/warehouse/RimanenzeAllaData"));
 const ResoCantiereDialog = lazy(() => import("@/components/warehouse/ResoCantiereDialog").then((module) => ({ default: module.ResoCantiereDialog })));
 const OdaArrivoMerceSheet = lazy(() =>
   import("@/components/warehouse/OdaArrivoMerceSheet").then((m) => ({ default: m.OdaArrivoMerceSheet })),
@@ -353,6 +356,8 @@ function WarehousePage() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
+  const [contaOpen, setContaOpen] = useState(false);
+  const [rimanenzeOpen, setRimanenzeOpen] = useState(false);
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
   const [serialsSheetOpen, setSerialsSheetOpen] = useState(false);
   const [stockMetricFilter, setStockMetricFilter] = useState<InventoryFilter>(() => searchParams.get("scorta") === "minima" ? "low_stock" : "all");
@@ -786,10 +791,13 @@ function WarehousePage() {
       </>}
     </>
   );
+  const magazzinoScelto = warehouses.find((w) => w.id === warehouseFilter);
   const vociMagazzino: VoceAltre[] = [
     ...(puoVedereFabbisogno ? [{ etichetta: t("Fabbisogno materiali"), icona: Package, onSelect: () => navigate("/azienda/fabbisogno-materiali"), classe: "lg:hidden" }] : []),
     ...(!isReadOnly && permissions.canEditOrders ? [{ etichetta: t("Reso da cantiere"), icona: Undo2, onSelect: () => setReturnOpen(true), classe: "2xl:hidden" }] : []),
     ...(!isReadOnly ? [{ etichetta: t("Trasferisci tra magazzini"), icona: ArrowLeftRight, onSelect: () => setTransferOpen(true) }] : []),
+    ...(!isReadOnly ? [{ etichetta: t("Conta del magazzino"), icona: ClipboardCheck, onSelect: () => setContaOpen(true) }] : []),
+    { etichetta: t("Rimanenze a una data"), icona: FileText, onSelect: () => setRimanenzeOpen(true) },
     ...(!isReadOnly && gestisceMagazzini ? [{ etichetta: t("Gestisci magazzini"), icona: SettingsIcon, onSelect: () => navigate("/azienda/magazzino/gestione") }] : []),
     ...(!isReadOnly ? [
       { etichetta: `${t("Riordina sotto scorta")}${lowStockAlerts.length > 0 ? ` (${lowStockAlerts.length})` : ""}`, icona: ShoppingCart, onSelect: () => setReorderOpen(true), disabled: lowStockAlerts.length === 0 },
@@ -1295,7 +1303,7 @@ function WarehousePage() {
       ) : viewMode === "lotti" ? (
         <WarehouseLottiTab readOnly={isReadOnly} comandi={isReadOnly ? comandiComuni : comandiConCarica} sottoViste={sottoViste} />
       ) : viewMode === "valuation" ? (
-        <WarehouseValorizzazionePanel warehouseId={warehouseFilter ?? null} sottoViste={sottoViste} />
+        <WarehouseValorizzazionePanel warehouseId={warehouseFilter ?? null} magazzino={magazzinoScelto ? { id: magazzinoScelto.id, nome: magazzinoScelto.name } : null} sottoViste={sottoViste} />
       ) : viewMode === "ritiri" ? (
         <RitiriDalCantiere sottoViste={sottoViste} />
       ) : viewMode === "movements" ? (
@@ -1462,6 +1470,9 @@ function WarehousePage() {
       />
 
       {!isReadOnly && returnOpen && <Suspense fallback={null}><ResoCantiereDialog key={effectiveCompany.id} onOpenChange={setReturnOpen} warehouseId={warehouseFilter} /></Suspense>}
+
+      {!isReadOnly && contaOpen && <Suspense fallback={null}><ContaMagazzino companyId={effectiveCompany.id} magazzini={warehouses} magazzinoIniziale={warehouseFilter} onClose={() => setContaOpen(false)} /></Suspense>}
+      {rimanenzeOpen && <Suspense fallback={null}><RimanenzeAllaData companyId={effectiveCompany.id} magazzino={magazzinoScelto ? { id: magazzinoScelto.id, nome: magazzinoScelto.name } : null} onClose={() => setRimanenzeOpen(false)} /></Suspense>}
 
       <WarehouseTransferPanel
         open={!isReadOnly && transferOpen}
