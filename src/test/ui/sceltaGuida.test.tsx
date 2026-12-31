@@ -52,3 +52,16 @@ it("se la ricerca ha già risposto non chiama nessuno", async () => {
   await aspetta(2000);
   expect(invoke).not.toHaveBeenCalled();
 });
+
+it("la pagina che ricrea il motore a ogni disegno riceve la scelta e poi sta ferma", async () => {
+  invoke.mockResolvedValue({ data: { scelte: [2] }, error: null });
+  let disegni = 0;
+  const { result, rerender } = renderHook(() => { disegni++; return useSceltaGuida({ ...incerto }, { ...motore }, "motore sempre nuovo"); });
+  await aspetta(500); rerender(); // Un aggiornamento qualsiasi non fa ripartire l'attesa.
+  await aspetta(400);
+  expect(result.current).toEqual({ tipo: "scegli", guide: [c, a, b] });
+  const fermi = disegni;
+  await aspetta(5000);
+  expect(disegni).toBe(fermi);
+  expect(invoke).toHaveBeenCalledTimes(1);
+});
