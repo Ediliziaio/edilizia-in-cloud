@@ -1,3 +1,4 @@
+import { PostoStella, StellaAccantoAlTitolo } from "@/components/layouts/PostoStella";
 /**
  * Testata unica delle schede di /azienda/ordini (piano 25/11/2026, docs/piano-testate-schede-commesse.md).
  *
@@ -45,9 +46,11 @@ const sonoDatiNuovo = (n: unknown): n is DatiNuovo => typeof n === "object" && n
 /** Icona e titolo, alla stessa altezza e nello stesso punto in tutte le schede (23/12/2026). Colore e misura
  *  dell'icona li dà `.testata-pagina` in area-azienda.css, come in Commesse. */
 function TitoloScheda({ titolo, icona: Icona, soloComputer }: { titolo: ReactNode; icona?: ElementType; soloComputer?: boolean }) {
+  const posto = useContext(PostoStella);
+  const nome = <h1 className={cn("min-w-0 text-xl font-bold leading-tight tracking-tight text-slate-900", soloComputer ? "max-md:sr-only" : "max-sm:sr-only")}>{titolo}</h1>;
   return <>
     {Icona && <div aria-hidden="true" className={cn("hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber text-white md:flex", soloComputer && "icona-solo-computer")}><Icona className="h-4 w-4" /></div>}
-    <h1 className={cn("min-w-0 text-xl font-bold leading-tight tracking-tight text-slate-900", soloComputer ? "max-md:sr-only" : "max-sm:sr-only")}>{titolo}</h1>
+    {posto ? <div className="flex min-w-0 items-center gap-1">{nome}<StellaAccantoAlTitolo /></div> : nome}
   </>;
 }
 
@@ -57,6 +60,7 @@ function TitoloPagina({ titolo, icona: Icona }: { titolo: ReactNode; icona?: Ele
     <div className="flex min-w-0 items-center gap-2.5">
       {Icona && <span className="eic-workspace-icon eic-icona-pagina"><Icona aria-hidden="true" className="size-5" /></span>}
       <h1 className="min-w-0 text-xl font-bold leading-tight tracking-tight max-sm:text-lg">{titolo}</h1>
+      <StellaAccantoAlTitolo />
     </div>
   );
 }
