@@ -202,6 +202,47 @@ function preparaPezzi(guide: GuidaIndicizzata[]) {
   };
 }
 
+/**
+ * Somiglianza fra il racconto di chi scrive e tutti i modi di dire di una guida messi insieme, a pezzi di quattro
+ * lettere. Chi scrive «esportare tutto, cambio programma» non usa nessun argomento conosciuto, e il voto lasciava fuori
+ * la guida giusta. Serve solo a riempire le candidate: si prepara alla prima domanda incerta, non all'apertura.
+ */
+function preparaRacconti(guide: GuidaIndicizzata[]) {
+  const pezzi = (testo: string) => {
+    const m = new Map<string, number>();
+    for (const parola of normalizza(testo).split(" ")) {
+      const p = ` ${parola} `;
+      for (let i = 0; i === 0 || i + 4 <= p.length; i++) { const t = p.slice(i, i + 4); m.set(t, (m.get(t) ?? 0) + 1); }
+    }
+    return m;
+  };
+  const dove = new Map<string, { guida: number; peso: number }[]>();
+  guide.forEach((g, guida) => {
+    for (const [t, n] of pezzi([g.titolo, ...(g.domande ?? [])].join(" "))) {
+      const voce = { guida, peso: 1 + Math.log(n) };
+      const elenco = dove.get(t);
+      if (elenco) elenco.push(voce); else dove.set(t, [voce]);
+    }
+  });
+  const rarita = (quante: number) => 1 + Math.log((1 + guide.length) / (1 + quante));
+  const lunghezze = new Float64Array(guide.length);
+  for (const elenco of dove.values()) {
+    const r = rarita(elenco.length);
+    for (const v of elenco) lunghezze[v.guida] += (v.peso * r) ** 2;
+  }
+  return (domanda: string, quante: number) => {
+    const punti = new Float64Array(guide.length);
+    for (const [t, n] of pezzi(domanda)) {
+      const elenco = dove.get(t);
+      if (!elenco) continue;
+      const r = rarita(elenco.length);
+      for (const v of elenco) punti[v.guida] += (1 + Math.log(n)) * r * v.peso * r;
+    }
+    return guide.map((guida, i) => ({ guida, voto: punti[i] / Math.sqrt(lunghezze[i] || 1) })).filter(r => r.voto > 0)
+      .sort((a, b) => b.voto - a.voto).slice(0, quante).map(r => r.guida);
+  };
+}
+
 export const proposte = (e: EsitoRicerca) => e.tipo === "trovata" ? [e.guida, ...e.altre] : e.tipo === "nessuna" ? e.vicine : e.guide;
 
 /** Vale la pena di chiedere un aiuto solo se la ricerca non ha già risposto, chiesto un chiarimento o trovato un argomento. */
@@ -213,6 +254,9 @@ export function conScelte(e: EsitoRicerca, scelte: GuidaIndicizzata[]): EsitoRic
   if (!scelte.length) return { tipo: "nessuna", vicine: prima.slice(0, 3) };
   return { tipo: "scegli", guide: [...new Set([...scelte, ...prima])].slice(0, 5) };
 }
+
+/** Quante delle meglio votate entrano comunque fra le candidate. */
+const MEGLIO_VOTATE = 8;
 
 const PRONTI = new WeakMap<GuidaIndicizzata[], ReturnType<typeof prepara>>();
 /** Preparare duemila guide blocca la pagina per qualche istante: si fa una volta sola per lo stesso elenco. */
@@ -459,9 +503,20 @@ function prepara(guide: GuidaIndicizzata[]) {
     return e;
   }
   const elenco = (d: string) => punteggi(risolvi(d), d);
-  /** Le guide fra cui far scegliere quando la ricerca è incerta: prima quelle già proposte, poi le altre in ordine. */
-  const candidate = (d: string, quante: number) => [...new Set([...proposte(cerca(d)), ...elenco(d).slice(0, quante).map(r => r.guida)])].slice(0, quante);
-  return { cerca, elenco, candidate };
+  let racconti: ReturnType<typeof preparaRacconti> | undefined;
+  /** Le guide fra cui far scegliere quando la ricerca è incerta: prima quelle già proposte e le meglio votate, poi
+   * soprattutto quelle che somigliano nel racconto. */
+  const candidate = (d: string, quante: number) => {
+    const votate = elenco(d).map(r => r.guida);
+    const simili = (racconti ??= preparaRacconti(guide))(d, quante * 2);
+    const punti = new Map<GuidaIndicizzata, number>();
+    const segna = (lista: GuidaIndicizzata[], peso: number) => lista.forEach((g, i) => punti.set(g, (punti.get(g) ?? 0) + peso / (20 + i)));
+    segna(simili, 2);
+    segna(votate.slice(0, quante * 2), 1);
+    const insiemi = [...punti].sort((a, b) => b[1] - a[1]).map(([g]) => g);
+    return [...new Set([...proposte(cerca(d)), ...votate.slice(0, MEGLIO_VOTATE), ...insiemi])].slice(0, quante);
+  };
+  return { cerca, elenco, candidate, trova: (id: string) => perId.get(id) };
 }
 
 /**

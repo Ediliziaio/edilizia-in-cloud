@@ -9,7 +9,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invo
 const guida = (id: string) => ({ id, titolo: `Guida ${id}` }) as unknown as GuidaIndicizzata;
 const [a, b, c] = ["a", "b", "c"].map(guida);
 const incerto: EsitoRicerca = { tipo: "scegli", guide: [a, b] };
-const motore = { candidate: () => [a, b, c] } as unknown as ReturnType<typeof creaRicerca>;
+const motore = { candidate: () => [a, b, c], trova: (id: string) => [a, b, c].find(g => g.id === id) } as unknown as ReturnType<typeof creaRicerca>;
 const aspetta = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
 beforeEach(() => { vi.useFakeTimers(); invoke.mockReset(); });
@@ -64,4 +64,14 @@ it("la pagina che ricrea il motore a ogni disegno riceve la scelta e poi sta fer
   await aspetta(5000);
   expect(disegni).toBe(fermi);
   expect(invoke).toHaveBeenCalledTimes(1);
+});
+
+it("una guida che non si può più aprire non compare, anche se era stata scelta", async () => {
+  invoke.mockResolvedValue({ data: { scelte: [2, 1] }, error: null });
+  let ammesse = [a, b, c];
+  const { result, rerender } = renderHook(() => useSceltaGuida({ ...incerto }, { candidate: () => ammesse, trova: (id: string) => ammesse.find(g => g.id === id) } as unknown as typeof motore, "permesso tolto"));
+  await aspetta(900);
+  expect(result.current).toEqual({ tipo: "scegli", guide: [c, b, a] });
+  ammesse = [a, b]; rerender();
+  expect(result.current).toEqual({ tipo: "scegli", guide: [b, a] });
 });

@@ -1,6 +1,6 @@
 // L'AI non scrive niente: sceglie un numero da un elenco corto che la ricerca ha già preparato.
-// Così una domanda costa circa 500 token in lettura e meno di dieci in risposta.
-export const MAX_CANDIDATE = 20;
+// Con 60 titoli una domanda costa circa 1.700 token in lettura: con 20 la guida giusta mancava troppo spesso.
+export const MAX_CANDIDATE = 60;
 
 export type RichiestaScelta = { domanda: string; titoli: string[] };
 
