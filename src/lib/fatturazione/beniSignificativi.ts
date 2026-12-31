@@ -252,13 +252,22 @@ export function fraseValoreBeniSignificativi(valoreBeni: number, data: DataOpera
   return `Ai fini ${fonte} il valore complessivo dei beni significativi è pari a € ${importo}`;
 }
 
+// Solo una riga standard intera, mai note personalizzate. Riconosce anche
+// la forma precedente al Testo unico quando si aggiorna una bozza del 2026.
+function fraseBeniAutomatica(testo: string): boolean {
+  if (typeof testo !== "string") return false;
+  const match = testo.match(/valore complessivo dei beni significativi è pari a € ([\d.]+,\d{2})$/);
+  if (!match) return false;
+  const valore = Number(match[1].replaceAll(".", "").replace(",", "."));
+  return Number.isFinite(valore) && ["2026-12-31", "2027-01-01", ""].some(
+    data => fraseValoreBeniSignificativi(valore, data) === testo,
+  );
+}
+
 /** Aggiunge la frase alle note, una volta sola (sostituisce il valore se già c'è). */
 export function noteConValoreBeni(note: string | null | undefined, valoreBeni: number, data: DataOperazione = new Date()): string {
-  const frase = fraseValoreBeniSignificativi(valoreBeni, data);
   const attuale = (note ?? "").trimEnd();
-  const esistente = /Ai fini (?:dell'art\. (?:7|35) [^\n]*|del )DM 29\/12\/1999 il valore complessivo dei beni significativi è pari a € [\d.,]+/;
-  if (esistente.test(attuale)) return attuale.replace(esistente, frase) + "\n";
-  return attuale ? `${attuale}\n${frase}\n` : `${frase}\n`;
+  return causaliConValoreBeni(attuale ? attuale.split(/\r?\n/) : [], valoreBeni, data).join("\n") + "\n";
 }
 
 /**
@@ -268,9 +277,15 @@ export function noteConValoreBeni(note: string | null | undefined, valoreBeni: n
  */
 export function causaliConValoreBeni(causali: readonly string[] | null | undefined, valoreBeni: number, data: DataOperazione = new Date()): string[] {
   const frase = fraseValoreBeniSignificativi(valoreBeni, data);
-  const attuali = [...(causali ?? [])];
-  const i = attuali.findIndex((c) => /valore complessivo dei beni significativi/i.test(c));
-  if (i >= 0) attuali[i] = frase;
-  else attuali.push(frase);
-  return attuali;
+  const risultato: string[] = [];
+  let inserita = false;
+  for (const testo of causali ?? []) {
+    if (!fraseBeniAutomatica(testo)) risultato.push(testo);
+    else if (!inserita) {
+      risultato.push(frase);
+      inserita = true;
+    }
+  }
+  if (!inserita) risultato.push(frase);
+  return risultato;
 }
