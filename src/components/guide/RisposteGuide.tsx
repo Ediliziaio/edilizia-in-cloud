@@ -1,14 +1,14 @@
 import { useGuideSalvate } from "./useGuideSalvate";
 import { useRicercaGuide } from "./useRicercaGuide";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useElencoGuide } from "./useGuideAmmesse";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronRight, Link2, Play } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useVociImpostazioni } from "@/hooks/useVociImpostazioni";
-import { apribile, caricaArchivio, filtroPermessi, type Archivio, type DettaglioGuida, type VoceArchivio } from "@/lib/guide/archivio";
+import { apribile, caricaArchivio, type Archivio, type DettaglioGuida, type VoceArchivio } from "@/lib/guide/archivio";
 import { guideDiTuttiIGiorni } from "@/lib/guide/categorie";
-import { macroAreas } from "@/lib/sidebarConfig";
 import { haPuntatore, type Procedura } from "./ancore";
 import { guideDellaPagina } from "./dellaPagina";
 import { GiudizioGuida } from "./MetricheGuide";
@@ -24,7 +24,6 @@ type Props = {
   /** Le altre guide: dice loro se qui c'è già una risposta. */
   children: (trovata: boolean) => ReactNode;
 };
-const MENU = macroAreas.flatMap(a => a.items.map(i => i.url));
 
 function Blocco({ titolo, children }: { titolo: string; children?: ReactNode }) {
   return children ? <p><strong>{titolo}</strong> {children}</p> : null;
@@ -189,8 +188,6 @@ export function Scelte({ titolo, guide, apri }: { titolo: string; guide: VoceArc
 
 export default function RisposteGuide({ ricerca, vociMenu, chiudi, assistenza, avvia, children }: Props) {
   const metriche = useMetricheGuide();
-  const { isAdmin } = usePermissions();
-  const { voci } = useVociImpostazioni();
   const [archivio, imposta] = useState<Archivio | null>();
   const [scelta, scegli] = useState<{ domanda: string; voce: VoceArchivio; dove?: Dove }>();
   useEffect(() => {
@@ -199,10 +196,7 @@ export default function RisposteGuide({ ricerca, vociMenu, chiudi, assistenza, a
     return () => { vivo = false; };
   }, []);
 
-  const guide = useMemo(() => {
-    const ammessa = filtroPermessi({ menu: MENU, ammesse: vociMenu, impostazioni: voci.map(v => v.url), isAdmin });
-    return (archivio?.guide ?? []).filter(g => ammessa(g.percorso));
-  }, [archivio, vociMenu, voci, isAdmin]);
+  const guide = useElencoGuide(archivio, vociMenu);
   const domanda = ricerca.trim();
   // L'indice si costruisce alla prima ricerca, non all'apertura del pannello.
   const cercando = domanda.length >= 3;

@@ -20,26 +20,30 @@ async function chiedi(domanda: string, candidate: { id: string; titolo: string }
  * guide giuste passano davanti. Se non risponde, resta il risultato di prima: nessuno se ne accorge.
  */
 export function useSceltaGuida(esito: EsitoRicerca | undefined, motore: ReturnType<typeof creaRicerca> | undefined, domanda: string) {
-  const [arrivata, segna] = useState<{ domanda: string; motore: unknown; scelte: string[] }>();
+  const [arrivata, segna] = useState<{ chiave: string; scelte: string[] }>();
   const candidate = useMemo(() => esito && motore && incerta(esito, domanda) ? motore.candidate(domanda, CANDIDATE) : [], [esito, motore, domanda]);
+  // Conta cosa si chiede, non l'oggetto: la pagina può ricreare motore e risultati a ogni disegno, e confrontando
+  // quelli la risposta sembrava sempre vecchia e la richiesta ripartiva senza fine.
+  const chiave = candidate.length < 2 ? "" : JSON.stringify([domanda, candidate.map(g => [g.id, g.titolo])]);
   useEffect(() => {
-    if (candidate.length < 2) return;
+    if (!chiave) return;
     let vivo = true;
     // Si aspetta che chi scrive si fermi: ogni lettera in più non deve costare una chiamata.
     const timer = setTimeout(() => {
-      const chiave = normalizza(domanda) + "|" + candidate.map(g => g.id).join();
-      let risposta = ricordate.get(chiave);
+      const [testo, voci] = JSON.parse(chiave) as [string, [string, string][]];
+      const memoria = normalizza(testo) + "|" + voci.map(v => v[0]).join();
+      let risposta = ricordate.get(memoria);
       if (!risposta) {
-        risposta = chiedi(domanda, candidate).catch((): undefined => undefined);
-        ricordate.set(chiave, risposta);
-        void risposta.then(s => { if (!s) ricordate.delete(chiave); });
+        risposta = chiedi(testo, voci.map(([id, titolo]) => ({ id, titolo }))).catch((): undefined => undefined);
+        ricordate.set(memoria, risposta);
+        void risposta.then(s => { if (!s) ricordate.delete(memoria); });
       }
-      void risposta.then(scelte => { if (vivo && scelte) segna({ domanda, motore, scelte }); });
+      void risposta.then(scelte => { if (vivo && scelte) segna({ chiave, scelte }); });
     }, ATTESA);
     return () => { vivo = false; clearTimeout(timer); };
-  }, [candidate, domanda, motore]);
+  }, [chiave]);
   return useMemo(() => {
-    if (!esito || !candidate.length || arrivata?.domanda !== domanda || arrivata.motore !== motore) return esito;
+    if (!esito || !chiave || arrivata?.chiave !== chiave) return esito;
     return conScelte(esito, candidate.filter(g => arrivata.scelte.includes(g.id)).sort((a, b) => arrivata.scelte.indexOf(a.id) - arrivata.scelte.indexOf(b.id)));
-  }, [esito, candidate, arrivata, domanda, motore]);
+  }, [esito, candidate, arrivata, chiave]);
 }
