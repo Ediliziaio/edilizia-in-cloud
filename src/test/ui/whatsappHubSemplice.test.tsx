@@ -21,6 +21,8 @@ vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({user:{id:"native-unit-actor
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: true }) }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda-1" }));
+vi.mock("@/hooks/useWhatsAppAccess", () => ({ useWhatsAppAccess: () => ({ read: true, configure: true }) }));
+vi.mock("@/components/whatsapp/CustomerCareDesk", () => ({ CareInbox: () => <div>pagina assistenza</div> }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => stato.mobile }));
 vi.mock("@/hooks/whatsapp/useWAMetrics", () => ({ useWAMetrics: () => ({ data: stato.metriche, isLoading: false }) }));
 vi.mock("@/hooks/whatsapp/useWhatsAppNumbers", async (originale) => ({
@@ -177,5 +179,14 @@ describe("le schede dell'hub", () => {
     cleanup();
     monta(<WhatsAppHubPage />, "/azienda/whatsapp?tab=broadcast");
     expect(screen.getByRole("tab", { name: "Invii di massa" }).getAttribute("aria-selected")).toBe("true");
+  });
+  it("dal telefono apre la Regia e torna all'assistenza senza offrire invii di massa", () => {
+    stato.mobile = true;
+    monta(<WhatsAppHubPage />, "/azienda/whatsapp?tab=regia");
+    expect(screen.getByText("pagina regia")).toBeTruthy();
+    expect(screen.queryByText("Invii di massa")).toBeNull();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Assistenza" }), { button: 0, ctrlKey: false });
+    expect(screen.getByText("pagina assistenza")).toBeTruthy();
+    expect(screen.queryByText("pagina regia")).toBeNull();
   });
 });

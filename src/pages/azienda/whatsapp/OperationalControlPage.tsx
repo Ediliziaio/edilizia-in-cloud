@@ -1,5 +1,9 @@
-import { useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useWorkReportAuthorization } from "@/hooks/useWorkReportAuthorization";
+import { orePersoneRapportino } from "@/lib/campo/orePersone";
+import { useMemo, useState } from "react";
+import { useWhatsAppAccess } from "@/hooks/useWhatsAppAccess";
+import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
@@ -11,7 +15,6 @@ import {
   ExternalLink,
   FileText,
   Loader2,
-  MessageSquare,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -59,15 +62,13 @@ type OperationalSignal = {
 
 type OperationalReport = {
   id: string;
-  created_at: string | null;
   data_lavoro: string;
   descrizione_lavori: string | null;
   ore_lavorate: number | null;
+  ore_straordinario: number | null;
+  presenze: unknown;
   materiali_usati: unknown;
   foto_urls: string[] | null;
-  stato: string;
-  approvato: boolean | null;
-  order_id: string;
   orders?: OrderMini | null;
 };
 
@@ -105,9 +106,11 @@ type ToolCall = {
   role_kind: string | null;
 };
 
+const closedStates = ["risolta", "archiviata", "risolto", "chiuso", "archiviato", "resolved", "closed"];
+
 function isOpenSignal(signal: OperationalSignal) {
   const stato = (signal.stato ?? "").toLowerCase();
-  return !["risolto", "chiuso", "archiviato", "resolved", "closed"].includes(stato);
+  return !closedStates.includes(stato);
 }
 
 function materialCount(value: unknown) {
@@ -161,13 +164,56 @@ function intentLabel(intent: WhatsAppOperationalIntent, t: Traduci) {
 
 /** canale «openwa»: la stessa schermata sul numero WhatsApp Locale operativo (07/12/2026). */
 export default function OperationalControlPage({ canale = "meta" }: { canale?: CanaleWhatsApp } = {}) {
+  const companyId = useEffectiveCompanyId();
+  const access = useWhatsAppAccess();
+  return <OperationalQueue key={JSON.stringify([access.key, companyId, canale])}
+    companyId={companyId} canale={canale} scope={access.key} canManageQueue={access.queue} />;
+}
+
+function OperationalQueue({ companyId, canale, scope, canManageQueue }: {
+  companyId: string | null;
+  canale: CanaleWhatsApp;
+  scope: string;
+  canManageQueue: boolean;
+}) {
   const t = useT();
   const navigate = useNavigate();
-  const companyId = useEffectiveCompanyId();
-  const { user, role } = useAuth();
-  const { canEditOrders } = usePermissions();
-  // Approvare un rapportino: come in commessa (useDecisioneRapportino) e nel database.
-  const puoApprovare = !!canEditOrders && (role === "company_admin" || role === "company_staff" || role === "super_admin");
+  const orderAccess = useOrderAuthorization();
+  const { canViewOrders } = usePermissions();
+  const { user } = useAuth();
+  const reportAccess = useWorkReportAuthorization();
+  const canOpenReports = !!user?.id && canViewOrders && orderAccess.read && !reportAccess.loading;
+  const author = reportAccess.others ? null : user?.id;
+  const [page, setPage] = useState(0);
+  const [showAllMessages, setShowAllMessages] = useState(false);
+  const [showAllSignals, setShowAllSignals] = useState(false);
+  const pageSize = 7;
+  const reports = useQuery({
+    queryKey: ["whatsapp-operational-control", companyId, scope, "reports", reportAccess.revision, author, page],
+    enabled: !!companyId && canOpenReports,
+    refetchOnMount: "always",
+    queryFn: async () => {
+      const query = supabase.from("campo_rapportini")
+          .select("id, data_lavoro, descrizione_lavori, ore_lavorate, ore_straordinario, presenze, materiali_usati, foto_urls, orders!inner(order_code, description)", { count: "exact" })
+          .eq("company_id", companyId!)
+          .eq("source", "whatsapp")
+          .eq("stato", "inviato")
+          .is("annullato_at", null)
+          .is("orders.deleted_at", null);
+      if (author) query.eq("user_id", author);
+      const { data, error, count } = await withClientTimeout(
+        query.order("data_lavoro", { ascending: true })
+          .order("id", { ascending: true })
+          .range(page * pageSize, (page + 1) * pageSize - 1),
+        "Regia WhatsApp: rapportini",
+      );
+      if (error) throw error;
+      if (count == null) throw new Error(t("Dati non disponibili"));
+      return { rows: (data ?? []) as unknown as OperationalReport[], count };
+    },
+  });
+  const reportCount = canOpenReports && !reports.isError ? reports.data?.count : undefined;
+  const reportsToReview = reportCount == null ? [] : reports.data?.rows ?? [];
   const queryClient = useQueryClient();
   const numbersQuery = useWhatsAppNumbersByPurpose(canale);
   const operativoNumbers = numbersQuery.byPurpose.bot_operativo ?? [];
@@ -176,7 +222,7 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
   const operativeNumberIds = operativoNumbers.map((n) => n.id);
 
   const controlQuery = useQuery({
-    queryKey: ["whatsapp-operational-control", companyId, operativeNumberIds.join("|")],
+    queryKey: ["whatsapp-operational-control", companyId, scope, canale, operativeNumberIds.join("|")],
     enabled: !!companyId,
     queryFn: async () => {
       const signalsTask = withClientTimeout(
@@ -186,25 +232,12 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
           .eq("company_id", companyId!)
           .eq("source", "whatsapp")
           .order("created_at", { ascending: false })
+          .or(`stato.is.null,stato.not.in.(${closedStates.join(",")})`)
           .limit(30),
         "Regia WhatsApp: segnalazioni",
       ).then(({ data, error }) => {
         if (error) throw error;
         return (data ?? []) as unknown as OperationalSignal[];
-      });
-
-      const reportsTask = withClientTimeout(
-        supabase
-          .from("campo_rapportini")
-          .select("id, created_at, data_lavoro, descrizione_lavori, ore_lavorate, materiali_usati, foto_urls, stato, approvato, order_id, orders(order_code, description)")
-          .eq("company_id", companyId!)
-          .eq("source", "whatsapp")
-          .order("created_at", { ascending: false })
-          .limit(30),
-        "Regia WhatsApp: rapportini",
-      ).then(({ data, error }) => {
-        if (error) throw error;
-        return (data ?? []) as unknown as OperationalReport[];
       });
 
       const messagesTask = operativeNumberIds.length === 0
@@ -237,21 +270,21 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
         return (data ?? []) as ToolCall[];
       });
 
-      const [signalsResult, reportsResult, messagesResult, toolsResult] = await Promise.allSettled([
+      const [signalsResult, messagesResult, toolsResult] = await Promise.allSettled([
         signalsTask,
-        reportsTask,
         messagesTask,
         toolsTask,
       ]);
 
       return {
+        signalsFailed: signalsResult.status === "rejected",
+        messagesFailed: messagesResult.status === "rejected",
+        toolsFailed: toolsResult.status === "rejected",
         signals: failedResult(signalsResult, [] as OperationalSignal[]),
-        reports: failedResult(reportsResult, [] as OperationalReport[]),
         messages: failedResult(messagesResult, [] as OperationalMessage[]),
         tools: failedResult(toolsResult, [] as ToolCall[]),
         failures: [
           failureLabel(signalsResult, t("Segnalazioni")),
-          failureLabel(reportsResult, t("Rapportini")),
           failureLabel(messagesResult, t("Messaggi")),
           failureLabel(toolsResult, t("Tool AI")),
         ].filter(Boolean) as string[],
@@ -261,39 +294,24 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
   });
 
   const resolveSignal = useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase
+    mutationFn: async ({ id, stato }: OperationalSignal) => {
+      const query = supabase
         .from("cantiere_segnalazioni")
-        .update({ stato: "risolto", resolved_at: new Date().toISOString() })
+        .update({ stato: "risolta", resolved_at: new Date().toISOString() })
         .eq("company_id", companyId!)
         .eq("id", id);
+      const { data, error } = await (stato == null ? query.is("stato", null) : query.eq("stato", stato)).select("id");
       if (error) throw error;
+      if (data?.length !== 1) {
+        void controlQuery.refetch();
+        throw new Error(t("Aggiornamento non riuscito"));
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["whatsapp-operational-control"] });
       toast.success(t("Elemento chiuso"));
     },
     onError: (error: Error) => toast.error(t("Errore chiusura"), { description: error.message }),
-  });
-
-  const approveReport = useMutation({
-    mutationFn: async (id: string) => {
-      // Si approva solo un rapportino inviato (non una bozza del bot né uno respinto), come in commessa.
-      const { data: aggiornati, error } = await supabase
-        .from("campo_rapportini")
-        .update({ stato: "approvato", approvato: true, approvato_at: new Date().toISOString(), approvato_da: user?.id ?? null, pdf_url: null })
-        .eq("company_id", companyId!)
-        .eq("id", id)
-        .eq("stato", "inviato")
-        .select("id");
-      if (error) throw error;
-      if (!aggiornati || aggiornati.length === 0) throw new Error(t("Non approvato: il rapportino non è più da approvare, oppure non hai il permesso."));
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["whatsapp-operational-control"] });
-      toast.success(t("Rapportino approvato"));
-    },
-    onError: (error: Error) => toast.error(t("Errore approvazione"), { description: error.message }),
   });
 
   const markMessageReviewed = useMutation({
@@ -311,10 +329,6 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
 
   const data = controlQuery.data;
   const openSignals = useMemo(() => (data?.signals ?? []).filter(isOpenSignal), [data?.signals]);
-  const reportsToReview = useMemo(
-    () => (data?.reports ?? []).filter((r) => r.stato === "inviato"),
-    [data?.reports],
-  );
   const triagedMessages = useMemo<TriagedMessage[]>(
     () => (data?.messages ?? []).map((message) => ({
       message,
@@ -325,10 +339,11 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
   const messagesToReview = useMemo(
     () => triagedMessages.filter(({ message, triage }) =>
       (!message.metadata || typeof message.metadata !== "object" || Array.isArray(message.metadata) || !message.metadata.manually_reviewed_at) &&
+      !(message.linked_record_type === "cantiere_segnalazioni" && openSignals.some(signal => signal.id === message.linked_record_id)) &&
       !(message.linked_record_id && ["campo_acquisti", "prima_nota_entries", "tickets", "mezzi_segnalazioni"].includes(message.linked_record_type ?? "")) &&
       (triage.requiresReview || REVIEW_STATUSES.has(message.processing_status ?? "")),
     ),
-    [triagedMessages],
+    [triagedMessages, openSignals],
   );
   const intentCounts = useMemo(() => {
     return triagedMessages.reduce<Record<WhatsAppOperationalIntent, number>>((acc, item) => {
@@ -348,10 +363,18 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
       unknown: 0,
     });
   }, [triagedMessages]);
-  const highPriorityMessages = triagedMessages.filter(({ triage }) => triage.priority === "alta").length;
+  const highPriorityMessages = messagesToReview.filter(({ triage }) => triage.priority === "alta").length;
+  const highPriority = highPriorityMessages + openSignals.filter(s => s.urgenza === "alta").length;
+  const messagesUnavailable = !data || data.messagesFailed || numbersQuery.isError || numbersQuery.isLoading;
+  const incomplete = messagesUnavailable || data?.signalsFailed || controlQuery.isError;
+  const refresh = () => {
+    void numbersQuery.refetch();
+    void controlQuery.refetch();
+    if (canOpenReports) void reports.refetch();
+  };
   const okTools = (data?.tools ?? []).filter((tool) => tool.result_ok).length;
   const toolSuccessRate = data?.tools?.length ? Math.round((okTools / data.tools.length) * 100) : null;
-  const pendingCount = openSignals.length + reportsToReview.length + messagesToReview.length;
+  const pendingCount = openSignals.length + messagesToReview.length;
 
   return (
     // Da 768 niente margine proprio: lo dà l'hub (prima si sommava a quello
@@ -361,19 +384,21 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
           frase ripetevano la scheda, e «Numeri WhatsApp» apriva la scheda Numeri
           che sta già qui sopra. I due bottoni erano uno sotto l'altro a 1024. */}
       <div className="flex justify-end">
-        <Button variant="outline" size="sm" onClick={() => controlQuery.refetch()} disabled={controlQuery.isFetching}>
+        <Button variant="outline" size="sm" onClick={refresh} disabled={controlQuery.isFetching || reports.isFetching || numbersQuery.isFetching}>
           {controlQuery.isFetching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
           {t("Aggiorna")}
         </Button>
       </div>
 
       <FasciaNumeri>
-        <MetricCard icon={Clock3} label={t("Da controllare")} value={pendingCount} tone={pendingCount > 0 ? "amber" : "emerald"} />
-        <MetricCard icon={AlertTriangle} label={t("Priorità alte")} value={highPriorityMessages + openSignals.length} tone={highPriorityMessages + openSignals.length > 0 ? "amber" : "emerald"} />
-        <MetricCard icon={FileText} label={t("Rapportini WhatsApp")} value={data?.reports?.length ?? 0} />
+        <MetricCard icon={Clock3} label={t("Messaggi e segnalazioni")} value={incomplete ? "—" : pendingCount} tone={incomplete ? "default" : pendingCount > 0 ? "amber" : "emerald"} />
+        <MetricCard icon={AlertTriangle} label={t("Priorità alte")} value={incomplete ? "—" : highPriority} tone={incomplete ? "default" : highPriority > 0 ? "amber" : "emerald"} />
+        {canOpenReports && <MetricCard icon={FileText} label={t("Rapportini in attesa")} value={reportCount ?? "—"} />}
         <MetricCard icon={Bot} label={t("Azioni AI riuscite")} value={toolSuccessRate == null ? "—" : `${toolSuccessRate}%`} tone={toolSuccessRate != null && toolSuccessRate < 85 ? "amber" : "emerald"} />
       </FasciaNumeri>
 
+      <p className="text-xs text-muted-foreground">{t("Conteggi recenti: 40 messaggi, 30 segnalazioni aperte e 30 azioni AI al massimo. I rapportini in attesa includono tutte le date.")}</p>
+      {numbersQuery.isError || controlQuery.isError ? <p role="alert">{t("Dati non disponibili")}</p> : null}
       {data?.failures?.length ? (
         <div className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">
           <div className="flex items-start gap-2">
@@ -385,6 +410,169 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
           </div>
         </div>
       ) : null}
+
+      <div className={canOpenReports ? "grid gap-4 xl:grid-cols-2" : "grid gap-4"}>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between gap-3 text-base">
+              <span className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-primary" />
+                {t("Segnalazioni aperte")}
+              </span>
+              <Badge variant="secondary">{!data || data.signalsFailed ? "—" : openSignals.length}</Badge>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {controlQuery.isLoading ? <LoadingRows /> : null}
+            {data && !data.signalsFailed && openSignals.length === 0 ? (
+              <EmptyState text={t("Nessuna segnalazione aperta")} />
+            ) : null}
+            {openSignals.slice(0, showAllSignals ? undefined : 6).map((signal) => (
+              <div key={signal.id} className="rounded-xl border bg-background p-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline">{signal.tipo_problema ?? t("segnalazione")}</Badge>
+                      <span className="text-xs text-muted-foreground">{relativeDate(signal.created_at, t)}</span>
+                    </div>
+                    <p className="mt-2 line-clamp-3 text-sm font-medium text-foreground">{signal.descrizione}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{orderLabel(signal.orders, t)}</p>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    {signal.order_id && canViewOrders && orderAccess.read ? (
+                      <Button size="sm" variant="outline" onClick={() => navigate(`/azienda/ordini/${signal.order_id}`)}>
+                        <ExternalLink className="mr-1 h-3.5 w-3.5" />
+                        {t("Apri")}
+                      </Button>
+                    ) : null}
+                    {canManageQueue && (
+                      <Button size="sm" onClick={() => resolveSignal.mutate(signal)} disabled={resolveSignal.isPending}>
+                        {t("Chiudi")}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+            {openSignals.length > 6 && !showAllSignals && <Button variant="outline" onClick={() => setShowAllSignals(true)}>{t("Mostra altri")}</Button>}
+          </CardContent>
+        </Card>
+
+        {canOpenReports && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between gap-3 text-base">
+                <span className="flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-primary" />
+                  {t("Rapportini via WhatsApp")}
+                </span>
+                <Badge variant="secondary">{reportCount ?? "—"}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {reports.isLoading && <LoadingRows />}
+              {reports.isError && <p role="alert">{t("Dati non disponibili")}</p>}
+              {reportCount != null && page > 0 && reportsToReview.length === 0 && (
+                <Button variant="outline" onClick={() => setPage(0)}>{t("Tutti i rapportini")}</Button>
+              )}
+              {reportCount === 0 && <EmptyState text={t("Nessun rapportino WhatsApp in attesa di approvazione.")} />}
+              {reportsToReview.map((report) => (
+                <div key={report.id} className="rounded-xl border bg-background p-3">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold">{orderLabel(report.orders, t)}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {t("{data} · {ore}h · {materiali} materiali · {foto} foto", { data: report.data_lavoro, ore: orePersoneRapportino(report), materiali: materialCount(report.materiali_usati), foto: report.foto_urls?.length ?? 0 })}
+                      </p>
+                      <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
+                        {report.descrizione_lavori || t("Rapportino senza descrizione")}
+                      </p>
+                    </div>
+                    <Button size="sm" onClick={() => navigate(`/azienda/ordini?tab=rapportini&rap_periodo=mese&rap_mese=${report.data_lavoro.slice(0, 7)}&rap_id=${encodeURIComponent(report.id)}`)}>
+                      {t("Apri il rapportino")}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+              {(page > 0 || (reportCount ?? 0) > pageSize) && (
+                <div className="flex items-center justify-between gap-2">
+                  <Button variant="outline" size="sm" disabled={!page || reports.isFetching} onClick={() => setPage(p => p - 1)}>{t("Precedente")}</Button>
+                  <span aria-live="polite">{page + 1}</span>
+                  <Button variant="outline" size="sm" disabled={reports.isFetching || (page + 1) * pageSize >= (reportCount ?? 0)} onClick={() => setPage(p => p + 1)}>{t("Successiva")}</Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center justify-between gap-3 text-base">
+            <span className="flex items-center gap-2">
+              <Bot className="h-4 w-4 text-primary" />
+              {t("Centro smistamento operativo")}
+            </span>
+            <Badge variant="secondary">{messagesUnavailable ? "—" : t("{n} messaggi letti", { n: triagedMessages.length })}</Badge>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {(["rapportino", "ddt", "scontrino", "foto_cantiere", "presenze", "segnalazione", "attivita_ufficio", "domanda", "conferma", "annulla", "unknown"] as WhatsAppOperationalIntent[])
+              .filter((intent) => intentCounts[intent] > 0 || ["rapportino", "ddt", "foto_cantiere", "segnalazione"].includes(intent))
+              .map((intent) => (
+                <div key={intent} className="rounded-lg border bg-background p-3">
+                  <p className="text-xs text-muted-foreground">{intentLabel(intent, t)}</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums text-[color:var(--blu)]">{messagesUnavailable ? "—" : intentCounts[intent]}</p>
+                </div>
+              ))}
+          </div>
+
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold">{t("Coda prossime azioni")}</p>
+                <Badge variant={messagesToReview.length > 0 ? "default" : "outline"}>{messagesUnavailable ? "—" : t("{n} da gestire", { n: messagesToReview.length })}</Badge>
+              </div>
+              {controlQuery.isLoading ? <LoadingRows /> : null}
+              {!messagesUnavailable && messagesToReview.length === 0 ? (
+                <EmptyState text={t("Nessun messaggio da verificare tra quelli recenti.")} />
+              ) : null}
+              {messagesToReview.slice(0, showAllMessages ? undefined : 6).map(({ message, triage }) => (
+                <TriageQueueItem
+                  key={message.id}
+                  message={message}
+                  triage={triage}
+                  onOpenLinked={canViewOrders && orderAccess.read ? () => {
+                    const linkedId = message.cantiere_id || (message.linked_record_type === "orders" ? message.linked_record_id : null);
+                    if (linkedId) navigate(`/azienda/ordini/${linkedId}`);
+                  } : undefined}
+                  onOpenAttachment={message.media_storage_path?.startsWith(companyId + "/") ? async () => {
+                    const path = message.media_storage_path!;
+                    const { data, error } = await supabase.storage.from("whatsapp-media").createSignedUrl(path, 300);
+                    if (error || !data?.signedUrl) toast.error(t("Allegato non disponibile"));
+                    else window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+                  } : undefined}
+                  onMarkDone={canManageQueue ? () => markMessageReviewed.mutate(message.id) : undefined}
+                  marking={markMessageReviewed.isPending}
+                />
+              ))}
+              {messagesToReview.length > 6 && !showAllMessages && <Button variant="outline" onClick={() => setShowAllMessages(true)}>{t("Mostra altri")}</Button>}
+            </div>
+
+            <div className="rounded-xl border bg-muted/30 p-4">
+              <p className="text-sm font-semibold">{t("Regole attive")}</p>
+              <div className="mt-3 space-y-3 text-xs text-muted-foreground">
+                <RoutingRule label={t("Rapportini")} text={t("audio/testo di fine giornata -> rapportino da approvare.")} />
+                <RoutingRule label={t("Bolle")} text={t("Originale in Documenti in ingresso, lettura delle righe in background.")} />
+                <RoutingRule label={t("Scontrini")} text={t("Foto archiviata. Chi ha pagato e commessa determinano la pratica da verificare.")} />
+                <RoutingRule label={t("Foto")} text={t("immagini cantiere -> diario commessa se il cantiere è chiaro.")} />
+                <RoutingRule label={t("Sicurezza")} text={t("incidenti o rischi -> priorità alta e escalation.")} />
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -412,166 +600,6 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between gap-3 text-base">
-            <span className="flex items-center gap-2">
-              <Bot className="h-4 w-4 text-primary" />
-              {t("Centro smistamento operativo")}
-            </span>
-            <Badge variant="secondary">{t("{n} messaggi letti", { n: triagedMessages.length })}</Badge>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {(["rapportino", "ddt", "scontrino", "foto_cantiere", "presenze", "segnalazione", "domanda", "conferma", "unknown"] as WhatsAppOperationalIntent[])
-              .filter((intent) => intentCounts[intent] > 0 || ["rapportino", "ddt", "foto_cantiere", "segnalazione"].includes(intent))
-              .map((intent) => (
-                <div key={intent} className="rounded-lg border bg-background p-3">
-                  <p className="text-xs text-muted-foreground">{intentLabel(intent, t)}</p>
-                  <p className="mt-1 text-xl font-bold tabular-nums text-[color:var(--blu)]">{intentCounts[intent]}</p>
-                </div>
-              ))}
-          </div>
-
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold">{t("Coda prossime azioni")}</p>
-                <Badge variant={messagesToReview.length > 0 ? "default" : "outline"}>{t("{n} da gestire", { n: messagesToReview.length })}</Badge>
-              </div>
-              {controlQuery.isLoading ? <LoadingRows /> : null}
-              {!controlQuery.isLoading && messagesToReview.length === 0 ? (
-                <EmptyState text={t("Nessun messaggio operativo da smistare: Silvio ha capito e processato tutto.")} />
-              ) : null}
-              {messagesToReview.slice(0, 6).map(({ message, triage }) => (
-                <TriageQueueItem
-                  key={message.id}
-                  message={message}
-                  triage={triage}
-                  onOpenLinked={() => {
-                    const linkedId = message.cantiere_id || (message.linked_record_type === "orders" ? message.linked_record_id : null);
-                    if (linkedId) navigate(`/azienda/ordini/${linkedId}`);
-                  }}
-                  onOpenAttachment={message.media_storage_path?.startsWith(companyId + "/") ? async () => {
-                    const path = message.media_storage_path!;
-                    const { data, error } = await supabase.storage.from("whatsapp-media").createSignedUrl(path, 300);
-                    if (error || !data?.signedUrl) toast.error(t("Allegato non disponibile"));
-                    else window.open(data.signedUrl, "_blank", "noopener,noreferrer");
-                  } : undefined}
-                  onMarkDone={() => markMessageReviewed.mutate(message.id)}
-                  marking={markMessageReviewed.isPending}
-                />
-              ))}
-            </div>
-
-            <div className="rounded-xl border bg-muted/30 p-4">
-              <p className="text-sm font-semibold">{t("Regole attive")}</p>
-              <div className="mt-3 space-y-3 text-xs text-muted-foreground">
-                <RoutingRule label={t("Rapportini")} text={t("audio/testo di fine giornata -> rapportino da approvare.")} />
-                <RoutingRule label={t("Bolle")} text={t("Originale in Documenti in ingresso, lettura delle righe in background.")} />
-                <RoutingRule label={t("Scontrini")} text={t("Foto archiviata. Chi ha pagato e commessa determinano la pratica da verificare.")} />
-                <RoutingRule label={t("Foto")} text={t("immagini cantiere -> diario commessa se il cantiere è chiaro.")} />
-                <RoutingRule label={t("Sicurezza")} text={t("incidenti o rischi -> priorità alta e escalation.")} />
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between gap-3 text-base">
-              <span className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-primary" />
-                {t("Da confermare")}
-              </span>
-              <Badge variant="secondary">{openSignals.length + messagesToReview.length}</Badge>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {controlQuery.isLoading ? <LoadingRows /> : null}
-            {!controlQuery.isLoading && openSignals.length === 0 && messagesToReview.length === 0 ? (
-              <EmptyState text={t("Nessuna bolla, alert o messaggio operativo da confermare.")} />
-            ) : null}
-            {openSignals.slice(0, 6).map((signal) => (
-              <div key={signal.id} className="rounded-xl border bg-background p-3">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline">{signal.tipo_problema ?? t("segnalazione")}</Badge>
-                      <span className="text-xs text-muted-foreground">{relativeDate(signal.created_at, t)}</span>
-                    </div>
-                    <p className="mt-2 line-clamp-3 text-sm font-medium text-foreground">{signal.descrizione}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">{orderLabel(signal.orders, t)}</p>
-                  </div>
-                  <div className="flex shrink-0 gap-2">
-                    {signal.order_id ? (
-                      <Button size="sm" variant="outline" onClick={() => navigate(`/azienda/ordini/${signal.order_id}`)}>
-                        <ExternalLink className="mr-1 h-3.5 w-3.5" />
-                        {t("Apri")}
-                      </Button>
-                    ) : null}
-                    <Button size="sm" onClick={() => resolveSignal.mutate(signal.id)} disabled={resolveSignal.isPending}>
-                      {t("Chiudi")}
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ))}
-            {messagesToReview.slice(0, 4).map(({ message, triage }) => (
-              <div key={message.id} className="rounded-xl border border-destructive/20 bg-destructive/5 p-3">
-                <div className="flex items-start gap-3">
-                  <MessageSquare className="mt-1 h-4 w-4 text-destructive" />
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold">{triage.title}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">{message.from_phone} · {relativeDate(message.created_at, t)}</p>
-                    <p className="mt-2 line-clamp-2 text-sm">{message.processing_error || triage.summary || t("Messaggio senza testo")}</p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between gap-3 text-base">
-              <span className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-primary" />
-                {t("Rapportini via WhatsApp")}
-              </span>
-              <Badge variant="secondary">{t("{n} da review", { n: reportsToReview.length })}</Badge>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {controlQuery.isLoading ? <LoadingRows /> : null}
-            {!controlQuery.isLoading && reportsToReview.length === 0 ? (
-              <EmptyState text={t("Nessun rapportino WhatsApp in attesa di approvazione.")} />
-            ) : null}
-            {reportsToReview.slice(0, 7).map((report) => (
-              <div key={report.id} className="rounded-xl border bg-background p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold">{orderLabel(report.orders, t)}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {t("{data} · {ore}h · {materiali} materiali · {foto} foto", { data: report.data_lavoro, ore: report.ore_lavorate ?? "—", materiali: materialCount(report.materiali_usati), foto: report.foto_urls?.length ?? 0 })}
-                    </p>
-                    <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
-                      {report.descrizione_lavori || t("Rapportino senza descrizione")}
-                    </p>
-                  </div>
-                  {puoApprovare ? <Button size="sm" onClick={() => approveReport.mutate(report.id)} disabled={approveReport.isPending}>
-                    {t("Approva")}
-                  </Button> : <span className="text-xs text-muted-foreground">{t("Lo approva chi ha «Modifica commesse»")}</span>}
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
-
       <CarichiDaRegistrareCard companyId={companyId} />
       <WhatsAppOperationsReview companyId={companyId} />
 
@@ -583,7 +611,7 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {(data?.tools ?? []).length === 0 ? (
+          {!data || data.toolsFailed ? <p>{t("Dati non disponibili")}</p> : data.tools.length === 0 ? (
             <EmptyState text={t("Nessuna azione AI registrata per ora.")} />
           ) : (
             <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
@@ -621,9 +649,9 @@ function TriageQueueItem({
 }: {
   message: OperationalMessage;
   triage: WhatsAppOperationalTriage;
-  onOpenLinked: () => void;
+  onOpenLinked?: () => void;
   onOpenAttachment?: () => void;
-  onMarkDone: () => void;
+  onMarkDone?: () => void;
   marking: boolean;
 }) {
   const t = useT();
@@ -652,15 +680,15 @@ function TriageQueueItem({
               <FileText className="mr-1 h-3.5 w-3.5" />{t("Apri allegato")}
             </Button>
           )}
-          {hasLinkedOrder ? (
+          {hasLinkedOrder && onOpenLinked ? (
             <Button size="sm" variant="outline" onClick={onOpenLinked}>
               <ExternalLink className="mr-1 h-3.5 w-3.5" />
               {t("Apri")}
             </Button>
           ) : null}
-          <Button size="sm" variant="secondary" onClick={onMarkDone} disabled={marking || ["received", "processing"].includes(message.processing_status ?? "")}>
+          {onMarkDone && <Button size="sm" variant="secondary" onClick={onMarkDone} disabled={marking || ["received", "processing"].includes(message.processing_status ?? "")}>
             {t("Ho verificato")}
-          </Button>
+          </Button>}
         </div>
       </div>
     </div>
