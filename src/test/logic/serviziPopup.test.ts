@@ -5,9 +5,9 @@ import {
   applicaCopy,
   perSettore,
 } from "../../modules/servizi/configPopup";
-import type { Scheda } from "../../modules/servizi/modello";
-const s = {
-  id: "marketing",
+import { iniziale, type Scheda } from "../../modules/servizi/modello";
+const s: Scheda = {
+  ...iniziale().schede.find((scheda) => scheda.id === "marketing")!,
   titolo: "Marketing",
   foto: 4,
   copertina: "/catalogo.jpg",
@@ -18,7 +18,7 @@ const s = {
     passi: ["", "Controlla i dati"],
     voci: { "Gestione social": { invia: "Parla con il team" } },
   },
-} as Scheda;
+};
 describe("Personalizzazione popup azienda", () => {
   it("distingue il pulsante specifico da quello generale", () => {
     expect(testiPopup(s, "Gestione social").invia).toBe("Parla con il team");
