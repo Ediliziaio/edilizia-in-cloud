@@ -101974,6 +101974,7 @@ export type Database = {
           created_at: string
           data: string
           ddt_richiesto: boolean
+          documenti_precedenti: string[]
           documento_id: string | null
           documento_numero: string | null
           id: string
@@ -101992,6 +101993,7 @@ export type Database = {
           created_at?: string
           data?: string
           ddt_richiesto?: boolean
+          documenti_precedenti?: string[]
           documento_id?: string | null
           documento_numero?: string | null
           id?: string
@@ -102010,6 +102012,7 @@ export type Database = {
           created_at?: string
           data?: string
           ddt_richiesto?: boolean
+          documenti_precedenti?: string[]
           documento_id?: string | null
           documento_numero?: string | null
           id?: string
@@ -145115,6 +145118,7 @@ export type Database = {
           data: string
           destinatario_libero: Json | null
           destinatario_tipo: string
+          documenti_precedenti: string[]
           documento_id: string | null
           id: string
           motivo_annullo: string | null
@@ -145141,6 +145145,7 @@ export type Database = {
           data?: string
           destinatario_libero?: Json | null
           destinatario_tipo: string
+          documenti_precedenti?: string[]
           documento_id?: string | null
           id?: string
           motivo_annullo?: string | null
@@ -145167,6 +145172,7 @@ export type Database = {
           data?: string
           destinatario_libero?: Json | null
           destinatario_tipo?: string
+          documenti_precedenti?: string[]
           documento_id?: string | null
           id?: string
           motivo_annullo?: string | null
