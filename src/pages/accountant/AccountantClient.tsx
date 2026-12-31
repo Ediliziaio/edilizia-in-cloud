@@ -1,3 +1,5 @@
+import { Fascicolo } from "@/components/portali/Condivisione";
+import { Cassa } from "@/components/portali/Scenari";
 /** /commercialista/clienti/:companyId — tutto quello che serve allo studio su un cliente, in una pagina. */
 import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useEffect, useState } from "react";
@@ -145,6 +147,8 @@ export default function AccountantClient() {
                   : <ElencoScadenze voci={aperte} colleghi={colleghi} oggi={oggiIso} mostraCliente={false} />}
               </section>
 
+              {firm?.id && <Fascicolo key={firm.id+companyId} studio={firm.id} azienda={companyId} scrivi={colleghi.puoScrivere} />}
+              <Cassa key={companyId} />
               <section aria-labelledby="scaduti" className={riquadro}>
                 <h2 id="scaduti" className="border-b p-3 text-base font-semibold sm:px-4">Incassi e pagamenti scaduti</h2>
                 <StatoLettura q={scaduti}>

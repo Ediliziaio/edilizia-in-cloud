@@ -1,3 +1,4 @@
+import { Consegna } from "@/components/portali/Condivisione";
 /** /agenzia/report/:reportId — un report dello storico: i numeri sono fermi al giorno in cui è stato salvato. */
 import { useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
@@ -11,7 +12,7 @@ import { INTESTAZIONI_REPORT, righeReportCsv } from "@/lib/agenzia/reportCsv";
 import { creaCsv } from "@/lib/periodoReport";
 import { Esporta, Attesa, Errore, Testata } from "@/components/agenzia/comuni";
 import { ReportCliente } from "@/components/agenzia/ReportCliente";
-import { useMarchio, useReportSalvato, useScriviAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
+import { useIoAgenzia, useMarchio, useReportSalvato, useScriviAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
 import { nomePeriodo } from "@/lib/agenzia/lavoro";
 import { formatDateTime } from "@/lib/formatters";
@@ -21,6 +22,7 @@ export default function AgenziaReportSalvato() {
   const { reportId = "" } = useParams<{ reportId: string }>();
   const { data: r, error, isPending, refetch } = useReportSalvato(reportId);
   const { marchio } = useMarchio();
+  const io = useIoAgenzia();
   const { scrivi, inCorso } = useScriviAgenzia();
   const [testi, setTesti] = useState<Record<string, string>>({});
   useSEO({ title: r ? `Report ${r.dati.cliente.nome}` : "Report salvato", noindex: true });
@@ -39,6 +41,7 @@ export default function AgenziaReportSalvato() {
         <Textarea id="commento-salvato" rows={3} maxLength={8000} className="mt-2" value={commento} onChange={(e) => setTesti((t) => ({ ...t, [r.id]: e.target.value }))} />
         <Button size="sm" className="mt-2" disabled={inCorso || commento.trim() === r.commento} onClick={async () => { if ((await scrivi("agenzia_report_commenta", { p_id: r.id, p_commento: commento })).ok) toast.success("Commento salvato"); }}>{inCorso ? "Salvo…" : "Salva commento"}</Button>
       </section>
+      {io.data?.ruolo === "titolare" && <Consegna key={r.id} r={r} modificato={commento !== r.commento} />}
       <ReportCliente dati={r.dati} dal={r.dal} al={r.al} marchio={marchio} commento={commento} />
     </div>
   );

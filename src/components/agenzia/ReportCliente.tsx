@@ -1,3 +1,4 @@
+import { noteGrafico } from "@/lib/portali/lettura";
 /** Il report di un cliente: lo stesso sullo schermo, in stampa e nello storico. Riceve i numeri, non li chiede. */
 import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { Avanzamento } from "@/components/agenzia/Avanzamento";
@@ -124,7 +125,7 @@ export function ReportCliente({ dati, dal, al, marchio, commento, storico, spesa
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] print:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] print:gap-3">
-        <LeadAlGiorno serie={cliente.lead_giorni} />
+        <LeadAlGiorno serie={cliente.lead_giorni} note={noteGrafico(commento)} />
         <section aria-labelledby="report-canali" className="break-inside-avoid rounded-xl border bg-card p-3 sm:p-4">
           <h2 id="report-canali" className="text-sm font-semibold">Da dove arrivano</h2>
           <ul className="mt-3 space-y-3">{canali.map(([nome, n]) => (

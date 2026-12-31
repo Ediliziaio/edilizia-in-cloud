@@ -1,3 +1,4 @@
+import { Rendimento } from "@/components/portali/Scenari";
 /**
  * /agenzia/percorso — dal lead all'ordine per un cliente, campagna per campagna.
  * Due letture sempre dichiarate: «Esito dei lead acquisiti» (coorte con finestra) e «Attività del periodo».
@@ -65,7 +66,8 @@ export default function AgenziaPercorso() {
   const modo: ModoPercorso = leggi("lettura") === "periodo" ? "periodo" : "coorte";
   const finestra = FINESTRE.find((f) => String(f) === leggi("finestra")) ?? 90;
   const azienda = leggi("cliente") || aziende[0]?.id || "";
-  const { data, error, isPending, refetch } = usePercorso(azienda, dal, al, modo, finestra);
+  const { data: risultato, isPlaceholderData, error, isPending: attesa, refetch } = usePercorso(azienda, dal, al, modo, finestra);
+  const isPending = attesa || isPlaceholderData, data = isPlaceholderData ? undefined : risultato;
 
   const righe: Riga[] = useMemo(() => (data?.righe ?? []).map((r, i) => ({ ...r, id: r.chiave ?? `senza-${i}` })), [data]);
   const totale = useMemo(() => {
@@ -115,9 +117,9 @@ export default function AgenziaPercorso() {
 
   function esporta() {
     scaricaCsv(`percorso-${modo}-${dal}-${al}.csv`, creaCsv(
-      ["Campagna", "Canale", "Spesa", "Lead", "Contattati", "Appuntamenti fissati", "Appuntamenti svolti", "Senza esito", "Preventivi", "Ordini", "Lead diventati clienti", "Valore ordini", "Opportunità vinte", "Valore vinte",
+      ["Campagna", "Canale", "Spesa", "Lead", "Contattati", "Appuntamenti fissati", "Appuntamenti svolti", "Senza esito", "Preventivi", "Ordini", "Lead diventati clienti", "Valore ordini", "Opportunità vinte", "Valore vinte", "Costo per appuntamento svolto", "Costo per ordine",
         ...(qualita ? ["Persi", "Non in target", "Assenze"] : [])],
-      righe.map((r) => [r.campagna, r.canale, r.spesa, r.lead, r.contattati, r.fissati, r.svolti, r.senza_esito, r.preventivi, r.ordini, r.clienti, r.valore_ordini, r.vinte, r.valore_vinte,
+      righe.map((r) => [r.campagna, r.canale, r.spesa, r.lead, r.contattati, r.fissati, r.svolti, r.senza_esito, r.preventivi, r.ordini, r.clienti, r.valore_ordini, r.vinte, r.valore_vinte, indiciPercorso(percorsoDaRiga(r)).costoSvolto.valore, indiciPercorso(percorsoDaRiga(r)).costoOrdine.valore,
         ...(qualita ? [r.persi ?? 0, r.non_qualificati ?? 0, r.assenze ?? 0] : [])]),
     ));
   }
@@ -154,6 +156,7 @@ export default function AgenziaPercorso() {
           <OperationalSummaryMetric label="Opportunità vinte" value={formatCount(vinte)} hint={valoreVinte ? formatCurrency(valoreVinte) : "Valore delle opportunità, non ordini"} />
         </Fascia>
 
+        {righe.length > 0 && <Rendimento key={JSON.stringify([azienda,dal,al,modo,finestra,righe.map(r => r.id)])} righe={righe} totale={rigaTotale} periodo={`${dal} – ${al} · ${modo} ${modo === "coorte" ? finestra : ""}`} />}
         <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-4">
           <Riquadro titolo="Dove si perde" destra={righe.length > 0 && <button type="button" className={LINK} onClick={() => setSpiega({ riga: rigaTotale, titolo: `${nomeCliente ?? "Cliente"}, tutte le campagne`, totale: true })}>Come si arriva</button>} nota="Ogni passo è sui lead del passo prima: una persona conta una volta, anche con più appuntamenti o revisioni dello stesso preventivo.">
             <ol className="divide-y">{passi(totale).map((p) => {

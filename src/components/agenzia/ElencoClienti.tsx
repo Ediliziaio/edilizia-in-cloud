@@ -1,3 +1,4 @@
+import { StatoMarketing } from "@/components/portali/Stato";
 /** Un cliente per scheda: chi è, come va e cosa chiede. Le larghezze seguono il riquadro, non lo schermo: la barra laterale ne mangia un pezzo. */
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -74,6 +75,7 @@ export function ElencoClienti({ righe, periodo, inApertura, entra, avviso, quale
               <div className="min-w-0 flex-1">
                 {/* Il nome copre tutta la scheda: si apre il report toccandola ovunque, tranne su ciò che ha un suo gesto. */}
                 <Link to={`/agenzia/clienti/${c.company_id}?periodo=${periodo}`} aria-label={`Report di ${c.nome}`} className="break-words text-[15px] font-semibold leading-5 after:absolute after:inset-0 hover:underline hover:underline-offset-2 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring">{c.nome}</Link>
+                <StatoMarketing r={c} />
                 <p className="text-xs text-muted-foreground">{[c.propria ? "la tua azienda" : null, c.citta, c.scheda?.referente ? `lo segue ${c.scheda.referente}` : null].filter(Boolean).join(" · ")}</p>
               </div>
               <Button size="sm" variant="outline" className="relative z-10 h-8 shrink-0 gap-1.5 border-primary/30 px-3 text-xs text-primary hover:bg-primary hover:text-primary-foreground max-lg:h-10 max-lg:text-sm" disabled={inApertura !== null} aria-label={`Apri il marketing di ${c.nome}`} onClick={() => entra(c)}>

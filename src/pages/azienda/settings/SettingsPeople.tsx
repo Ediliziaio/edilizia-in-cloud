@@ -73,6 +73,7 @@ export default function SettingsPeople() {
   // accessi, modelli di permessi, venditori, team e commercialista si
   // configurano al computer.
   const isMobile = useIsMobile();
+  const [studioAperto, setStudioAperto] = useState(false);
 
   const isAdmin = permissions.isAdmin;
   const canViewUsers = isAdmin || permissions.canViewUsers;
@@ -200,6 +201,10 @@ export default function SettingsPeople() {
               </p>
             </details>
           )}
+          {puoGestirePersone && isMobile && <details className="mb-3 rounded-xl border p-3" onToggle={e=>setStudioAperto(e.currentTarget.open)}>
+            <summary className="cursor-pointer font-semibold">{t("Documenti e messaggi dello studio")}</summary>
+            {studioAperto && <div className="mt-3 space-y-3"><StudioCheTiSegue /></div>}
+          </details>}
           <UsersConfig />
         </TabsContent>
       )}

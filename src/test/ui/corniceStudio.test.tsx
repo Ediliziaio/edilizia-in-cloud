@@ -6,13 +6,13 @@ import AccountantLayout from "@/pages/accountant/AccountantLayout";
 import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "studio" } }) }));
-vi.mock("@/components/admin/QuickLoginReturnBanner", () => ({ QuickLoginReturnBanner: () => null }));
+vi.mock("@/components/admin/QuickLoginReturnBanner", () => ({ QuickLoginReturnBanner: (): null => null }));
 vi.mock("@/hooks/accountant/useAccountantPortalData", () => ({
   useAccountantFirm: () => ({ data: { id: "s", name: "Studio" } }),
-  useAccountantCompanies: () => ({ data: [] }),
-  useAccountantNotifications: () => ({ data: [] }),
+  useAccountantCompanies: () => ({ data: [] as never[] }),
+  useAccountantNotifications: () => ({ data: [] as never[] }),
 }));
-vi.mock("@/hooks/accountant/useAccountantChangeRequests", () => ({ useMyChangeRequests: () => ({ data: [] }) }));
+vi.mock("@/hooks/accountant/useAccountantChangeRequests", () => ({ useMyChangeRequests: () => ({ data: [] as never[] }) }));
 
 const larghezza = window.innerWidth;
 afterEach(() => {

@@ -1,3 +1,5 @@
+import { Lettura } from "@/components/portali/Lettura";
+import { studio } from "@/lib/portali/lettura";
 /**
  * /commercialista/report — il report del periodo per il titolare dell'impresa, una pagina da stampare.
  * Numeri del periodo con il confronto sull'anno prima, copertura dei dati, scaduti per fascia, tre criticità
@@ -83,8 +85,8 @@ function CriticitaTesto({ c, colleghi }: { c: CriticitaReport[]; colleghi: Colle
   );
 }
 
-function Editor({ azienda, periodo, salvato, proposte, colleghi, puoScrivere, salvabile, apri }: {
-  azienda: string; periodo: PeriodoChiusura; salvato: ReportSalvato | null; proposte: CriticitaProposta[]; colleghi: CollegaStudio[];
+function Editor({ numeri, azienda, periodo, salvato, proposte, colleghi, puoScrivere, salvabile, apri }: {
+  numeri: NumeriPeriodo; azienda: string; periodo: PeriodoChiusura; salvato: ReportSalvato | null; proposte: CriticitaProposta[]; colleghi: CollegaStudio[];
   puoScrivere: boolean; salvabile: boolean; apri: (pagina: string) => string;
 }) {
   const salva = useAzioneStudio("studio_report_salva"), consegna = useAzioneStudio("studio_report_consegnato");
@@ -143,6 +145,7 @@ function Editor({ azienda, periodo, salvato, proposte, colleghi, puoScrivere, sa
 
       <section aria-labelledby="commento" className="space-y-2">
         <h2 id="commento" className="text-base font-semibold">Commento dello studio</h2>
+        <Lettura righe={studio(numeri)} spazio={3999-commento.length} aggiungi={puoScrivere ? testo=>setCommento(c=>[c,testo].filter(Boolean).join("\n")) : undefined} />
         {puoScrivere && <Textarea aria-label="Commento dello studio" rows={4} maxLength={4000} value={commento} onChange={(e) => setCommento(e.target.value)} className="print:hidden" placeholder="Cosa dire al titolare, in poche righe" />}
         <p className={cn("whitespace-pre-wrap text-sm", puoScrivere && "hidden print:block")}>{commento.trim() || "Nessun commento."}</p>
       </section>
@@ -283,8 +286,8 @@ export default function AccountantReport() {
                 </section>
               )}
 
-              {pronto ? (
-                <Editor key={`${id}|${periodo.codice}|${salvato?.revisione ?? 0}`} azienda={id!} periodo={periodo} salvato={salvato} proposte={proposte}
+              {pronto && numeri ? (
+                <Editor numeri={numeri} key={`${id}|${periodo.codice}|${salvato?.revisione ?? 0}`} azienda={id!} periodo={periodo} salvato={salvato} proposte={proposte}
                   colleghi={colleghi.colleghi} puoScrivere={colleghi.puoScrivere} salvabile={!report.assente} apri={apri} />
               ) : report.isError && !report.assente ? <Button variant="outline" onClick={() => void report.refetch()}>Riprova a leggere il report</Button> : <p className="text-sm text-muted-foreground">Caricamento delle criticità…</p>}
 
