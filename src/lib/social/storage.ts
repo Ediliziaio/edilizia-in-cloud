@@ -10,7 +10,7 @@ import type {
 const STORAGE_PREFIX = "eic_social_manager_v1_";
 const LEGACY_PREFIX = "eic_social_connections_";
 
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-58][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const postStatuses = new Set<SocialPostStatus>(["draft", "scheduled", "processing", "published", "failed", "review"]);
 const mediaTypes = new Set<SocialMediaItem["type"]>(["image", "video", "story"]);
 const mediaFormats = new Set<SocialMediaItem["format"]>(["9:16", "4:5", "1:1", "16:9"]);
@@ -87,11 +87,12 @@ function readJson<T>(key: string, fallback: T): T {
 
 function writeJson<T>(key: string, value: T) {
   const storage = getStorage();
-  if (!storage) return;
+  if (!storage) return false;
   try {
     storage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // ignore local quota/private-mode failures
+    return false;
   }
 }
 
@@ -104,8 +105,8 @@ export function loadSocialAccountsLocal(companyId: string): SocialConnectedAccou
 
 export function loadSocialPostsLocal(companyId: string): SocialScheduledPost[] {
   const nextKey = getSocialStorageKey(companyId, "posts");
-  const next = readJson<SocialScheduledPost[]>(nextKey, []);
-  if (next.length > 0) return next;
+  const next = readJson<SocialScheduledPost[] | null>(nextKey, null);
+  if (Array.isArray(next)) return next;
   return readJson<SocialScheduledPost[]>(`${LEGACY_PREFIX}${companyId}_posts`, []);
 }
 
@@ -114,7 +115,7 @@ export function loadSocialMediaLocal(companyId: string): SocialMediaItem[] {
 }
 
 export function saveSocialPostsLocal(companyId: string, posts: SocialScheduledPost[]) {
-  writeJson(getSocialStorageKey(companyId, "posts"), posts);
+  return writeJson(getSocialStorageKey(companyId, "posts"), posts);
 }
 
 export function saveSocialMediaLocal(companyId: string, media: SocialMediaItem[]) {
@@ -312,4 +313,20 @@ export function mergeSocialMediaItems(dbItems: SocialMediaItem[], localItems: So
   if (dbItems.length === 0) return localItems;
   const seen = new Set(dbItems.map((item) => item.id));
   return [...dbItems, ...localItems.filter((item) => !seen.has(item.id))];
+}
+
+/** Identità stabile della pubblicazione CSV anche dopo una risposta persa o il riordino del file.
+ * Il vincolo primario di social_posts arbitra due importazioni concorrenti, senza upsert.
+ */
+export async function idPostCsv(companyId: string, post: SocialScheduledPost): Promise<string> {
+  const destinazioni = [...post.platforms].sort().map(id => [id, post.targetPageIds?.[id]]);
+  const contenuto = JSON.stringify(["social-csv-v1", companyId, destinazioni, post.scheduled_at,
+    post.contentType, post.text, post.hashtags, post.image_url ?? ""]);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(contenuto));
+  const bytes = new Uint8Array(digest, 0, 16);
+  // UUID v8 per un identificativo deterministico personalizzato.
+  bytes[6] = (bytes[6] & 15) | 128;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const h = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+  return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join("-");
 }

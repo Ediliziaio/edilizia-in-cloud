@@ -43,7 +43,7 @@ export interface StatoCollegamenti {
   conto: string | null;
   contiTrovati: number;
   pagine: string[];
-  google: { collegato: boolean; numeroCliente: string | null };
+  google: { collegato: boolean; numeroCliente: string | null; daRicollegare?: boolean; inAttesa?: boolean; nonLetto?: boolean; riprova?: () => void };
   integrationId?: string;
   inAttesa?: boolean;
   nonLetto?: boolean;
@@ -59,7 +59,16 @@ function Collegamenti({ s, onScegliConto }: { s: StatoCollegamenti; onScegliCont
     { nome: t("Conto pubblicitario"), ok: !!s.conto, stato: s.conto ? t("Scelto") : t("Da scegliere"),
       dettaglio: s.conto ?? (s.contiTrovati ? t("{n} conti trovati: scegli quello della tua azienda.", { n: s.contiTrovati }) : t("È quello da cui Facebook prende i soldi.")), azione: s.conto ? { ...scegli, etichetta: t("Cambia") } : scegli },
     { nome: t("Pagina Facebook"), ok: s.pagine.length > 0, stato: s.pagine.length ? t("Collegata") : t("Manca"), dettaglio: s.pagine.join(", ") || t("Gli annunci escono a nome della tua pagina."), azione: s.pagine.length ? undefined : scegli },
-    { nome: t("Google Ads"), ok: s.google.collegato, stato: s.google.collegato ? t("Collegato") : t("Facoltativo"), dettaglio: s.google.numeroCliente ? t("Conto numero {n}", { n: s.google.numeroCliente }) : t("Serve solo se fai pubblicità anche su Google."), azione: { etichetta: s.google.collegato ? t("Vedi") : t("Collega"), to: "/azienda/impostazioni/integrazioni" } },
+    s.google.nonLetto
+      ? { nome: t("Google Ads"), ok: false, stato: t("Non disponibile"), dettaglio: t("Non riesco a controllare i collegamenti."), azione: { etichetta: t("Riprova"), onClick: s.google.riprova } }
+      : s.google.inAttesa
+      ? { nome: t("Google Ads"), ok: false, stato: t("Verifica in corso"), dettaglio: t("Carico i collegamenti…") }
+      : s.google.daRicollegare
+      ? { nome: t("Google Ads"), ok: false, stato: t("Non collegato"), dettaglio: t("Ricollega"), azione: { etichetta: t("Ricollega"), to: "/azienda/impostazioni/integrazioni" } }
+      : { nome: t("Google Ads"), ok: s.google.collegato && !!s.google.numeroCliente,
+          stato: !s.google.collegato ? t("Facoltativo") : s.google.numeroCliente ? t("Collegato") : t("Da scegliere"),
+          dettaglio: s.google.numeroCliente ? t("Conto numero {n}", { n: s.google.numeroCliente }) : s.google.collegato ? t("Scegli il conto pubblicitario") : t("Serve solo se fai pubblicità anche su Google."),
+          azione: { etichetta: s.google.collegato ? t("Vedi") : t("Collega"), to: "/azienda/impostazioni/integrazioni" } },
   ];
   return (
     <Sezione titolo={t("Collegamenti")} aiuto={t("I primi tre servono per creare una campagna su Facebook e Instagram.")}>
