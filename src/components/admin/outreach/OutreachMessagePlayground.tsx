@@ -1,3 +1,4 @@
+import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -184,7 +185,7 @@ export function OutreachMessagePlayground({ companyId }: { companyId: string }) 
       const { data, error } = await supabase.functions.invoke("outreach-send-single", {
         body: { sender_account_id: sender.id, to, subject: renderedSubject || "(senza oggetto)", html },
       });
-      if (error) throw error;
+      if (error) throw new Error(await edgeErrorMessage(error, "Invio non riuscito"));
       if (data?.error) throw new Error(data.error);
       toast.success(`Email di test inviata a ${to} da ${sender.email}`);
     } catch (e) {

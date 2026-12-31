@@ -41,6 +41,7 @@ export async function fetchCampaignContacts(
       .is("deleted_at", null)
       .eq("unsubscribed", false)
       .not("optout_email", "is", true)
+      .not("opt_out", "is", true)
       .not("email", "is", null)
       .order("id")
       .range(from, from + PAGE_SIZE - 1);

@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { it } from "date-fns/locale";
@@ -16,31 +18,46 @@ interface Recapito { per_casella: RigaCasella[]; per_gruppo_mx: RigaGruppo[]; ca
 
 const pct = (n: number, d: number) => (d > 0 ? `${((n / d) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%` : "—");
 
-/**
- * Recapito a finestra mobile di 7 giorni. Senza pixel («stile umano») la
- * risposta è l'unico segnale vero di inbox; il bounce l'unico segnale vero di
- * lista sporca. Risposte e bounce sono attribuiti alla casella e al server di
- * destinazione dell'ultimo invio, così si vede subito quale casella o quale
- * provider (Google, Microsoft, Aruba…) sta andando male.
- */
+function segnali(c: RigaCasella) {
+  const bounce = c.inviate > 0 && c.bounce / c.inviate > 0.03;
+  const pocheRisposte = c.inviate >= 100 && c.risposte / c.inviate < 0.01;
+  return { bounce, pocheRisposte, verifica: bounce || pocheRisposte };
+}
+
 export function OutreachRecapito({ companyId }: { companyId: string }) {
-  const { data, isLoading } = useQuery({
+  const [soloAvvisi, setSoloAvvisi] = useState(false);
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["outreach-recapito-7g", companyId],
     queryFn: async () => {
       const { data, error } = await supabase.rpc("outreach_recapito_7g" as never, { p_company: companyId } as never);
-      if (error) throw error;
+      if (error || !data) throw error ?? new Error("Recapito non disponibile");
       return data as unknown as Recapito;
     },
     staleTime: 5 * 60_000,
   });
 
   const caselle = (data?.per_casella ?? []).filter((c) => c.inviate > 0 || c.risposte > 0 || c.bounce > 0);
-  const gruppi = data?.per_gruppo_mx ?? [];
+  const avvisi = caselle.filter((c) => segnali(c).verifica);
+  const filtrate = soloAvvisi && avvisi.length > 0;
+  const gruppi = isError ? [] : data?.per_gruppo_mx ?? [];
 
   return (
     <div className="space-y-3">
-      <Riquadro tabella titolo="Recapito, ultimi 7 giorni" icona={Inbox} inAttesa={isLoading} vuoto={!isLoading && caselle.length === 0 && "Nessun invio negli ultimi 7 giorni."}
-        piede="Senza pixel la risposta è l'unico segnale vero di inbox, il bounce l'unico segnale di lista sporca. Sopra il 3% di bounce una casella va fermata; sotto l'1% di risposte su 100+ invii si sta parlando allo spam.">
+      <Riquadro tabella titolo="Recapito, ultimi 7 giorni" icona={Inbox} inAttesa={isLoading}
+        errore={isError && "Impossibile caricare i dati di recapito. Riprova tra poco."}
+        vuoto={!isLoading && caselle.length === 0 && "Nessuna attività negli ultimi 7 giorni."}
+        destra={<>
+          {!isError && avvisi.length > 0 && (
+            <Button size="sm" variant={filtrate ? "default" : "outline"} aria-pressed={filtrate}
+              onClick={() => setSoloAvvisi(!filtrate)}>
+              {filtrate ? "Mostra tutte" : `Da verificare (${avvisi.length})`}
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" disabled={isFetching} onClick={() => void refetch()}>
+            {isFetching ? "Aggiornamento…" : isError ? "Riprova" : "Aggiorna"}
+          </Button>
+        </>}
+        piede="Sopra il 3% di bounce controlla gli indirizzi e i motivi di rifiuto. Sotto l’1% di risposte su almeno 100 invii verifica destinatari e messaggio. Poche risposte da sole non dimostrano che le email finiscano nello spam.">
         <Table>
           <TableHeader className="max-md:sr-only">
             <TableRow>
@@ -48,16 +65,23 @@ export function OutreachRecapito({ companyId }: { companyId: string }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {caselle.map((c) => (
-              <RigaScheda key={c.id}>
-                <TableCell className="max-w-72 truncate font-medium max-md:col-span-2" title={c.email}>{c.email}</TableCell>
-                <Dato nome="Inviate" className="text-right tabular-nums">{c.inviate}</Dato>
-                <Dato nome="Risposte" className={cn("text-right tabular-nums", c.inviate >= 100 && c.risposte / c.inviate < 0.01 && "text-orange-700 dark:text-orange-300")}>{c.risposte} · {pct(c.risposte, c.inviate)}</Dato>
-                <Dato nome="Interessati" className="text-right tabular-nums">{c.positive}</Dato>
-                <Dato nome="Bounce" className={cn("text-right tabular-nums", c.inviate > 0 && c.bounce / c.inviate > 0.03 && "font-medium text-destructive")}>{c.bounce} · {pct(c.bounce, c.inviate)}</Dato>
-                <Dato nome="Ultimo invio">{c.last_sent_at ? formatDistanceToNow(new Date(c.last_sent_at), { addSuffix: true, locale: it }) : "mai"}</Dato>
-              </RigaScheda>
-            ))}
+            {(filtrate ? avvisi : caselle).map((c) => {
+              const { bounce, pocheRisposte } = segnali(c);
+              return (
+                <RigaScheda key={c.id}>
+                  <TableCell className="max-w-72 truncate font-medium max-md:col-span-2" title={c.email}>
+                    {c.email}
+                    {bounce && <span className="block text-xs text-destructive">Bounce oltre il 3%</span>}
+                    {pocheRisposte && <span className="block text-xs text-orange-700 dark:text-orange-300">Poche risposte</span>}
+                  </TableCell>
+                  <Dato nome="Inviate" className="text-right tabular-nums">{c.inviate}</Dato>
+                  <Dato nome="Risposte" className={cn("text-right tabular-nums", pocheRisposte && "text-orange-700 dark:text-orange-300")}>{c.risposte} · {pct(c.risposte, c.inviate)}</Dato>
+                  <Dato nome="Interessati" className="text-right tabular-nums">{c.positive}</Dato>
+                  <Dato nome="Bounce" className={cn("text-right tabular-nums", bounce && "font-medium text-destructive")}>{c.bounce} · {pct(c.bounce, c.inviate)}</Dato>
+                  <Dato nome="Ultimo invio">{c.last_sent_at ? formatDistanceToNow(new Date(c.last_sent_at), { addSuffix: true, locale: it }) : "mai"}</Dato>
+                </RigaScheda>
+              );
+            })}
           </TableBody>
         </Table>
       </Riquadro>

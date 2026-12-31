@@ -15,6 +15,7 @@ import { CampagnaSelettore } from "./CampagnaSelettore";
 import { CampagnaPipeline } from "./CampagnaPipeline";
 import { CampagnaStatistiche } from "./CampagnaStatistiche";
 import { OutreachRecapito } from "../OutreachRecapito";
+import { OutreachEsiti } from "../OutreachEsiti";
 import { useCampagneRitmo, stimaCampagna, type useCampagnaScelta } from "./useCampagneOutreach";
 
 type Scelta = ReturnType<typeof useCampagnaScelta>;
@@ -69,6 +70,7 @@ export function StatisticheCampagne({ companyId, sc, onVaiSequenze }: { companyI
   return (
     <div className="space-y-3">
       <CampagnaSelettore campagne={sc.campagne} scelta={campagna?.sequence_id ?? "tutte"} onCambia={sc.cambia} conTutte={sc.campagne.length > 1} />
+      <OutreachEsiti companyId={companyId} sequenceId={campagna?.sequence_id ?? null} />
       <CampagnaStatistiche companyId={companyId} campagna={campagna} campagne={sc.campagne} stime={stime} onScegli={(id) => sc.cambia(id)} />
       {/* Il recapito è del pool, non della campagna: risposte e bounce per casella e per server di destinazione. */}
       <OutreachRecapito companyId={companyId} />
