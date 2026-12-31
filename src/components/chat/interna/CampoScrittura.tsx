@@ -1,6 +1,6 @@
 /** Dove si scrive: testo, file scelti con anteprima, risposta citata. Il testo è una bozza salvata, una per conversazione. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { FileText, Loader2, Mic, Paperclip, Send, Smile, Square, X } from "lucide-react";
+import { FileText, Loader2, Mic, Paperclip, Send, Smile, X } from "lucide-react";
 import { toast } from "sonner";
 import { CampoDettaMessaggio } from "@/components/campo/CampoDettaMessaggio";
 import { EmojiPicker } from "@/components/chat/EmojiPicker";
@@ -13,6 +13,7 @@ import type { BozzaChat } from "@/lib/chat/bozzeChat";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { Citazione } from "./Messaggio";
 import { eImmagine, type Message } from "./tipi";
+import { IsolaRegistrazione } from "@/components/shared/IsolaRegistrazione";
 import { useRegistrazioneVocale } from "./useRegistrazioneVocale";
 
 export interface CampoScritturaProps {
@@ -72,6 +73,12 @@ export function CampoScrittura({ bozza, onBozza, risposta, onInvia, occupato, on
             ))}
           </ul>
         )}
+        {voce.registra && (
+          // Sopra il campo e non al posto del microfono: scrivendo, quel tasto diventa «Invia».
+          <div className="mb-2 flex justify-center">
+            <IsolaRegistrazione secondi={voce.secondi} flusso={voce.flusso} onFerma={voce.ferma} onScarta={voce.scarta} />
+          </div>
+        )}
         <div className="flex items-end gap-1">
           {silvio?.prima}
           <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0 text-muted-foreground md:h-10 md:w-10" disabled={!!silvio?.caricamento}
@@ -103,11 +110,11 @@ export function CampoScrittura({ bozza, onBozza, risposta, onInvia, occupato, on
           ) : areaCampo ? (
             <CampoDettaMessaggio disabled={occupato} onTesto={(testo) => onBozza((b) => ({ testo: accodaTesto(b.testo, testo) }))} />
           ) : (
-            <Button type="button" variant="ghost" size="icon" onClick={voce.registra ? voce.ferma : voce.inizia} disabled={voce.trascrive || occupato}
-              className={voce.registra ? "h-11 w-11 shrink-0 bg-red-50 text-red-700 md:h-10 md:w-10" : "h-11 w-11 shrink-0 text-muted-foreground md:h-10 md:w-10"}
-              title={voce.registra ? t("Stop registrazione") : voce.trascrive ? t("Trascrivendo…") : t("Registra messaggio vocale")}
-              aria-label={voce.registra ? t("Ferma registrazione") : voce.trascrive ? t("Trascrizione in corso") : t("Registra messaggio vocale")}>
-              {voce.trascrive ? <Loader2 className="h-5 w-5 animate-spin" /> : voce.registra ? <Square className="h-4 w-4 fill-current" /> : <Mic className="h-5 w-5" />}
+            <Button type="button" variant="ghost" size="icon" onClick={voce.inizia} disabled={voce.registra || voce.trascrive || occupato}
+              className="h-11 w-11 shrink-0 text-muted-foreground md:h-10 md:w-10"
+              title={voce.trascrive ? t("Trascrivendo…") : t("Registra messaggio vocale")}
+              aria-label={voce.trascrive ? t("Trascrizione in corso") : t("Registra messaggio vocale")}>
+              {voce.trascrive ? <Loader2 className="h-5 w-5 animate-spin" /> : <Mic className="h-5 w-5" />}
             </Button>
           )}
         </div>
