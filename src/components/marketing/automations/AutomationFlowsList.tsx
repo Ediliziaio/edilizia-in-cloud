@@ -37,7 +37,9 @@ import { Switch } from "@/components/ui/switch";
 
 import { ConfermaQuantita, useConfermaQuantita } from "@/components/shared/ConfermaQuantita";
 import { AutomazioniCestinoDialog } from "./AutomazioniCestinoDialog";
-import { filterErrors } from "../../../../supabase/functions/_shared/automationFilters";
+import { controllaFlusso } from "@/components/flow-builder/controlliFlusso";
+import type { Grafo } from "@/components/flow-builder/grafoPassi";
+import { verificaPubblicazione } from "@/lib/automations/verificaPubblicazione";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 type AutomationNodeRow = {
   id?: string;
@@ -47,58 +49,12 @@ type AutomationNodeRow = {
   config_json: Record<string, unknown> | null;
 };
 
-const PUBLISHABLE_NODE_TYPES = new Set(["action", "condition", "delay", "goal", "split"]);
-
-function hasDelayDuration(config: Record<string, unknown> | null | undefined): boolean {
-  const c = config ?? {};
-  // "Fino alle HH:MM" (builder, delay_tipo=fino_a): la durata non serve.
-  if (c.delay_tipo === "fino_a" && typeof c.delay_orario === "string" && /^\d{1,2}:\d{2}$/.test(c.delay_orario)) {
-    return true;
-  }
-  // Schema builder (delay_durata) / legacy (delay_value): invalida SOLO se
-  // impostata esplicitamente a un valore non valido.
-  const value = c.delay_durata ?? c.delay_value;
-  if (value != null && value !== "") {
-    const numericValue = Number(value);
-    return Number.isFinite(numericValue) && numericValue > 0;
-  }
-  // Schema catalogo/template (giorni/ore/minuti): il motore lo supporta, ma
-  // PRIMA questa validazione bloccava il publish di TUTTI i template con
-  // attese ("Deal perso", "Solleciti fattura scaduta", ecc.).
-  // Nessuna durata configurata = ok: il motore applica il default sicuro (1h).
-  return true;
-}
-
-function validateAutomationForPublish(nodes: AutomationNodeRow[] | null | undefined): string[] {
-  const rows = nodes ?? [];
-  const errors: string[] = [];
-  const hasTrigger = rows.some(n => n.node_type === "trigger");
-  const hasPublishableStep = rows.some(n => PUBLISHABLE_NODE_TYPES.has(n.node_type));
-
-  // Senza trigger il flusso è "ricevente": si pubblica se ha almeno uno step
-  // (ci si entra dall'azione "Passa a un'altra automazione").
-  if (!hasTrigger && !hasPublishableStep) errors.push("Il flusso è vuoto: scegli da cosa parte e aggiungi almeno un'azione.");
-  if (hasTrigger && !hasPublishableStep) errors.push("Aggiungi almeno un'azione dopo la partenza.");
-
-  const incompleteAction = rows.find(n => {
-    if (n.node_type !== "action") return false;
-    const config = n.config_json ?? {};
-    return !config.itemId && !config.item_id && !config.action_type;
-  });
-  if (incompleteAction) errors.push("Completa tutte le azioni prima di pubblicare.");
-  for (const node of rows) errors.push(...filterErrors((node.config_json?.trigger_filters ?? node.config_json?.filters) as any));
-
-  const incompleteDelay = rows.find(n => n.node_type === "delay" && !hasDelayDuration(n.config_json));
-  if (incompleteDelay) errors.push("Imposta una durata valida per tutte le attese.");
-
-  return errors;
-}
-
 // Tutto ciò che l'elenco sa di un'automazione dai suoi passi: la frase e cosa manca per accenderla.
 function leggiPassi(nodi: AutomationNodeRow[] | undefined, collegamenti: CollegamentoFrase[] | undefined, t: ReturnType<typeof useT>) {
   const righe = nodi ?? [];
   // I campi obbligatori vuoti li ferma già l'editor: qui si dicono anche a chi accende dall'elenco.
-  const mancano = [...new Set([...validateAutomationForPublish(righe).map((e) => t(e)), ...campiVuoti(righe, t)])];
+  const mancano = [...new Set([...controllaFlusso({ nodes: righe, connections: collegamenti ?? [] } as Grafo, t)
+    .filter(e => e.tipo === "errore").map(e => e.nodeLabel + " – " + e.messaggio), ...campiVuoti(righe, t)])];
   return { frase: leggiAutomazione(righe, collegamenti ?? [], t), mancano };
 }
 type Passi = ReturnType<typeof leggiPassi>;
@@ -516,39 +472,30 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
 
   const toggleStatusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      if (status === "published") {
-        // I flussi bulk ("Messaggio programmato") hanno 0 nodi BY-DESIGN
-        // (il runner legge bulk_trigger_config): la validazione trigger+step
-        // li bloccava per sempre una volta messi in bozza.
-        const { data: flowRow } = await supabase
-          .from("automation_flows")
-          .select("bulk_trigger_config")
-          .eq("id", id)
-          .eq("company_id", effectiveCompany!.id)
-          .maybeSingle();
-        const isBulkFlow = !!flowRow?.bulk_trigger_config;
-        if (!isBulkFlow) {
-          const { data: nodeRows } = await supabase
-            .from("automation_nodes")
-            .select("node_type, config_json")
-            .eq("flow_id", id)
-            .eq("company_id", effectiveCompany!.id);
-          const validationErrors = validateAutomationForPublish(nodeRows as AutomationNodeRow[]);
-          if (validationErrors.length > 0) throw new Error(validationErrors[0]);
-        }
+      const { data: flow, error: readError } = await supabase.from("automation_flows")
+        .select("*").eq("id", id).eq("company_id", effectiveCompany!.id).single();
+      if (readError) throw readError;
+      const attiva = status === "published";
+      if (attiva && (!daAccendere || daAccendere.id !== id || daAccendere.updated_at !== flow.updated_at))
+        throw new Error(t("Il flusso è cambiato. Aggiorna l’elenco e ricontrolla i passi."));
+      if (attiva && !flow.bulk_trigger_config) {
+        if ((flow as unknown as AutomationFlow).draft_graph) throw new Error(t("Apri la bozza per pubblicare le modifiche."));
+        const [nodes, edges] = await Promise.all([
+          supabase.from("automation_nodes").select("*").eq("company_id", flow.company_id).eq("flow_id", id),
+          supabase.from("automation_connections").select("*").eq("company_id", flow.company_id).eq("flow_id", id),
+        ]);
+        if (nodes.error || edges.error) throw nodes.error || edges.error;
+        const graph = { nodes: nodes.data, connections: edges.data } as Grafo;
+        const issue = controllaFlusso(graph, t).find(e => e.tipo === "errore");
+        if (issue) throw new Error(issue.messaggio);
+        await verificaPubblicazione(graph.nodes, flow as unknown as AutomationFlow);
       }
-      const { data: flow } = await supabase
-        .from("automation_flows")
-        .select("name, status")
-        .eq("id", id)
-        .eq("company_id", effectiveCompany!.id)
-        .maybeSingle();
-      const { error } = await supabase
-        .from("automation_flows")
-        .update({ status })
-        .eq("id", id)
-        .eq("company_id", effectiveCompany!.id);
+      const { data: changed, error } = await supabase.from("automation_flows")
+        .update(attiva ? { status, version: flow.version + 1 } : { status })
+        .eq("id", id).eq("company_id", effectiveCompany!.id).eq("updated_at", flow.updated_at)
+        .select("id").maybeSingle();
       if (error) throw error;
+      if (!changed) throw new Error(t("Il flusso è cambiato. Ricarica prima di continuare."));
       if (role === "super_admin" && user?.id) {
         await supabase.from("admin_audit_log").insert({
           user_id: user.id, action: "change_automation_status", target_type: "automation_flow",

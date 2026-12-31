@@ -7,6 +7,7 @@ export interface AutomationFlow {
   description: string | null;
   status: "draft" | "published" | "archived";
   version: number;
+  draft_graph?: { nodes: AutomationNode[]; connections: AutomationConnection[] } | null;
   timezone?: string | null;
   folder_id: string | null;
   config_json: Record<string, any> | null;

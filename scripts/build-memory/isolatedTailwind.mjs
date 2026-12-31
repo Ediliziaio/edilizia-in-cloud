@@ -22,7 +22,7 @@ export function isolatedTailwind(root) {
       const temp=mkdtempSync(path.join(work,'css-'));
       try {
         const output=path.join(temp,'compiled.css');
-        execFileSync(process.versions.bun?'node':process.execPath,['--max-old-space-size=3072',cli,'-i',file,'-o',output,'--config',path.join(root,'tailwind.config.ts'),'--no-autoprefixer'],{cwd:root,stdio:['ignore','pipe','pipe'],timeout:120_000,maxBuffer:2*1024*1024});
+        execFileSync(process.versions.bun?'node':process.execPath,['--max-old-space-size=3072',cli,'-i',file,'-o',output,'--config',path.join(root,'tailwind.config.ts'),'--no-autoprefixer'],{cwd:root,stdio:['ignore','pipe','pipe'],timeout:process.env.EIC_SLOW_BUILD === "1" ? 600_000 : 120_000,maxBuffer:2*1024*1024});
         return {code:readFileSync(output,'utf8'),map:null};
       } finally {rmSync(temp,{recursive:true,force:true});}
     },

@@ -7,7 +7,9 @@
  * catalogo trigger/azioni passato dal client) → bozza flow + nodi + connessioni
  * (stesso pattern di AutomazioniTemplateGallery, con rollback su errore).
  */
-import { useState } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
+import { automazioniAuthorization } from "@/lib/authorization/commercialiAccess";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Sparkles, Loader2 } from "lucide-react";
@@ -26,7 +28,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMarketingRoutePrefix } from "@/hooks/useMarketingRoutePrefix";
-import { TRIGGER_CATALOG_ITEMS, ACTION_CATALOG_ITEMS, TRIGGER_MAP } from "@/lib/flow-node-catalog";
+import { useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
+import { seedConfigDefaults, campiObbligatoriMancanti, TRIGGER_CATALOG_ITEMS, ACTION_CATALOG_ITEMS, TRIGGER_MAP } from "@/lib/flow-node-catalog";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -37,7 +40,7 @@ interface Props {
 
 interface GeneratedNode {
   id: string;
-  nodeType: "trigger" | "action";
+  nodeType: "trigger" | "action" | "delay" | "condition";
   configJson: Record<string, unknown>;
   label: string;
   posX: number;
@@ -46,9 +49,12 @@ interface GeneratedNode {
 interface GeneratedConnection {
   fromId: string;
   toId: string;
+  label?: string | null;
 }
 
+type Piano = { success: boolean; name: string; nodes: GeneratedNode[]; connections: GeneratedConnection[]; error?: string };
 const ESEMPI = [
+  "Quando invio un preventivo, attendi 3 giorni e se è ancora aperto crea un’attività per il commerciale",
   "Quando arriva un nuovo lead, assegnalo a un agente e crea un task di chiamata urgente",
   "Quando un preventivo viene accettato, crea l'ordine e invia email di conferma al cliente",
   "Quando una fattura scade, manda un sollecito email e crea un task di recupero crediti",
@@ -59,23 +65,45 @@ export function CreaAutomazioneAIDialog({ open, onOpenChange }: Props) {
   const navigate = useNavigate();
   const routePrefix = useMarketingRoutePrefix();
   const companyId = useEffectiveCompanyId();
-  const { user } = useAuth();
+  const auth = useAuth();
+  const { user } = auth;
+  const permessi = usePermissions();
+  const abilitato = open && companyId && user?.id && companyId === auth.effectiveCompany?.id &&
+    !auth.isLoading && !auth.viewAsRole && !auth.viewAsUserId && !permessi.isLoading && !permessi.loadError &&
+    !permessi.solaLettura && permessi.canViewMarketingAutomations && automazioniAuthorization(permessi).crea;
+  const contesto = abilitato ? companyId + "/" + user?.id : "";
+  const correnteRef = useRef("");
+  useLayoutEffect(() => {
+    correnteRef.current = contesto;
+    return () => { correnteRef.current = ""; };
+  }, [contesto]);
   const queryClient = useQueryClient();
 
   const [descrizione, setDescrizione] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleGenera = async () => {
-    if (!companyId || !user?.id) {
-      toast.error(tr("Devi essere autenticato"));
+  const wa = useCompanyWhatsappLocale(companyId, open && companyId !== PLATFORM_ADMIN_COMPANY_ID);
+  const locale = wa.data?.enabled === true && !wa.data.record_only;
+  const [proposta, setProposta] = useState<{ azienda: string; richiesta: string; piano: Piano } | null>(null);
+  const corrente = proposta && proposta.azienda === companyId ? proposta : null;
+  const [revisione, setRevisione] = useState("");
+  const azzera = () => { setProposta(null); setRevisione(""); setDescrizione(""); };
+  const handleGenera = async (salva = false) => {
+    if (!abilitato || !companyId || !user?.id) {
+      toast.error(tr("Verifica l’azienda e i permessi di creazione."));
       return;
     }
-    const desc = descrizione.trim();
+    const desc = corrente ? corrente.richiesta + (revisione.trim() ? "\nModifica richiesta: " + revisione.trim() : "") : descrizione.trim();
+    if (desc.length > 2000) { toast.error(tr("Accorcia la richiesta o ricomincia da una nuova descrizione.")); return; }
+    if (salva && (!corrente || revisione.trim())) return;
     if (desc.length < 10) {
       toast.error(tr("Descrivi l'automazione in modo più completo"));
       return;
     }
 
+    const verifica = () => {
+      if (correnteRef.current !== contesto) throw new Error(tr("Azienda o autorizzazioni cambiate."));
+    };
     setLoading(true);
     let createdFlowId: string | null = null;
     try {
@@ -87,21 +115,33 @@ export function CreaAutomazioneAIDialog({ open, onOpenChange }: Props) {
       const triggers = TRIGGER_CATALOG_ITEMS
         .filter((t) => isPlatformCtx || t.category !== "piattaforma")
         // L'assistente non propone punti di partenza che il database non emette ancora.
-        .filter((t) => !TRIGGER_MAP[t.id]?.inArrivo)
+        .filter((t) => !TRIGGER_MAP[t.id]?.inArrivo && (locale || t.id !== "whatsapp_locale_azienda_ricevuto"))
         .map((t) => ({ id: t.id, label: t.label, description: t.description }));
       const actions = ACTION_CATALOG_ITEMS
-        .filter((a) => isPlatformCtx || a.category !== "piattaforma")
+        .filter((a) => (locale || a.id !== "invia_whatsapp_locale_azienda") && a.kind === "action" && (isPlatformCtx || a.category !== "piattaforma"))
         .map((a) => ({ id: a.id, label: a.label, description: a.description }));
 
-      const { data, error } = await supabase.functions.invoke("ai-genera-automazione", {
-        body: { company_id: companyId, descrizione: desc, triggers, actions },
-      });
-      if (error) throw error;
-      const result = data as { success?: boolean; name?: string; nodes?: GeneratedNode[]; connections?: GeneratedConnection[]; error?: string };
-      if (!result?.success || !result.nodes?.length) {
-        throw new Error(result?.error || "Generazione non riuscita");
+      if (!salva) {
+        const { data, error } = await supabase.functions.invoke("ai-genera-automazione", {
+          body: { graph_version: 2, company_id: companyId, descrizione: desc, triggers, actions,
+            precedente: corrente?.piano },
+        });
+        if (error) {
+          const info = await error.context?.json?.().catch((): null => null);
+          throw new Error(info?.error || error.message);
+        }
+        verifica();
+        const piano = data as Piano;
+        if (!piano?.success || !piano.nodes?.length || !Array.isArray(piano.connections))
+          throw new Error(piano?.error || tr("Generazione non riuscita"));
+        setProposta({ azienda: companyId, richiesta: desc, piano });
+        setRevisione("");
+        return;
       }
-
+      const result = corrente!.piano;
+      if (result.nodes.some(n => n.nodeType === "trigger" ? !triggers.some(t => t.id === n.configJson.trigger_type)
+        : n.nodeType === "action" && !actions.some(a => a.id === n.configJson.action_type)))
+        throw new Error(tr("Una funzione della bozza non è disponibile. Aggiorna la proposta."));
       // Validazione difensiva dei nodi generati dall'AI (non bloccante: la
       // bozza si rifinisce nel builder e validateForPublish blocca comunque la
       // pubblicazione). Segnala: azioni senza action_type/item_id, email senza
@@ -109,6 +149,7 @@ export function CreaAutomazioneAIDialog({ open, onOpenChange }: Props) {
       // (oggetto/corpo/testo) con alias inglesi legacy normalizzati dall'engine.
       const hasText = (v: unknown): boolean => typeof v === "string" && v.trim().length > 0;
       const azioniDaCompletare = result.nodes.some((n) => {
+        if (n.nodeType === "condition") return true;
         if (n.nodeType !== "action") return false;
         const cfg = n.configJson ?? {};
         const actionId = String(cfg.action_type ?? cfg.item_id ?? cfg.itemId ?? "");
@@ -149,6 +190,7 @@ export function CreaAutomazioneAIDialog({ open, onOpenChange }: Props) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const flowId = (flow as any).id as string;
       createdFlowId = flowId;
+      verifica();
 
       const nodeInserts = result.nodes.map((n) => ({
         id: crypto.randomUUID(),
@@ -157,7 +199,7 @@ export function CreaAutomazioneAIDialog({ open, onOpenChange }: Props) {
         node_type: n.nodeType,
         position_x: n.posX,
         position_y: n.posY,
-        config_json: n.configJson,
+        config_json: { ...seedConfigDefaults(String(n.configJson.trigger_type ?? n.configJson.action_type ?? n.configJson.item_id)), ...n.configJson },
         label: n.label,
       }));
       const idMap: Record<string, string> = {};
@@ -166,6 +208,7 @@ export function CreaAutomazioneAIDialog({ open, onOpenChange }: Props) {
       const { error: nodesErr } = await supabase.from("automation_nodes").insert(nodeInserts as never[]);
       if (nodesErr) throw nodesErr;
 
+      verifica();
       if (result.connections?.length) {
         const connInserts = result.connections
           .map((c) => ({
@@ -174,29 +217,32 @@ export function CreaAutomazioneAIDialog({ open, onOpenChange }: Props) {
             company_id: companyId,
             from_node_id: idMap[c.fromId],
             to_node_id: idMap[c.toId],
-            label: null as string | null,
+            label: c.label ?? null,
           }))
           .filter((c) => c.from_node_id && c.to_node_id);
+        if (connInserts.length !== result.connections.length) throw new Error(tr("Collegamento incompleto nella bozza."));
         if (connInserts.length) {
           const { error: connErr } = await supabase.from("automation_connections").insert(connInserts as never[]);
           if (connErr) throw connErr;
         }
       }
 
+      createdFlowId = null;
+      verifica();
       void queryClient.invalidateQueries({ queryKey: ["automation-flows"] });
       void queryClient.invalidateQueries({ queryKey: ["automation-overview-stats"] });
       void queryClient.invalidateQueries({ queryKey: ["automation-node-summaries"] });
 
       toast.success(tr("Bozza generata! Apro il builder per rifinirla…"));
       if (azioniDaCompletare) {
-        toast.warning(tr("Alcune azioni vanno completate nel builder prima di pubblicare"));
+        toast.warning(tr("Completa i criteri dei bivi e i dati mancanti prima di pubblicare"));
       }
       onOpenChange(false);
-      setDescrizione("");
+      azzera();
       navigate(`${routePrefix}/automazioni/${flowId}`);
     } catch (err: unknown) {
       console.error("[CreaAutomazioneAIDialog]", err);
-      if (createdFlowId) {
+      if (createdFlowId && correnteRef.current === contesto) {
         try {
           // Creazione a metà: si toglie davvero (nodi e collegamenti vanno
           // via a cascata). Una DELETE semplice ora finirebbe nel cestino.
@@ -213,19 +259,42 @@ export function CreaAutomazioneAIDialog({ open, onOpenChange }: Props) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!loading) onOpenChange(o); }}>
-      <DialogContent className="sm:max-w-lg">
+    <Dialog open={open} onOpenChange={(o) => { if (!loading) { if (!o) azzera(); onOpenChange(o); } }}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-orange-500" />
             {tr("Crea automazione con l'AI")}
           </DialogTitle>
           <DialogDescription>
-            {tr("Descrivi cosa deve fare l'automazione. L'AI sceglie da cosa parte e le azioni, e prepara una bozza che potrai rifinire.")}
+            {tr("Descrivi cosa deve fare l'automazione. L’AI prepara azioni, attese e bivi. Scegli tu i criteri e i destinatari prima di pubblicare.")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3">
+          {corrente ? <>
+            <h3 className="font-semibold">{corrente.piano.name}</h3>
+            <p className="whitespace-pre-line text-sm text-muted-foreground">{corrente.richiesta}</p>
+            <ol className="space-y-2 rounded-lg border p-3 text-sm" aria-live="polite">
+              {corrente.piano.nodes.map((n,i)=>{
+                const c=n.configJson;
+                const ramo=corrente.piano.connections.find(e=>e.toId===n.id)?.label;
+                const id=String(c.trigger_type ?? c.action_type ?? c.item_id);
+                const dati={...seedConfigDefaults(id),...c};
+                const mancanti=campiObbligatoriMancanti(id,dati).map(f=>tr(f.label));
+                if(n.nodeType==="condition") mancanti.push(tr("Criterio da confermare"));
+                return <li key={n.id}>
+                  <strong>{i+1}. {ramo && ramo+" · "}</strong>{n.label}
+                  {n.nodeType==="delay" && <span> · {String(c.delay_durata)} {String(c.delay_unita)}</span>}
+                  {!!c.titolo && <p>{String(c.titolo)}</p>}
+                  {!!mancanti.length && <p className="text-xs text-orange-800 dark:text-orange-200">{tr("Da completare")} · {mancanti.join(", ")}</p>}
+                </li>;
+              })}
+            </ol>
+            <Textarea value={revisione} disabled={loading} onChange={e=>setRevisione(e.target.value)}
+              placeholder={tr("Cosa vuoi cambiare? Es. aspetta cinque giorni invece di tre")} aria-label={tr("Modifica la proposta")} />
+            <p className="text-xs text-muted-foreground">{tr("Ogni revisione usa l’AI. Finché non salvi, il flusso non viene creato.")}</p>
+          </> : <>
           <Textarea
             value={descrizione}
             onChange={(e) => setDescrizione(e.target.value)}
@@ -251,15 +320,17 @@ export function CreaAutomazioneAIDialog({ open, onOpenChange }: Props) {
               ))}
             </div>
           </div>
+          </>}
         </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={loading}>
+          <Button variant="ghost" onClick={() => { azzera(); onOpenChange(false); }} disabled={loading}>
             {tr("Annulla")}
           </Button>
-          <Button onClick={handleGenera} disabled={loading || descrizione.trim().length < 10}>
+          {corrente && <Button variant="outline" disabled={loading} onClick={azzera}>{tr("Ricomincia")}</Button>}
+          <Button onClick={() => void handleGenera(!!corrente && !revisione.trim())} disabled={!abilitato || loading || descrizione.trim().length < 10}>
             {loading ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Sparkles className="h-4 w-4 mr-1.5" />}
-            {loading ? tr("Genero…") : tr("Genera bozza")}
+            {loading ? tr("Attendi…") : corrente ? revisione.trim() ? tr("Aggiorna proposta") : tr("Salva bozza") : tr("Genera proposta")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -24,6 +24,7 @@ import {
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { AutomationFlowsList } from "@/components/marketing/automations/AutomationFlowsList";
+import { CentroAutomazioni } from "@/components/automazioni/CentroAutomazioni";
 import { AutomationOverviewStats } from "@/components/marketing/automations/AutomationOverviewStats";
 import { AutomazioniTemplateGallery } from "@/components/automazioni/AutomazioniTemplateGallery";
 import { BulkScheduleWizard } from "@/components/automazioni/BulkScheduleWizard";
@@ -161,6 +162,8 @@ function HostedAutomazioniUnified() {
       {effectiveCompany?.id && !isMobile && !vistaTemplates && (
         <AutomationOverviewStats companyId={effectiveCompany.id} />
       )}
+
+      {effectiveCompany?.id && !vistaTemplates && <CentroAutomazioni companyId={effectiveCompany.id} />}
 
       {/* Filters row — vale anche per i template: ricerca, categoria e livello
           stanno in questa riga. Prima la galleria aggiungeva sotto un secondo

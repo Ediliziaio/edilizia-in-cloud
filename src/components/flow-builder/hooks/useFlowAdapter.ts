@@ -9,7 +9,7 @@ import { getCatalogItem, type FlowNodeKind } from "@/lib/flow-node-catalog";
 
 export function nodesToReactFlow(dbNodes: AutomationNode[]): Node[] {
   return dbNodes.map((n) => {
-    const actionId = n.config_json?.action_type ?? n.config_json?.trigger_type ?? n.config_json?.item_id ?? "";
+    const actionId = n.config_json?.action_type ?? n.config_json?.trigger_type ?? n.config_json?.item_id ?? n.config_json?.itemId ?? n.config_json?.trigger_event ?? "";
     const catalogItem = getCatalogItem(actionId);
     const kind: FlowNodeKind = catalogItem?.kind ?? mapNodeTypeToKind(n.node_type);
 

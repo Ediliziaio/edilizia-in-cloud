@@ -1,4 +1,5 @@
-import { automationScopeError, destinationFlows } from "@/lib/automations/automationScope";
+import { controllaFlusso } from "@/components/flow-builder/controlliFlusso";
+import { verificaPubblicazione } from "@/lib/automations/verificaPubblicazione";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import { useBeforeUnload } from "@/hooks/useBeforeUnload";
@@ -7,9 +8,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { queryKeys } from "@/lib/queryKeys";
-import { emailSenzaOggettoOTesto } from "@/lib/flow-node-catalog";
-import { filterErrors, automationTriggerConfigErrors } from "../../supabase/functions/_shared/automationFilters";
-import { actionConfigErrors, conditionConfigErrors, delayConfigErrors, graphHasCycle } from "../../supabase/functions/_shared/automationValidation";
 import type { AutomationFlow, AutomationNode, AutomationConnection, RestoredAutomationGraph } from "@/types/automationBuilder";
 
 interface BuilderState {
@@ -20,14 +18,6 @@ interface BuilderState {
 const MAX_HISTORY = 50;
 /** Entro questo tempo le modifiche allo stesso campo sono un gesto solo: «Annulla» toglie la parola, non la lettera. */
 const STESSO_GESTO_MS = 1500;
-const PUBLISHABLE_NODE_TYPES = new Set(["action", "condition", "delay", "goal", "split"]);
-
-type AutomationConfig = Record<string, unknown>;
-
-function getNodeConfig(node: AutomationNode): AutomationConfig {
-  return (node.config_json ?? {}) as AutomationConfig;
-}
-
 function isPersistableNode(node: AutomationNode): boolean {
   return node.node_type !== ("end" as AutomationNode["node_type"]);
 }
@@ -104,7 +94,7 @@ export function useAutomationBuilder(flowId: string | undefined, nuova = false) 
     : flowSalvato), [daCreare, flowId, companyId, nomeNuova, flowSalvato]);
 
   // Load nodes — Bug 2 fix: add company_id filter
-  const { data: dbNodes, isLoading: nodesLoading, error: nodesError, refetch: rileggiPassi } = useQuery({
+  const { data: liveNodes, isLoading: nodesLoading, error: nodesError, refetch: rileggiPassi } = useQuery({
     queryKey: queryKeys.automations.nodes(flowId),
     queryFn: async () => {
       if (!flowId || flowId === "nuova" || !companyId) return [];
@@ -123,7 +113,7 @@ export function useAutomationBuilder(flowId: string | undefined, nuova = false) 
   });
 
   // Load connections — Bug 2 fix: add company_id filter
-  const { data: dbConnections, isLoading: connectionsLoading, error: connectionsError, refetch: rileggiCollegamenti } = useQuery({
+  const { data: liveConnections, isLoading: connectionsLoading, error: connectionsError, refetch: rileggiCollegamenti } = useQuery({
     queryKey: queryKeys.automations.connections(flowId),
     queryFn: async () => {
       if (!flowId || flowId === "nuova" || !companyId) return [];
@@ -140,6 +130,9 @@ export function useAutomationBuilder(flowId: string | undefined, nuova = false) 
     gcTime: 15 * 60 * 1000,
   });
 
+  const dbNodes = flow?.draft_graph?.nodes ?? liveNodes;
+  const dbConnections = flow?.draft_graph?.connections ?? liveConnections;
+
   // Il flusso da salvare è uno solo: `grafoRef` è la copia di adesso, lo stato serve a ridisegnare.
   const [grafo, setGrafo] = useState<BuilderState>({ nodes: [], connections: [] });
   const grafoRef = useRef(grafo);
@@ -147,7 +140,7 @@ export function useAutomationBuilder(flowId: string | undefined, nuova = false) 
   /** I passi salvati sono arrivati: prima di allora «vuoto» vuol dire «non ancora letto». */
   const [letto, setLetto] = useState<string | null>(nuova ? flowId ?? null : null);
   const mostra = useCallback((g: BuilderState) => { grafoRef.current = g; setGrafo(g); setLetto(flowId ?? null); }, [flowId]);
-  useEffect(() => { if (flow && savedRevisionRef.current == null) savedRevisionRef.current = flow.updated_at; }, [flow]);
+  useEffect(() => { if (flow && !dirtyRef.current && !saveInFlightRef.current) savedRevisionRef.current = flow.updated_at; }, [flow]);
 
   // Sync from DB
   useEffect(() => {
@@ -220,53 +213,9 @@ export function useAutomationBuilder(flowId: string | undefined, nuova = false) 
 
   // Validation before publishing
   const validateForPublish = useCallback((): string[] => {
-    const errors: string[] = [];
-    const persistableNodes = nodes.filter(isPersistableNode);
-    const hasTrigger = persistableNodes.some(n => n.node_type === "trigger");
-    const hasPublishableStep = persistableNodes.some(n => PUBLISHABLE_NODE_TYPES.has(n.node_type));
-    // Senza trigger il flusso è "ricevente": si pubblica se ha almeno uno step
-    // (ci si entra dall'azione "Passa a un'altra automazione").
-    if (!hasTrigger && !hasPublishableStep) errors.push("Il flusso è vuoto: scegli da cosa parte e aggiungi almeno un'azione.");
-    if (hasTrigger && !hasPublishableStep) errors.push("Aggiungi almeno un'azione dopo la partenza.");
-
-    const incompleteAction = persistableNodes.find(n => {
-      if (n.node_type !== "action") return false;
-      const config = getNodeConfig(n);
-      return !config.itemId && !config.item_id && !config.action_type;
-    });
-    if (incompleteAction) errors.push("Completa tutte le azioni prima di pubblicare.");
-
-    // Validazione per canale: un'email senza oggetto/corpo o un SMS senza testo
-    // fallirebbero in esecuzione — meglio bloccare qui con un messaggio chiaro.
-    // Campi: il builder salva gli id italiani del catalogo (oggetto/corpo, testo);
-    // i nodi legacy possono usare gli alias inglesi normalizzati dall'engine.
-    const hasText = (v: unknown): boolean => typeof v === "string" && v.trim().length > 0;
-    let emailIncompleta = false;
-    let smsIncompleto = false;
-    for (const n of persistableNodes) {
-      const config = getNodeConfig(n);
-      if (n.node_type === "condition") errors.push(...conditionConfigErrors(config));
-      if (n.node_type === "goal") errors.push(...conditionConfigErrors(config));
-      if (n.node_type === "delay") errors.push(...delayConfigErrors(config));
-      if (n.node_type === "trigger") errors.push(...automationTriggerConfigErrors(config));
-      const filters = getNodeConfig(n).trigger_filters ?? getNodeConfig(n).filters;
-      for (const message of filterErrors(filters as any)) errors.push(`${n.label || "Partenza"}: ${message}`);
-      if (n.node_type !== "action") continue;
-      errors.push(...actionConfigErrors(config));
-      const actionId = String(config.action_type ?? config.itemId ?? config.item_id ?? "");
-      if (emailSenzaOggettoOTesto(actionId, config)) emailIncompleta = true;
-      if (actionId.includes("sms")) {
-        const hasMessage = hasText(config.testo) || hasText(config.sms_body) || hasText(config.message);
-        if (!hasMessage) smsIncompleto = true;
-      }
-    }
-    if (emailIncompleta) errors.push("Un'azione email non ha oggetto o testo.");
-    if (smsIncompleto) errors.push("Un'azione SMS non ha il testo del messaggio.");
-
-    if (graphHasCycle(connections.map(c => ({ source: c.from_node_id, target: c.to_node_id })))) {
-      errors.push("Il flusso contiene connessioni circolari: rimuovi il collegamento che torna a un passo precedente.");
-    }
-
+    const errors = controllaFlusso({ nodes, connections }, (s, args) =>
+      s.replace(/\{(\w+)\}/g, (_, key) => String(args?.[key] ?? "")))
+      .filter(e => e.tipo === "errore").map(e => e.nodeLabel + " – " + e.messaggio);
     return errors;
   }, [nodes, connections]);
 
@@ -308,6 +257,21 @@ export function useAutomationBuilder(flowId: string | undefined, nuova = false) 
       const persistableNodeIds = new Set(persistableNodes.map(n => n.id));
       const persistableConnections = connections.filter(c => persistableNodeIds.has(c.from_node_id) && persistableNodeIds.has(c.to_node_id));
 
+      if (flow?.status === "published" || flow?.draft_graph) {
+        const draft_graph = { nodes: persistableNodes, connections: persistableConnections };
+        const { data, error } = await supabase.from("automation_flows")
+          .update({ draft_graph } as never).eq("id", flowId).eq("company_id", persistCompanyId)
+          .eq("updated_at", savedRevisionRef.current ?? flow.updated_at).select("*").maybeSingle();
+        if (error) throw error;
+        if (!data) throw new Error("La bozza è cambiata. Ricarica prima di salvare.");
+        savedRevisionRef.current = data.updated_at;
+        queryClient.setQueryData(queryKeys.automations.flow(flowId), data);
+        queryClient.invalidateQueries({ queryKey: ["automation-flows", persistCompanyId] });
+        dirtyRef.current = dirtyRevisionRef.current !== savingRevision;
+        setHasUnsavedChanges(dirtyRef.current);
+        toast.success("Bozza salvata. La versione pubblicata resta invariata.");
+        return !dirtyRef.current;
+      }
       const { data: saved, error } = await (supabase as any).rpc("save_automation_graph", {
         p_flow_id: flowId, p_company_id: persistCompanyId,
         p_expected_updated_at: savedRevisionRef.current ?? flow?.updated_at,
@@ -360,7 +324,7 @@ export function useAutomationBuilder(flowId: string | undefined, nuova = false) 
 
   // Update flow name/description - with input validation
   const updateFlowMutation = useMutation({
-    mutationFn: async (updates: Partial<AutomationFlow>) => {
+    mutationFn: async (updates: Partial<Omit<AutomationFlow, "draft_graph">>) => {
       if (!flowId || flowId === "nuova") return;
       const persistCompanyId = effectiveCompany?.id ?? flow?.company_id;
       if (!persistCompanyId) throw new Error("Nessuna azienda attiva.");
@@ -398,23 +362,20 @@ export function useAutomationBuilder(flowId: string | undefined, nuova = false) 
   });
 
   // Bug 1 fix: Publish / Unpublish — save canvas before publishing
-  const togglePublish = useCallback(async () => {
+  const togglePublish = useCallback(async (pubblicaBozza = false) => {
     if (!flow) {
       toast.error("Flow non ancora pronto");
       return;
     }
-    if (updateFlowMutation.isPending) return;
+    if (updateFlowMutation.isPending || saveInFlightRef.current) return;
     try {
-      const newStatus = flow.status === "published" ? "draft" : "published";
+      const revisione = dirtyRevisionRef.current;
+      const newStatus = flow.status === "published" && !pubblicaBozza ? "draft" : "published";
       if (newStatus === "published") {
         const errors = validateForPublish();
         if (errors.length > 0) {
           toast.error("Impossibile pubblicare", { description: errors[0] });
           return;
-        }
-        if(/custom_field\.|cf:|\.custom_|campo_custom_aggiornato/.test(JSON.stringify(nodes))){
-          const {data,error}=await supabase.functions.invoke("process-automation",{method:"GET"});
-          if(error||data?.capabilities?.custom_fields!==1)throw new Error("Le nuove funzioni dei campi personalizzati non sono ancora attive sul server. Salva la bozza e completa prima il rilascio del servizio e del database.");
         }
         // Bug 1 fix: save all unsaved changes before publishing.
         // Se il salvataggio fallisce NON pubblicare: si pubblicherebbe la
@@ -434,23 +395,30 @@ export function useAutomationBuilder(flowId: string | undefined, nuova = false) 
       }
       const currentFlow = queryClient.getQueryData<AutomationFlow>(queryKeys.automations.flow(flowId)) ?? flow;
       if (newStatus === "published") {
-        const problem = automationScopeError(nodes, currentFlow.config_json?.commercial_scope);
-        if (problem) {
-          toast.error("Impossibile pubblicare", { description: problem });
-          return;
+        await verificaPubblicazione(nodes, currentFlow);
+      }
+      if (newStatus === "published" && (dirtyRef.current || revisione !== dirtyRevisionRef.current))
+        throw new Error("I passi sono cambiati. Ricontrolla la bozza prima di pubblicare.");
+      if (newStatus === "published" && currentFlow.draft_graph) {
+        setIsSaving(true);
+        saveInFlightRef.current = true;
+        try {
+          const { data, error } = await (supabase as any).rpc("publish_automation_draft", {
+            p_flow_id: flowId, p_company_id: currentFlow.company_id, p_expected_updated_at: savedRevisionRef.current,
+          });
+          if (error) throw error;
+          savedRevisionRef.current = data.updated_at;
+          queryClient.setQueryData(queryKeys.automations.nodes(flowId), currentFlow.draft_graph.nodes);
+          queryClient.setQueryData(queryKeys.automations.connections(flowId), currentFlow.draft_graph.connections);
+          queryClient.setQueryData(queryKeys.automations.flow(flowId), data);
+          for (const key of ["flow-versions", "automation-flows", "automation-node-summaries"])
+            queryClient.invalidateQueries({ queryKey: [key] });
+          toast.success("Modifiche pubblicate");
+        } finally {
+          saveInFlightRef.current = false;
+          setIsSaving(false);
         }
-        const targets = destinationFlows(nodes);
-        if (targets.length) {
-          if (targets.some(id => !id || id === flowId || id === "__tutte__")) {
-            throw new Error("Seleziona una diversa automazione di destinazione.");
-          }
-          const { data, error } = await supabase.from("automation_flows")
-            .select("id").eq("company_id", currentFlow.company_id).eq("status", "published")
-            .is("deleted_at", null).in("id", targets);
-          if (error || data?.length !== targets.length) {
-            throw new Error("Verifica che ogni automazione di destinazione sia accessibile e pubblicata.");
-          }
-        }
+        return;
       }
       const newVersion = newStatus === "published" ? currentFlow.version + 1 : currentFlow.version;
       // «Accesa dal» (18/12/2026): i controlli a tempo contano solo ciò che succede da qui in poi,
@@ -482,6 +450,27 @@ export function useAutomationBuilder(flowId: string | undefined, nuova = false) 
     queryClient.setQueryData(queryKeys.automations.flow(flowId), (current: AutomationFlow | undefined) => current ? { ...current, updated_at: snapshot.updated_at, version: snapshot.version } : current);
   }, [flowId, queryClient, updateUndoRedoState, mostra]);
 
+  const scartaBozza = useMutation({
+    mutationFn: async () => {
+      if (!flow?.draft_graph || !liveNodes || !liveConnections || saveInFlightRef.current || dirtyRef.current)
+        throw new Error("Attendi il caricamento e salva le modifiche prima di scartare la bozza.");
+      const { data, error } = await supabase.from("automation_flows")
+        .update({ draft_graph: null } as never).eq("id", flow.id).eq("company_id", flow.company_id)
+        .eq("updated_at", savedRevisionRef.current ?? flow.updated_at).select("*").maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error("La bozza è cambiata. Ricarica e ricontrolla i passi.");
+      return { data, nodes: liveNodes, connections: liveConnections };
+    },
+    onSuccess: ({ data, nodes, connections }) => {
+      queryClient.setQueryData(queryKeys.automations.flow(flowId), data);
+      if (!dirtyRef.current) applyRestoredGraph({ nodes, connections, updated_at: data.updated_at, version: data.version });
+      else savedRevisionRef.current = data.updated_at;
+      queryClient.invalidateQueries({ queryKey: ["automation-flows", companyId] });
+      toast.success("Bozza scartata. La versione precedente è rimasta invariata.");
+    },
+    onError: (error) => toast.error("Bozza non scartata", { description: messaggioErrore(error) }),
+  });
+
   // `remoteEmpty` è calcolato sui DATI GREZZI della query (dbNodes/dbConnections),
   // non sullo state `nodes` che viene sincronizzato un render dopo. Serve al builder
   // per distinguere "il flusso è davvero vuoto" da "i nodi stanno ancora arrivando":
@@ -497,7 +486,7 @@ export function useAutomationBuilder(flowId: string | undefined, nuova = false) 
     erroreLettura: nodesError ?? connectionsError ?? null,
     rileggi: () => Promise.all([rileggiPassi(), rileggiCollegamenti()]),
     applica, undo, redo, canUndo, canRedo,
-    saveAll, saveImmediate, updateFlowMutation, togglePublish, validateForPublish, applyRestoredGraph,
+    saveAll, saveImmediate, scartaBozza, updateFlowMutation, togglePublish, validateForPublish, applyRestoredGraph,
     effectiveCompany, user,
   };
 }
