@@ -8,7 +8,7 @@ import { useInternalChatUnreadTotal } from "@/hooks/useInternalChatUnreadTotal";
 import { useConversazioniNonLette } from "@/hooks/useConversazioniNonLette";
 import { useNotifications } from "@/hooks/useNotifications";
 
-const richieste = vi.hoisted(() => ({ letture: vi.fn(), apriCanale: vi.fn(), chiudiCanale: vi.fn() }));
+const richieste = vi.hoisted(() => ({ scadenze: vi.fn(), letture: vi.fn(), apriCanale: vi.fn(), chiudiCanale: vi.fn() }));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: "utente" }, profile: { id: "profilo" }, effectiveCompany: { id: "azienda" } }),
 }));
@@ -20,15 +20,17 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (tabella: string) => {
       richieste.letture(tabella);
+      let primaDi: string | undefined;
       const query = {
         select: () => query,
         eq: () => query,
         not: () => query,
         order: () => query,
         limit: () => query,
+        lt: (_campo: string, limite: string) => { primaDi = limite; return query; },
         abortSignal: () => query,
         then: (risolvi: (r: { data: never[]; error: null; count: number }) => unknown) =>
-          Promise.resolve({ data: [] as never[], error: null, count: 0 }).then(risolvi),
+          Promise.resolve((tabella === "tasks_personali_e_aree" && richieste.scadenze(primaDi)) || { data: [] as never[], error: null, count: 0 }).then(risolvi),
       };
       return query;
     },
@@ -81,6 +83,20 @@ it("avvia letture e realtime solo quando servono e li sospende se la voce non è
   await act(() => client.invalidateQueries());
   expect(richieste.letture).toHaveBeenCalledTimes(letturePrimaDellaSospensione);
   expect(richieste.chiudiCanale).toHaveBeenCalledTimes(1);
+  unmount();
+  client.clear();
+});
+
+it("conta anche le scadenze oltre le prime 200 senza scaricare tutte le attività", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: PropsWithChildren) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  richieste.scadenze.mockReturnValueOnce({
+    data: Array.from({ length: 200 }, () => ({ due_date: "2000-01-01" })), count: 216, error: null,
+  }).mockReturnValueOnce({ data: null, count: 205, error: null })
+    .mockReturnValueOnce({ data: null, count: 207, error: null });
+  const { result, unmount } = renderHook(() => useMyTaskCount(), { wrapper });
+  await waitFor(() => expect(result.current.data).toEqual({ total: 216, overdue: 205, dueToday: 2 }));
+  expect(richieste.scadenze).toHaveBeenCalledTimes(3);
   unmount();
   client.clear();
 });
