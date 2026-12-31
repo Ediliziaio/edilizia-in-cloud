@@ -112,7 +112,7 @@ it("attraversa soltanto l'apertura reale fra locali adiacenti e rinuncia davanti
 
 it("mantiene la direzione e l'altezza durante il raccordo senza superare la soglia prevista", async () => {
   const { posaSoglia, raccordoTour } = await import("@/components/planimetrie/tred/raccordoTour");
-  const pi = { ...pianta, elementi: [] };
+  const pi: typeof pianta = { ...pianta, elementi: [] };
   const da = { ...scene[0], pianta: pi },
     a = { ...scene[1], pianta: pi };
   const r = ingressoCinema(da, a, "fatto", "16:9")!;
