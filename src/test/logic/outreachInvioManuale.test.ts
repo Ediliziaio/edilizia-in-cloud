@@ -16,7 +16,7 @@ vi.mock("../../../supabase/functions/_shared/outreachMailboxSend.ts", () => ({
 
 let handler: (req: Request) => Promise<Response>;
 beforeAll(async () => {
-  vi.stubGlobal("Deno", { serve: (fn: typeof handler) => { handler = fn; }, env: { get: () => undefined } });
+  vi.stubGlobal("Deno", { serve: (fn: typeof handler) => { handler = fn; }, env: { get: (): undefined => undefined } });
   const percorso = "../../../supabase/functions/outreach-send-single/index.ts";
   await import(percorso);
 });
@@ -31,7 +31,7 @@ it.each([
     or() { return this; }, select() { return this; }, eq() { return this; }, is() { return this; }, ilike() { return this; },
     maybeSingle: () => ({ data: table === "outreach_sender_accounts"
       ? { status: "active", email: "da@example.org" } : { email: "diverso@example.org" } }),
-    limit: () => {
+    limit: (): { data: object[] | null; error?: object } => {
       if (caso === "errore lettura") return { error: {}, data: null };
       const bloccato = table === "outreach_suppression" ? caso === "dominio escluso" : caso === "disiscritto";
       return { data: bloccato ? [{}] : [] };
