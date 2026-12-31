@@ -87,6 +87,23 @@ function delegaLimitataAllAziendaPrimaria(p: ReturnType<typeof policy>[number]) 
     && normalizza(p.testo) === normalizza(contratto);
 }
 
+/**
+ * Chat con l'assistenza: come prima della 20300206214000, solo l'amministratore dell'azienda del proprio
+ * profilo. e_amministratore_di(company_id) la aprirebbe anche a chi amministra l'azienda da un accesso
+ * multi-azienda: sarebbe un permesso nuovo, da decidere a parte. Il testo deve essere esattamente questo.
+ */
+function assistenzaLimitataAllAziendaPrimaria(p: ReturnType<typeof policy>[number]) {
+  const azienda = `public.has_role((SELECT auth.uid()), 'company_admin'::public.app_role)
+    AND company_id = public.get_user_company_id((SELECT auth.uid()))`;
+  const contratti: Record<string, string> = {
+    assistenza_azienda_legge: `FOR SELECT TO authenticated USING (${azienda})`,
+    assistenza_azienda_scrive: `FOR INSERT TO authenticated WITH CHECK (${azienda}
+      AND sender_id = (SELECT auth.uid()) AND sender_role = 'company' AND created_at = now())`,
+  };
+  const normalizza = (sql: string) => sql.trim().replace(/\s+/g, " ").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")");
+  return p.tabella === "public.support_messages" && !!contratti[p.nome] && normalizza(p.testo) === normalizza(contratti[p.nome]);
+}
+
 describe("i lotti ci sono tutti e in ordine", () => {
   it("numerati da 1 senza buchi, con versioni crescenti", () => {
     expect(lotti.length).toBeGreaterThan(0);
@@ -308,7 +325,7 @@ describe("guardiano", () => {
     const nuove = readdirSync(CARTELLA).filter((f) => /^\d{14}_.*\.sql$/.test(f) && f.slice(0, 14) > ULTIMA);
     const colpevoli = nuove.flatMap((f) =>
       policy(readFileSync(join(CARTELLA, f), "utf8"))
-        .filter((p) => ADMIN_SENZA_AZIENDA(p.testo) && !delegaLimitataAllAziendaPrimaria(p))
+        .filter((p) => ADMIN_SENZA_AZIENDA(p.testo) && !delegaLimitataAllAziendaPrimaria(p) && !assistenzaLimitataAllAziendaPrimaria(p))
         .map((p) => `${f}: ${p.nome}`),
     );
     expect(colpevoli, "usare e_amministratore_di(azienda) o company_id IN (SELECT unnest(aziende_amministrate()))").toEqual([]);
@@ -337,5 +354,14 @@ describe("guardiano", () => {
     expect(delegaLimitataAllAziendaPrimaria(policy(sql)[0])).toBe(true);
     expect(delegaLimitataAllAziendaPrimaria(policy(sql.replace("WITH CHECK (" + ambito + ")", "WITH CHECK (true)"))[0])).toBe(false);
     expect(delegaLimitataAllAziendaPrimaria(policy(sql.replace("public.get_user_company_id((SELECT auth.uid()))", "public.get_my_company_id()"))[0])).toBe(false);
+  });
+
+  it("la chat di assistenza passa solo col testo esatto: azienda del profilo, mittente e ruolo propri", () => {
+    const sql = readFileSync(join(CARTELLA, "20300206214000_assistenza_messaggi_non_falsificabili.sql"), "utf8");
+    const passano = (testo: string) => policy(testo).map(assistenzaLimitataAllAziendaPrimaria);
+    expect(passano(sql)).toEqual([true, true]);
+    expect(passano(sql.replaceAll("get_user_company_id((SELECT auth.uid()))", "get_my_company_id()"))).toEqual([false, false]);
+    expect(passano(sql.replace("AND sender_role = 'company'", ""))).toEqual([true, false]);
+    expect(passano(sql.replace("FOR SELECT", "FOR ALL"))).toEqual([false, true]);
   });
 });
