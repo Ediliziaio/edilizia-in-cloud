@@ -24,6 +24,9 @@ export interface Cinema {
   tramonto: boolean;
   importo?: number;
   decora?: boolean;
+  marchio?: string;
+  mp4?: boolean;
+  live?: { indice:number; avvia:(frame:(t:number)=>HTMLCanvasElement)=>Promise<void> };
 }
 export type RipresaCasa = ScenaCasa & { fase?: "fatto" | "progetto"; esterno?: boolean };
 

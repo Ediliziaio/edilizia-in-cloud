@@ -20,6 +20,7 @@ const scenario = {
   posts: [] as unknown[],
   esterni: [] as unknown[],
   puoApprovare: false,
+  addPost: vi.fn(),
   updatePost: vi.fn(),
   deletePost: vi.fn(),
 };
@@ -52,7 +53,7 @@ vi.mock("@/hooks/useSocialManagerData", () => ({
     connectedAccounts: [] as unknown[],
     posts: scenario.posts,
     mediaItems: [] as unknown[],
-    addPost: vi.fn(),
+    addPost: scenario.addPost,
     updatePost: scenario.updatePost,
     deletePost: scenario.deletePost,
     addMedia: vi.fn(),
@@ -121,6 +122,19 @@ describe("Calendario social", () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+  });
+
+  it("conta solo le righe CSV salvate e indica la riga da recuperare", async () => {
+    scenario.addPost.mockResolvedValueOnce({ id: "salvato" }).mockRejectedValueOnce(new Error("offline"));
+    monta();
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Altre azioni" }), { button: 0, ctrlKey: false });
+    fireEvent.click(await screen.findByText("Importa da CSV"));
+    fireEvent.click(screen.getByText("Carica esempio"));
+    fireEvent.click(screen.getByText("Anteprima →"));
+    fireEvent.click(screen.getByText("✓ Importa 2 post"));
+    expect(await screen.findByText("Post programmato")).toBeTruthy();
+    expect(screen.getByText(/1 riga non importata.*R3/)).toBeTruthy();
+    expect(scenario.addPost).toHaveBeenCalledWith(expect.objectContaining({ targetPageIds: { facebook: "107" } }));
   });
 
   it("la settimana mostra anche i post delle 7:00 e delle 21:30", () => {

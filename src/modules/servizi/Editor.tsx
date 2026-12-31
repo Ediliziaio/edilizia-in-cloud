@@ -1,4 +1,5 @@
-import { pagine } from "./posizioni";
+import { EditorPopup } from "./EditorPopup";
+import { etichetta } from "./presentazione";
 import { useState } from "react";
 import { ArrowUp, ArrowDown, Eye, Trash2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,20 +25,23 @@ export const fasi = [
   "Prezzi",
   "Modulo",
   "Pubblicazione",
+  "Popup",
 ];
 export function Editor({
   iniziale,
+  apriPopup = false,
   dati,
   salva,
   chiudi,
 }: {
   iniziale: Scheda;
+  apriPopup?: boolean;
   dati: Dati;
   salva: Salva;
   chiudi: () => void;
 }) {
   const [s, set] = useState(iniziale);
-  const [fase, vai] = useState(0);
+  const [fase, vai] = useState(apriPopup ? 5 : 0);
   const [preview, vedi] = useState(false);
   const [errore, avvisa] = useState("");
   const [busy, attendi] = useState(false);
@@ -45,7 +49,10 @@ export function Editor({
   const aggiorna = (a: Partial<Scheda>) => set((prev) => ({ ...prev, ...a }));
   const input = (key: keyof Scheda, label: string, multi = false) => {
     const props = {
-      value: String(s[key] ?? ""),
+      value:
+        key === "fornitore"
+          ? etichetta(s.fornitore || "")
+          : String(s[key] ?? ""),
       onChange: (e: { target: { value: string } }) =>
         aggiorna({ [key]: e.target.value }),
     };
@@ -128,6 +135,16 @@ export function Editor({
     titolo: s.titolo.trim(),
     descrizione: s.descrizione.trim(),
     opzioni,
+    popup: s.popup
+      ? {
+          ...s.popup,
+          voci: Object.fromEntries(
+            Object.entries(s.popup.voci || {}).filter(([nome]) =>
+              opzioni.includes(nome),
+            ),
+          ),
+        }
+      : undefined,
     attivo: s.pubblicazione === "Pubblicato",
     campi: s.campi.map((f) => ({
       ...f,
@@ -197,7 +214,7 @@ export function Editor({
           onClick={() => (problema ? avvisa(problema) : vedi(true))}
         >
           <Eye />
-          Anteprima
+          Anteprima catalogo
         </Button>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -213,6 +230,13 @@ export function Editor({
         ))}
       </div>
       <Card className="space-y-4 p-5 text-sm [&_label]:grid [&_label]:min-w-0 [&_label]:gap-1.5">
+        {fase === 5 && (
+          <EditorPopup
+            s={scheda}
+            dati={dati}
+            cambia={(popup) => aggiorna({ popup })}
+          />
+        )}
         {fase === 0 && (
           <>
             <div className="grid gap-3 md:grid-cols-2">
@@ -363,7 +387,7 @@ export function Editor({
                 "costo",
                 s.modalita === "API"
                   ? "Costo API per richiesta €"
-                  : "Costo partner €",
+                  : "Costo partner € (IVA esclusa)",
                 100,
               )}
               {numero("iva", "IVA %", 1, 100)}
@@ -556,34 +580,10 @@ export function Editor({
                 "Archiviato",
               ])}
               {numero("ordine", "Posizione nel catalogo")}
-              <fieldset className="col-span-full rounded-lg border p-4">
-                <legend className="px-1 font-semibold">
-                  Pulsanti nel gestionale
-                </legend>
-                <p className="mb-3 text-xs text-muted-foreground">
-                  Solo per servizi pubblicati e disponibili per l’impresa. Se
-                  più servizi usano la stessa pagina, ha priorità il primo in
-                  catalogo.
-                </p>
-                <div className="grid gap-2 sm:grid-cols-3">
-                  {Object.entries(pagine).map(([k, t]) => (
-                    <label key={k} className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={s.pagine?.includes(k) ?? false}
-                        onChange={(e) =>
-                          aggiorna({
-                            pagine: e.target.checked
-                              ? [...(s.pagine || []), k]
-                              : s.pagine?.filter((v) => v !== k),
-                          })
-                        }
-                      />
-                      {t}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
+              <p className="col-span-full text-sm text-muted-foreground">
+                Per scegliere dove proporre questo servizio, apri la scheda
+                Pulsanti.
+              </p>
               {input("badge", "Badge")}
               {select("azienda", "Azienda", dati.aziende, "Tutte le aziende")}
               {select("piano", "Piano", dati.piani, "Tutti i piani")}
@@ -660,7 +660,7 @@ export function Editor({
           >
             Salva · {s.pubblicazione}
           </Button>
-          {fase < 4 && (
+          {fase < fasi.length - 1 && (
             <Button variant="brand" onClick={() => vai(fase + 1)}>
               Continua
             </Button>

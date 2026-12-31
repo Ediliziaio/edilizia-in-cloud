@@ -12,10 +12,10 @@ declare
 begin
  select * into strict r from public.eic_servizi_richieste where id=pratica_id and autore=utente
  and impresa_id=public.get_user_company_id(utente) and public.has_role(utente,'company_admin'::public.app_role)
- and dettagli->>'servizio'='visure' and dettagli->>'voce'='Visura camerale ordinaria' for update;
+ and (dettagli->>'servizio',dettagli->>'voce') in (('visure','Visura camerale ordinaria'),('visure','Ispezione ipotecaria'),('rischio','Verifica IBAN e intestatario')) for update;
  modo:=r.dettagli#>>'{risposte,Ambiente}';
- if modo is null or modo not in ('sandbox','facsimile') or (r.dettagli#>>'{risposte,Partita IVA}') is distinct from '12485671007' then raise exception 'richiesta non valida';end if;
- mitt:=case when modo='sandbox' then 'Openapi Sandbox' else 'Facsimile locale' end;
+ if modo is null or modo not in ('sandbox','facsimile') or (r.dettagli->>'voce'='Visura camerale ordinaria' and (r.dettagli#>>'{risposte,Partita IVA}') is distinct from '12485671007') then raise exception 'richiesta non valida';end if;
+ mitt:=case when modo='sandbox' then 'Servizio di prova' else 'Facsimile locale' end;
  if r.stato='Consegnata' then return '{"stato":"fine"}';end if;
  if r.stato not in ('Ricevuta','In lavorazione') then return '{"stato":"ferma"}';end if;
  select * into j from visure_test where pratica=pratica_id;
@@ -25,14 +25,14 @@ begin
      if j.errore is not null then return jsonb_build_object('stato','errore','errore',j.errore);end if;
      if j.esterno is null then return '{"stato":"errore","errore":"Invio non confermato. Verifica prima di ripetere la richiesta."}';end if;
    else
-     if not exists(select 1 from schede s join public.companies c on c.id=r.impresa_id where s.id='visure' and s.dati->>'modalita'='API' and s.dati->>'fornitore'='Openapi' and disponibile(s.dati,c)) then raise exception 'servizio sospeso';end if;
+     if not exists(select 1 from schede s join public.companies c on c.id=r.impresa_id where s.id=r.dettagli->>'servizio' and s.dati->>'modalita'='API' and s.dati->>'fornitore'='Openapi' and disponibile(s.dati,c)) then raise exception 'servizio sospeso';end if;
      insert into visure_test(pratica,ambiente) values(pratica_id,modo);
      update public.eic_servizi_richieste set stato='In lavorazione',versione=versione+1 where id=pratica_id;
-     insert into eventi(richiesta,autore,tipo,testo,mittente) values(pratica_id,utente,'Stato','Preparazione della visura di prova',mitt);
+     insert into eventi(richiesta,autore,tipo,testo,mittente) values(pratica_id,utente,'Stato','Elaborazione della richiesta di prova',mitt);
    end if;
    ticket:=gen_random_uuid();
    update visure_test set blocco=ticket,scadenza=now()+interval '100 seconds' where pratica=pratica_id;
-   return jsonb_build_object('ticket',ticket,'ambiente',modo,'esterno',j.esterno);
+   return jsonb_build_object('ticket',ticket,'voce',r.dettagli->>'voce','ambiente',modo,'esterno',j.esterno);
  end if;
  if j.blocco is null or j.blocco is distinct from (payload->>'ticket')::uuid then raise exception 'operazione non valida';end if;
  if operazione='inviata' and j.esterno is null and payload->>'esterno' ~ '^[A-Za-z0-9_-]{1,100}$' then
@@ -41,8 +41,8 @@ begin
  elsif operazione='pronta' and j.esterno is not null then
    pdf:=decode(payload->>'pdf','base64');
    if pdf is null or octet_length(pdf) not between 50 and 8388608 or substring(pdf from 1 for 5)<>convert_to('%PDF-','UTF8') then raise exception 'PDF non valido';end if;
-   nomefile:=case when modo='sandbox' then 'Visura-Openapi-Sandbox-' else 'FACSIMILE-locale-' end||left(pratica_id::text,8)||'.pdf';
-   insert into eventi(richiesta,autore,tipo,testo,mittente) values(pratica_id,utente,'consegna','Documento di prova disponibile',mitt) returning id into ev;
+   nomefile:=case when modo='sandbox' then 'Prova-' else 'FACSIMILE-locale-' end||case r.dettagli->>'voce' when 'Ispezione ipotecaria' then 'Ispezione-ipotecaria-' when 'Verifica IBAN e intestatario' then 'Verifica-IBAN-' else 'Visura-camerale-ordinaria-' end||left(pratica_id::text,8)||'.pdf';
+   insert into eventi(richiesta,autore,tipo,testo,mittente) values(pratica_id,utente,'consegna','Documento di prova disponibile'||coalesce(' · '||left(payload->>'esito',80),''),mitt) returning id into ev;
    insert into documenti(evento,nome,contenuto) values(ev,nomefile,pdf);
    update public.eic_servizi_richieste set stato='Consegnata',versione=versione+1 where id=pratica_id;
    update visure_test set blocco=null,scadenza=null where pratica=pratica_id;

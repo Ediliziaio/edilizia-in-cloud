@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -19,6 +19,7 @@ import {
   upsertSocialMediaLocal,
   upsertSocialPostLocal,
   isUuid,
+  idPostCsv,
 } from "@/lib/social/storage";
 import type { SocialConnectedAccount, SocialMediaItem, SocialScheduledPost } from "@/lib/social/types";
 
@@ -32,16 +33,13 @@ function isSchemaUnavailable(error: unknown) {
 
 export function useSocialManagerData(companyId: string | undefined) {
   const qc = useQueryClient();
-  const [localAccounts, setLocalAccounts] = useState<SocialConnectedAccount[]>([]);
-  const [localPosts, setLocalPosts] = useState<SocialScheduledPost[]>([]);
-  const [localMedia, setLocalMedia] = useState<SocialMediaItem[]>([]);
-
-  useEffect(() => {
-    if (!companyId) return;
-    setLocalAccounts(loadSocialAccountsLocal(companyId));
-    setLocalPosts(loadSocialPostsLocal(companyId));
-    setLocalMedia(loadSocialMediaLocal(companyId));
-  }, [companyId]);
+  // GestioneSocial si rimonta a ogni cambio di azienda (key=companyId).
+  const [localAccounts] = useState(() => companyId ? loadSocialAccountsLocal(companyId) : []);
+  const [localMedia, setLocalMedia] = useState(() => companyId ? loadSocialMediaLocal(companyId) : []);
+  // Il server non esegue le vecchie programmazioni rimaste nel browser.
+  const [localPosts, setLocalPosts] = useState<SocialScheduledPost[]>(() => companyId
+    ? loadSocialPostsLocal(companyId).map(post => ({ ...post, status: "draft" as const }))
+    : []);
 
   const accountsQuery = useQuery({
     queryKey: ["social-manager", "accounts", companyId],
@@ -114,24 +112,20 @@ export function useSocialManagerData(companyId: string | undefined) {
     },
   });
 
-  const persistLocalPost = useCallback((post: SocialScheduledPost) => {
-    if (!companyId) return post;
-    setLocalPosts((prev) => {
-      const next = upsertSocialPostLocal(prev, post);
-      saveSocialPostsLocal(companyId, next);
-      return next;
-    });
-    return post;
+  const salvaPostLocali = useCallback((next: SocialScheduledPost[]) => {
+    if (!companyId || !saveSocialPostsLocal(companyId, next)) {
+      throw new Error("Non posso salvare la bozza su questo dispositivo. Controlla lo spazio disponibile.");
+    }
+    setLocalPosts(next);
   }, [companyId]);
 
-  const updateLocalPost = useCallback((id: string, changes: Partial<SocialScheduledPost>) => {
-    if (!companyId) return;
-    setLocalPosts((prev) => {
-      const next = updateSocialPostLocal(prev, id, changes);
-      saveSocialPostsLocal(companyId, next);
-      return next;
-    });
-  }, [companyId]);
+  const persistLocalPost = useCallback((post: SocialScheduledPost) => {
+    if (post.status !== "draft") {
+      throw new Error("Il servizio social non è disponibile. Puoi salvare una bozza su questo dispositivo e riprovare più tardi.");
+    }
+    salvaPostLocali(upsertSocialPostLocal(localPosts, post));
+    return post;
+  }, [localPosts, salvaPostLocali]);
 
   const persistLocalMedia = useCallback((item: SocialMediaItem) => {
     if (!companyId) return item;
@@ -148,15 +142,20 @@ export function useSocialManagerData(companyId: string | undefined) {
       if (!companyId) throw new Error("no_company_id");
 
       try {
+        const daCsv = post.id.startsWith("bulk-");
+        const riga = socialPostToInsert(companyId, post);
         const { data, error } = await fromTable("social_posts")
-          .insert(socialPostToInsert(companyId, post))
+          .insert(daCsv ? { ...riga, id: await idPostCsv(companyId, post) } : riga)
           .select("*")
           .single();
+        if (daCsv && error?.code === "23505") {
+          throw new Error("Post già importato. Controlla il calendario prima di riprovare.");
+        }
         if (error) throw error;
         return socialPostFromRow(data);
       } catch (err) {
         // Solo senza le tabelle social (ambiente non migrato) il post resta nel browser.
-        if (isSchemaUnavailable(err)) return persistLocalPost(post);
+        if (isSchemaUnavailable(err) && postsQuery.data === null) return persistLocalPost(post);
         throw err;
       }
     },
@@ -172,27 +171,22 @@ export function useSocialManagerData(companyId: string | undefined) {
     mutationFn: async ({ id, changes }: { id: string; changes: Partial<SocialScheduledPost> }) => {
       if (!companyId) throw new Error("no_company_id");
 
-      // Un post rimasto nel browser (id non uuid) si aggiorna lì.
       if (!isUuid(id)) {
-        updateLocalPost(id, changes);
+        if (changes.status !== "draft" || !localPosts.some(post => post.id === id)) {
+          throw new Error("Questa bozza è solo su questo dispositivo. Per programmarla serve il collegamento al servizio social.");
+        }
+        salvaPostLocali(updateSocialPostLocal(localPosts, id, changes));
         return null;
       }
-      try {
-        const { data, error } = await fromTable("social_posts")
-          .update(socialPostChangesToPatch(changes))
-          .eq("id", id)
-          .eq("company_id", companyId)
-          .select("*")
-          .single();
-        if (error) throw error;
-        return socialPostFromRow(data);
-      } catch (err) {
-        if (isSchemaUnavailable(err)) {
-          updateLocalPost(id, changes);
-          return null;
-        }
-        throw err;
-      }
+      // Una modifica a un post remoto deve sempre essere confermata dal server.
+      const { data, error } = await fromTable("social_posts")
+        .update(socialPostChangesToPatch(changes))
+        .eq("id", id)
+        .eq("company_id", companyId)
+        .select("*")
+        .single();
+      if (error) throw error;
+      return socialPostFromRow(data);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["social-manager", "posts", companyId] });
@@ -207,11 +201,7 @@ export function useSocialManagerData(companyId: string | undefined) {
       if (!companyId) throw new Error("no_company_id");
       // Un post rimasto nel browser (id non uuid) si toglie lì.
       if (!isUuid(id)) {
-        setLocalPosts((prev) => {
-          const next = prev.filter((p) => p.id !== id);
-          saveSocialPostsLocal(companyId, next);
-          return next;
-        });
+        salvaPostLocali(localPosts.filter(post => post.id !== id));
         return;
       }
       const { error } = await fromTable("social_posts").delete().eq("id", id).eq("company_id", companyId);
@@ -289,6 +279,7 @@ export function useSocialManagerData(companyId: string | undefined) {
     // Non length>0: [] se il DB è vuoto. Col vecchio check, un DB
     // legittimamente vuoto faceva RISORGERE i post cancellati rimasti nel localStorage.
     connectedAccounts: accountsQuery.data === null ? localAccounts : accountsQuery.data ?? [],
+    soloBrowser: postsQuery.data === null,
     posts: postsQuery.data === null ? localPosts : postsQuery.data ?? [],
     mediaItems: mediaQuery.data === null ? localMedia : mediaQuery.data ?? [],
     addPost,

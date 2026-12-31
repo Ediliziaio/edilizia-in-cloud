@@ -116,6 +116,25 @@ describe("posta in arrivo", () => {
 });
 
 describe("sincronizzazione delle campagne Google Ads", () => {
+  it("legge la spesa giornaliera dal conto dell'azienda senza modificare le campagne", async () => {
+    db.tabelle.google_ads_connections = [{ id: "conn", company_id: A, customer_id: "123", status: "connected",
+      customer_currency_code: "EUR", access_token_encrypted: "t", token_expires_at: "2099-01-01T00:00:00Z" }];
+    const g = await carica("google-ads-sync-campaigns");
+    const api = vi.fn(async (_url: string, o: { body: string }) => new Response(JSON.stringify([{
+      results: o.body.includes("segments.date") ? [{ campaign: { id: "77" }, segments: { date: "2026-01-06" }, metrics: { costMicros: "12500000" } }]
+        : [{ customer: { currencyCode: "EUR" }, campaign: { id: "77", name: "Bagni" } }],
+    }])));
+    vi.stubGlobal("fetch", api);
+    const richiesta = { action: "spesa", company_id: A, date_start: "2026-01-05", date_end: "2026-01-06" };
+    expect((await chiama(g, { ...richiesta, date_start: "2026-02-31" })).status).toBe(400);
+    expect(api).not.toHaveBeenCalled();
+    const res = await chiama(g, richiesta);
+    expect(await res.json()).toMatchObject({ cliente: "123", valuta: "EUR", giorni: [{ codice: "77", giorno: "2026-01-06", micros: 12500000 }] });
+    expect(api.mock.calls[1][0]).toContain("/customers/123/");
+    expect(api.mock.calls[1][1].body).toContain("segments.date BETWEEN '2026-01-05' AND '2026-01-06'");
+    expect(db.righe("google_ads_campaigns")).toHaveLength(0);
+  });
+
   it("salva le campagne nelle colonne vere, le aggiorna al giro dopo e dice quante ne ha saltate", async () => {
     db.tabelle.google_ads_connections = [{ id: "conn", company_id: A, customer_id: "1", access_token_encrypted: "t", token_expires_at: "2099-01-01T00:00:00Z" }];
     const g = await carica("google-ads-sync-campaigns");

@@ -17,6 +17,9 @@ function monta(campagne: CampagnaElenco[], { spese = [], contatti = 0, titolare 
   const daContare = campagne.map((c) => ({ id: c.id, nome: c.nome, piattaforma: c.piattaforma, codice: c.codice, inCorso: c.stato === "active", pubblicata: !!c.codice, pubblicataIl: "2026-01-01T00:00:00Z", obiettivoCostoCent: c.obiettivoCostoCent }));
   const numeri = {
     ...calcolaNumeri({ campagne: daContare, spese, periodo, contatti: Array.from({ length: contatti }, (_, i) => ({ id: String(i), created_at: `${g(-1)}T10:00:00`, attr_campaign: campagne[0].codice })) }),
+    ...(campagne.some(c => c.piattaforma === "google") ? {
+      clienteGoogle: "123", riepilogoGoogle: { spesaCent: 3000, contatti: 3, costoCent: 1000 },
+    } : {}),
     spesaDelMeseCent: null as number | null, periodo, spese, contattiLetti: [] as Parameters<typeof calcolaNumeri>[0]["contatti"], inAttesa: false, speseNonLette: spese === null, contattiNonLetti: false, riprova: vi.fn(),
   };
   return render(<MemoryRouter><CampagneHome campagne={campagne} numeri={numeri as unknown as Parameters<typeof CampagneHome>[0]["numeri"]} elencoInAttesa={false} elencoNonLetto={elencoNonLetto} collegamento={null} conto="Conto Demo" limiteMeseCent={0} puoDecidere={titolare} {...azioni} /></MemoryRouter>);
@@ -25,6 +28,15 @@ const spesa = (cent: number): RigaSpesa[] => [{ piattaforma: "meta", campagna: "
 
 describe("Pubblicità, elenco delle campagne", () => {
   beforeEach(() => { vi.clearAllMocks(); });
+
+  it("mostra il conto Google e conserva il periodo nel collegamento al report", () => {
+    monta([campagna("g", { piattaforma: "google", codice: "77" })]);
+    const google = within(screen.getByRole("region", { name: "Google Ads" }));
+    expect(google.getByText("Conto numero 123")).toBeTruthy();
+    expect(google.getByText("3")).toBeTruthy();
+    expect(google.getByRole("link").getAttribute("href")).toBe(
+      `/azienda/marketing/reportistica?tab=google-ads&dal=${periodo.da}&al=${periodo.a}`);
+  });
 
   it("una spesa che non si è letta non diventa 0 €", () => {
     monta([campagna("a")], { spese: null, contatti: 6 });

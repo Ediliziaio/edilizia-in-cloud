@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { creaRicerca, type Archivio, type VoceArchivio } from "@/lib/guide/archivio";
 import { normalizza, type EsitoRicerca } from "@/lib/guide/ricerca";
 import { usePassaggi } from "./Risultati";
+import { useSceltaGuida } from "./useSceltaGuida";
 
 const frase = (s: string) => normalizza(s).replace(/^come /, "");
 
@@ -19,11 +20,12 @@ export function useRicercaGuide(archivio: Archivio | null | undefined, guide: Vo
     for (const g of guide) for (const testo of [g.titolo, ...g.domande ?? []]) negate.delete(frase(testo));
     return { negate, indice: creaRicerca(guide) };
   }, [cerca, archivio, guide]);
-  const esito = useMemo<EsitoRicerca | undefined>(() => {
+  const subito = useMemo<EsitoRicerca | undefined>(() => {
     if (!motore) return;
     if (motore.negate.has(frase(domanda))) return { tipo: "nessuna", vicine: [], chiedi: "Questo lavoro si fa in una pagina che il tuo accesso non apre. Chiedi a chi gestisce gli utenti nella tua azienda." };
     return motore.indice.cerca(domanda);
   }, [motore, domanda]);
+  const esito = useSceltaGuida(subito, motore?.indice, domanda);
   const passaggi = usePassaggi(archivio, guide, esito?.tipo === "nessuna" && esito.chiedi ? "" : domanda);
   return { esito, ...passaggi };
 }

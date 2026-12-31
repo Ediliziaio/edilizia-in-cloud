@@ -18,7 +18,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Gli operai entrati con un link hanno un indirizzo costruito su questo dominio, che non ha posta. */
 export const DOMINIO_ACCESSO_CON_LINK = "operai.ediliziaincloud.com";
-const CHUNK_SIZE = 400;
+const CHUNK_SIZE = 60;
 
 const GLOBAL_BLOCK_REASONS_TRANSACTIONAL = new Set([
   "hard_bounce",
@@ -95,13 +95,31 @@ export function isSuppressionBlocking(
     : COMPANY_BLOCK_REASONS_TRANSACTIONAL.has(normalizedReason);
 }
 
+// Il database delle automazioni non espone email_suppressions. Consenti solo
+// la verifica puntuale dell'azienda della coda, senza esporre righe o motivi.
+type VerificaCoda = (emails: string[], companyId: string | null, stream: EmailStream) => Promise<Map<string, SuppressionHit>>;
+const verificheCoda = new WeakMap<object, VerificaCoda>();
+
+export function collegaEsclusioniCoda(
+  client: object, db: SupabaseClient, azienda: string, verificaModalita: () => Promise<unknown>,
+) {
+  verificheCoda.set(client, async (emails, companyId, stream) => {
+    if (companyId !== azienda) throw new Error("Azienda diversa dalla coda");
+    await verificaModalita();
+    const blocchi = await getSuppressedEmailMap(db, emails, azienda, stream, true);
+    return new Map([...blocchi.keys()].map(email => [email, { email, companyId, reason: "suppressed" }]));
+  });
+}
+
 export async function getSuppressedEmailMap(
   supabaseAdmin: SupabaseClient,
   emails: string[],
   companyId: string | null,
   stream: EmailStream,
-  strict = false,
+  strict = stream === "marketing",
 ): Promise<Map<string, SuppressionHit>> {
+  const verifica = verificheCoda.get(supabaseAdmin);
+  if (verifica) return verifica(emails, companyId, stream);
   const normalizedEmails = [
     ...new Set(emails.map(normalizeEmailAddress).filter((email) => EMAIL_RE.test(email))),
   ];

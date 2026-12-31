@@ -54,6 +54,7 @@ export type Scheda = Omit<Servizio, "icon" | "partner"> & {
   commissione?: number;
   iva?: number;
   sconto?: number;
+  popup?: import("./configPopup").Popup;
   copertina?: string;
   galleria?: string[];
   dettaglio?: string;
@@ -147,19 +148,41 @@ export const nuovoId = () => crypto.randomUUID();
 export function iniziale(): Dati {
   const partner = [
     ...new Set(servizi.map((s) => s.partner).filter(Boolean)),
-  ].map((nome, i) => ({ id: "p" + i, nome, email: "" }));
+  ].map((nome, i) => ({
+    id: "p" + i,
+    nome,
+    email: "",
+    logo: nome === "Pratica Rapida" ? "/servizi/pratica-rapida.png" : undefined,
+  }));
   const schede = servizi.map(({ icon, partner: nome, ...s }, i): Scheda => ({
     ...s,
     partnerId: partner.find((p) => p.nome === nome)?.id ?? "",
-    attivo: true,
-    centesimi: null,
+    attivo: !["noleggi", "rifiuti"].includes(s.id),
+    centesimi: s.id === "enea" ? 6000 : null,
+    costo: s.id === "enea" ? 6000 : undefined,
     mensile: false,
     tempi: "",
     campi: [],
-    prezzi: {},
+    prezzi:
+      s.id === "visure"
+        ? {
+            "Visura camerale ordinaria": 990,
+            "Visura camerale storica": 1290,
+            "Visura catastale": 690,
+            "Estratto di mappa": 990,
+            "Elaborato planimetrico": 1090,
+            "Bilancio aziendale": 1090,
+            "Certificato camerale": 2290,
+            "Ispezione ipotecaria": 1990,
+          }
+        : s.id === "rischio"
+          ? { "Verifica IBAN e intestatario": 190 }
+          : {},
     ordine: i + 1,
     foto: i,
-    pubblicazione: "Pubblicato",
+    pubblicazione: ["noleggi", "rifiuti"].includes(s.id)
+      ? "Sospeso"
+      : "Pubblicato",
   }));
   return {
     schede,

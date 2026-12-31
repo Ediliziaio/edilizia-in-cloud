@@ -19,7 +19,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
-import { assignSenders, cadenzaCasella, chiusuraEsclusione, dailyCapWithVariance, esclusioneIndirizzo, remainingToday, sentToday, stickyDaStorico, type Assignment, type SenderState, statoPerPrimiContatti, unaAssegnazionePerCasella, unaEmailPerDestinatario } from "../_shared/outreach-dispatch-logic.ts";
+import { verificaLettura, riferimentiVerificati, assignSenders, cadenzaCasella, chiusuraEsclusione, dailyCapWithVariance, esclusioneIndirizzo, remainingToday, sentToday, stickyDaStorico, type Assignment, type SenderState, statoPerPrimiContatti, unaAssegnazionePerCasella, unaEmailPerDestinatario } from "../_shared/outreach-dispatch-logic.ts";
 import { risolviPosta } from "../_shared/outreach-email-check.ts";
 import { componiCorpo, haFraseUscita } from "../_shared/outreach-uscita.ts";
 import { renderTemplate, contactToVars, hashSeed, htmlToPlainText } from "../_shared/outreach-template.ts";
@@ -117,6 +117,9 @@ async function mxGroupDi(supabase: any, dominio: string): Promise<string> {
   return gruppo;
 }
 
+// Filtri `in (…)` a pezzi: finiscono nell'URL, e un giro legge fino a 200 righe.
+const aPezzi = <T,>(xs: T[]): T[][] => Array.from({ length: Math.ceil(xs.length / 80) }, (_, i) => xs.slice(i * 80, i * 80 + 80));
+
 /**
  * Toglie dal giro, PRIMA di assegnare le caselle, le email che non devono
  * partire, così non occupano il posto di un'email buona (24/09/2026):
@@ -140,8 +143,6 @@ async function escludiIndirizzi(
   const motivi = new Map<string, string[]>();
   const senzaPosta = new Set<string>();
   const dominiEsclusi = new Set<string>();
-  // Filtri `in (…)` a pezzi: finiscono nell'URL, e un giro legge fino a 200 righe.
-  const aPezzi = <T,>(xs: T[]): T[][] => Array.from({ length: Math.ceil(xs.length / 80) }, (_, i) => xs.slice(i * 80, i * 80 + 80));
   if (indirizzi.length) {
     for (const pezzo of aPezzi(indirizzi)) {
       // Le righe della piattaforma E quelle globali (azienda vuota): un indirizzo
@@ -150,7 +151,7 @@ async function escludiIndirizzi(
       // proprio l'outreach.
       const { data: sop, error: sopErr } = await supabase.from("email_suppressions")
         .select("email_normalized,reason").or(`company_id.eq.${PLATFORM_COMPANY},company_id.is.null`).in("email_normalized", pezzo);
-      if (sopErr) console.warn("[outreach-dispatch] lista nera non letta:", sopErr.message);
+      verificaLettura({ data: sop, error: sopErr }, "indirizzi esclusi");
       for (const r of (sop ?? []) as Array<{ email_normalized: string; reason: string }>) {
         motivi.set(r.email_normalized, [...(motivi.get(r.email_normalized) ?? []), r.reason]);
       }
@@ -162,7 +163,7 @@ async function escludiIndirizzi(
     for (const pezzo of aPezzi(domini)) {
       const { data: esc, error: escErr } = await supabase.from("outreach_suppression")
         .select("value").eq("scope", "domain").in("value", pezzo);
-      if (escErr) console.warn("[outreach-dispatch] domini esclusi non letti:", escErr.message);
+      verificaLettura({ data: esc, error: escErr }, "domini esclusi");
       for (const r of (esc ?? []) as Array<{ value: string }>) dominiEsclusi.add(String(r.value).toLowerCase());
     }
     const conPosta = new Set<string>();
@@ -883,18 +884,17 @@ serveConMetricheRapida("outreach-dispatch", async (req) => {
   };
 
   try {
-    // 0-ter. REAPER — righe rimaste 'sending' oltre REAP_STUCK_MS sono orfane
-    // (tick precedente ucciso dal timeout 150s o crashato prima di scrivere
-    // 'sent'/'failed'): senza questo pass non tornano MAI in coda (il select
-    // filtra solo 'queued') → email perse a ogni kill. Le rimettiamo 'queued'
-    // incrementando attempts (così un messaggio davvero problematico finisce
-    // comunque 'failed' dopo max_attempts invece di ciclare all'infinito).
+    // Dopo il passaggio al provider una risposta persa non autorizza un reinvio.
     try {
       const stuckBefore = new Date(now.getTime() - REAP_STUCK_MS).toISOString();
+      await supabase.from("outreach_send_queue")
+        .update({ status: "failed", last_error: "DELIVERY_UNKNOWN: verificare il provider prima di riprovare" })
+        .eq("status", "sending").eq("channel", "email").eq("last_error", "HANDOFF_PENDING")
+        .lt("updated_at", stuckBefore);
       const { data: reaped } = await supabase
         .from("outreach_send_queue")
         .update({ status: "queued", last_error: "reaped: stuck in sending" })
-        .eq("status", "sending")
+        .eq("status", "sending").or("last_error.is.null,last_error.neq.HANDOFF_PENDING")
         .lt("updated_at", stuckBefore)
         .select("id");
       result.reaped = reaped?.length ?? 0;
@@ -1088,66 +1088,71 @@ serveConMetricheRapida("outreach-dispatch", async (req) => {
     const queueById = new Map(queue.map((q) => [q.id, q]));
 
     // identità per brand (from_name / reply_to override) + firma e indirizzo footer
-    const { data: brandsRaw } = await supabase.from("outreach_brands").select("id,status,from_name,reply_to,signature,footer_address,send_window,tracking_base_url,new_per_day,stile_umano,frase_uscita,frase_uscita_automatica,name");
+    const { data: brandsRaw, error: erroreBrand } = await supabase.from("outreach_brands").select("id,status,from_name,reply_to,signature,footer_address,send_window,tracking_base_url,new_per_day,stile_umano,frase_uscita,frase_uscita_automatica,name");
+    verificaLettura({ data: brandsRaw, error: erroreBrand }, "brand");
     for (const b of brandsRaw || []) brandById.set(b.id, b);
 
     // vars dei contatti per la personalizzazione (variabili + spintax al send)
     const contactIds = [...new Set(queue.map((q) => q.contact_id).filter(Boolean))];
     const contactById = new Map<string, any>();
-    if (contactIds.length) {
-      const { data: cs } = await supabase
+    for (const pezzo of aPezzi(contactIds)) {
+      const { data: cs, error: erroreContatti } = await supabase
         .from("marketing_contacts")
         // province e region: alimentano le var `zona` («in provincia di X») e
         // `regione` («Lombardia»), vedi contactToVars.
-        .select("id,first_name,last_name,company_name,email,phone,optout_email,province,region,website").in("id", contactIds);
+        .select("id,first_name,last_name,company_name,email,phone,optout_email,province,region,website").in("id", pezzo);
+      verificaLettura({ data: cs, error: erroreContatti }, "contatti");
       for (const c of cs || []) contactById.set(c.id, c);
     }
 
     // stato iscrizioni del batch: non spedire se in pausa (resta in coda) o terminata (annulla)
     const enrollmentIds = [...new Set(queue.map((q) => q.enrollment_id).filter(Boolean))];
     const enrollmentById = new Map<string, { id: string; status: string; sequence_id: string; current_step: number; current_node_id?: string | null }>();
-    if (enrollmentIds.length) {
+    for (const pezzo of aPezzi(enrollmentIds)) {
       // current_node_id (grafo) caricato in modo tollerante: se la colonna non
       // esiste (pre-migrazione) ricade sul select base → percorso legacy.
       let es: any[] | null = null;
       const r = await supabase.from("outreach_enrollments")
-        .select("id,status,sequence_id,current_step,current_node_id").in("id", enrollmentIds);
+        .select("id,status,sequence_id,current_step,current_node_id").in("id", pezzo);
       if (r.error) {
         const r2 = await supabase.from("outreach_enrollments")
-          .select("id,status,sequence_id,current_step").in("id", enrollmentIds);
+          .select("id,status,sequence_id,current_step").in("id", pezzo);
+        verificaLettura(r2, "iscrizioni");
         es = r2.data;
       } else {
+        verificaLettura(r, "iscrizioni");
         es = r.data;
       }
       for (const e of es || []) enrollmentById.set(e.id, e);
     }
 
-    // Open-tracking per-sequenza (opt-in, default OFF). Carichiamo track_opens per
-    // le sequenze del batch: il pixel verrà iniettato SOLO per gli invii la cui
-    // sequenza ha track_opens=true. Best-effort: se la colonna manca (migrazione
-    // 20270821000000 non applicata) il select fallisce → la mappa resta vuota →
-    // nessun pixel ovunque (comportamento cold sicuro).
+    // Lo stato della sequenza è obbligatorio per autorizzare la spedizione.
     const trackOpensBySequence = new Map<string, boolean>();
     const plainTextBySequence = new Map<string, boolean>();
     const statoSequenza = new Map<string, string>();
     const sequenceIds = [...new Set([...enrollmentById.values()].map((e) => e.sequence_id).filter(Boolean))];
-    if (sequenceIds.length) {
-      const { data: seqs } = await supabase
-        .from("outreach_sequences").select("id,track_opens,plain_text_only,status").in("id", sequenceIds);
+    for (const pezzo of aPezzi(sequenceIds)) {
+      const { data: seqs, error: erroreSequenze } = await supabase
+        .from("outreach_sequences").select("id,track_opens,plain_text_only,status").in("id", pezzo);
+      verificaLettura({ data: seqs, error: erroreSequenze }, "sequenze");
       for (const s of seqs || []) {
         trackOpensBySequence.set(s.id, s.track_opens === true);
         plainTextBySequence.set(s.id, s.plain_text_only === true);
-        statoSequenza.set(s.id, String(s.status ?? "active"));
+        statoSequenza.set(s.id, String(s.status ?? ""));
       }
     }
 
     // 2-bis. Fuori dal giro, prima dell'assegnazione: indirizzi in lista nera,
     // domini senza posta, righe dei flussi in pausa (vedi escludiIndirizzi).
-    try {
-      queue = await escludiIndirizzi(supabase, queue, enrollmentById, statoSequenza, result);
-    } catch (escErr) {
-      console.warn("[outreach-dispatch] controllo indirizzi skip:", escErr instanceof Error ? escErr.message : escErr);
-    }
+    queue = queue.filter((q) => {
+      if (riferimentiVerificati(q, contactById, enrollmentById, statoSequenza, brandById)) return true;
+      result.deferred++;
+      console.warn("[outreach-dispatch] riferimenti mancanti, invio rinviato", q.id);
+      return false;
+    });
+    // Se il controllo fallisce, il gestore esterno registra il problema.
+    // Nessun recupero della coda originale, che potrebbe includere esclusi.
+    queue = await escludiIndirizzi(supabase, queue, enrollmentById, statoSequenza, result);
 
     // 3. assegnazione round-robin PER BRAND: ogni item è spedito SOLO dalle
     // caselle del suo brand (pool isolati → reputazione separata). Item e caselle
@@ -1633,6 +1638,29 @@ serveConMetricheRapida("outreach-dispatch", async (req) => {
           }
         }
 
+        // Controlla di nuovo dopo rendering, prenotazione e attesa per il server MX.
+        const verifica = await supabase.rpc("outreach_verifica_spedizione", {
+          p_id: item.id, p_casella: sender.id, p_email: item.to_email,
+          p_contatto: item.contact_id ?? null, p_iscrizione: item.enrollment_id ?? null,
+        });
+        if (verifica.error || verifica.data !== "ok") {
+          const motivo = verifica.error ? "non disponibile" : String(verifica.data ?? "non disponibile");
+          const chiudi = ["terminato", "escluso", "contatto"].includes(motivo);
+          capPrenotato = false;
+          await supabase.rpc("outreach_rilascia_invio", { p_sender_id: sender.id, p_today: today });
+          const aggiornamento = await supabase.from("outreach_send_queue")
+            .update({ status: chiudi ? "cancelled" : "queued", last_error: "verifica: " + motivo })
+            .eq("id", item.id).eq("status", "sending").select("id");
+          if (chiudi && aggiornamento.data?.length && enr && motivo !== "terminato") {
+            await supabase.from("outreach_enrollments")
+              .update({ status: "stopped", next_action_at: null, stop_reason: "verifica: " + motivo })
+              .eq("id", enr.id).eq("status", "active");
+          }
+          if (chiudi) result.skipped++;
+          else result.deferred++;
+          return;
+        }
+
         // ── INVIO: caselle native (gmail/outlook/smtp) dal loro provider, il
         //    resto (Elastic Email ecc.) via sendEmailUnified come prima ──
         const unsubHeaders = unsubscribeUrl && !stileUmano
@@ -1733,21 +1761,30 @@ serveConMetricheRapida("outreach-dispatch", async (req) => {
           result.skipped++;
           return;
         }
+        // Da questo momento il provider ha accettato il messaggio. Se il
+        // registro non risponde, il recupero distinguerà HANDOFF_PENDING.
+        capPrenotato = false;
+        esitoIncerto = true;
         // Invio riuscito: se la casella era in errore, si riabilita da sola.
         if (sender.connection_status === "error") {
           await supabase.from("outreach_sender_accounts")
             .update({ connection_status: "ok", connection_error: null, connection_checked_at: now.toISOString() })
             .eq("id", sender.id);
         }
-        await supabase.from("outreach_send_queue")
+        const registrazione = await supabase.from("outreach_send_queue")
           .update({
-            status: "sent", sent_at: new Date().toISOString(), sender_account_id: sender.id, variant_index: variantIndex,
+            status: "sent", last_error: null, sent_at: new Date().toISOString(), sender_account_id: sender.id, variant_index: variantIndex,
             // oggetto DAVVERO spedito e Message-ID: e' da qui che il follow-up costruisce "Re:" e In-Reply-To
             subject: subjectFinale,
             message_id: esito.messageId && esito.messageId.trim().startsWith("<") ? esito.messageId : null,
             provider_thread_id: esito.threadId,
           })
-          .eq("id", item.id);
+          .eq("id", item.id).eq("status", "sending").select("id");
+        if (registrazione.error || !registrazione.data?.length) {
+          console.error("[outreach-dispatch] invio accettato, registrazione da verificare", item.id);
+          result.failed++;
+          return;
+        }
         result.sent++;
         // avanza la cadenza: prossimo step email o completamento iscrizione
         if (enr) {
@@ -1755,19 +1792,25 @@ serveConMetricheRapida("outreach-dispatch", async (req) => {
           catch (advErr) { console.warn("[outreach-dispatch] advance fallito:", advErr instanceof Error ? advErr.message : advErr); }
         }
       } catch (e) {
+        if (esitoIncerto) {
+          console.error("[outreach-dispatch] esito da verificare, nessun reinvio", item.id);
+          result.failed++;
+          return;
+        }
         // Eccezione (transitorio, rete): la prenotazione del cap va restituita,
         // altrimenti ogni retry consumava un invio del giorno.
         if (capPrenotato) {
           try { await supabase.rpc("outreach_rilascia_invio", { p_sender_id: sender.id, p_today: today }); } catch { /* best effort */ }
         }
         const attempts = (item.attempts || 0) + 1;
-        const isFinal = esitoIncerto || attempts >= (item.max_attempts || 3);
+        const isFinal = attempts >= (item.max_attempts || 3);
         const messaggioErrore = e instanceof Error ? e.message : String(e);
         // Rifiuto per contenuto o reputazione (tipico: «550 Spam Rejected» di
         // Microsoft): non ferma il giro — l'indirizzo è valido e si ritenta —
         // ma se capita spesso alla stessa casella è la sua reputazione che
         // scricchiola, e allora conviene dirlo.
         if (rifiutoPerSpam(messaggioErrore)) {
+          // Contatore storico dei rifiuti del filtro. I reclami reali sono letti dalle esclusioni.
           await supabase.from("outreach_sender_accounts")
             .update({ complaint_count: (sender.complaint_count ?? 0) + 1 })
             .eq("id", sender.id);

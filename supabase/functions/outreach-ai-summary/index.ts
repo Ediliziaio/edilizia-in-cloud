@@ -1,3 +1,4 @@
+import { datiAnalisi, priorita } from "../_shared/outreach-esiti.ts";
 import { getCorsHeaders, jsonResponse } from "../_shared/headers.ts";
 import { requireAuth, requireRole } from "../_shared/auth.ts";
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
@@ -154,6 +155,20 @@ Deno.serve(async (req) => {
     await requireRole(admin, userId, ["super_admin"], corsH);
 
     const body = await req.json().catch(() => ({}));
+    if (body?.azione === "analizza_conversioni") {
+      const dati = datiAnalisi(body.esiti);
+      if (!dati || !dati.raggiunti) return jsonResponse({ error: "Dati insufficienti" }, 400, corsH);
+      const risultato = await aiRouterComplete({
+        supabase: admin, taskKey: "outreach_ai_summary", companyId: PLATFORM_COMPANY, userId, skipCharge: true,
+        messages: [
+          { role: "system", content: `Sei un analista italiano di campagne B2B. Proponi un solo esperimento A/B in massimo 110 parole, con ipotesi, variante concreta e metrica per 100 contatti. Usa solo i conteggi forniti. Sono contatti unici negli ultimi 90 giorni assegnati all'ultima iscrizione contattata. Raggiunti significa invio registrato, non consegna. Interessi includono domande. Appuntamenti e opportunità vinte sono associazioni CRM successive, non necessariamente passaggi consecutivi. Nessun nesso causale, benchmark inventato o promessa. Con meno di 100 contatti evidenzia l'incertezza. Con reclami o rimbalzi oltre il 3% privilegia la verifica della lista e delle esclusioni prima di qualunque test. Non proporre aumenti di volume. Rispondi in testo semplice.` },
+          { role: "user", content: JSON.stringify({ dati, priorita: priorita(dati) }) },
+        ], params: { temperature: 0.2, max_tokens: 350 },
+      });
+      const proposta = risultato.content?.trim().slice(0, 1300);
+      if (!proposta) return jsonResponse({ error: "Analisi non disponibile" }, 503, corsH);
+      return jsonResponse({ proposta }, 200, corsH);
+    }
     const messages: ThreadMsg[] = Array.isArray(body?.messages) ? body.messages : [];
 
     // Niente thread → riepilogo vuoto (200, la UI mostra lo stato neutro).

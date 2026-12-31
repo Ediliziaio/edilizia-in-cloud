@@ -9,10 +9,14 @@
  */
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { differenceInCalendarDays, format, subDays } from "date-fns";
+import { useSearchParams } from "react-router-dom";
+import { differenceInCalendarDays, format, parseISO, subDays } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { fetchWithTimeout } from "@/lib/utils/fetchWithTimeout";
+import { leggiContatti } from "@/lib/ads/contattiInserzioni";
+import { campagnaDelContatto, clicGoogleSenzaCodice, type CampagnaDaContare } from "@/lib/ads/numeriInserzioni";
+import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { buildCrmIndex, type CrmIndex } from "@/lib/metaAdsReportModel";
 import {
   buildGoogleRows,
@@ -53,7 +57,13 @@ export function useGoogleAdsReport() {
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
 
-  const [dateRange, setDateRange] = useState<GoogleDateRange>({ from: subDays(new Date(), 29), to: new Date() });
+  const [parametri] = useSearchParams();
+  const [dateRange, setDateRange] = useState<GoogleDateRange>(() => {
+    const dal = parametri.get("dal") ?? "", al = parametri.get("al") ?? "";
+    const valido = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(parseISO(v).getTime());
+    if (valido(dal) && valido(al) && dal <= al) return { from: parseISO(dal), to: parseISO(al) };
+    return { from: subDays(new Date(), 29), to: new Date() };
+  });
   const [level, setLevelState] = useState<GoogleLevel>("campaign");
   const [percorso, setPercorso] = useState<GooglePercorso>({});
   const [search, setSearch] = useState("");
@@ -62,19 +72,20 @@ export function useGoogleAdsReport() {
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
 
   // Collegamento vero: google_ads_connections (token + account scelto).
-  const { data: connessione, isLoading: isLoadingConn } = useQuery({
+  const { data: connessione, isLoading: isLoadingConn, isError: erroreConto, refetch: rileggiConto } = useQuery({
     queryKey: ["google-ads-report-connection", companyId],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("google_ads_connections")
         .select("id, customer_id, customer_descriptive_name, customer_currency_code, status, last_error")
         .eq("company_id", companyId!)
         .maybeSingle();
+      if (error) throw error;
       return data;
     },
     enabled: !!companyId,
   });
-  const isConnected = !!connessione?.customer_id;
+  const isConnected = connessione?.status === "connected" && !!connessione.customer_id;
 
   const dateStart = format(dateRange.from, "yyyy-MM-dd");
   const dateEnd = format(dateRange.to, "yyyy-MM-dd");
@@ -89,7 +100,7 @@ export function useGoogleAdsReport() {
     isFetching,
     error,
   } = useQuery({
-    queryKey: ["google-ads-report", companyId, dateStart, dateEnd],
+    queryKey: ["google-ads-report", companyId, connessione?.customer_id, dateStart, dateEnd],
     queryFn: async (): Promise<GoogleReportPayload> => {
       const refresh = forza.current;
       forza.current = false;
@@ -119,50 +130,49 @@ export function useGoogleAdsReport() {
   });
 
   // Esito nel CRM dei lead arrivati da Google nel periodo.
-  const { data: crm = null, isLoading: isLoadingCrm } = useQuery({
-    queryKey: ["google-report-crm", companyId, dateStart, dateEnd],
+  const { data: crm = null, isLoading: isLoadingCrm, isError: erroreCrm } = useQuery({
+    queryKey: ["google-report-crm", companyId, connessione?.customer_id, dateStart, dateEnd, payload?.fetched_at],
     queryFn: async (): Promise<CrmIndex> => {
-      const contatti: Array<{ id: string; google_campaign_id: string | null; google_ad_group_id: string | null; google_ad_id: string | null }> = [];
-      for (let da = 0; da < 20_000; da += 1000) {
-        const { data, error: e } = await supabase
-          .from("marketing_contacts")
-          .select("id, google_campaign_id, google_ad_group_id, google_ad_id")
-          .eq("company_id", companyId!)
-          .not("google_campaign_id", "is", null)
-          .is("deleted_at", null)
-          .gte("created_at", `${dateStart}T00:00:00`)
-          .lte("created_at", `${dateEnd}T23:59:59`)
-          .range(da, da + 999);
-        if (e) throw e;
-        contatti.push(...(data ?? []));
-        if ((data ?? []).length < 1000) break;
-      }
-      const opportunita: Array<{ contact_id: string | null; status: string | null; value: number | null }> = [];
-      const ids = contatti.map((c) => c.id);
+      const campagne: CampagnaDaContare[] = (payload?.campaigns ?? []).flatMap(c => c.id ? [{
+        id: c.id, codice: c.id, nome: c.name ?? "", piattaforma: "google" as const, pubblicata: true, inCorso: c.status === "ENABLED",
+      }] : []);
+      const righe = await leggiContatti(companyId!, dateStart, dateEnd);
+      const contatti = righe.flatMap(c => {
+        const codice = campagnaDelContatto(c, campagne);
+        if (!codice && !clicGoogleSenzaCodice(c)) return [];
+        return [{ id: c.id, google_campaign_id: codice, google_ad_group_id: codice ? c.google_ad_group_id : null,
+          google_ad_id: codice ? c.google_ad_id : null }];
+      });
+      type Opportunita = { contact_id: string | null; status: string | null; value: number | null };
+      const opportunita: Opportunita[] = [];
+      const ids = contatti.map(c => c.id);
       for (let i = 0; i < ids.length; i += 200) {
-        const { data, error: e } = await supabase
+        const risultati = await leggiTutteLeRighe<Opportunita>((da, a) => supabase
           .from("marketing_opportunities")
           .select("contact_id, status, value")
+          .eq("company_id", companyId!)
           .in("contact_id", ids.slice(i, i + 200))
-          .is("deleted_at", null);
-        if (e) throw e;
-        opportunita.push(...(data ?? []));
+          .is("deleted_at", null)
+          .order("id").range(da, a));
+        opportunita.push(...risultati);
       }
       // Stesso calcolo del report Meta: campagna / gruppo / annuncio.
       return buildCrmIndex(
-        contatti.map((c) => ({ id: c.id, meta_campaign_id: c.google_campaign_id, meta_adset_id: c.google_ad_group_id, meta_ad_id: c.google_ad_id })),
+        contatti.map((c) => ({ id: c.id, meta_campaign_id: c.google_campaign_id, meta_adset_id: c.google_ad_group_id ?? null, meta_ad_id: c.google_ad_id ?? null })),
         opportunita,
       );
     },
-    enabled: !!companyId && isConnected,
+    enabled: !!companyId && isConnected && !!payload,
     staleTime: 2 * 60 * 1000,
   });
 
   const aggiorna = useCallback(() => {
+    if (erroreConto) { void rileggiConto(); return; }
     forza.current = true;
+    queryClient.invalidateQueries({ queryKey: ["numeri-inserzioni", "google", companyId] });
     queryClient.invalidateQueries({ queryKey: ["google-ads-report", companyId] });
     queryClient.invalidateQueries({ queryKey: ["google-report-crm", companyId] });
-  }, [queryClient, companyId]);
+  }, [queryClient, companyId, erroreConto, rileggiConto]);
 
   const setLevel = useCallback((next: GoogleLevel) => {
     if (next === "campaign") setPercorso({});
@@ -233,7 +243,7 @@ export function useGoogleAdsReport() {
     companyName: effectiveCompany?.name ?? "",
     connessione,
     isConnected,
-    isLoadingConn,
+    isLoadingConn, erroreConto, erroreCrm,
     dateRange,
     setDateRange,
     level,

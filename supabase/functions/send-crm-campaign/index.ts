@@ -119,6 +119,8 @@ Deno.serve(async (req) => {
   let contactQuery = supabase
     .from("marketing_contacts")
     .select("id, first_name, last_name, email, company_id")
+    .is("deleted_at", null)
+    .not("opt_out", "is", true)
     .eq("unsubscribed", false)
     .or("optout_email.is.null,optout_email.eq.false")
     .not("email", "is", null);
@@ -155,14 +157,32 @@ Deno.serve(async (req) => {
   // BUGFIX GDPR: prima si controllavano solo le globali, ma l'unsubscribe via
   // link scrive la suppression CON company_id → chi si era disiscritto
   // continuava a ricevere le campagne CRM.
-  const allEmails = rawRecipients.map((c) => c.email);
-  const suppressed = await getSuppressedEmailMap(supabase, allEmails, null, "marketing");
-  const recipientCompanyIds = [...new Set(rawRecipients.map((c) => c.company_id).filter(Boolean))] as string[];
-  for (const cid of recipientCompanyIds) {
-    const m = await getSuppressedEmailMap(supabase, allEmails, cid, "marketing");
-    for (const [k, v] of m) if (!suppressed.has(k)) suppressed.set(k, v);
+  const gruppi = new Map<string | null, string[]>();
+  for (const c of rawRecipients) {
+    if (!gruppi.has(c.company_id)) gruppi.set(c.company_id, []);
+    gruppi.get(c.company_id)!.push(c.email);
   }
-  const recipients = rawRecipients.filter((c) => !suppressed.has(normalizeEmailAddress(c.email)));
+  const suppressed = new Set<string>();
+  try {
+    for (const [cid, emails] of gruppi) {
+      const blocchi = await getSuppressedEmailMap(supabase, emails, cid, "marketing");
+      for (const k of blocchi.keys()) suppressed.add(k);
+    }
+  } catch {
+    const messaggio = "Impossibile verificare le esclusioni. Nessun invio effettuato.";
+    await supabase.from("crm_campaigns").update({ status: "failed", error_message: messaggio })
+      .eq("id", campaign_id).eq("status", "sending");
+    return new Response(JSON.stringify({ error: messaggio }), {
+      status: 503, headers: { ...corsH, "Content-Type": "application/json" },
+    });
+  }
+  const visti = new Set<string>();
+  const recipients = rawRecipients.filter((c) => {
+    const email = normalizeEmailAddress(c.email);
+    if (!email || suppressed.has(email) || visti.has(email)) return false;
+    visti.add(email);
+    return true;
+  });
   const total = recipients.length;
 
   // Aggiorna total_contacts
@@ -219,6 +239,18 @@ Deno.serve(async (req) => {
           );
           personalizedHtml = personalizedHtml.replace(/\{\{unsubscribe_url\}\}/g, unsubUrl);
 
+          const { data: attuale, error: errore } = await supabase.from("marketing_contacts")
+            .select("company_id,email,deleted_at,unsubscribed,optout_email,opt_out").eq("id", c.id).maybeSingle();
+          if (errore || !attuale || attuale.company_id !== c.company_id || attuale.deleted_at ||
+              attuale.unsubscribed || attuale.optout_email || attuale.opt_out ||
+              normalizeEmailAddress(attuale.email) !== normalizeEmailAddress(c.email)) {
+            errorCount++;
+            return;
+          }
+          if (c.company_id && (await getSuppressedEmailMap(supabase, [c.email], c.company_id, "marketing")).size) {
+            errorCount++;
+            return;
+          }
           const result = await sendEmailUnified({
             companyId:    null,
             stream:       "marketing",

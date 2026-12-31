@@ -6,6 +6,12 @@ const privato = path.join(
   "EIC-Piano-Servizi/lab/work/qa5",
 );
 const read = (k) => fs.readFileSync(path.join(privato, k), "utf8").trim();
+const frontend = new http.Agent({
+  keepAlive: true,
+  maxSockets: 32,
+  maxFreeSockets: 12,
+  timeout: 4000,
+});
 const ordinary = new http.Agent({ keepAlive: true, maxSockets: 3 });
 // Le letture di profilo e ruoli non devono aspettare i contatori della sidebar.
 const accesso = new http.Agent({
@@ -56,13 +62,7 @@ for (const port of [58980, 58984, 58985, 58986, 58988, 58989, 58990]) {
       if (req.method === "OPTIONS") return end(204);
       if (port === 58980 && u.pathname === "/functions/v1/visura-test")
         return require("./visura.cjs").handler(req, res, read);
-      if (port === 58985 && u.pathname === "/openapi-sandbox")
-        return require("./openapi-sandbox.cjs").handler(
-          req,
-          res,
-          read,
-          privato,
-        );
+      if (u.pathname === "/openapi-sandbox") return end(404);
       if (port === 58985 && u.pathname === "/credenziali-partner")
         return require("./credenziali.cjs")(req, res, read);
       if (port === 58990 && u.pathname === "/sessione") return end(403);
@@ -137,7 +137,9 @@ for (const port of [58980, 58984, 58985, 58986, 58988, 58989, 58990]) {
             : ["/profiles", "/user_roles"].includes(m[2])
               ? accesso
               : ordinary
-          : false;
+          : port === 58980
+            ? false
+            : frontend;
       // Evita che le richieste annullate continuino ad occupare la coda.
       const prox = http.request(
         {
