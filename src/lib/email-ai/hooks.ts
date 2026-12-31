@@ -640,6 +640,8 @@ export function useScartaDocumentiEstratti() {
 export interface DdtCaricoRiga {
   descrizione: string;
   codice: string | null;
+  unita_misura?: string | null;
+  prezzo_unitario?: number | null;
   qta_bolla: number;
   qta_ordine: number | null;
   qta_residua?: number | null;

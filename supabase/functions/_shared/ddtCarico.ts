@@ -177,7 +177,9 @@ export async function buildDdtCarico(
     const qtaBolla = parseImporto(r.qta ?? r.quantita ?? r.quantity) ?? 0;
     const articolo = soloAlfanumerico(codice);
     const descrizione = nomeConfrontabile(descr);
-    const unita = unitaCanonica(r.unita_misura ?? r.unita ?? null);
+    const unitaScritta = String(r.unita_misura ?? r.unita ?? r.um ?? "").trim() || null;
+    const unita = unitaCanonica(unitaScritta);
+    const prezzo = parseImporto(r.prezzo_unitario ?? r.prezzo);
     const compatibili = poItems.filter((it) => {
       const sku = soloAlfanumerico(it.sku);
       const um = unitaCanonica(it.unit_of_measure);
@@ -197,7 +199,10 @@ export async function buildDdtCarico(
     if (match?.order_item_id && suMisura.has(match.order_item_id)) {
       note = [note, "Su misura: va al cantiere, si spunta posizione per posizione"].filter(Boolean).join(". ");
     }
-    return { descrizione: descr, codice: codice || null, qta_bolla: qtaBolla, qta_ordine: qtaOrdine,
+    // Unità e prezzo si leggevano per il confronto e poi si perdevano: la bolla nasceva senza, e la merce non
+    // si poteva confermare. Li porta sulla riga il trigger `aa_ddt_riga_unita_prezzo_letti`.
+    return { descrizione: descr, codice: codice || null, unita_misura: unitaScritta,
+      prezzo_unitario: prezzo != null && prezzo > 0 ? prezzo : null, qta_bolla: qtaBolla, qta_ordine: qtaOrdine,
       qta_residua: qtaResidua, scostamento, po_item_id: match?.id ?? null, note };
   });
 

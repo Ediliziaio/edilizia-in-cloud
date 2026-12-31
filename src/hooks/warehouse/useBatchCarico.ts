@@ -24,6 +24,8 @@ export interface BatchCaricoInput {
   notes?: string;
   /** Sezione/ubicazione di stoccaggio applicata a tutte le righe del carico. */
   sectionId?: string | null;
+  /** «È un'altra consegna»: la stessa merce risultava già entrata, e chi carica dice che questa è in più. */
+  altraConsegna?: boolean;
 }
 
 export interface BatchCaricoResult {
@@ -36,7 +38,7 @@ export interface BatchCaricoResult {
 }
 
 /** Trasforma le BatchScanEntry nel payload JSONB atteso dall'RPC. */
-function entriesToScansPayload(entries: BatchScanEntry[], sectionId?: string | null) {
+function entriesToScansPayload(entries: BatchScanEntry[], sectionId?: string | null, altraConsegna = false) {
   return entries
     .filter((e) => e.stockItemId !== null) // entries no-match vanno escluse
     .map((e) => ({
@@ -49,6 +51,8 @@ function entriesToScansPayload(entries: BatchScanEntry[], sectionId?: string | n
       // Entrata merce: prezzo d'acquisto + sezione (additivi, l'RPC li legge se presenti).
       unit_price: e.purchasePrice != null ? e.purchasePrice : null,
       section_id: sectionId ?? null,
+      // Presente = il database controlla che la stessa merce non sia già entrata con una bolla o un ordine.
+      arrivo_distinto: altraConsegna,
     }));
 }
 
@@ -59,7 +63,7 @@ export function useBatchCarico() {
 
   return useMutation({
     mutationFn: async (input: BatchCaricoInput): Promise<BatchCaricoResult> => {
-      const payload = entriesToScansPayload(input.entries, input.sectionId);
+      const payload = entriesToScansPayload(input.entries, input.sectionId, input.altraConsegna);
       if (payload.length === 0) {
         throw new Error("Nessuna entry valida da caricare");
       }

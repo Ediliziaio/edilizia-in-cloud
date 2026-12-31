@@ -1,3 +1,5 @@
+import { merceGiaCaricata } from "@/lib/ddt/bollaDaCarico";
+import { AltraConsegna } from "@/components/warehouse/AltraConsegna";
 import { leggiCodiciRicezione, type CodiciRicezione } from "@/lib/ddt/codiciFornitore";
 import { AvvisoRicezioniPrecedenti, bloccataDaRicezioni } from "@/components/ddt/AvvisoRicezioniPrecedenti";
 import { MaterialeRicevutoListino } from "@/components/listino/MaterialeRicevutoListino";
@@ -52,6 +54,7 @@ interface Scelta {
   origine?: string;
   unita?: boolean;
   eccedenza?: boolean;
+  altraConsegna?: boolean;
   matricole?: string;
 }
 interface Articolo {
@@ -372,6 +375,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
         consegna_origine_id: s.origine ?? null,
         conferma_unita: !!s.unita && serveUnita(r, s),
         accetta_eccedenza: !!s.eccedenza && superaOrdine(r, s),
+        ...(s.altraConsegna ? { arrivo_distinto: true } : {}),
         ...(aMatricola(r, s) ? { serial_numbers: leggiMatricole(s.matricole) } : {}),
       };
     });
@@ -1197,6 +1201,9 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                                   {t("Accetto l’eventuale quantità in più rispetto all’OdA.")}
                                 </label>
                               )}
+                            {tipo === "ingresso" && (s.altraConsegna || merceGiaCaricata(salva.error?.message)) && (
+                              <AltraConsegna checked={!!s.altraConsegna} onChange={(v) => cambia(r.id, { altraConsegna: v })} disabled={salva.isPending} />
+                            )}
                           </fieldset>
                         )}
                       </li>

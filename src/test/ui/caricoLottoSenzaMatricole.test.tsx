@@ -60,6 +60,9 @@ vi.mock("@/integrations/supabase/client", () => {
     },
   };
 });
+// La bolla registrata ha le sue prove in `bollaDaCarico` e `arriviSenzaDoppioni`: qui conta cosa arriva alla commessa.
+vi.mock("@/lib/ddt/bollaDaCarico", async (originale) => ({ ...await originale<object>(), caricaConBolla: async () => ({ ddtId: "d", matricole: 0, sezioneSalvata: true }) }));
+vi.mock("@/lib/ddt/fileBolla", () => ({ salvaFileBolla: async () => ({}) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo" }, user: { id: "u", email: "demo@example.invalid" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditWarehouse: true, canViewCosts: state.costi, isLoading: false }) }));
 vi.mock("@tanstack/react-query", () => ({
@@ -220,6 +223,7 @@ describe("bolla allegata alla commessa", () => {
     fireEvent.click(screen.getByRole("button", { name: /Bolla di arrivo e ordini collegati/ }));
     fireEvent.change(document.getElementById("cr-ddt-file")!, { target: { files: [new File(["%PDF-1.4\nprova"], "bolla.pdf", { type: "application/pdf" })] } });
     await screen.findByText("bolla.pdf");
+    fireEvent.change(screen.getByLabelText("Numero bolla"), { target: { value: "123" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /C-1/ }));
     conferma();
     await waitFor(() => expect(state.inserti.filter((x) => x.tabella === "order_attachments").map((x) => x.valori)).toEqual([
