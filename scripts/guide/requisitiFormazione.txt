@@ -1,0 +1,56 @@
+come-giro-lavoro Scegli un lavoro di esempio e seguilo dall’inizio alla fine. Se manca una sezione del menu, verifica con il responsabile chi cura quella fase.
+come-commessa Parti da una commessa che puoi consultare. Tieni a portata di mano il codice e il nome del cliente.
+come-rapportini Identifica cantiere, data e persone presenti. Per controllare l’esito usa un profilo che possa vedere i rapportini della squadra.
+come-preventivi Prepara i dati del cliente, le quantità e i prezzi. Usa una bozza per esercitarti senza inviare offerte.
+come-fatture Per seguire gli stati apri una fattura consultabile dal tuo profilo. Durante la prova lascia invariati invio e pagamento.
+come-magazzino Procurati un ordine di esempio, la bolla corrispondente e il nome del deposito che riceve la merce.
+acc-codice-telefono-nuovo Verifica di poter leggere la casella associata all’account. Se hai perso anche l’accesso alla posta, chiedi assistenza.
+acc-ditta-non-riconosciuta Prima di proseguire controlla il nome dell’azienda in alto a sinistra. Se non la riconosci, non aprire altri dati.
+cli-doppio-con-fatture Devi poter consultare entrambe le anagrafiche, i documenti e le commesse collegate. Se ne vedi solo una parte, chiedi un controllo in ufficio.
+comm-cliente-indirizzo-sbagliato Tieni a disposizione il contratto e l’indirizzo del cantiere. Per correggere la scheda serve poter modificare la commessa.
+VEN-listino-nuovo-preventivi-vecchi Scegli un preventivo già salvato e individua lo stesso codice prodotto nella versione aggiornata del listino.
+VEN-versione-accettata Recupera il numero del preventivo e la conferma del cliente. Se ne esistono più versioni, annota data e totale di ciascuna.
+comm-lavori-gia-avviati Prepara l’elenco clienti, il file delle commesse e la data fino alla quale hai già registrato incassi e costi.
+comm-istruzioni-squadra Verifica di poter modificare la commessa e identifica la squadra destinataria prima di scrivere le istruzioni.
+comm-riduzione-lavori Recupera l’accordo con il cliente e l’importo della parte da togliere. Controlla se è già presente una riduzione per lo stesso lavoro.
+acq-sub-affidare Tieni aperta l’offerta selezionata e verifica ditta, referente, lavorazioni e periodo prima di preparare il contratto.
+comm-quanto-costera Per leggere la previsione devi poter consultare i costi della commessa. Controlla quando sono stati aggiornati ordini e ore.
+acq-chiudere-ordine-parziale Recupera l’ordine, le bolle ricevute e la conferma che il fornitore non consegnerà il residuo.
+acq-ordine-due-cantieri Prima di creare l’ordine verifica che entrambe le commesse siano selezionabili e prepara le quantità per ciascuna.
+acq-manca-materiale Apri il cantiere assegnato nell’app e prepara nome dell’articolo, quantità necessaria e giorno di utilizzo.
+acq-bolla-doppia Procurati numero, data e fornitore del DDT. Tieni disponibili le copie che sembrano riferirsi alla stessa consegna.
+acq-merce-diretta-cantiere Verifica il luogo di scarico riportato sul DDT e individua la commessa destinataria prima di registrare la bolla.
+mag-prenotare-cantiere Individua articolo, deposito e commessa e controlla la quantità disponibile dopo le prenotazioni già presenti.
+mag-giacenza-sbagliata Conta il materiale nello stesso deposito e nella stessa unità di misura della scheda. Recupera i documenti degli ultimi movimenti.
+comm-rinviare-lavoro-fase Per cambiare il programma devi poter modificare la fase. Annota le date attuali e quelle delle lavorazioni che dipendono da essa.
+cant-tempo-viaggio Annota partenza, durata, mezzo e chilometri percorsi. Concorda con l’ufficio chi registrerà le ore.
+cant-telefono-bozze-invii Usa il dispositivo e il browser della compilazione. Prima di fare altre prove conserva i dati locali e verifica la connessione.
+cant-telefono-domani Apri l’app con il tuo profilo. Se domani manca dal programma chiedi al responsabile se la giornata è stata pubblicata.
+cant-segnalare-problema Seleziona il cantiere corretto e annota il punto preciso, la lavorazione coinvolta e ciò che serve all’ufficio.
+fatt-invio-bloccato Recupera il numero della fattura e l’ora del tentativo. Prima di riprovare consulta lo stato dell’invio esistente.
+cassa-saldo-diverso-banca Confronta lo stesso conto, la stessa data e lo stesso tipo di saldo. Controlla l’orario dell’ultimo aggiornamento.
+fatt-pagata-prima-nota Tieni a portata di mano numero fattura, data, conto e importo incassato. Verifica da quale pagina hai registrato il pagamento.
+cassa-numeri-iva Usa una fattura in cui imponibile, IVA e totale siano leggibili separatamente. Controlla a quale valore si riferisce la pagina aperta.
+cassa-commesse-non-tornano Imposta lo stesso periodo nei due prospetti e preparati a confrontare data del SAL e data della fattura.
+mkt-post-da-fermare Controlla canale, data e ora. La procedura riguarda un post ancora programmato.
+mkt-promemoria-doppio Recupera gli orari dei due avvisi e identifica il calendario e l’automazione associati all’appuntamento.
+mkt-automazione-pausa Apri l’automazione e controlla quanti contatti sono già entrati e in quali passaggi si trovano.
+mkt-escludere-clienti Parti da un elenco aggiornato di chi ha già acquistato. Controlla le preferenze di contatto prima di scegliere i destinatari.
+VEN-contatto-in-cliente Verifica di poter cercare sia nei contatti sia nei clienti. Usa email, telefono o partita IVA per distinguere eventuali omonimi.
+comm-consegna-firmata Prepara la commessa, il nominativo di chi riceve il lavoro e l’elenco delle eventuali attività ancora da completare.
+doc-cosa-vede-squadra Recupera nome del disegno, numero di revisione e stato di approvazione. Controlla quale squadra è assegnata.
+ass-seconda-uscita Cerca l’intervento precedente per cliente e impianto e rileggi il problema segnalato prima di creare una nuova scheda.
+acc-aiuto-persona Annota il titolo della guida, il passaggio e il risultato inatteso. Oscura i dati riservati in eventuali schermate.
+acq-reso-gia-pagato Recupera la fattura pagata, il riferimento del pagamento, il DDT e i codici dei soli articoli restituiti.
+guida-045 Controlla l’anagrafica e identifica le fatture già emesse e le bozze ancora aperte per lo stesso cliente.
+guida-127 Verifica la data concordata per la sospensione e chi può riprogrammare fasi, squadre e appuntamenti.
+guida-238 Tieni a portata di mano il nome della squadra e l’intervallo in cui dovrebbe comparire il lavoro.
+guida-241 Controlla gli impegni già pubblicati della persona e identifica l’ora iniziale e finale di indisponibilità.
+guida-244 Recupera la data prevista di consegna e l’orario della squadra. Considera anche il tempo richiesto per lo scarico.
+guida-246 Scegli lo stesso intervallo per piano e presenze. Verifica se le ore sono già consolidate o provengono dai rapportini.
+guida-254 Identifica il mezzo dalla targa e controlla gli orari di rientro e della nuova prenotazione.
+guida-533 Riapri la stessa azienda nel browser usato per il salvataggio. Se hai conservato solo un link, controlla anche i preferiti del browser.
+guida-542 Apri il corso con un profilo che possa vedere le assegnazioni. Controlla la data entro cui è richiesto il completamento.
+guida-557 Verifica chi partecipa alla riunione e quale finestra hai condiviso. Tieni visibili i comandi della riunione.
+guida-568 Recupera la versione aggiudicata del computo e il codice della commessa creata dalla gara.
+guida-571 Prepara il file di gara in CSV o Excel e il totale ufficiale da usare per il confronto.

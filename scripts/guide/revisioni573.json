@@ -1,0 +1,136 @@
+{
+  "1818": {
+    "prima": "e67752d3fbfb08f03d9950f41edaa42d01706c1503249bea8be3ae2abcb0f3f2",
+    "indice": {},
+    "dettaglio": {
+      "schermate": [
+        [
+          4.81
+        ],
+        [
+          10.85
+        ],
+        [
+          17.04
+        ],
+        [
+          30.42
+        ],
+        null
+      ]
+    }
+  },
+  "cant-ore-giorno-sbagliato": {
+    "prima": "fe2110d1dcd0c85066c18ea23d8e1762538c03f77ef45589896c33fd26c5b31f",
+    "indice": {},
+    "dettaglio": {
+      "requisiti": "Questi passaggi valgono per una bozza modificabile. Se hai già inviato il rapportino, controlla se compare «Chiedi una correzione».",
+      "esempio": "Hai lavorato il 12 e invii il 13. Prima dell’invio verifica che «Giornata di lavoro» indichi il 12."
+    }
+  },
+  "cant-controllare-rapportini-mese": {
+    "prima": "1d37ba335f6e89dedb3e03d9075539ccbda8fb391bd2f3030fcbcb22ad8b41c0",
+    "indice": {
+      "titolo": "Come trovo i rapportini del mese ancora da approvare?",
+      "video": false,
+      "faq": [
+        "Il cantiere è sparito dal filtro",
+        "Voglio rivedere quelli approvati"
+      ],
+      "testo": "In «Commesse» apri «Rapportini», scegli il mese e filtra per «Da approvare». Controlla anche i rapportini modificati dopo l’approvazione."
+    },
+    "dettaglio": {
+      "risposta": "In «Commesse» apri «Rapportini», scegli il mese e filtra per «Da approvare». Controlla anche i rapportini modificati dopo l’approvazione.",
+      "requisiti": "Devi poter consultare i rapportini della squadra. Per approvarli serve anche il permesso di approvazione.",
+      "passi": [
+        "Scegli il mese che vuoi controllare. Sul telefono apri «Filtri».",
+        "In «Stato» scegli «Da approvare».",
+        "Apri «Cantiere» e scegli il lavoro. Controlla anche «Committente» se manca un cantiere.",
+        "Apri un rapportino e confronta la giornata, le persone e le ore con il lavoro svolto.",
+        "In «Stato» scegli «Da ricontrollare» per isolare i rapportini modificati."
+      ],
+      "verifica": "Controlla il mese e i filtri attivi prima di leggere il numero di rapportini. Un elenco vuoto può dipendere dagli altri filtri.",
+      "errori": [
+        [
+          "Il cantiere è sparito dal filtro",
+          "Con «Da approvare» puoi vedere solo i cantieri con rapportini in attesa, oltre a quello selezionato. In «Stato» scegli «Stati», controlla «Committente» e riapri «Cantiere»."
+        ],
+        [
+          "Voglio rivedere quelli approvati",
+          "In «Stato» scegli «Approvato»."
+        ]
+      ],
+      "attenzione": "Qui puoi controllare solo i rapportini già inseriti. Un elenco vuoto non dimostra che tutti abbiano inviato le ore.",
+      "esempio": "A Casa Olmo risultano due rapportini approvati e uno in attesa. Senza altri filtri, «Da approvare» ne mostra uno.",
+      "video": null
+    }
+  },
+  "banca-abbina-fattura": {
+    "prima": "51b07cff452fe94895fc43356567fe51f40c4a707cce50673a09ab17f895a734",
+    "indice": {
+      "domande": [
+        "è arrivato un bonifico, quale fattura è",
+        "come riconcilio la banca",
+        "il cliente ha pagato, lo vedo in banca",
+        "collegare il movimento alla fattura",
+        "la fattura risulta ancora da incassare ma mi hanno pagato",
+        "cosa vuol dire da riconciliare",
+        "come segno pagata una fattura dal movimento della banca",
+        "ho tanti movimenti da sistemare",
+        "il programma mi propone la fattura sbagliata",
+        "distribuire un unico incasso su più fatture?",
+        "un bonifico per più fatture",
+        "ha pagato tutto insieme",
+        "incasso unico da dividere",
+        "Ho un bonifico per tre fatture. Come le chiudo?",
+        "un bonifico per tre fatture",
+        "chiudere più fatture con un pagamento",
+        "abbinare un movimento bancario a una fattura già registrata?",
+        "abbinare un bonifico a una fattura",
+        "di chi è questo bonifico",
+        "collegare il pagamento alla fattura",
+        "riconciliare un bonifico cumulativo con più scadenze?",
+        "bonifico cumulativo",
+        "un pagamento per tante scadenze"
+      ],
+      "testo": "In «Tesoreria» apri il movimento. Prima di confermare la proposta verifica la controparte, il documento e la causale."
+    },
+    "dettaglio": {
+      "risposta": "In «Tesoreria» apri il movimento. Prima di confermare la proposta verifica la controparte, il documento e la causale.",
+      "attenzione": "Se due fatture hanno lo stesso importo e non riconosci la controparte, lascia il movimento senza conferma. Confermare segna l'incasso sulla fattura. Se l'incasso l'avevi già registrato a mano, controlla prima, per non segnarlo due volte.",
+      "esempio": "Olmo e Tiglio hanno due fatture da 120 €. La causale non identifica il fornitore. Non confermare nessuna proposta finché non hai un riferimento certo."
+    }
+  },
+  "fatt-incasso-sbagliato": {
+    "prima": "0c7a8927e6a0369cb698b0e7f1eed6fc1beba6c45efb5b16e13550be3ea40639",
+    "indice": {
+      "domande": [
+        "ho segnato pagata la fattura sbagliata",
+        "ho sbagliato l'importo dell'incasso",
+        "il cliente non ha pagato ma risulta pagata",
+        "come annullo un pagamento registrato",
+        "l'assegno è tornato indietro",
+        "ho segnato due volte lo stesso bonifico",
+        "come faccio tornare la fattura da incassare",
+        "ho messo la data sbagliata dell'incasso",
+        "tolgo un acconto registrato per errore",
+        "riaprire una scadenza chiusa per errore",
+        "ho chiuso una scadenza per errore, come la riapro?",
+        "correggere un pagamento imputato due volte",
+        "ho registrato due volte lo stesso pagamento",
+        "segnata pagata ma non lo è",
+        "come cancello un incasso doppio",
+        "Ho messo pagato per errore. Come riapro la scadenza?",
+        "segnato pagato per sbaglio",
+        "annullare un pagamento",
+        "riaprire una scadenza chiusa",
+        "pagamento messo due volte",
+        "incasso doppio",
+        "stesso bonifico registrato due volte"
+      ]
+    },
+    "dettaglio": {
+      "attenzione": "Questi passaggi annullano un incasso. Se vuoi solo scollegare una prova bancaria, fermati e controlla il movimento in «Tesoreria». L'incasso esce anche dalla prima nota e dallo scadenzario. I soldi in banca non si muovono: se il cliente ti ha pagato davvero, registra subito l'incasso giusto."
+    }
+  }
+}

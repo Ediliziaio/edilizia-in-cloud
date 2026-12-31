@@ -46,3 +46,32 @@ describe("guide divise per argomento", () => {
     expect(screen.getByRole("region", { name: "Trovato dentro le guide" })).toBeTruthy();
   });
 });
+
+it("un collegamento non disponibile non apre una lezione diversa", async () => {
+  render(<MemoryRouter initialEntries={["/?guida=revocata"]}><GuideContenuto /></MemoryRouter>);
+  expect(await screen.findByText(/link non è disponibile/)).toBeTruthy();
+  fireEvent.click(screen.getByText("Tutte le guide"));
+  expect(screen.getByText("Cosa vuoi fare?")).toBeTruthy();
+});
+
+it("mantiene la domanda ambigua senza mostrare altri incassi", async () => {
+  render(<MemoryRouter><GuideContenuto /></MemoryRouter>);
+  const q = "ha preso la fattura sbagliata come la tolgo";
+  const input = screen.getByLabelText("Cerca nelle guide");
+  fireEvent.change(input, { target: { value: q } });
+  expect(await screen.findByText(/Fermati prima di confermare/)).toBeTruthy();
+  expect(screen.queryByText("Come registro un incasso?")).toBeNull();
+  expect(input).toHaveValue(q);
+});
+
+it("salva una guida, la riapre dal manuale e la rimuove senza perdere il corso", async () => {
+  const view = render(<MemoryRouter initialEntries={["/?guida=fatt-registra-incasso"]}><GuideContenuto /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: "Salva guida" }));
+  view.unmount();
+  render(<MemoryRouter><GuideContenuto /></MemoryRouter>);
+  const elenco = within(await screen.findByRole("region", { name: "Guide salvate" }));
+  fireEvent.click(elenco.getByRole("button", { name: "Come registro un incasso?" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Salvata su questo dispositivo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Tutte le guide" }));
+  expect(screen.queryByRole("region", { name: "Guide salvate" })).toBeNull();
+});

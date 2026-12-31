@@ -7,7 +7,7 @@ import { creaRicerca, perAccesso, type GuidaIndicizzata } from "./ricerca";
 export interface VoceArchivio extends GuidaIndicizzata { verificata: boolean; blocco: number; video?: boolean }
 export interface DettaglioGuida {
   passi: string[]; attenzione?: string; verifica?: string; risposta?: string; requisiti?: string;
-  percorsoMenu?: string; video?: string;
+  percorsoMenu?: string; video?: string; notaVideo?: string;
   /** Per ogni passo: secondo del video e, se c'è qualcosa da premere, dove (da 0 a 1 in larghezza e altezza). */
   schermate?: ([number] | [number, number, number] | null)[]; campi?: string; esempio?: string; effetti?: string; correzione?: string; dopo?: string;
   errori: [string, string][]; faq: [string, string][]; correlate: string[];

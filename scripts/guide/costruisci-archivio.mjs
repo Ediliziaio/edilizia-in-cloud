@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { revisiona } from "./revisioni573.mjs";
+import { rivediFormazione } from "./testiFormazione.mjs";
 /**
  * Unisce le guide in un archivio che l'app scarica solo quando si apre il pannello.
  *
@@ -182,8 +184,25 @@ for (const [vecchia, nuova] of tolte) {
 }
 for (const g of scelte) g.dettaglio.correlate = [...new Set(g.dettaglio.correlate.map(x => tolte.get(x) ?? x))].filter(x => x !== g.indice.id);
 for (const g of scelte) if (g.dettaglio.video) g.indice.video = true;
+const pubbliche = new Set(JSON.parse(readFileSync(new URL("./integrazioni-pubbliche.json", import.meta.url), "utf8")).id);
+for (const g of JSON.parse(readFileSync(new URL("./integrazioni573.json", import.meta.url), "utf8"))) {
+  if (scelte.some(v => v.indice.id === g.indice.id)) throw new Error("ID già presente: " + g.indice.id);
+  if (pubbliche.has(g.indice.id)) g.indice.verificata = true;
+  if (prova || pubbliche.has(g.indice.id)) scelte.push(g);
+}
 const presenti = new Set(scelte.map(g => g.indice.id));
 const blocchi = [];
+for (const { indice, dettaglio } of scelte) revisiona(indice, dettaglio);
+scelte.forEach(rivediFormazione);
+// «Vedi la guida 644» non dice niente a chi legge: il numero non si vede da nessuna parte. Si scrive il titolo,
+// fra virgolette alte: quelle basse indicano un comando della schermata.
+const titoloDi = new Map(scelte.map(({ indice: g }) => [g.id.replace(/^[A-Z]+-/, ""), g.titoloBreve ?? g.titolo]));
+const conTitoli = v => typeof v === "string" ? v.replace(/\b(guida) (\d{2,4})\b(?![.,]\d)/gi, (tutto, parola, n) => titoloDi.has(n) ? `${parola} “${titoloDi.get(n)}”` : tutto)
+  : Array.isArray(v) ? v.map(conTitoli) : v;
+for (const g of scelte) {
+  for (const campo of Object.keys(g.dettaglio)) if (campo !== "correlate" && campo !== "video") g.dettaglio[campo] = conTitoli(g.dettaglio[campo]);
+  g.indice.testo = conTitoli(g.indice.testo);
+}
 const indice = scelte.map(({ indice: i, dettaglio }, n) => {
   const blocco = Math.floor(n / PER_BLOCCO);
   (blocchi[blocco] ??= {})[i.id] = { ...dettaglio, correlate: dettaglio.correlate.filter(x => presenti.has(x)) };

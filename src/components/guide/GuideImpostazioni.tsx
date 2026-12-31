@@ -42,7 +42,7 @@ export default function GuideImpostazioni({ ricerca, vuoto, assistenza, chiudi }
           const attiva = scelta?.filtro === filtro && scelta.url === voce.url;
           const pagina = voce.url.split(/[?#]/)[0];
           const passi = istruzioniImpostazioni[pagina];
-          const elenco = passi?.length > 0 && (
+          const elenco = attiva && passi?.length > 0 && (
             <ol className="list-decimal space-y-2 pl-5">
               {passi.map((passo, i) => <li key={i}>{passo}</li>)}
             </ol>

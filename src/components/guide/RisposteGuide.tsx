@@ -1,10 +1,12 @@
+import { useGuideSalvate } from "./useGuideSalvate";
+import { useRicercaGuide } from "./useRicercaGuide";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Link2, Play } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronRight, Link2, Play } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useVociImpostazioni } from "@/hooks/useVociImpostazioni";
-import { apribile, caricaArchivio, creaRicerca, filtroPermessi, perAccesso, type Archivio, type DettaglioGuida, type VoceArchivio } from "@/lib/guide/archivio";
+import { apribile, caricaArchivio, filtroPermessi, type Archivio, type DettaglioGuida, type VoceArchivio } from "@/lib/guide/archivio";
 import { guideDiTuttiIGiorni } from "@/lib/guide/categorie";
 import { macroAreas } from "@/lib/sidebarConfig";
 import { haPuntatore, type Procedura } from "./ancore";
@@ -13,7 +15,7 @@ import { GiudizioGuida } from "./MetricheGuide";
 import { useIndirizzoVideo, VideoGuida } from "./VideoGuida";
 import { useSchermate } from "./useSchermate";
 import { PassiGuida } from "./PassiGuida";
-import { DentroLeGuide, usePassaggi } from "./Risultati";
+import { DentroLeGuide } from "./Risultati";
 import type { Dove } from "@/lib/guide/passaggi";
 import { useMetricheGuide } from "./statisticheGuide";
 
@@ -36,7 +38,7 @@ function CopiaLink({ id }: { id: string }) {
   const [copiato, segna] = useState(false);
   if (!navigator.clipboard) return null;
   return (
-    <button type="button" className="inline-flex min-h-8 shrink-0 items-center gap-1 text-xs font-medium text-primary"
+    <button type="button" className="inline-flex min-h-8 shrink-0 items-center gap-1 text-xs font-medium text-foreground hover:underline"
       onClick={() => void navigator.clipboard.writeText(`${window.location.origin}/azienda/guide?guida=${encodeURIComponent(id)}`).then(() => segna(true), () => segna(false))}>
       {copiato ? <Check aria-hidden className="h-3.5 w-3.5" /> : <Link2 aria-hidden className="h-3.5 w-3.5" />}{copiato ? "Link copiato" : "Copia il link"}
     </button>
@@ -62,6 +64,8 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
   /** Quello che sta nella colonna del video, sotto i pulsanti: in un corso, le altre lezioni. */
   accanto?: ReactNode;
 } & Pick<Props, "chiudi" | "assistenza" | "avvia">) {
+  const preferiti = useGuideSalvate();
+  const salvata = preferiti.salvate.includes(voce.id);
   const [letta, leggi] = useState<{ id: string; d?: DettaglioGuida }>();
   const [tentativo, riprova] = useState(0);
   const { isAdmin } = usePermissions();
@@ -103,12 +107,18 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
   }, [d, dove]);
   const correlate = (d?.correlate ?? []).flatMap(id => vicine.filter(v => v.id === id)).slice(0, 4);
   return (
-    <article ref={foglio} className="space-y-3 text-sm [container-type:inline-size]" aria-label={voce.titolo}>
+    <article ref={foglio} className="space-y-3 text-sm [container-type:inline-size] [overflow-wrap:anywhere]" aria-label={voce.titolo}>
       <header className="space-y-1">
         <h3 className="text-lg font-bold leading-snug">{voce.titolo}</h3>
         <div className="flex flex-wrap items-center gap-x-4">
           {d?.percorsoMenu && <p className="text-xs text-muted-foreground">{d.percorsoMenu}</p>}
           <CopiaLink id={voce.id} />
+          {preferiti.disponibile && <button type="button" aria-pressed={salvata} onClick={() => preferiti.cambia(voce.id)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium hover:bg-muted aria-pressed:bg-orange-100 aria-pressed:text-orange-950">
+            <Bookmark aria-hidden className="h-4 w-4" fill={salvata ? "currentColor" : "none"} />
+            {salvata ? "Salvata su questo dispositivo" : "Salva guida"}
+          </button>}
+          {preferiti.errore && <p role="alert">Non riesco ad aggiornare i preferiti. Copia il link per ritrovare la guida.</p>}
         </div>
         {!voce.verificata && <p className="text-xs font-medium text-amber-700">Da verificare nell’app: non visibile ai clienti</p>}
       </header>
@@ -117,6 +127,7 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
       {d && <div className={LARGO.griglia}>
         <div className={LARGO.lato}>
           <div className="order-1 space-y-3">
+            {d.video && d.notaVideo && <p className="rounded-lg border bg-muted/40 p-3 text-sm"><strong>Nel video</strong> {d.notaVideo}</p>}
             {d.video && <VideoGuida key={d.video} {...video} titolo={voce.titolo} lettore={lettore} />}
             {apribile(voce.percorso) && (
               <Link to={voce.percorso} onClick={chiudi} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 font-medium text-primary-foreground">
@@ -136,6 +147,9 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
           </div>
         </div>
         <div className={LARGO.testo}>
+          {!d.risposta && d.verifica && d.passi.length >= 5 && !dove && <div className="rounded-lg border-l-4 border-emerald-600 bg-emerald-50 p-3 text-sm text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100">
+            <details><summary className="cursor-pointer font-medium underline">Quale risultato vedrò dopo i {d.passi.length} passaggi?</summary>{d.verifica}</details>
+          </div>}
           {d.risposta && <p data-dove="risposta" className={"rounded-md text-base " + TROVATO}>{d.risposta}</p>}
           {d.requisiti && <p data-dove="requisiti" className={"rounded-lg bg-blue-50 px-3 py-2.5 text-blue-900 dark:bg-blue-500/10 dark:text-blue-200 " + TROVATO}><strong>Prima di iniziare</strong> {d.requisiti}</p>}
           {d.attenzione && <p data-dove="attenzione" className={"rounded-md border-l-4 border-orange-500 bg-orange-50 px-3 py-2 dark:bg-orange-500/10 " + TROVATO}><strong>Attenzione</strong> {d.attenzione}</p>}
@@ -192,20 +206,14 @@ export default function RisposteGuide({ ricerca, vociMenu, chiudi, assistenza, a
   const domanda = ricerca.trim();
   // L'indice si costruisce alla prima ricerca, non all'apertura del pannello.
   const cercando = domanda.length >= 3;
-  const motore = useMemo(() => cercando && archivio ? creaRicerca(archivio.guide) : undefined, [archivio, cercando]);
-  const esito = useMemo(() => {
-    const mie = new Set(guide.map(g => g.id));
-    return motore && perAccesso(motore.cerca(domanda), g => mie.has(g.id));
-  }, [motore, domanda, guide]);
-
-  const { trovati, inArrivo } = usePassaggi(archivio, guide, domanda);
+  const { esito, trovati, inArrivo, incompleto } = useRicercaGuide(archivio, guide, domanda);
 
   const { pathname, search } = useLocation();
   // La guida aperta vale per la domanda fatta, o per la pagina in cui si è se non si è chiesto niente.
   const chiave = cercando ? domanda : pathname + search;
   const apri = (voce: VoceArchivio, dove?: Dove) => { metriche?.registra("apertura"); scegli({ domanda: chiave, voce, dove }); };
-  const aperta = scelta?.domanda === chiave ? scelta.voce : undefined;
-  if (!archivio) return <>{children(false)}</>;
+  const aperta = scelta?.domanda === chiave ? guide.find(g => g.id === scelta.voce.id) : undefined;
+  if (!archivio) return <>{archivio === null && <p role="alert">Non riesco a caricare le guide. Chiudi e riapri il pannello.</p>}{children(false)}</>;
   const comuni = { archivio, vicine: guide, apri, chiudi, assistenza, avvia };
   const indietro = (testo: string) => (
     <button type="button" className="inline-flex items-center gap-1 text-sm underline" onClick={() => scegli(undefined)}><ArrowLeft aria-hidden className="h-4 w-4" />{testo}</button>
@@ -232,7 +240,7 @@ export default function RisposteGuide({ ricerca, vociMenu, chiudi, assistenza, a
   const chiedi = esito.tipo === "nessuna" ? esito.chiedi : undefined;
   const frasi = !chiedi && trovati.length > 0, cercoDentro = !chiedi && inArrivo;
   // Niente di vicino, o solo «non funziona»: si parte da dove si trova la persona, dicendolo.
-  const ripiego = esito.tipo === "nessuna" && !esito.vicine.length && !frasi && !cercoDentro && !esito.chiedi?.startsWith("Fermati") ? dellaPaginaAperta() : [];
+  const ripiego = esito.tipo === "nessuna" && !esito.vicine.length && !frasi && !cercoDentro && (!chiedi || chiedi.startsWith("Che cosa stavi facendo")) ? dellaPaginaAperta() : [];
 
   return <>
     <div className="mb-6 space-y-4" aria-live="polite">
@@ -252,6 +260,7 @@ export default function RisposteGuide({ ricerca, vociMenu, chiudi, assistenza, a
             <p className="text-sm" role="status">Non ho una guida precisa per questa domanda. {frasi ? "Guarda le frasi trovate qui sotto" : "Prova a dirlo con altre parole"}{assistenza ? " o apri l’assistenza" : ""}.</p>
             <Scelte titolo="Le più vicine" guide={tutte(esito.vicine)} apri={apri} />
           </>}
+      {incompleto && <p role="alert">Alcuni testi non sono disponibili. Riprova tra poco.</p>}
       {!aperta && !chiedi && <DentroLeGuide trovati={trovati} domanda={domanda} apri={apri} inArrivo={inArrivo} />}
     </div>
     {children(esito.tipo !== "nessuna" || esito.vicine.length > 0 || frasi || ripiego.length > 0 || Boolean(esito.chiedi))}
