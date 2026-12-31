@@ -1,12 +1,12 @@
 /** /agenzia/report — lo storico dei report salvati e la veste (nome, contatti, logo) con cui escono. */
 import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { FileText, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
-import { Attesa, Errore, Riquadro, Tagliato, Testata, Vuoto } from "@/components/agenzia/comuni";
+import { Attesa, Errore, FILTRO, Riquadro, Tagliato, Testata, Vuoto } from "@/components/agenzia/comuni";
 import { Elenco, type Colonna } from "@/components/agenzia/Elenco";
 import { LogoCliente } from "@/components/agenzia/LogoCliente";
 import { useFiltriUrl } from "@/hooks/agenzia/useFiltriUrl";
@@ -59,21 +59,27 @@ function Veste({ marchio }: { marchio: Marchio }) {
 
 export default function AgenziaReport() {
   useSEO({ title: "Report salvati", noindex: true });
-  const { leggi } = useFiltriUrl();
+  const { leggi, cambia } = useFiltriUrl();
+  const { search } = useLocation();
   const cliente = leggi("cliente");
-  const { data, error, isPending, refetch } = useReportSalvati(null);
+  const { data, error, isPending, refetch } = useReportSalvati(cliente || null);
   const { marchio } = useMarchio();
   const scorso = intervalloPeriodo("mese-scorso");
   const schede = useSchedeClienti(scorso.dal);
   const { scrivi, inCorso } = useScriviAgenzia();
   const conferma = useConfirm();
-  const visibili = (data ?? []).filter((r) => !cliente || r.company_id === cliente);
-  const mancano = data ? (schede.data ?? []).filter((s) => (!cliente || s.company_id === cliente) && !data.some((r) => r.company_id === s.company_id && r.dal === scorso.dal && r.al === scorso.al)) : [];
+  const cerca = leggi("q").trim().toLocaleLowerCase("it");
+  const anno = leggi("anno");
+  const archivio = (data ?? []).filter(r => !cliente || r.company_id === cliente);
+  const anni = [...new Set(archivio.map(r => r.dal.slice(0, 4)))].sort().reverse();
+  const visibili = archivio.filter(r => (!anno || r.dal.startsWith(anno)) &&
+    (!cerca || [r.azienda, nomePeriodo(r.dal, r.al), r.commento].join(" ").toLocaleLowerCase("it").includes(cerca)));
+  const mancano = data && righeOltre(data) === null ? (schede.data ?? []).filter((s) => (!cliente || s.company_id === cliente) && !data.some((r) => r.company_id === s.company_id && r.dal === scorso.dal && r.al === scorso.al)) : [];
   async function elimina(r: ReportSalvato) {
     if (await conferma({ title: "Eliminare questo report?", description: `${r.azienda}, ${nomePeriodo(r.dal, r.al)}. I numeri e il commento salvati non si recuperano.`, confirmLabel: "Elimina", variant: "destructive" })) await scrivi("agenzia_report_elimina", { p_id: r.id });
   }
   const colonne: Colonna<ReportSalvato>[] = [
-    { titolo: "Report", posto: "testa", classe: "min-w-56", ordina: (r) => r.azienda, cella: (r) => <div className="flex items-center gap-2.5"><LogoCliente nome={r.azienda} /><div className="min-w-0"><Link to={`/agenzia/report/${r.id}${cliente ? `?cliente=${cliente}` : ""}`} className="break-words font-semibold underline-offset-2 hover:underline">{r.azienda}</Link><p className="text-xs text-muted-foreground">{nomePeriodo(r.dal, r.al)}</p></div></div> },
+    { titolo: "Report", posto: "testa", classe: "min-w-56", ordina: (r) => r.azienda, cella: (r) => <div className="flex items-center gap-2.5"><LogoCliente nome={r.azienda} /><div className="min-w-0"><Link to={`/agenzia/report/${r.id}${search}`} className="break-words font-semibold underline-offset-2 hover:underline">{r.azienda}</Link><p className="text-xs text-muted-foreground">{nomePeriodo(r.dal, r.al)}</p></div></div> },
     { titolo: "Lead", numero: true, ordina: (r) => r.lead, cella: (r) => formatCount(r.lead) },
     { titolo: "Vendite", numero: true, ordina: (r) => r.vendite, cella: (r) => formatCount(r.vendite) },
     { titolo: "Venduto", numero: true, ordina: (r) => r.valore || null, cella: (r) => (r.valore > 0 ? formatCurrency(r.valore) : "—") },
@@ -90,7 +96,17 @@ export default function AgenziaReport() {
         </Riquadro>}
         <Tagliato mostrate={data.length} totale={righeOltre(data)} cosa="report, i più recenti," nota="Quelli più vecchi si aprono dalla scheda del cliente." />
         <Riquadro titolo="Storico" conto={String(visibili.length)}>
-          {visibili.length === 0 ? <Vuoto>Nessun report salvato. Apri il report di un cliente e premi «Salva nello storico».</Vuoto> : <Elenco etichetta="Storico dei report" righe={visibili} colonne={colonne} chiave={(r) => r.id} />}
+          {(archivio.length > 0 || cerca || anno) && <div className="flex flex-wrap items-center gap-2 border-b p-3">
+            <Input type="search" aria-label="Cerca nello storico" placeholder="Cliente, periodo o commento" value={leggi("q")}
+              onChange={e => cambia({ q: e.target.value })} className="min-w-0 flex-[1_1_16rem] sm:max-w-sm" />
+            <select aria-label="Anno del report" value={anno} onChange={e => cambia({ anno: e.target.value })} className={FILTRO}>
+              <option value="">Tutti gli anni</option>
+              {anno && !anni.includes(anno) && <option value={anno}>{anno}</option>}
+              {anni.map(a => <option key={a} value={a}>{a}</option>)}
+            </select>
+            {(leggi("q") || anno) && <Button size="sm" variant="ghost" onClick={() => cambia({ q: "", anno: "" })}>Azzera filtri</Button>}
+          </div>}
+          {visibili.length === 0 ? <Vuoto>{cerca || anno ? "Nessun report con questi filtri." : <>Nessun report salvato. Apri il report di un cliente e premi «Salva nello storico».</>}</Vuoto> : <Elenco etichetta="Storico dei report" righe={visibili} colonne={colonne} chiave={(r) => r.id} />}
         </Riquadro>
       </>}
       {marchio && <Veste key={JSON.stringify([marchio.nome, marchio.contatti, marchio.logo?.length])} marchio={marchio} />}

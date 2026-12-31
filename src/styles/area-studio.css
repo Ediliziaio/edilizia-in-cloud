@@ -62,3 +62,53 @@
   .eic-agenzia .dato-nome:has(button) { white-space: normal; overflow-wrap: anywhere; }
 }
 .eic-agenzia .agenzia-priorita section:has(#lead-nel-tempo) { box-shadow: var(--ombra-pannello); }
+
+:is(.eic-studio, .eic-agenzia) .report-portale > :first-child {
+  border-top: 3px solid hsl(var(--primary));
+  padding-top: .875rem;
+}
+@media screen and (max-width: 639px) {
+  .eic-studio #main-content .numeri-studio,
+  .eic-studio #main-content .numeri-studio :is(tbody, tr, th) {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .eic-studio #main-content .numeri-studio thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .eic-studio #main-content .numeri-studio tbody tr {
+    border: 1px solid var(--filo-leggero);
+    border-radius: .75rem;
+    margin-block: .5rem;
+    padding: .5rem .75rem;
+  }
+  .eic-studio #main-content .numeri-studio td[data-voce] {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .25rem;
+    padding: .375rem 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .numeri-studio td[data-voce]::before {
+    content: attr(data-voce);
+    font-weight: 400;
+    color: var(--testo-secondario);
+  }
+}
+@media print {
+  :is(.eic-studio, .eic-agenzia) #main-content .report-portale .overflow-x-auto { overflow: visible; }
+  :is(.eic-studio, .eic-agenzia) #main-content .report-portale tr { break-inside: avoid; }
+  :is(.eic-studio, .eic-agenzia) #main-content .report-portale :is(th, td) {
+    padding: 4pt;
+    font-size: 8pt;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

@@ -6,7 +6,7 @@
  */
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { FileText, Printer, Trash2 } from "lucide-react";
+import { Download, FileText, Printer, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,7 +28,8 @@ import {
   type CriticitaProposta, type CriticitaReport, type NumeriPeriodo, type ReportSalvato, type RigaFascia,
 } from "@/lib/commercialista/reportTitolare";
 import { formatCount, formatCurrency } from "@/lib/formatters";
-import { dataBreve } from "@/lib/periodoReport";
+import { scaricaCsv } from "@/components/shared/import-wizard/scaricaRighe";
+import { creaCsv, dataBreve } from "@/lib/periodoReport";
 import { cn } from "@/lib/utils";
 
 const MESI = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
@@ -44,11 +45,11 @@ function RigaNumeri({ titolo, ora: adesso, prima, v, fonte }: { titolo: string; 
   return (
     <tr className="border-t align-top">
       <th scope="row" className="py-2 pr-3 text-left font-medium">{titolo}<span className="block text-xs font-normal text-muted-foreground">{formatCount(adesso.documenti)} documenti</span></th>
-      <td className="py-2 pr-3 text-right tabular-nums font-semibold">{formatCurrency(adesso.imponibile)}</td>
-      <td className="py-2 pr-3 text-right tabular-nums text-muted-foreground">{prima ? formatCurrency(prima.imponibile) : "—"}</td>
-      <td className={cn("py-2 pr-3 text-right tabular-nums", v !== null && v < 0 && "text-red-700 dark:text-red-300")}>{testoVariazione(v)}</td>
-      <td className="hidden py-2 pr-3 text-right tabular-nums sm:table-cell">{formatCurrency(adesso.iva)}</td>
-      <td className="hidden py-2 pr-3 text-right tabular-nums sm:table-cell">{formatCurrency(adesso.imponibile + adesso.iva)}</td>
+      <td data-voce="Imponibile" className="py-2 pr-3 text-right tabular-nums font-semibold">{formatCurrency(adesso.imponibile)}</td>
+      <td data-voce="Anno prima" className="py-2 pr-3 text-right tabular-nums text-muted-foreground">{prima ? formatCurrency(prima.imponibile) : "—"}</td>
+      <td data-voce="Variazione" className={cn("py-2 pr-3 text-right tabular-nums", v !== null && v < 0 && "text-red-700 dark:text-red-300")}>{testoVariazione(v)}</td>
+      <td data-voce="IVA fatture" className="py-2 pr-3 text-right tabular-nums">{formatCurrency(adesso.iva)}</td>
+      <td data-voce="Totale documenti" className="py-2 pr-3 text-right tabular-nums">{formatCurrency(adesso.imponibile + adesso.iva)}</td>
       <td className="py-2 text-right print:hidden"><Link className={cn(collegamento, "text-xs")} to={fonte}>Fonte</Link></td>
     </tr>
   );
@@ -193,14 +194,29 @@ export default function AccountantReport() {
   const salvato = report.isSuccess ? (report.data ?? [])[0] ?? null : null;
   const letto = Math.max(andamento.dataUpdatedAt, chiusure.dataUpdatedAt, scaduti.dataUpdatedAt, fasce.dataUpdatedAt);
   const marchio = firm?.brand_logo_url;
-  const pronto = !!numeri && (report.isSuccess || report.assente) && !scaduti.isPending && !fasce.isPending && !chiusure.isPending && !revisione.isPending;
-  const nonLetti = [chiusure.isError && "revisione del periodo", revisione.isError && !revisione.assente && "controlli", banca.isError && !banca.assente && "movimenti bancari",
+  const pronto = !!numeri && (report.isSuccess || report.assente) && !scaduti.isPending && !fasce.isPending && !chiusure.isPending && !revisione.isPending && !banca.isPending && !perimetro.isPending;
+  function esportaNumeri() {
+    if (!cliente || !numeri) return;
+    const righe = [
+      { voce: "Fatturato", ora: numeri.emesse, prima: numeri.emessePrima, delta: numeri.varEmesse },
+      { voce: "Acquisti", ora: numeri.ricevute, prima: numeri.ricevutePrima, delta: numeri.varRicevute },
+    ];
+    const nome = cliente.nome.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    scaricaCsv(`numeri-${nome}-${periodo.dal}-${periodo.al}.csv`, creaCsv(
+      ["Cliente", "Dal", "Al", "Voce", "Documenti", "Imponibile", "IVA fatture", "Totale documenti", "Imponibile anno prima", "Variazione %"],
+      righe.map(({ voce, ora, prima, delta }) => [cliente.nome, periodo.dal, periodo.al, voce, ora.documenti, ora.imponibile, ora.iva,
+        Math.round((ora.imponibile + ora.iva) * 100) / 100, prima?.imponibile ?? null, delta]),
+    ));
+  }
+  const nonLetti = [perimetro.isError && !perimetro.assente && "incarico",chiusure.isError && "revisione del periodo", revisione.isError && !revisione.assente && "controlli", banca.isError && !banca.assente && "movimenti bancari",
     scaduti.isError && fasce.isError && "scaduti", report.isError && !report.assente && "report salvato"].filter(Boolean);
 
   return (
     <div className="space-y-4">
-      <StudioPageHeader title="Report per il titolare" icon={FileText} description="Una pagina per l’imprenditore: numeri del periodo, cosa manca, tre cose da guardare." action={
-        cliente && <Button variant="outline" className="gap-1.5 print:hidden" disabled={!pronto} onClick={() => window.print()}><Printer aria-hidden="true" className="size-4" /> Stampa o PDF</Button>} />
+      <div className="print:hidden"><StudioPageHeader title="Report per il titolare" icon={FileText} description="Una pagina per l’imprenditore: numeri del periodo, cosa manca, tre cose da guardare." action={
+        cliente && <div className="flex flex-wrap gap-2">
+          <Button variant="outline" className="gap-1.5" disabled={!numeri || andamento.isError} onClick={esportaNumeri}><Download aria-hidden="true" className="size-4" /> Numeri in CSV</Button>
+          <Button className="gap-1.5" disabled={!pronto || andamento.isError} onClick={() => window.print()}><Printer aria-hidden="true" className="size-4" /> Stampa o PDF</Button></div>} /></div>
       <div className="grid grid-cols-1 gap-2 print:hidden sm:flex sm:flex-wrap">
         <Scelta aria-label="Cliente" value={id ?? ""} onChange={(e) => cambia({ cliente: e.target.value })} className="sm:max-w-xs">
           <option value="">Scegli il cliente…</option>
@@ -217,11 +233,11 @@ export default function AccountantReport() {
         {!cliente ? <p className={cn(riquadro, "p-5 text-sm")}>{valore("cliente") ? "Questo cliente non ha una delega attiva con lo studio." : "Scegli il cliente per preparare il report del periodo."}</p> : (
           <StatoLettura q={andamento}>
             {nonLetti.length > 0 && <p role="alert" className="text-sm text-amber-800 dark:text-amber-300 print:hidden">Non letti: {nonLetti.join(", ")}. Il report li mostra come mancanti, non come zero.</p>}
-            <article aria-label={`Report di ${periodo.label} per ${cliente.nome}`} className={cn(riquadro, "space-y-5 p-4 sm:p-6 print:border-0 print:p-0")}>
+            <article aria-label={`Report di ${periodo.label} per ${cliente.nome}`} className={cn(riquadro, "report-portale space-y-5 p-4 sm:p-6 print:border-0 print:p-0")}>
               <header className="print:!flex flex flex-wrap items-start justify-between gap-3 border-b pb-3">
                 <div className="min-w-0">
                   <p className="text-xs uppercase text-muted-foreground">{firm?.brand_name || firm?.name}</p>
-                  <h2 className="text-xl font-semibold">{cliente.nome}</h2>
+                  <h2 className="break-words text-xl font-semibold">{cliente.nome}</h2>
                   <p className="text-sm">{periodo.label}, dal {dataBreve(periodo.dal)} al {dataBreve(periodo.al)}</p>
                   <p className="text-xs text-muted-foreground">Dati letti il {letto ? ora(letto) : "—"}{!periodo.finito && " · periodo ancora in corso"}{salvato?.stato === "consegnato" && " · consegnato"}</p>
                 </div>
@@ -237,9 +253,9 @@ export default function AccountantReport() {
                 <section aria-labelledby="numeri">
                   <h2 id="numeri" className="text-base font-semibold">Numeri del periodo</h2>
                   <div className="overflow-x-auto">
-                    <table className="mt-1 w-full text-sm">
+                    <table className="numeri-studio mt-1 w-full text-sm">
                       <thead className="text-xs text-muted-foreground">
-                        <tr><th className="py-1 pr-3 text-left font-normal">Imponibile, note di credito sottratte</th><th className="py-1 pr-3 text-right font-normal">{periodo.label}</th><th className="py-1 pr-3 text-right font-normal">Anno prima</th><th className="py-1 pr-3 text-right font-normal">Variazione</th><th className="hidden py-1 pr-3 text-right font-normal sm:table-cell">IVA</th><th className="hidden py-1 pr-3 text-right font-normal sm:table-cell">Totale documenti</th><th className="print:hidden" /></tr>
+                        <tr><th className="py-1 pr-3 text-left font-normal">Imponibile, note di credito sottratte</th><th className="py-1 pr-3 text-right font-normal">{periodo.label}</th><th className="py-1 pr-3 text-right font-normal">Anno prima</th><th className="py-1 pr-3 text-right font-normal">Variazione</th><th className="py-1 pr-3 text-right font-normal">IVA</th><th className="py-1 pr-3 text-right font-normal">Totale documenti</th><th className="print:hidden" /></tr>
                       </thead>
                       <tbody>
                         <RigaNumeri titolo="Fatturato" ora={numeri.emesse} prima={numeri.emessePrima} v={numeri.varEmesse} fonte={apri("/azienda/documenti")} />
@@ -270,7 +286,7 @@ export default function AccountantReport() {
               {pronto ? (
                 <Editor key={`${id}|${periodo.codice}|${salvato?.revisione ?? 0}`} azienda={id!} periodo={periodo} salvato={salvato} proposte={proposte}
                   colleghi={colleghi.colleghi} puoScrivere={colleghi.puoScrivere} salvabile={!report.assente} apri={apri} />
-              ) : <p className="text-sm text-muted-foreground">Caricamento delle criticità…</p>}
+              ) : report.isError && !report.assente ? <Button variant="outline" onClick={() => void report.refetch()}>Riprova a leggere il report</Button> : <p className="text-sm text-muted-foreground">Caricamento delle criticità…</p>}
 
               <p className="border-t pt-2 text-xs text-muted-foreground">
                 Fatturato e acquisti per data del documento, esclusi bozze, scarti e annullate; l’IVA è quella delle fatture, non l’importo da versare, che sta nella liquidazione.
