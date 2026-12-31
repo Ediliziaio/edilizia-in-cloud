@@ -1,6 +1,6 @@
 # Riconciliazione bancaria · verifica locale
 
-Base Git `bb615567c6`. La proposta SQL è intenzionalmente fuori dalle migrazioni automatiche. Interfaccia e SQL vanno valutati insieme. Una versione del server priva di `tes_conferma_verificata` respingerà le nuove richieste manuali. Nessun aggiornamento dello storico è incluso.
+La versione applicabile è `supabase/migrations/20300207180000_tesoreria_chiusura_mese.sql`. I file verifica.sql e controlli.sql qui presenti sono i prototipi storici per le prove ridotte e i confronti. Non sovrascrivere con questi file le definizioni migrate. Il nuovo client richiede la migrazione completa. Consultare [verifiche e ritorno](../chiusura-mese/rilascio/README.md).
 
 ## Otto interventi
 
@@ -50,7 +50,7 @@ Dopo le verifiche eliminare esclusivamente il container usa e getta creato per i
 
 Il 31 dicembre il replay si è interrotto per timeout alla versione 20290801124900. È ripreso da quella versione con un timeout di sessione di 600 secondi. Poi sono stati eseguiti i controlli finali del repository. Non occorre riscrivere le migrazioni. Per riprodurre le misure su macchine lente prevedere più tempo per i test sulle autorizzazioni.
 
-L'applicazione della proposta è stata ripetuta due volte. Il test storico sul budget importato conserva le asserzioni e l'eccedenza originale. Solo la chiamata valida da 200 euro viene adattata in memoria per presentare l'attestazione richiesta. Il file storico rimane invariato. La vecchia conferma senza prova deve fallire.
+Il test del budget importato verifica sia il rifiuto della chiamata senza prova che la conferma attestata da 200 euro. Il collaudo usa esclusivamente le funzioni installate dal migratore.
 
 La classificazione accumula i candidati in array, confronta i nomi ripetuti entro il singolo movimento e filtra gli incassi con causali generiche privi di controparte. Conserva note di credito, numeri rilevabili e importi compatibili. Il processo riduce il lotto solo dopo un timeout esplicito di PostgreSQL (57014). La ricerca manuale resta disponibile. Il riepilogo distingue importo ancora da abbinare e saldo di ciascun documento.
 
