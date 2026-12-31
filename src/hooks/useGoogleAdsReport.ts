@@ -15,7 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { fetchWithTimeout } from "@/lib/utils/fetchWithTimeout";
 import { leggiContatti } from "@/lib/ads/contattiInserzioni";
-import { campagnaDelContatto, type CampagnaDaContare } from "@/lib/ads/numeriInserzioni";
+import { campagnaDelContatto, clicGoogleSenzaCodice, type CampagnaDaContare } from "@/lib/ads/numeriInserzioni";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { buildCrmIndex, type CrmIndex } from "@/lib/metaAdsReportModel";
 import {
@@ -139,7 +139,9 @@ export function useGoogleAdsReport() {
       const righe = await leggiContatti(companyId!, dateStart, dateEnd);
       const contatti = righe.flatMap(c => {
         const codice = campagnaDelContatto(c, campagne);
-        return codice ? [{ ...c, google_campaign_id: codice }] : [];
+        if (!codice && !clicGoogleSenzaCodice(c)) return [];
+        return [{ id: c.id, google_campaign_id: codice, google_ad_group_id: codice ? c.google_ad_group_id : null,
+          google_ad_id: codice ? c.google_ad_id : null }];
       });
       type Opportunita = { contact_id: string | null; status: string | null; value: number | null };
       const opportunita: Opportunita[] = [];

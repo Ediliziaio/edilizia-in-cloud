@@ -30,14 +30,16 @@ function monta(campagne: CampagnaDaContare[] = aziende) {
   }), { initialProps: { azienda: "A", cliente: "1" },
     wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
 }
+let extra: unknown[];
 beforeEach(() => {
+  extra = [];
   db.invoke.mockReset().mockImplementation((_fn, { body }) => {
     const { data } = risposta("1");
     return { data: { ...data, da: body.date_start, a: body.date_end } };
   });
   db.from.mockReset().mockImplementation((tabella: string) => {
     const dati: Record<string, unknown[]> = {
-      marketing_contacts: [lead("a", "77"), lead("a", "77"), lead("b", "88"), lead("c", "88"),
+      marketing_contacts: [...extra, lead("a", "77"), lead("a", "77"), lead("b", "88"), lead("c", "88"),
         { id: "d", created_at: giorno + "T11:00:00", meta_campaign_id: "77" }],
       meta_insights_cache: [{ campaign_id: "m", date_start: giorno, spend_cents: 5000 }],
       campaign_costs: [{ campaign_name: "Bagni", date: giorno, source: "google_ads", spend_amount: 900 }],
@@ -59,6 +61,22 @@ describe("Spesa Google Ads nel riepilogo azienda", () => {
     expect(result.current.perCampagna.get("google:88")).toMatchObject({ costoCent: 250, spesaPrimaCent: 300 });
     expect(result.current.perCampagna.get("google:99")).toMatchObject({ spesaCent: 0, costoCent: null });
     expect(result.current.perCampagna.get("m")?.costoCent).toBe(5000);
+  });
+  it("conta i clic confermati senza codice una sola volta nel conto, anche con segnali Meta", async () => {
+    const base = { source: "Google Ads", created_at: giorno + "T12:00:00" };
+    const primo = { ...base, id: "p", gclid: "clic" };
+    extra = [primo, primo, { ...base, id: "q", wbraid: "clic", meta_campaign_id: "77" },
+      { ...base, id: "r", gbraid: "clic", attr_source: "facebook", source_campaign_id: "77" },
+      { ...base, id: "s", gclid: " " }, { ...base, id: "t", gclid: "clic", google_campaign_id: "altro" },
+      { ...base, id: "u", gclid: "clic", created_at: "2026-01-04T12:00:00" }];
+    const { result } = monta();
+    await waitFor(() => expect(result.current.inAttesa).toBe(false));
+    expect(result.current.googleSenzaCampagna).toBe(3);
+    expect(result.current.contattiNonAbbinati).toBe(2);
+    expect(result.current.riepilogoGoogle).toEqual({ spesaCent: 3000, contatti: 6, costoCent: 500 });
+    expect(result.current.totale).toMatchObject({ contatti: 7, costoCent: 1143, contattiPrima: 1 });
+    expect(result.current.perCampagna.get("m")?.contatti).toBe(1);
+    expect(result.current.perCampagna.get("g")?.contatti).toBe(1);
   });
   it("al cambio azienda non accetta la risposta del conto precedente", async () => {
     const { result, rerender } = monta();
