@@ -2,7 +2,7 @@ import { aggiornaSaldi } from "@/lib/magazzino/aggiornaSaldi";
 /**
  * useWarehouseUscita — uscita merce a 2 FASI (doppio controllo).
  *
- *  Fase 1 (useRegisterUscita): registra l'uscita → RPC register_warehouse_uscita
+ *  Fase 1 (useRegisterUscita): registra l'uscita → RPC warehouse_register_uscita_v2
  *    (scarico movimenti + giacenza + seriali). Nessun DDT.
  *  Fase 2 (useCreateDdtFromUscita): dall'uscita registrata genera il DDT bozza
  *    → RPC create_ddt_from_uscita.
@@ -107,17 +107,17 @@ export function useRegisterUscita() {
       const scope = warehouseRequestScope(effectiveCompany.id, user?.id, "uscita");
       if (!slots.current.has(scope)) slots.current.set(scope, new WarehouseRequestSlot(scope, warehouseRequestStorage()));
       const slot = slots.current.get(scope)!;
-      const version2 = protocol.version >= 2 && protocol.idempotent_uscite;
+      // La registrazione precedente è chiusa: non guardava prenotazioni, matricole e doppio invio.
+      if (protocol.version < 2 || !protocol.idempotent_uscite) throw new Error("Il servizio di magazzino non è disponibile. Riprova tra poco: l’uscita non è stata registrata.");
       let row;
       try {
-        const { data, error } = await warehouseRpc(version2 ? "warehouse_register_uscita_v2" : "register_warehouse_uscita",
-          version2 ? { ...payload, p_request_id: slot.request(payload) } : payload);
+        const { data, error } = await warehouseRpc("warehouse_register_uscita_v2", { ...payload, p_request_id: slot.request(payload) });
         if (error) throw error;
         row = Array.isArray(data) ? data[0] : data;
         if (!row?.uscita_id || !row?.numero || !warehouseResponseVerified("uscita", row)) throw new Error("Esito uscita non disponibile. Controlla il registro prima di riprovare.");
-        if (version2) { slot.succeeded(); setRecoverableScope(null); }
+        slot.succeeded(); setRecoverableScope(null);
       } catch (error) {
-        if (version2) { slot.failed(error); setRecoverableScope(slot.hasPending() ? scope : null); }
+        slot.failed(error); setRecoverableScope(slot.hasPending() ? scope : null);
         throw error;
       }
       return row as { uscita_id: string; numero: string; created_movements: number; updated_units: number; errors: unknown[] };

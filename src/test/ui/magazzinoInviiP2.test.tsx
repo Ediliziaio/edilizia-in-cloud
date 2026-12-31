@@ -42,10 +42,10 @@ describe("Invii protetti del magazzino", () => {
     await act(async () => { await result.current.mutateAsync(uscita).catch((): void => undefined); });
     expect(state.rpc.mock.calls.some(([name]) => name === "register_warehouse_uscita")).toBe(false);
   });
-  it("mantiene la compatibilità quando il nuovo servizio non è installato", async () => {
+  it("se il servizio protetto non risponde non registra niente, e lo dice", async () => {
     state.version = 1;const { result } = setup(useRegisterUscita);
-    await act(async () => { await result.current.mutateAsync(uscita); });
-    expect(state.rpc).toHaveBeenCalledWith("register_warehouse_uscita", expect.not.objectContaining({ p_request_id: expect.anything() }));
+    await act(async () => { await expect(result.current.mutateAsync(uscita)).rejects.toThrow("non è stata registrata"); });
+    expect(state.rpc.mock.calls.filter(([name]) => name !== "warehouse_capabilities_v2")).toEqual([]);
   });
   it("protegge il carico completo oltre all’identità delle singole righe", async () => {
     const { result } = setup(useBatchCarico);

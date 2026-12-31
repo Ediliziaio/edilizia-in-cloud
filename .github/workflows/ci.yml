@@ -999,6 +999,7 @@ jobs:
           src/test/logic/prelievoCommessaMagazzinoSql.test.ts
           src/test/logic/uscitaAnnullataSql.test.ts
           src/test/logic/usciteSenzaCostoSql.test.ts
+          src/test/logic/usciteSoloDalleFunzioniSql.test.ts
           src/test/ui/arriviSenzaDoppioni.test.tsx
           src/test/ui/confermaInBloccoDoppioni.test.tsx
           src/test/logic/codiciFornitoreImparatiSql.test.ts
