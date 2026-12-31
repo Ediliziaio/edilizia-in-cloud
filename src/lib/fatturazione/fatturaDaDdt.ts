@@ -6,7 +6,11 @@ import { calcolaRiga, calcolaTotaliDocumento } from "./calcoli";
 import type { DocumentoFiscale, RigaDocumento } from "@/types/fatturazione";
 
 export function datiFatturaDaDdt(ddt: DocumentoFiscale): Partial<DocumentoFiscale> {
-  const righe = (ddt.righe ?? []).map((riga: RigaDocumento, i) => calcolaRiga({ ...riga, id: crypto.randomUUID(), numero_linea: i + 1 }));
+  const righe = (ddt.righe ?? []).map((riga: RigaDocumento, i) => calcolaRiga({
+    ...riga, id: crypto.randomUUID(), numero_linea: i + 1,
+    // Una riga nata dal magazzino non ha prezzo: resta da definire, e la fattura non si emette finché manca.
+    ...(riga.prezzo_da_definire || riga.prezzo_unitario == null ? { prezzo_unitario: 0, prezzo_da_definire: true } : {}),
+  }));
   // I totali subito: dal dettaglio si emette senza riaprire l'editor.
   const totali = calcolaTotaliDocumento(righe, {});
   return {

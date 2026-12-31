@@ -72,7 +72,7 @@ export interface UscitaRow {
   created_at: string;
 }
 
-/** Valore netto fotografato nell'uscita; compatibile anche con righe storiche. */
+/** Valore scritto nelle righe: solo quelle registrate prima che il costo restasse sui movimenti. */
 export function valoreUscita(righe: UscitaRow["righe"] | null | undefined): number {
   return (righe ?? []).reduce((totale, riga) => {
     const imponibile = Number(riga.imponibile ?? riga.totale_riga);
@@ -202,6 +202,26 @@ export function useUsciteByOrder(orderId: string | undefined) {
         .order("created_at", { ascending: false });
       if (error) throw error;
       return (data ?? []) as UscitaRow[];
+    },
+  });
+}
+
+/** Costo di ogni uscita della commessa, dai movimenti di scarico: nelle righe dell'uscita il costo non c'è più. */
+export function useCostiUsciteByOrder(orderId: string | undefined, vedeCosti: boolean) {
+  const companyId = useEffectiveCompanyId();
+  return useQuery({
+    queryKey: ["warehouse-uscite-order", orderId ?? "*", companyId, "costi"],
+    enabled: vedeCosti && !!orderId && !!companyId,
+    queryFn: async () => {
+      const costi = new Map<string, number>();
+      for (let da = 0; ; da += 1000) {
+        const { data, error } = await supabase.from("warehouse_movements").select("id, uscita_id, quantity, unit_cost")
+          .eq("company_id", companyId!).eq("order_id", orderId!).eq("movement_type", "scarico").not("uscita_id", "is", null)
+          .order("id").range(da, da + 999);
+        if (error) throw error;
+        for (const m of data ?? []) costi.set(m.uscita_id!, (costi.get(m.uscita_id!) ?? 0) + Number(m.quantity ?? 0) * Number(m.unit_cost ?? 0));
+        if ((data ?? []).length < 1000) return costi;
+      }
     },
   });
 }

@@ -15,7 +15,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { uscitaPerDdt, type UscitaPerDdt } from "@/lib/magazzino/usciteDdt";
 import { useNavigaDocumento } from "@/lib/orders/documentoPopup";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
-import { useUsciteByOrder, valoreUscita, type UscitaRow } from "@/hooks/warehouse/useWarehouseUscita";
+import { useCostiUsciteByOrder, useUsciteByOrder, valoreUscita, type UscitaRow } from "@/hooks/warehouse/useWarehouseUscita";
 
 const UscitaCommessaDialog = lazy(() => import("@/components/warehouse/UscitaCommessaDialog"));
 const CreaDdtDaUscitaDialog = lazy(() => import("@/components/warehouse/CreaDdtDaUscitaDialog").then((m) => ({ default: m.CreaDdtDaUscitaDialog })));
@@ -42,12 +42,15 @@ export function OrderUsciteCard({ orderId, canViewCosts = false }: { orderId: st
   const puoCreareDdt = !permessi.isLoading && !permessi.solaLettura
     && (permessi.canEditWarehouse || permessi.canEditOrders || permessi.canViewBilling);
   const { data: uscite = [], isLoading, isError, refetch, isFetching } = useUsciteByOrder(orderId);
+  const costi = useCostiUsciteByOrder(orderId, canViewCosts);
+  // Il costo vero sta sul movimento; le righe valgono solo per le uscite registrate prima.
+  const costoDi = (u: UscitaRow) => costi.data?.get(u.id) || valoreUscita(u.righe);
   const [dettaglio, setDettaglio] = useState<UscitaRow | null>(null);
   const [nuova, setNuova] = useState(false);
   const [perDdt, setPerDdt] = useState<UscitaPerDdt | null>(null);
   const valoreTotale = uscite
     .filter((uscita) => uscita.stato !== "annullata")
-    .reduce((totale, uscita) => totale + valoreUscita(uscita.righe), 0);
+    .reduce((totale, uscita) => totale + costoDi(uscita), 0);
 
   const colonne: ColonnaTabella<UscitaRow>[] = [
     { titolo: t("Uscita"), principale: true, cella: (u) => (
@@ -71,7 +74,7 @@ export function OrderUsciteCard({ orderId, canViewCosts = false }: { orderId: st
       );
     } },
     ...(canViewCosts ? [{ titolo: t("Valore"), destra: true, cella: (u: UscitaRow) => {
-      const valore = valoreUscita(u.righe);
+      const valore = costoDi(u);
       return valore > 0 ? formatCurrency(valore) : "—";
     } }] : []),
     { titolo: t("Stato"), cella: (u) => <StatoPill tono={STATO[u.stato].tono}>{t(STATO[u.stato].label)}</StatoPill> },
@@ -117,7 +120,7 @@ export function OrderUsciteCard({ orderId, canViewCosts = false }: { orderId: st
               colonne={[
                 { titolo: t("Articolo"), principale: true, cella: (r) => r.descrizione },
                 { titolo: t("Quantità"), destra: true, cella: (r) => `${Number(r.quantita ?? 0).toLocaleString(intlCampo(), { maximumFractionDigits: 3, useGrouping: true })}${r.unita_misura ? ` ${r.unita_misura}` : ""}` },
-                ...(canViewCosts ? [{ titolo: t("Valore"), destra: true, cella: (r: RigaUscita) => formatCurrency(valoreUscita([r])) }] : []),
+                ...(canViewCosts && valoreUscita(dettaglio?.righe) > 0 ? [{ titolo: t("Valore"), destra: true, cella: (r: RigaUscita) => valoreUscita([r]) > 0 ? formatCurrency(valoreUscita([r])) : "—" }] : []),
               ]} />
           </div>
         </DialogContent>
