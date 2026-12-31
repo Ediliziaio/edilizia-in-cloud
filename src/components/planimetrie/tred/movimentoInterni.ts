@@ -41,6 +41,24 @@ export function movimentoInterni(gruppo: THREE.Group, pianta: PiantaPer3D, local
     });
   }
   for (const mesh of oggetti) {
+    if (/^(fogliame|foglie_olivo)/.test(mesh.userData.materiale)) {
+      const pos = mesh.geometry.getAttribute("position");
+      const iniziali = pos.array.slice();
+      const bounds = new THREE.Box3().setFromBufferAttribute(pos as THREE.BufferAttribute);
+      const h = Math.max(.02, bounds.max.y - bounds.min.y);
+      const spinta = Math.min(.042, .018*h);
+      pose.push(t => {
+        for (let i=0; i<pos.count; i++) {
+          const x = iniziali[3*i], y = iniziali[3*i+1], z = iniziali[3*i+2];
+          const forza = spinta * ((y-bounds.min.y)/h) ** 2;
+          const fase = x*3 + z*1.4 + y*.8;
+          const vento = forza*(Math.sin(fase+2*Math.PI*t)-Math.sin(fase));
+          pos.setXYZ(i, x+vento, y, z+vento*.35);
+        }
+        pos.needsUpdate = true;
+      });
+      continue;
+    }
     if (mesh.userData.materiale !== "lino_tenda") continue;
     const tenda = pianta.elementi.find(e => e.id === mesh.userData.riferimento);
     if (!tenda || (tenda.localeId && tenda.localeId !== locale)) continue;

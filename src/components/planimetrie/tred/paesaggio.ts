@@ -2,11 +2,11 @@ import * as THREE from "three";
 import type { PiantaPer3D } from "@/lib/planimetrie/tred";
 import type { StatoSole } from "./aspetto";
 
-let panorama: Promise<HTMLImageElement | undefined> | undefined;
+const panorami: Partial<Record<"prato" | "piazza", Promise<HTMLImageElement | undefined>>> = {};
 
 /** Condivide solo i pixel tra i contesti WebGL delle stanze. In assenza di rete resta il cielo procedurale. */
-export function caricaPrato() {
-  panorama ??= new Promise<HTMLImageElement | undefined>(resolve => {
+export function caricaPrato(nome: "prato" | "piazza" = "prato") {
+  panorami[nome] ??= new Promise<HTMLImageElement | undefined>(resolve => {
     const foto = new Image();
     const termina = (ok: boolean) => {
       clearTimeout(timer);
@@ -16,12 +16,12 @@ export function caricaPrato() {
     const timer = setTimeout(() => termina(false), 3500);
     foto.onload = () => termina(foto.naturalWidth === 2 * foto.naturalHeight);
     foto.onerror = () => termina(false);
-    foto.src = import.meta.env.BASE_URL + "planimetrie/prato.jpg";
+    foto.src = import.meta.env.BASE_URL + "planimetrie/" + nome + ".jpg";
   }).then(foto => {
-    if (!foto) panorama = undefined;
+    if (!foto) delete panorami[nome];
     return foto;
   });
-  return panorama;
+  return panorami[nome];
 }
 
 export function lucePanorama(st: StatoSole, luce: string, dentro: boolean) {
