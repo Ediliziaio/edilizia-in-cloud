@@ -2,6 +2,7 @@
 import { diagnosticaPagina } from "../_shared/diagnosticaPagina.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/headers.ts";
+import { controllaLimiti, improntaRiservata } from "../_shared/limiteRichieste.ts";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -9,6 +10,12 @@ const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 // Destinatario fisso super-admin
 const SUPER_ADMIN_EMAIL = "notificheotm@gmail.com";
+
+// La funzione è aperta anche a chi non ha fatto l'accesso (l'errore può precedere il login).
+// I tetti complessivi servono contro chi cambia indirizzo a ogni richiesta.
+const DIECI_MINUTI = 600;
+const UN_ORA = 3600;
+const LIMITI = { perChiamante: 5, segnalazioniOra: 300, emailOra: 20 } as const;
 
 Deno.serve(async (req) => {
   const corsHeaders = getCorsHeaders(req);
@@ -29,12 +36,24 @@ Deno.serve(async (req) => {
 
     // L’errore può precedere il login. Una sessione presentata va verificata,
     // senza associare il profilo al ticket o riportarlo nella notifica.
+    const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "sconosciuto";
+    let chiamante = `ip:${ip}`;
     const auth = req.headers.get("Authorization");
     if (auth !== null) {
       const token = /^Bearer ([^\s]+)$/i.exec(auth)?.[1];
       if (!token) return json({ error: "invalid_session" }, 401, corsHeaders);
       const { data, error } = await supabase.auth.getUser(token);
       if (error || !data.user) return json({ error: "invalid_session" }, 401, corsHeaders);
+      // Per persona, non per indirizzo: un ufficio intero esce dallo stesso IP.
+      chiamante = `utente:${data.user.id}`;
+    }
+
+    const limite = await controllaLimiti(supabase, [
+      { finestra: "send-error-ticket:10m", chi: await improntaRiservata(SERVICE_ROLE, chiamante), massimo: LIMITI.perChiamante, secondi: DIECI_MINUTI },
+      { finestra: "send-error-ticket:totale", chi: "tutti", massimo: LIMITI.segnalazioniOra, secondi: UN_ORA },
+    ]);
+    if (!limite.consentita) {
+      return json({ error: "too_many_tickets" }, 429, { ...corsHeaders, "Retry-After": String(limite.attesaSecondi) });
     }
 
     const timestamp = new Date().toISOString();
@@ -71,7 +90,14 @@ Deno.serve(async (req) => {
     }
 
     // ─── Email al super admin, dal mittente comune ────────────────────────
+    // Una sola email all'ora per lo stesso errore: le altre segnalazioni restano registrate.
     let emailed = false;
+    const impronta = await improntaRiservata(SERVICE_ROLE, `${body.error_name}\n${body.url}\n${body.error_message}`);
+    const avviso = await controllaLimiti(supabase, [
+      { finestra: "send-error-ticket:email", chi: impronta, massimo: 1, secondi: UN_ORA },
+      { finestra: "send-error-ticket:email-totale", chi: "tutti", massimo: LIMITI.emailOra, secondi: UN_ORA },
+    ]);
+    if (!avviso.consentita) return json({ ok: true, ticket_id: ticketId, emailed }, 200, corsHeaders);
     try {
       const subject = `Errore EiC — ${body.error_name} — ${body.url}`;
       const html = buildEmailHtml({
@@ -154,6 +180,8 @@ function buildEmailHtml(p: EmailParams): string {
     <pre style="background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:12px;color:#991b1b;font-size:12px;overflow-x:auto;margin:0;white-space:pre-wrap;word-break:break-word"><strong>${escapeHtml(p.errorName || "Error")}</strong>: ${escapeHtml(p.errorMessage)}</pre>
 
     ${p.stack ? `<h2 style="font-size:14px">Stack tecnico</h2><pre style="white-space:pre-wrap">${escapeHtml(p.stack)}</pre>` : ""}
+
+    <p style="font-size:12px;color:#6b7280;margin:24px 0 0">Se lo stesso errore viene segnalato di nuovo entro un'ora non arriva un'altra email: le segnalazioni restano tutte registrate.</p>
 
     <p style="font-size:11px;color:#9ca3af;margin:24px 0 0;text-align:center">Inviato automaticamente da EdiliziaInCloud · ErrorBoundary</p>
   </div>

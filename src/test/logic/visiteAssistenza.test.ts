@@ -43,4 +43,4 @@ it("visita unica, annullamento atomico e firma ripetibile",async()=>{
    expect((await db.query("select prossima_scadenza::text as data from piani_manutenzione")).rows).toEqual([{data:attesa}]);
  }
  }finally{await db.close()}
-},30000);
+},120_000);

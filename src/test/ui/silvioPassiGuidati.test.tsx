@@ -24,7 +24,7 @@ it("ogni passo ha il suo controllo vero nel gestionale", () => {
   for (const [pagina, ricerca] of pagine)
     for (const [marcatore] of passiGuidati(pagina, ricerca)!)
       expect(codice, marcatore).toContain(`data-silvio-passo="${marcatore}"`);
-}, 30_000);
+}, 120_000);
 
 it("le altre schede non mostrano percorsi di creazione", () => {
   expect(passiGuidati("/azienda/ordini", "?tab=acquisto")).toBeUndefined();

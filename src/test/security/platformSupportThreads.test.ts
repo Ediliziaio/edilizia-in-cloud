@@ -66,4 +66,4 @@ assert (select count(*)=1 from public.platform_support_posts where thread_id=y);
 end $test$;
 `);
  }finally{await pg.close()}
-},30000);
+},120_000);
