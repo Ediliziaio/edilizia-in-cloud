@@ -41,7 +41,7 @@ export function estraiVp8(buffer: ArrayBuffer) {
   );
 }
 
-export function creaWebm(frame: ArrayBuffer[], w: number, h: number, fps = fpsCasa) {
+export function creaWebm(frame: ArrayBuffer[], w: number, h: number, fps = fpsCasa, chiavi?: ReadonlySet<number>) {
   if (!Number.isInteger(fps) || fps<1 || fps>60) throw Error("Frequenza video non valida.");
   if (!frame.length) throw Error("Video vuoto.");
   const n = (id: number, valore: number) => elemento(id, bytes(valore, 4));
@@ -85,7 +85,7 @@ export function creaWebm(frame: ArrayBuffer[], w: number, h: number, fps = fpsCa
           0xa3,
           new Uint8Array([0x81]),
           bytes(Math.round((j * 1000) / fps), 2),
-          new Uint8Array([0x80]),
+          new Uint8Array([!chiavi || chiavi.has(i + j) ? 0x80 : 0]),
           f,
         ),
       );

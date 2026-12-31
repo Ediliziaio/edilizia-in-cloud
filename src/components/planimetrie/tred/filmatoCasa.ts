@@ -1,10 +1,7 @@
 import type { LuceRenderLocale } from "../../../../shared/planimetrie/renderLocale";
 import { schedaStanza } from "./schedaStanza";
 import { leggiAspetto } from "@/lib/planimetrie/tred/aspettoOpzioni";
-import {
-  fotografia,
-  geometria,
-} from "../../../../shared/planimetrie/regiaSeedance";
+import { fotografia, geometria } from "../../../../shared/planimetrie/regiaSeedance";
 import { vistaInternaArredata } from "@/lib/planimetrie/tred";
 import {
   cameraVideo,
@@ -13,13 +10,28 @@ import {
   type ScenaCasa,
   type FormatoCasa,
 } from "@/lib/planimetrie/regiaCasa";
-import { creaWebm, estraiVp8, fpsCasa } from "@/lib/planimetrie/webmCasa";
+import { codificaCinema } from "./codificaCinema";
+import {
+  carrello,
+  dimensioniCinema,
+  sequenzaCinema,
+  type Cinema,
+  type RipresaCasa,
+  type Taglio,
+} from "@/lib/planimetrie/cinemaCasa";
+import {
+  inquadraturaEsterna,
+  orbita,
+  passoLibero,
+  localeAllaPosizione,
+} from "@/lib/planimetrie/tred/telecamera";
+import { scenaEdificio, type Telecamera3D } from "@/lib/planimetrie/tred";
 import { riprendiStanza, catturaVistaProgetto } from "./fotogramma";
 
 export async function filmatoCasa(
-  scene: ScenaCasa[],
+  selezione: ScenaCasa[],
   vista: "fatto" | "progetto",
-  formato: FormatoCasa,
+  formato: Taglio,
   video: boolean,
   signal: AbortSignal,
   avanza: (n: number, percentuale: number) => void,
@@ -28,130 +40,197 @@ export async function filmatoCasa(
   luce?: LuceRenderLocale,
   dissolvenza = false,
   animaInterni = false,
+  cinema?: Cinema,
 ) {
-  const prompt = istruzioniVideo(scene, formato);
-  const [lato, corto] = video && !hd ? [640, 360] : [1280, 720];
-  const [larghezza, altezza] =
-    formato === "16:9" ? [lato, corto] : [corto, lato];
+  if (!selezione.length || selezione.length > 5) throw Error("Scegli da una a cinque scene.");
+  const scene: RipresaCasa[] = cinema ? sequenzaCinema(selezione, cinema) : selezione;
+  const prompt = video ? "" : istruzioniVideo(scene, formato === "1:1" ? "16:9" : formato);
+  const { larghezza, altezza, fps } = dimensioniCinema(
+    cinema?.qualita ?? (video && !hd ? "rapida" : "hd"),
+    formato,
+  );
   const zip = video ? null : new (await import("jszip")).default();
-  const frame: ArrayBuffer[] = [];
-  const sfuma = dissolvenza && video && scene.length > 1;
-  function superficie() {
-    const tela = document.createElement("canvas");
-    tela.width = larghezza;
-    tela.height = altezza;
-    return tela.getContext("2d");
-  }
-  // Memoria costante indipendente dalla durata. Si conserva soltanto l'ultimo fotogramma.
-  const precedente = sfuma ? superficie() : null;
-  const ctx = video && (schede || precedente) ? superficie() : null;
-  const fps = hd ? 24 : fpsCasa;
-  const quanti = (fps * durataCasa(scene.length)) / scene.length;
-  for (let i = 0; i < scene.length; i++) {
-    const s = scene[i];
-    signal.throwIfAborted();
-    avanza(i + 1, 0);
-    const richiesta = ripresa(s, vista, larghezza, altezza);
-    richiesta.aspetto.effetti = hd && video;
-    if (luce) richiesta.aspetto.luce = luce;
-
-    if (zip) {
-      zip.file(
-        `Image${i + 1}.png`,
-        await catturaVistaProgetto({
-          ...richiesta,
-          telecamera: cameraVideo(
-            richiesta.telecamera,
-            s.movimento,
-            0,
-            s.tratto,
-            larghezza / altezza,
-          ),
-        }),
-      );
-      signal.throwIfAborted();
-      avanza(i + 1, 100);
-      continue;
+  const durata =
+    cinema?.programma === "immobiliare"
+      ? 60
+      : cinema?.programma === "social"
+        ? 30
+        : durataCasa(scene.length);
+  const scadenza = (i: number) => Math.round((i * fps * durata) / scene.length);
+  const codifica = video
+    ? await codificaCinema(larghezza, altezza, fps, !!cinema && fps >= 24, durata)
+    : null;
+  try {
+    const sfuma = dissolvenza && video && scene.length > 1;
+    function superficie() {
+      const tela = document.createElement("canvas");
+      tela.width = larghezza;
+      tela.height = altezza;
+      return tela.getContext("2d");
     }
-    await riprendiStanza({ ...richiesta, animaInterni }, async (origine, disegna) => {
-      // Per le riprese consecutive dello stesso ambiente cambiano solo camera e movimento.
-      const inizio = i;
-      do {
-        const t = scene[i];
-        const scheda = ctx && schedaStanza(t, larghezza, altezza);
-        const { telecamera } =
-          i === inizio ? richiesta : ripresa(t, vista, larghezza, altezza);
-        for (let j = 0; j < quanti; j++) {
-          signal.throwIfAborted();
-          disegna(
-            cameraVideo(
-              telecamera,
-              t.movimento,
-              j / (quanti - 1),
-              t.tratto,
-              larghezza / altezza,
-            ),
-            j / (quanti - 1),
-          );
-          if (ctx) {
-            ctx.drawImage(origine, 0, 0);
-            if (precedente && i > 0 && j < fps * .4) {
-              const u = (j + 1) / (Math.ceil(fps * .4) + 1);
-              ctx.globalAlpha = 1 - u * u * (3 - 2 * u);
-              ctx.drawImage(precedente.canvas, 0, 0);
-              ctx.globalAlpha = 1;
-            }
-            if (precedente && j === quanti - 1) precedente.drawImage(ctx.canvas, 0, 0);
-            if (scheda) {
-              // Non sovrapporre le scritte di due ambienti durante il cambio di scena.
-              if (precedente) {
-                const ingresso = i === 0 ? 1 : (j - fps * .16) / (fps * .25);
-                const uscita = i === scene.length - 1 ? 1 : (quanti - 1 - j) / (fps * .2);
-                ctx.globalAlpha = Math.max(0, Math.min(1, ingresso, uscita));
-              }
-              ctx.drawImage(scheda, 0, Math.round(altezza * .035));
-              ctx.globalAlpha = 1;
-            }
-          }
-          const uscita = ctx?.canvas ?? origine;
-          const webp = await new Promise<Blob>((ok, ko) =>
-            uscita.toBlob(
-              (b) => (b ? ok(b) : ko(Error("Fotogramma non disponibile."))),
-              "image/webp",
-              0.87,
-            ),
-          );
-          frame.push(estraiVp8(await webp.arrayBuffer()));
-          avanza(i + 1, Math.round(((j + 1) * 100) / quanti));
-        }
+    // Memoria costante indipendente dalla durata. Si conserva soltanto l'ultimo fotogramma.
+    const precedente = sfuma ? superficie() : null;
+    const ctx = video && (schede || precedente) ? superficie() : null;
+    if ((schede || precedente) && video && !ctx) throw Error("Memoria grafica insufficiente.");
+    const confronto = cinema?.programma === "confronto";
+    for (let i = 0; i < scene.length; i++) {
+      const s = scene[i];
+      signal.throwIfAborted();
+      avanza(i + 1, 0);
+      const fase = s.fase ?? vista;
+      const richiesta = ripresa(s, fase, larghezza, altezza);
+      if (confronto && fase === "progetto") {
+        // Mantiene la stessa lente se la posa del rilievo è libera anche dopo i lavori.
+        const prima = ripresa(scene[i - 1], "fatto", larghezza, altezza).telecamera;
+        const origine = prima.posizione;
         if (
-          scene[i + 1]?.pianta !== s.pianta ||
-          scene[i + 1]?.locale !== s.locale
+          localeAllaPosizione(s.pianta, origine) === s.locale &&
+          passoLibero(s.pianta, fase, origine, origine) &&
+          carrello(s, fase, prima).some((n) => n !== 0)
         )
-          break;
-        i++;
-        avanza(i + 1, 0);
-      } while (i < scene.length);
-    });
+          richiesta.telecamera = prima;
+      }
+      if (cinema?.tramonto) richiesta.aspetto.ora = 18.5;
+      const edificio =
+        s.esterno && cinema
+          ? scenaEdificio(cinema.piani, { vista, soffitto: true, elementi: true })
+          : undefined;
+      if (edificio) {
+        richiesta.aspetto.dentro = false;
+        const volo = inquadraturaEsterna("volo", edificio.limiti, larghezza / altezza);
+        const [x, y, z] = volo.guarda;
+        const distanza = larghezza > altezza ? 0.73 : 0.88;
+        richiesta.telecamera = {
+          ...volo,
+          posizione: [
+            x + (volo.posizione[0] - x) * distanza,
+            y + (volo.posizione[1] - y) * 0.38,
+            z + (volo.posizione[2] - z) * distanza,
+          ],
+        };
+      }
+      richiesta.aspetto.effetti = hd && video && Math.max(larghezza, altezza) <= 1920;
+      if (luce) richiesta.aspetto.luce = luce;
+
+      if (zip) {
+        zip.file(
+          `Image${i + 1}.png`,
+          await catturaVistaProgetto({
+            ...richiesta,
+            telecamera: cameraVideo(richiesta.telecamera, s.movimento, 0, s.tratto, larghezza / altezza),
+          }),
+        );
+        signal.throwIfAborted();
+        avanza(i + 1, 100);
+        continue;
+      }
+      await riprendiStanza(
+        { ...richiesta, scena: edificio, animaInterni, cinema: !!cinema, decora: cinema?.decora },
+        async (origine, disegna) => {
+          // Per le riprese consecutive dello stesso ambiente cambiano solo camera e movimento.
+          const inizio = i;
+          do {
+            const t = scene[i];
+            const scheda = ctx && schede && !t.esterno && schedaStanza(t, larghezza, altezza);
+            const quanti = scadenza(i + 1) - scadenza(i);
+            const { telecamera } = i === inizio ? richiesta : ripresa(t, vista, larghezza, altezza);
+            const delta = cinema && !edificio && !confronto ? carrello(t, fase, telecamera) : undefined;
+            for (let j = 0; j < quanti; j++) {
+              signal.throwIfAborted();
+              const u = j / (quanti - 1),
+                k = u * u * (3 - 2 * u);
+              const camera: Telecamera3D = edificio
+                ? orbita(telecamera, (k - 0.5) * 0.085)
+                : cameraVideo(
+                    telecamera,
+                    t.movimento,
+                    confronto ? ((i % 2) + u) / 2 : u,
+                    t.tratto,
+                    larghezza / altezza,
+                  );
+              if (delta)
+                camera.posizione = [
+                  telecamera.posizione[0] + k * delta[0],
+                  telecamera.posizione[1],
+                  telecamera.posizione[2] + k * delta[2],
+                ];
+              disegna(camera, u);
+              if (ctx) {
+                ctx.drawImage(origine, 0, 0);
+                if (precedente && i > 0 && j < fps * 0.4) {
+                  const u = (j + 1) / (Math.ceil(fps * 0.4) + 1);
+                  ctx.globalAlpha = 1 - u * u * (3 - 2 * u);
+                  ctx.drawImage(precedente.canvas, 0, 0);
+                  ctx.globalAlpha = 1;
+                }
+                if (precedente && j === quanti - 1) precedente.drawImage(ctx.canvas, 0, 0);
+                if (scheda) {
+                  // Non sovrapporre le scritte di due ambienti durante il cambio di scena.
+                  if (precedente) {
+                    const ingresso = i === 0 ? 1 : (j - fps * 0.16) / (fps * 0.25);
+                    const uscita = i === scene.length - 1 ? 1 : (quanti - 1 - j) / (fps * 0.2);
+                    ctx.globalAlpha = Math.max(0, Math.min(1, ingresso, uscita));
+                  }
+                  ctx.drawImage(scheda, 0, Math.round(altezza * 0.035));
+                  ctx.globalAlpha = 1;
+                }
+              }
+              if (ctx && cinema?.programma === "cliente" && !t.esterno) {
+                const finitura = t.pianta.locali.find((l) => l.id === t.locale)?.finiture?.pavimento;
+                const testo = [
+                  finitura && "Pavimento · " + finitura.replaceAll("_", " "),
+                  cinema.importo !== undefined &&
+                    "Totale indicato · " +
+                      cinema.importo.toLocaleString("it-IT", { style: "currency", currency: "EUR" }),
+                ]
+                  .filter(Boolean)
+                  .join("     ");
+                if (testo) {
+                  const scala = Math.min(larghezza, altezza) / 360;
+                  ctx.fillStyle = "#132b27dc";
+                  ctx.fillRect(0, altezza - scala * 35, larghezza, scala * 35);
+                  ctx.fillStyle = "#fff";
+                  ctx.font = "600 " + 12 * scala + "px system-ui";
+                  ctx.fillText(testo, 14 * scala, altezza - 14 * scala, larghezza - 28 * scala);
+                }
+              }
+              await codifica!.aggiungi(ctx?.canvas ?? origine, j === 0);
+              avanza(i + 1, Math.round(((j + 1) * 100) / quanti));
+            }
+            if (
+              edificio ||
+              confronto ||
+              scene[i + 1]?.pianta !== s.pianta ||
+              scene[i + 1]?.locale !== s.locale
+            )
+              break;
+            i++;
+            avanza(i + 1, 0);
+          } while (i < scene.length);
+        },
+      );
+    }
+    signal.throwIfAborted();
+    if (zip) {
+      zip.file("istruzioni.txt", prompt);
+      zip.file(
+        "prompt-fotorealismo.txt",
+        [
+          "Rebuild this architectural guide as a real interior photograph. Keep its exact lens, camera height, perspective, crop and vanishing points.",
+          geometria,
+          fotografia,
+          "For subsequent angles use the first approved photograph as the material and lighting reference.",
+        ].join("\n"),
+      );
+      return {
+        blob: await zip.generateAsync({ type: "blob" }),
+        estensione: "zip",
+      };
+    }
+    return { blob: await codifica!.completa(), estensione: "webm" };
+  } finally {
+    codifica?.libera();
   }
-  signal.throwIfAborted();
-  if (zip) {
-    zip.file("istruzioni.txt", prompt);
-    zip.file(
-      "prompt-fotorealismo.txt",
-      [
-        "Rebuild this architectural guide as a real interior photograph. Keep its exact lens, camera height, perspective, crop and vanishing points.",
-        geometria,
-        fotografia,
-        "For subsequent angles use the first approved photograph as the material and lighting reference.",
-      ].join("\n"),
-    );
-    return {
-      blob: await zip.generateAsync({ type: "blob" }),
-      estensione: "zip",
-    };
-  }
-  return { blob: creaWebm(frame, larghezza, altezza, fps), estensione: "webm" };
 }
 
 function ripresa(
@@ -222,6 +301,6 @@ export async function anteprimaScena(
   const immagine = await createImageBitmap(png);
   ctx.drawImage(immagine, 0, 0);
   immagine.close();
-  ctx.drawImage(scheda, 0, Math.round(canvas.height * .035));
-  return new Promise<Blob>(resolve => canvas.toBlob(b => resolve(b ?? png)));
+  ctx.drawImage(scheda, 0, Math.round(canvas.height * 0.035));
+  return new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b ?? png)));
 }
