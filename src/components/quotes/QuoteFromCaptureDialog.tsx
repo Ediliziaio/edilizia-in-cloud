@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
+import { IsolaRegistrazione } from "@/components/shared/IsolaRegistrazione";
 import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -159,9 +160,13 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
       timerRef.current = null;
     }
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      const mr = mediaRecorderRef.current;
+      // Chiusa la finestra l'audio non serve più: ricomparirebbe alla prossima apertura.
+      mr.onstop = null;
       try {
-        mediaRecorderRef.current.stop();
+        mr.stop();
       } catch { /* ignore */ }
+      mr.stream.getTracks().forEach((traccia) => traccia.stop());
     }
     mediaRecorderRef.current = null;
     setIsRecording(false);
@@ -308,6 +313,22 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
         description: messaggioErrore(e),
       });
     }
+  };
+
+  /** Butta via la registrazione: il microfono si spegne e non parte nessuna trascrizione. */
+  const scartaRegistrazione = () => {
+    const mr = mediaRecorderRef.current;
+    if (mr && mr.state !== "inactive") {
+      mr.onstop = null;
+      mr.stop();
+      mr.stream.getTracks().forEach((t) => t.stop());
+    }
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    setRecordingSeconds(0);
+    setIsRecording(false);
   };
 
   const stopRecording = () => {
@@ -562,12 +583,6 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
     }
   };
 
-  const formatTime = (s: number) => {
-    const m = Math.floor(s / 60);
-    const sec = s % 60;
-    return `${m}:${sec.toString().padStart(2, "0")}`;
-  };
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -589,7 +604,11 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
         </DialogHeader>
 
         {phase === "input" ? (
-          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "foto" | "audio" | "testo")}>
+          <Tabs value={activeTab} onValueChange={(v) => {
+            // Cambiando scheda il registratore non si vede più: il microfono non resta acceso di nascosto.
+            if (isRecording && v !== "audio") stopRecording();
+            setActiveTab(v as "foto" | "audio" | "testo");
+          }}>
             <TabsList className="grid grid-cols-3">
               <TabsTrigger value="foto" className="tap-compact gap-2">
                 <Camera className="h-4 w-4" /> {t("Foto")}
@@ -728,27 +747,20 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
                   </>
                 ) : isRecording ? (
                   <>
-                    {/* Fix 20: timer grande + ring amber quando quasi al limite */}
-                    <div className={`inline-flex flex-col items-center gap-1 p-3 rounded-full border-2 transition-all ${
-                      recordingSeconds >= MAX_AUDIO_SECONDS - 15
-                        ? "border-amber-400 bg-amber-50/50 animate-pulse"
-                        : "border-destructive/40"
-                    }`}>
-                      <span className="h-3 w-3 rounded-full bg-destructive animate-pulse" />
-                      <span className="text-2xl tabular-nums font-bold text-destructive">
-                        {formatTime(recordingSeconds)}
-                      </span>
-                      {recordingSeconds >= MAX_AUDIO_SECONDS - 15 && (
-                        <span className="text-[10px] text-amber-600 font-medium">
-                          {t("{n}s rimanenti", { n: MAX_AUDIO_SECONDS - recordingSeconds })}
-                        </span>
-                      )}
+                    <div className="flex justify-center">
+                      <IsolaRegistrazione
+                        secondi={recordingSeconds}
+                        massimo={MAX_AUDIO_SECONDS}
+                        flusso={() => mediaRecorderRef.current?.stream}
+                        onFerma={stopRecording}
+                        onScarta={scartaRegistrazione}
+                      />
                     </div>
-                    <div>
-                      <Button variant="destructive" size="lg" onClick={stopRecording}>
-                        {t("Stop registrazione")}
-                      </Button>
-                    </div>
+                    {recordingSeconds >= MAX_AUDIO_SECONDS - 15 && (
+                      <p className="text-xs font-medium text-amber-700">
+                        {t("{n}s rimanenti", { n: MAX_AUDIO_SECONDS - recordingSeconds })}
+                      </p>
+                    )}
                   </>
                 ) : (
                   <>

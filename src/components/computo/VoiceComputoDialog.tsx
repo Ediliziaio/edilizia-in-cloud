@@ -22,13 +22,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { IsolaRegistrazione } from "@/components/shared/IsolaRegistrazione";
 import { Textarea } from "@/components/ui/textarea";
 import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Sparkles,
   Mic,
-  MicOff,
   Loader2,
   AlertTriangle,
   Info,
@@ -185,6 +185,18 @@ export function VoiceComputoDialog({
   const stopRecording = () => {
     const mr = mediaRecorderRef.current;
     if (mr && mr.state !== "inactive") mr.stop();
+    if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+    setIsRecording(false);
+  };
+
+  /** Butta via la registrazione: il microfono si spegne e non parte nessuna trascrizione. */
+  const scartaRegistrazione = () => {
+    const mr = mediaRecorderRef.current;
+    if (mr && mr.state !== "inactive") {
+      mr.onstop = null;
+      mr.stop();
+      mr.stream.getTracks().forEach((t) => t.stop());
+    }
     if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
     setIsRecording(false);
   };
@@ -352,7 +364,7 @@ export function VoiceComputoDialog({
     <Dialog
       open={open}
       onOpenChange={(o) => {
-        if (!o && isRecording) stopRecording();
+        if (!o && isRecording) scartaRegistrazione();
         onOpenChange(o);
         if (!o) reset();
       }}
@@ -382,31 +394,26 @@ export function VoiceComputoDialog({
               disabled={isRecording || isTranscribing}
             />
             <div className="flex items-center gap-2 flex-wrap">
-              <Button
-                type="button"
-                variant={isRecording ? "destructive" : "outline"}
-                size="sm"
-                onClick={isRecording ? stopRecording : startRecording}
-                disabled={isTranscribing || generating}
-              >
-                {isRecording ? (
-                  <>
-                    <MicOff className="h-4 w-4 mr-1.5" /> {tr("Ferma ({secondi}s)", { secondi: MAX_RECORDING_SECONDS - recordingSeconds })}
-                  </>
-                ) : isTranscribing ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> {tr("Trascrizione…")}
-                  </>
-                ) : (
-                  <>
-                    <Mic className="h-4 w-4 mr-1.5" /> {tr("Detta a voce")}
-                  </>
-                )}
-              </Button>
-              {isRecording && (
-                <span className="text-xs text-muted-foreground animate-pulse">
-                  {tr("● Registrazione in corso — parla normalmente")}
-                </span>
+              {isRecording ? (
+                <IsolaRegistrazione
+                  secondi={recordingSeconds}
+                  massimo={MAX_RECORDING_SECONDS}
+                  flusso={() => mediaRecorderRef.current?.stream}
+                  onFerma={stopRecording}
+                  onScarta={scartaRegistrazione}
+                />
+              ) : (
+                <Button type="button" variant="outline" size="sm" onClick={startRecording} disabled={isTranscribing || generating}>
+                  {isTranscribing ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> {tr("Trascrizione…")}
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="h-4 w-4 mr-1.5" /> {tr("Detta a voce")}
+                    </>
+                  )}
+                </Button>
               )}
             </div>
           </div>
