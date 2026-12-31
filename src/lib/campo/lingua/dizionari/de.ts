@@ -85023,5 +85023,14 @@ const dizionario: Dizionario = {
   "Riproviamo da soli.": "Wir versuchen es automatisch weiter.",
   "Riprova adesso": "Jetzt erneut versuchen",
   "Scarica una copia": "Kopie herunterladen",
+  "Continua in sottofondo": "Im Hintergrund fortsetzen",
+  "Tieni entrambi": "Beide behalten",
+  "Esiste già un file con questo nome": "Eine Datei mit diesem Namen existiert bereits",
+  "{n} file in caricamento": "{n} Dateien werden hochgeladen",
+  "File in caricamento": "Dateien im Upload",
+  "Proposta dal nome del file": "Vorschlag anhand des Dateinamens",
+  "il vecchio si elimina a caricamento riuscito": "die alte wird nach dem Hochladen gelöscht",
+  "il vecchio va nel cestino a caricamento riuscito": "die alte kommt nach dem Hochladen in den Papierkorb",
+  "Il file vecchio non è stato tolto: ora ci sono entrambi": "Die alte Datei wurde nicht entfernt: Jetzt sind beide vorhanden",
 };
 export default dizionario;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertCircle, Check } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { anteprimaPdf, haAnteprimaPdf } from "./anteprimaPdf";
 import { haMiniatura, tipoFile } from "./tipoFile";
 import "./caricamento.css";
 
@@ -9,19 +10,28 @@ import "./caricamento.css";
 export function IconaFile({ nome, file, className }: { nome: string; file?: File; className?: string }) {
   const foto = useRef<HTMLImageElement>(null);
   const [illeggibile, setIlleggibile] = useState<File | null>(null);
-  const conFoto = !!file && file !== illeggibile && haMiniatura(file) && typeof URL.createObjectURL === "function";
+  const [prima, setPrima] = useState<{ file: File; blob: Blob } | null>(null);
+  useEffect(() => {
+    if (!file || !haAnteprimaPdf(file)) return;
+    let vivo = true;
+    void anteprimaPdf(file, () => vivo).then((blob) => { if (vivo && blob) setPrima({ file, blob }); });
+    return () => { vivo = false; };
+  }, [file]);
+  const pagina = file && prima?.file === file ? prima.blob : null;
+  const conFoto = !!file && file !== illeggibile && (haMiniatura(file) || !!pagina) && typeof URL.createObjectURL === "function";
   useEffect(() => {
     if (!conFoto || !file || !foto.current) return;
-    const url = URL.createObjectURL(file);
+    const url = URL.createObjectURL(pagina ?? file);
     foto.current.src = url;
     return () => URL.revokeObjectURL(url);
-  }, [conFoto, file]);
+  }, [conFoto, file, pagina]);
   const { sigla, colore } = tipoFile(nome);
   return (
     <span className={cn("relative flex h-11 w-9 shrink-0 items-end justify-center overflow-hidden rounded-md border bg-background shadow-sm", className)} aria-hidden="true">
       {conFoto
-        ? <img ref={foto} alt="" className="absolute inset-0 h-full w-full object-cover" onError={() => setIlleggibile(file)} />
-        : <span className={cn("mb-1.5 w-full py-0.5 text-center text-[9px] font-bold leading-none tracking-wide text-white", colore)} data-sigla={sigla} />}
+        ? <img ref={foto} alt="" className={cn("absolute inset-0 h-full w-full object-cover", pagina && "object-top")} onError={() => setIlleggibile(file)} />
+        : null}
+      {(!conFoto || pagina) && <span className={cn("relative mb-1.5 w-full py-0.5 text-center text-[9px] font-bold leading-none tracking-wide text-white", colore)} data-sigla={sigla} />}
     </span>
   );
 }

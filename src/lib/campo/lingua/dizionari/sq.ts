@@ -85285,5 +85285,14 @@ const dizionario: Dizionario = {
   "Riproviamo da soli.": "Po e provojmë vetë përsëri.",
   "Riprova adesso": "Provo përsëri tani",
   "Scarica una copia": "Shkarko një kopje",
+  "Continua in sottofondo": "Vazhdo në sfond",
+  "Tieni entrambi": "Mbaji të dyja",
+  "Esiste già un file con questo nome": "Ekziston tashmë një skedar me këtë emër",
+  "{n} file in caricamento": "{n} skedarë po ngarkohen",
+  "File in caricamento": "Skedarë në ngarkim",
+  "Proposta dal nome del file": "Propozuar nga emri i skedarit",
+  "il vecchio si elimina a caricamento riuscito": "i vjetri fshihet pasi të ngarkohet",
+  "il vecchio va nel cestino a caricamento riuscito": "i vjetri shkon në kosh pasi të ngarkohet",
+  "Il file vecchio non è stato tolto: ora ci sono entrambi": "Skedari i vjetër nuk u hoq: tani janë të dy",
 };
 export default dizionario;
