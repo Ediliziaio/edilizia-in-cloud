@@ -252,6 +252,17 @@ for (const { indice: i, dettaglio: d } of scelte) {
   }
   if (c.avviso && d.video === c.video) d.attenzione = [d.attenzione, c.avviso].filter(Boolean).join(" ");
 }
+// Riprese nate dopo il testo (31/12): valgono anche per le guide dell'assistenza, che non hanno un video nella fonte.
+// Stanno dopo le revisioni, che per alcune guide dicevano «senza video».
+const nuovi = JSON.parse(readFileSync(new URL("./video-nuovi.json", import.meta.url), "utf8"));
+for (const { indice: i, dettaglio: d } of scelte) {
+  const n = nuovi[i.id];
+  if (!n) continue;
+  const origine = [join(fonte, n.file), join(scheda, n.file)].find(existsSync);
+  if (origine) daCaricare.set(n.nome, origine);
+  d.video = n.nome;
+  i.video = true;
+}
 const indice = scelte.map(({ indice: i, dettaglio }, n) => {
   const blocco = Math.floor(n / PER_BLOCCO);
   (blocchi[blocco] ??= {})[i.id] = { ...dettaglio, correlate: dettaglio.correlate.filter(x => presenti.has(x)) };
