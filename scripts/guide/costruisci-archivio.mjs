@@ -233,6 +233,25 @@ for (const { indice: i, dettaglio: d } of scelte) {
   if (clienti[i.id]) i.domande = [...new Set([...(i.domande ?? []), ...clienti[i.id]])];
   for (const { campo, vecchio, nuovo } of rilettura[i.id] ?? []) correggi(i.id, campo === "percorso" ? i : d, campo, vecchio, nuovo);
 }
+// Revisione di Codex del 31/12: riempie solo ciò che manca, dà titoli distinti alle guide gemelle
+// e dice che cosa il filmato condiviso non mostra (l'avviso vale solo finché il video è quello).
+const codex = JSON.parse(readFileSync(new URL("./codex-3112.json", import.meta.url), "utf8"));
+const vuoto = v => !v || (Array.isArray(v) && !v.length);
+for (const { indice: i, dettaglio: d } of scelte) {
+  const c = codex[i.id];
+  if (!c) continue;
+  for (const [campo, valore] of Object.entries(c.campi ?? {})) {
+    // Un rimando a un codice che non esiste non si vede: vale come mancante.
+    if (!vuoto(campo === "correlate" ? d.correlate.filter(x => presenti.has(x)) : d[campo])) continue;
+    d[campo] = valore;
+    if (campo === "faq" || campo === "errori") i.faq = [...new Set([...(i.faq ?? []), ...valore.map(x => x[0])])];
+  }
+  if (c.titolo) {
+    i.domande = [...new Set([...(i.domande ?? []), i.titolo, c.cerca])];
+    i.titolo = c.titolo;
+  }
+  if (c.avviso && d.video === c.video) d.attenzione = [d.attenzione, c.avviso].filter(Boolean).join(" ");
+}
 const indice = scelte.map(({ indice: i, dettaglio }, n) => {
   const blocco = Math.floor(n / PER_BLOCCO);
   (blocchi[blocco] ??= {})[i.id] = { ...dettaglio, correlate: dettaglio.correlate.filter(x => presenti.has(x)) };
