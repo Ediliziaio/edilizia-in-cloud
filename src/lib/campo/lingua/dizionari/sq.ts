@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Margine stimato sul lavoro eseguito": "Marzhi i vlerësuar për punën e kryer",
+  "DDT da verificare · importi non sommati": "Fletëdorëzime për verifikim · shumat nuk janë shtuar",
+  "punti percentuali": "pikë përqindjeje",
+  "Budget residuo": "Buxheti i mbetur",
   "Escludi la pausa": "Përjashto pushimin",
   "Confronta fasce": "Krahaso oraret",
   "Scegli un orario successivo a quello attuale.": "Zgjidh një orë më të vonë.",

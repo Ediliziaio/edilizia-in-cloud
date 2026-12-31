@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Margine stimato sul lavoro eseguito": "Marjă estimată pentru lucrările executate",
+  "DDT da verificare · importi non sommati": "Avize de verificat · sume neadăugate",
+  "punti percentuali": "puncte procentuale",
+  "Budget residuo": "Buget rămas",
   "Escludi la pausa": "Exclude pauza",
   "Confronta fasce": "Compară intervalele",
   "Scegli un orario successivo a quello attuale.": "Alege o oră ulterioară.",

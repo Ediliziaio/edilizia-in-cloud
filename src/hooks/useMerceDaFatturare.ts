@@ -26,10 +26,10 @@ export interface MerceDaFatturare {
   bolleFuori: number;
 }
 
-export function useMerceDaFatturare(orderId: string | undefined) {
+export function useMerceDaFatturare(orderId: string | undefined, ambito?: string) {
   const { canViewCosts, canManagePurchasing } = usePermissions();
   return useQuery({
-    queryKey: ["merce-da-fatturare", orderId],
+    queryKey: ["merce-da-fatturare", orderId, ...(ambito ? [ambito] : [])],
     enabled: !!orderId && (canViewCosts || canManagePurchasing),
     staleTime: 60_000,
     queryFn: async (): Promise<MerceDaFatturare> => {

@@ -40,6 +40,7 @@ export interface AziendaDocumento {
 }
 
 interface Stampa {
+  stimaOperativa?: number | null;
   impegnoAcquisti?: number | null;
   mostraMargini: boolean;
   mostraIncassi: boolean;
@@ -344,6 +345,7 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
  <small>${opzioni.importiRiservati ? "Consuntivo" : maturato == null ? "SAL non disponibile" : margini ? `${pct(su(risultato, maturato))} ${opzioni.baseContratto ? "sul contratto fatturato" : sal ? "sul SAL confermato" : "sul maturato"}` : "Consuntivo"}</small></div>
  <div>${barre}</div></div>
  ${impatti.length?`<div class="focus"><span><b>Principali scarti di costo ad oggi</b></span>${impatti.map(r=>`<span>${esc(r.nome)} · ${scarto(r.delta)}</span>`).join("")}</div>`:""}
+ ${!opzioni.importiRiservati && opzioni.stimaOperativa != null ? `<p>Margine stimato sul lavoro eseguito · <b>${eur(opzioni.stimaOperativa)}</b> · contratto con varianti approvate × avanzamento meno costi registrati, senza IVA. Esclusi gli ordini aperti.</p>` : ""}
  ${opzioni.impegnoAcquisti === null ? "<p>Impegni non verificati. Il consuntivo può includere ordini aperti.</p>" : opzioni.impegnoAcquisti ? `<p><b>Ordini aperti · ${eur(opzioni.impegnoAcquisti)}</b> a finire, esclusi dai costi sostenuti. Costi e impegni · ${eur(costoConImpegni)}</p>` : ""}
  <h2>Preventivo e consuntivo per voce</h2>
  ${tabella(

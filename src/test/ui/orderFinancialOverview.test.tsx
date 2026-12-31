@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
   daPagare: 150,
   impegno: 0,
 }));
-vi.mock('@/hooks/useImpegniAcquisti', () => ({ useImpegniAcquisti: () => ({ data: { impegno: state.impegno }, isSuccess: true, isError: false }) }));
+vi.mock('@/hooks/useImpegniAcquisti', () => ({ useImpegniAcquisti: () => ({ data: { impegno: state.impegno, registrato: 250 - state.impegno }, isSuccess: true, isError: false }) }));
 vi.mock("@/hooks/useOrderEconomicsBase", () => ({ useOrderEconomicsBase: (...args: unknown[]) => {
   state.hook(...args);
   const canShowMargin = state.costs > 0 && state.revenue > 0;
@@ -27,6 +27,8 @@ vi.mock("@/hooks/useOrderEconomicsBase", () => ({ useOrderEconomicsBase: (...arg
   };
 } }));
 vi.mock("@/hooks/useCostoPrevistoCommessa", () => ({ useCostoPrevistoCommessa: () => state.previsto }));
+vi.mock("@/hooks/useAffidabilitaConto", () => ({ useAffidabilitaConto: () => ({ esito: { controlli: [] as never[], nonControllati: [] as never[] } }) }));
+vi.mock("@/hooks/useMerceDaFatturare", () => ({ useMerceDaFatturare: () => ({ data: { bolle: 1, importo: 110, importoFuori: 0 } }) }));
 afterEach(cleanup);
 beforeEach(() => {
   Object.assign(state, { pending: false, error: false, costs: 400, margin: 600, pct: 60, commissions: 0, daPagare: 150, revenue: 1000, variazioni: 0, impegno: 0,
@@ -406,5 +408,26 @@ describe("margine finale e IVA del SAL", () => {
     cleanup(); localStorage.removeItem("commessa-numeri-con-iva");
     mount({ rateSal: { incassato: 200, residuo: 410 } });
     expect(cella("Ultimo SAL confermato")).toHaveTextContent("Rate SAL IVA inclusa");
+  });
+});
+
+describe("Panoramica con verifiche", () => {
+  const letturaConto = { stato: "pronto" as const, aggiorna: vi.fn(async () => {}) };
+  it("distingue la stima da un SAL mancante e non somma la bolla", () => {
+    Object.assign(state, { costs: 1424, impegno: 200, revenue: 12600 });
+    mount({ andamento: true, letturaConto, canViewCosts: true, avanzamentoPct: 30, salConfermato: null });
+    expect(screen.getByText(/2.556,00/)).toBeVisible();
+    expect(screen.getByText(/DDT da verificare/)).toHaveTextContent("110,00");
+    fireEvent.click(screen.getByText("Aggiorna"));
+    expect(letturaConto.aggiorna).toHaveBeenCalledOnce();
+  });
+  it.each(["attesa", "errore", "offline"] as const)("sospende gli importi in stato %s", stato => {
+    mount({ andamento: true, canViewCosts: true, letturaConto: { ...letturaConto, stato }, avanzamentoPct: 30 });
+    expect(screen.getByRole("status")).toBeVisible();
+    expect(screen.queryByText(/€/)).toBeNull();
+  });
+  it("nasconde stima e documenti senza accesso ai costi", () => {
+    mount({ andamento: true, canViewCosts: false, canViewMargins: false, letturaConto, avanzamentoPct: 30 });
+    expect(screen.queryByText(/DDT da verificare|Margine stimato/)).toBeNull();
   });
 });
