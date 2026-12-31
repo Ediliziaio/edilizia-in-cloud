@@ -227,7 +227,7 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
   </aside>;
   if (!passi || !passo) return null;
   const contenuto = <>
-    {box && !finestra && <div aria-hidden className="pointer-events-none fixed z-40 rounded-md ring-4 ring-blue-600" style={{
+    {box && !finestra && <div aria-hidden className="pointer-events-none fixed z-[60] rounded-md ring-4 ring-blue-600" style={{
       top: box.top, left: box.left, width: box.width, height: box.height,
     }}><span className="absolute -top-5 left-2 text-xl text-blue-700">▼</span></div>}
     <aside data-silvio-ui aria-label="Silvio passo per passo" className={`${finestra ? "absolute right-3 z-50 max-h-[40%] w-[min(20rem,85%)]" : "fixed left-3 z-40 max-h-[45dvh] w-[min(22rem,92vw)]"} overflow-auto rounded-xl border bg-background p-3 text-sm shadow-lg`}
