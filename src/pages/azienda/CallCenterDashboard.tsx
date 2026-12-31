@@ -229,7 +229,7 @@ function CruscottoCallCenter({ companyId, incorporata, children }: PropsArea & {
         pannelli: {
           coda: (
             <CodaChiamate
-              key={operatore ?? "tutti"}
+              key={companyId + (operatore ?? "tutti")} filtro={operatore}
               coda={coda.data} attesa={coda.isLoading} oggi={diOggi.data} operatori={nomi} companyId={companyId} userId={user?.id}
               apreIContatti={p.isAdmin || p.canViewMarketingContacts} registra={!p.solaLettura} diNessuno={diNessuno.data ?? 0}
               onFissa={setDaFissare} onRegistrata={aggiorna}

@@ -58,20 +58,27 @@ export function LogCallButton({ companyId, contactId, userId, opportunityId, cla
   const [outcome, setOutcome] = useState("answered");
   const [notes, setNotes] = useState("");
   const [callbackDate, setCallbackDate] = useState("");
+  const [duration, setDuration] = useState("");
   const [saving, setSaving] = useState(false);
 
   const isCallback = outcome === "callback";
-  const todayLocal = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD locale, per il min
+  const todayLocal = new Date().toLocaleDateString("sv-SE", {timeZone:"Europe/Rome"}); // YYYY-MM-DD locale, per il min
 
   const reset = () => {
     setOutcome("answered");
     setNotes("");
+    setDuration("");
     setCallbackDate("");
   };
 
   const handleSave = async () => {
     if (!companyId || !userId) {
       toast.error(t("Sessione non valida: riprova ad accedere."));
+      return;
+    }
+    if (saving || (isCallback && (!callbackDate || callbackDate < todayLocal))) return;
+    if (!Number.isInteger(Number(duration)) || Number(duration)<0 || Number(duration)>86400) {
+      toast.error(t("Indica la durata in secondi, da 0 a 86400."));
       return;
     }
     setSaving(true);
@@ -88,7 +95,7 @@ export function LogCallButton({ companyId, contactId, userId, opportunityId, cla
       notes: finalNotes,
       richiamo_il: isCallback && callbackDate ? callbackDate : null,
       started_at: new Date().toISOString(),
-      duration_sec: 0,
+      duration_sec: Number(duration),
     });
     if (error) {
       setSaving(false);
@@ -97,17 +104,20 @@ export function LogCallButton({ companyId, contactId, userId, opportunityId, cla
     }
 
     // Worklist: su "Da richiamare" + data, imposta la prossima azione dell'opportunità.
+    let missedAction = false;
     if (opportunityId && isCallback && callbackDate) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (supabase as any)
+      const result = await (supabase as any)
         .from("marketing_opportunities")
         .update({ next_action: "Richiamare (tel)", next_action_date: callbackDate })
         .eq("id", opportunityId)
-        .eq("company_id", companyId);
+        .eq("company_id", companyId).eq("status", "open").select("id").maybeSingle();
+      missedAction = !!result.error || !result.data;
     }
 
     setSaving(false);
-    toast.success(isCallback && callbackDate ? t("Chiamata registrata · richiamo pianificato") : t("Chiamata registrata"));
+    if (missedAction) toast.warning(t("Richiamo salvato nella coda. Verifica la prossima azione dell’opportunità, che non è stata aggiornata."));
+    else toast.success(isCallback && callbackDate ? t("Chiamata registrata · richiamo pianificato") : t("Chiamata registrata"));
     // Le due timeline del contatto: UnifiedContactTimeline (["unified_call_logs"])
     // e ContactActivityRegister (["reg-calls"]).
     queryClient.invalidateQueries({
@@ -117,6 +127,7 @@ export function LogCallButton({ companyId, contactId, userId, opportunityId, cla
         // opportunità, kanban/worklist mostravano il valore stale per 2 minuti.
         return (
           k === "unified_call_logs" ||
+          k === "centralino-registro" ||
           k === "reg-calls" ||
           k === "opp-telefonate" ||
           // Il database scrive la chiamata anche fra le note del contatto (trigger chiamata_nelle_note).
@@ -169,11 +180,14 @@ export function LogCallButton({ companyId, contactId, userId, opportunityId, cla
               </Select>
             </div>
 
+            <label className="block text-xs font-medium">{t("Durata in secondi (facoltativa)")}
+              <input className="mt-1 h-9 w-full rounded-md border bg-background px-2" type="number" min="0" max="86400" value={duration} onChange={e=>setDuration(e.target.value)} />
+            </label>
             {isCallback && (
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium">{t("Richiamami il")}</Label>
                 <input
-                  type="date"
+                  required type="date"
                   value={callbackDate}
                   min={todayLocal}
                   onChange={(e) => setCallbackDate(e.target.value)}
@@ -202,7 +216,7 @@ export function LogCallButton({ companyId, contactId, userId, opportunityId, cla
             <Button type="button" variant="ghost" onClick={() => setOpen(false)} disabled={saving}>
               {t("Annulla")}
             </Button>
-            <Button type="button" onClick={handleSave} disabled={saving}>
+            <Button type="button" onClick={handleSave} disabled={saving || (isCallback && (!callbackDate || callbackDate < todayLocal))}>
               {saving ? t("Salvo…") : t("Salva chiamata")}
             </Button>
           </DialogFooter>

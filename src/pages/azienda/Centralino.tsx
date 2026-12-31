@@ -1,3 +1,4 @@
+import { RegistroVoce } from "@/components/telephony/RegistroVoce";
 import { TestataScheda } from "@/components/orders/TestataScheda";
 import { CentralinoInterni } from "@/components/telephony/CentralinoInterni";
 import { SilvioAssistanceActivities } from "@/components/silvio/SilvioAssistanceActivities";
@@ -192,7 +193,7 @@ export default function Centralino() {
         )}
         {canViewCalls && (
           <TabsContent value="chiamate" className="mt-3">
-            <CentralinoChiamate />
+            <><RegistroVoce /><CentralinoChiamate /></>
           </TabsContent>
         )}
         {canViewCalls && (

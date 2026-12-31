@@ -353,7 +353,7 @@ export async function statoPreventivo(admin: SupabaseClient, companyId: string, 
   }
   const { data: preventivi } = await admin
     .from("quotes")
-    .select("quote_number, status, created_at, sent_at")
+    .select("quote_number, status, created_at, sent_at, client_phone")
     .eq("company_id", companyId)
     .is("deleted_at", null)
     .ilike("client_phone", `%${ctx.suffix}%`)
@@ -361,7 +361,7 @@ export async function statoPreventivo(admin: SupabaseClient, companyId: string, 
     .limit(1);
 
   const q = preventivi?.[0];
-  if (!q) {
+  if (!q || (ctx.rawPhone && String(q.client_phone || "").replace(/\D/g,"")!==ctx.rawPhone.replace(/\D/g,""))) {
     return { risposta: "Con questo numero non trovo preventivi. Se l'ha richiesto con un altro numero, posso prendere nota e far controllare all'ufficio." };
   }
   const statoParlato = STATO_PREVENTIVO_PARLATO[String(q.status ?? "")] ?? "è in lavorazione";
