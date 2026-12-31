@@ -163,6 +163,28 @@ for (const { indice, dettaglio } of guide) {
   else if (s) console.warn(`Schermate scartate per ${indice.id}: video o passi cambiati`);
 }
 
+/** Una frase precisa in un campo: `passi[2]` è il terzo passo; senza `vecchio` si aggiunge in fondo. */
+function correggi(id, dove, campo, vecchio, nuovo) {
+  const [, nome, n] = /^(\w+)(?:\[(\d+)\])?$/.exec(campo);
+  let fatte = 0;
+  const cambia = v => {
+    if (Array.isArray(v)) return v.map(cambia);
+    if (typeof v !== "string" || !v.includes(vecchio)) return v;
+    fatte++;
+    return v.replace(vecchio, () => nuovo);
+  };
+  if (!vecchio) {
+    const aggiungi = v => [v, nuovo.trim()].filter(Boolean).join(" ");
+    if (n !== undefined) dove[nome] = dove[nome].map((p, i) => i === +n ? aggiungi(p) : p);
+    else if (Array.isArray(dove[nome])) throw new Error(`Correzione senza punto preciso: ${id} ${campo}`);
+    else dove[nome] = aggiungi(dove[nome]);
+    return;
+  }
+  if (n !== undefined) dove[nome] = dove[nome].map((p, i) => i === +n ? cambia(p) : p);
+  else dove[nome] = cambia(dove[nome]);
+  if (!fatte) throw new Error(`Testo cambiato, riguardare la correzione: ${id} ${campo} «${vecchio.slice(0, 60)}»`);
+}
+
 const ids = new Set();
 for (const { indice, dettaglio } of guide) {
   if (ids.has(indice.id)) throw new Error(`Guida doppia: ${indice.id}`);
@@ -202,6 +224,14 @@ const conTitoli = v => typeof v === "string" ? v.replace(/\b(guida) (\d{2,4})\b(
 for (const g of scelte) {
   for (const campo of Object.keys(g.dettaglio)) if (campo !== "correlate" && campo !== "video") g.dettaglio[campo] = conTitoli(g.dettaglio[campo]);
   g.indice.testo = conTitoli(g.indice.testo);
+}
+// Come i clienti raccontano il lavoro senza conoscere i nomi del programma: serve solo a cercare.
+const clienti = JSON.parse(readFileSync(new URL("./modi-clienti.json", import.meta.url), "utf8"));
+// Correzioni nate rileggendo ogni guida contro il programma. Se la fonte cambia ci si ferma: la correzione va riguardata.
+const rilettura = JSON.parse(readFileSync(new URL("./rilettura.json", import.meta.url), "utf8"));
+for (const { indice: i, dettaglio: d } of scelte) {
+  if (clienti[i.id]) i.domande = [...new Set([...(i.domande ?? []), ...clienti[i.id]])];
+  for (const { campo, vecchio, nuovo } of rilettura[i.id] ?? []) correggi(i.id, campo === "percorso" ? i : d, campo, vecchio, nuovo);
 }
 const indice = scelte.map(({ indice: i, dettaglio }, n) => {
   const blocco = Math.floor(n / PER_BLOCCO);
