@@ -41,3 +41,26 @@ begin
 end $controllo$;
 rollback;
 select 'OK privilegi, RLS, trigger e pianificazione';
+
+-- L'analizzatore deve compilare il trigger per ciascuna forma di NEW.
+do $analisi$
+declare
+ analizzatore name;
+ tabella regclass;
+ funzione regprocedure:='private.tes_rivedi_v3()'::regprocedure;
+ errori integer;
+begin
+ select n.nspname into strict analizzatore from pg_extension e
+ join pg_namespace n on n.oid=e.extnamespace where e.extname='plpgsql_check';
+ foreach tabella in array array['public.fatture_ricevute'::regclass,
+   'public.invoices'::regclass,'public.documenti_fiscali'::regclass] loop
+   if not exists(select from pg_trigger where tgfoid=funzione and tgrelid=tabella and tgenabled='O') then
+     raise exception 'Trigger assente su %',tabella;
+   end if;
+   execute format('select count(*) from %I.plpgsql_check_function($1,relid=>$2,fatal_errors=>false) x
+                   where x like ''error:%%''',analizzatore)
+     into errori using funzione,tabella::oid;
+   if errori<>0 then raise exception 'Analisi trigger su % con % errori',tabella,errori; end if;
+ end loop;
+end $analisi$;
+select 'OK analisi statica sui tre tipi del trigger';

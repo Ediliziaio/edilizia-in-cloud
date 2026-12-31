@@ -40,6 +40,12 @@ if installed:
     if not attempt.returncode or 'Definizione inattesa per public.tes_quadro' not in attempt.stderr:
         sys.exit('Protezione contro revisioni successive non verificata')
     print('OK ripristino interrotto su revisione diversa',flush=True)
+if installed:
+    verifica = (here/'verifica-variante.sql').read_text()
+    variante = ("begin;\n" + down + (here/'variante.sql').read_text() + verifica
+                + up + down + verifica + "rollback;")
+    subprocess.run(cmd,input=variante,text=True,check=True)
+    print('OK aggiornamento e ritorno della variante senza commenti',flush=True)
 sql = """begin;
 set local search_path=public,extensions;
 set local statement_timeout='180s';

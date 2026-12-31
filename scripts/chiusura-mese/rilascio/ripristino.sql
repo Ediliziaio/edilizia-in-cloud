@@ -20,7 +20,7 @@ begin
    ('private.tes_guardia_quota_v3()','-','b484186158da9c821d0555a2d9decfaa9ea8f44d62fe60cdfafa151b91516193'),
    ('private.tes_partita_v3(uuid, uuid, boolean)','-','088192f640ed9c3a462819b129f69cb5b288bb2c77c07b04ff00df37218142fd'),
    ('private.tes_proposte_v3(uuid, uuid, jsonb)','-','e180b8ff21822f19f9a2d415bfb6f48ca2a9288ca1adbf628e87d0646d054312'),
-   ('private.tes_rivedi_v3()','-','14590d58771c8d4a10a548f800d33c58b6a3db561f863d8268a07864cd08b659'),
+   ('private.tes_rivedi_v3()','-','5852571c49a8af36813584185703e4d8e549878f85236249f2debdace9effe7a'),
    ('public.contabilita_quadratura_banca(uuid, date)','4c0f8c73960ad187f034a6ab6b5d513c9a364a85ddf04e461f6691dc5b30601e','bc51f02f7c5fd54ded3f33f0182564982e96c6aff42cb9829f4e588368d934cf'),
    ('public.eic_controllo_mese(uuid, date, jsonb, integer, text)','-','6bd33311a3323572feb76c1589504a613d5600acbdab16c634476acecdb805f1'),
    ('public.eic_delega_mese(uuid, date, uuid, text, uuid)','-','5763474079bfa4570ed2a7b89805ebd7161dcdac7d2de3f7d2d2583961c01498'),
@@ -852,6 +852,14 @@ begin
   bersaglio:=('private.commercial_'||r.tipo||'_rpc_'||api::oid||r.argomenti)::regprocedure;
   select pg_get_functiondef(oid), encode(sha256(convert_to(regexp_replace(prosrc,'[ 	]+$','','gn'),'UTF8')),'hex')
    into strict ddl,impronta from pg_proc where oid=bersaglio;
+  -- Seconda variante storica verificata, priva di cinque righe di commento.
+  -- Accettare solo la coppia esatta e conservare la stessa variante al ritorno.
+  if r.nome='bank_proposte_movimento' and impronta in
+    ('21889b6f04b171affe6e790b96904a1886c5deb5f31528fe68851c3e6b342228',
+     '75f0e099fabeab53aa1e5e5cc8cd3943f0f1eb83cbf74d0108496ee84d89877c') then
+    r.prima:='21889b6f04b171affe6e790b96904a1886c5deb5f31528fe68851c3e6b342228';
+    r.dopo:='75f0e099fabeab53aa1e5e5cc8cd3943f0f1eb83cbf74d0108496ee84d89877c';
+  end if;
   if impronta=r.dopo then continue; end if;
   if impronta is distinct from r.prima then raise exception 'Percorso inatteso per %',api;end if;
   case r.nome
