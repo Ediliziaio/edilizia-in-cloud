@@ -17381,6 +17381,7 @@ const dizionario: Dizionario = {
   "Appuntamenti e prenotazioni · Orari": "Rendez-vous et réservations · Horaires",
   "Appuntamenti e prenotazioni · Spostamenti": "Rendez-vous et réservations · Déplacements",
   "Modelli di permessi": "Modèles d’autorisations",
+  "Documenti e messaggi dello studio": "Documents et messages du cabinet",
   "Commercialista": "Expert-comptable",
   "Venditori e provvigioni": "Commerciaux et commissions",
   "Dipendenti e operai": "Salariés et ouvriers",

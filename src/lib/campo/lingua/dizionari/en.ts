@@ -17381,6 +17381,7 @@ const dizionario: Dizionario = {
   "Appuntamenti e prenotazioni · Orari": "Appointments and bookings · Hours",
   "Appuntamenti e prenotazioni · Spostamenti": "Appointments and bookings · Travel",
   "Modelli di permessi": "Permission templates",
+  "Documenti e messaggi dello studio": "Documents and messages from the accounting firm",
   "Commercialista": "Accountant",
   "Venditori e provvigioni": "Sales reps and commissions",
   "Dipendenti e operai": "Employees and workers",

@@ -6079,6 +6079,7 @@ const dizionario: Dizionario = {
   "Appuntamenti e prenotazioni · Orari": "Programări și rezervări · Program",
   "Appuntamenti e prenotazioni · Spostamenti": "Programări și rezervări · Deplasări",
   "Modelli di permessi": "Modele de permisiuni",
+  "Documenti e messaggi dello studio": "Documente și mesaje de la cabinetul de contabilitate",
   "Commercialista": "Contabil",
   "Venditori e provvigioni": "Vânzători și comisioane",
   "Dipendenti e operai": "Angajați și muncitori",

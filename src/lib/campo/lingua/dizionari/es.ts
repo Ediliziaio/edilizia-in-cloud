@@ -17381,6 +17381,7 @@ const dizionario: Dizionario = {
   "Appuntamenti e prenotazioni · Orari": "Citas y reservas · Horarios",
   "Appuntamenti e prenotazioni · Spostamenti": "Citas y reservas · Desplazamientos",
   "Modelli di permessi": "Plantillas de permisos",
+  "Documenti e messaggi dello studio": "Documentos y mensajes de la asesoría",
   "Commercialista": "Asesor fiscal",
   "Venditori e provvigioni": "Vendedores y comisiones",
   "Dipendenti e operai": "Empleados y operarios",

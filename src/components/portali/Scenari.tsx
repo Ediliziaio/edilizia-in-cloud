@@ -10,6 +10,19 @@ import type { RigaPercorso } from "@/lib/agenzia/kpi";
 const pannello = "rounded-xl border bg-card p-4 text-sm print:hidden";
 const campo = "mt-1 h-10 min-w-0 text-base tabular-nums sm:text-sm";
 const mostra = (n: number | null) => (n === null ? "—" : euro(n));
+function Risultato({ titolo, importo, nota }: { titolo: string; importo: number; nota: string }) {
+  return (
+    <div
+      role="status"
+      className={`my-3 break-words rounded-lg border-l-4 px-3 py-2 ${importo < 0 ? "border-destructive bg-destructive/5" : "border-primary bg-primary/5"}`}
+    >
+      <p className="text-xs font-medium">{titolo}</p>
+      <p className="text-xl font-semibold tabular-nums">{euro(importo)}</p>
+      <p className="text-xs text-muted-foreground">{nota}</p>
+    </div>
+  );
+}
+
 export function Cassa() {
   const [v, cambia] = useState(Array<string>(7).fill(""));
   const [ritardo, ritarda] = useState(false);
@@ -25,6 +38,8 @@ export function Cassa() {
         ritardo,
       )
     : [];
+  const minimo = righe.length ? righe.reduce((a, b) => (a.cassa <= b.cassa ? a : b)) : null;
+  const scoperto = righe.find((r) => r.cassa < 0);
   function input(i: number, label: string) {
     return (
       <label className="block min-w-0 text-xs">
@@ -63,13 +78,19 @@ export function Cassa() {
         Ritarda tutti gli incassi di 30 giorni
       </label>
       {ritardo && <p className="mt-1 text-xs">Gli incassi dell’ultimo intervallo slittano oltre i 90 giorni.</p>}
-      <p role="status" className="my-2">
-        {!validi
-          ? "Completa gli importi. Solo il saldo può essere negativo."
-          : righe.some((r) => r.cassa < 0)
-            ? "Saldo negativo in almeno un intervallo."
-            : "Saldi di fine intervallo non negativi."}
-      </p>
+      {minimo ? (
+        <Risultato
+          titolo={`Saldo minimo tra le tre scadenze · giorno ${minimo.giorni}`}
+          importo={minimo.cassa}
+          nota={
+            scoperto
+              ? `Primo saldo negativo a ${scoperto.giorni} giorni. Per coprire lo scoperto massimo servono ${euro(-minimo.cassa)}.`
+              : "Nessun saldo negativo alle tre scadenze."
+          }
+        />
+      ) : (
+        <p className="my-2 text-muted-foreground">Completa gli importi. Solo il saldo può essere negativo.</p>
+      )}
       <Button
         variant="outline"
         disabled={!validi}
@@ -91,6 +112,17 @@ export function Cassa() {
         }
       >
         Esporta simulazione
+      </Button>
+      <Button
+        className="mt-1 sm:ml-2"
+        variant="ghost"
+        disabled={!v.some(Boolean) && !ritardo}
+        onClick={() => {
+          cambia(Array<string>(7).fill(""));
+          ritarda(false);
+        }}
+      >
+        Azzera
       </Button>
     </details>
   );
@@ -170,8 +202,21 @@ export function Rendimento({
           </label>
         ))}
       </div>
+      {x.netto !== null && (
+        <Risultato
+          titolo="Margine stimato dopo la pubblicità"
+          importo={x.netto}
+          nota={
+            x.netto < 0
+              ? "Con queste ipotesi il margine non copre la pubblicità."
+              : x.netto === 0
+                ? "La campagna è in pareggio."
+                : `Rimane il ${((100 * x.netto) / Number(r.valore_ordini)).toLocaleString("it-IT", { maximumFractionDigits: 2 })}% del valore degli ordini.`
+          }
+        />
+      )}
       <dl className="my-3 divide-y" aria-live="polite">
-        {dati.map(([k, n]) => (
+        {dati.slice(0, -1).map(([k, n]) => (
           <div key={k} className="flex flex-wrap justify-between gap-2 py-2">
             <dt>{k}</dt>
             <dd className="font-semibold tabular-nums">{mostra(n)}</dd>
@@ -206,6 +251,14 @@ export function Rendimento({
         }
       >
         Esporta simulazione
+      </Button>
+      <Button
+        className="mt-1 sm:ml-2"
+        variant="ghost"
+        disabled={!v.some(Boolean)}
+        onClick={() => cambia(["", "", ""])}
+      >
+        Azzera
       </Button>
     </details>
   );
