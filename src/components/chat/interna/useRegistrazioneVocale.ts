@@ -13,7 +13,9 @@ export function useRegistrazioneVocale(onTesto: (testo: string) => void) {
   useEffect(() => { consegna.current = onTesto; });
   // Cambiando conversazione la registrazione si butta: finirebbe scritta in quella sbagliata.
   const viva = useRef(true);
+  const scartata = useRef(false);
   const [registra, setRegistra] = useState(false);
+  const [secondi, setSecondi] = useState(0);
   const [trascrive, setTrascrive] = useState(false);
 
   useEffect(() => {
@@ -24,6 +26,13 @@ export function useRegistrazioneVocale(onTesto: (testo: string) => void) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!registra) return;
+    const da = Date.now();
+    const orologio = window.setInterval(() => setSecondi(Math.floor((Date.now() - da) / 1000)), 250);
+    return () => window.clearInterval(orologio);
+  }, [registra]);
+
   const inizia = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -33,7 +42,7 @@ export function useRegistrazioneVocale(onTesto: (testo: string) => void) {
       mr.ondataavailable = (e) => { if (e.data.size > 0) pezzi.current.push(e.data); };
       mr.onstop = async () => {
         stream.getTracks().forEach((x) => x.stop());
-        if (!viva.current) return;
+        if (!viva.current || scartata.current) return;
         const blob = new Blob(pezzi.current, { type: "audio/webm" });
         if (blob.size < 1000) { toast.error(t("Registrazione troppo breve")); return; }
         setTrascrive(true);
@@ -58,7 +67,9 @@ export function useRegistrazioneVocale(onTesto: (testo: string) => void) {
         }
       };
       registratore.current = mr;
+      scartata.current = false;
       mr.start();
+      setSecondi(0);
       setRegistra(true);
     } catch (e) {
       toast.error(t("Impossibile accedere al microfono: {errore}", { errore: e instanceof Error ? e.message : t("permesso negato") }));
@@ -71,5 +82,8 @@ export function useRegistrazioneVocale(onTesto: (testo: string) => void) {
       setRegistra(false);
     }
   }, []);
-  return { registra, trascrive, inizia, ferma };
+  /** Butta via la registrazione: niente trascrizione, quindi nessun consumo. */
+  const scarta = useCallback(() => { scartata.current = true; ferma(); }, [ferma]);
+  const flusso = useCallback(() => registratore.current?.stream, []);
+  return { registra, secondi, trascrive, inizia, ferma, scarta, flusso };
 }

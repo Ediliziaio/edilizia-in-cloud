@@ -24,7 +24,8 @@ export function IsolaRegistrazione({
   soloFuoriVista = false,
 }: {
   secondi: number;
-  massimo: number;
+  /** Secondi dopo i quali si ferma da sola; senza, non c'è un limite. */
+  massimo?: number;
   flusso: () => MediaStream | null | undefined;
   onFerma: () => void;
   onScarta?: () => void;
@@ -53,7 +54,7 @@ export function IsolaRegistrazione({
         name: t("Registrazione"),
         phase: "recording",
         time: tempo(secondi),
-        note: `/ ${tempo(massimo)}`,
+        note: massimo ? `/ ${tempo(massimo)}` : undefined,
       }}
       avatar={<Mic />}
       level={livello}
@@ -77,7 +78,8 @@ export function IsolaRegistrazione({
       ) : (
         <>
           <span role="timer" className="sr-only">
-            {tempo(secondi)} / {tempo(massimo)}
+            {tempo(secondi)}
+            {massimo ? ` / ${tempo(massimo)}` : ""}
           </span>
           <div className="w-fit [zoom:0.88]">{isola}</div>
         </>

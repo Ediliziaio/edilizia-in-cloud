@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
-import {Mic,Square} from "lucide-react";
+import {Mic} from "lucide-react";
+import {IsolaRegistrazione} from "@/components/shared/IsolaRegistrazione";
 import {Button} from "@/components/ui/button";
 import {toast} from "sonner";
 
@@ -26,6 +27,13 @@ export function VoicePreview({file}:{file:File}){
 
 export function VoiceDraft({disabled,attach,lock}:{disabled:boolean;attach:(file:File)=>void;lock:(v:boolean)=>void}){
   const [phase,set]=useState<"idle"|"wait"|"record">("idle");
+  const [seconds,setSeconds]=useState(0);
+  useEffect(()=>{
+    if(phase!=="record")return;
+    const from=Date.now();
+    const tick=window.setInterval(()=>setSeconds(Math.min(120,Math.floor((Date.now()-from)/1000))),250);
+    return ()=>window.clearInterval(tick);
+  },[phase]);
   const recorder=useRef<MediaRecorder|null>(null);
   const token=useRef(0);
   const timer=useRef<number|undefined>(undefined);
@@ -60,7 +68,7 @@ export function VoiceDraft({disabled,attach,lock}:{disabled:boolean;attach:(file
         }catch{if(run===token.current)toast.error("Registrazione non disponibile. Riprova.");}
         finally{done();}
       };
-      rec.start();set("record");timer.current=window.setTimeout(stop,120000);
+      rec.start();setSeconds(0);set("record");timer.current=window.setTimeout(stop,120000);
     }catch{
       stream?.getTracks().forEach(t=>t.stop());
       if(run===token.current)toast.error("Microfono non disponibile. Controlla i permessi del browser.");
@@ -69,8 +77,12 @@ export function VoiceDraft({disabled,attach,lock}:{disabled:boolean;attach:(file
   }
   if(!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder==="undefined")return null;
   if(phase==="idle")return <Button size="icon" className="h-8 w-8" variant="ghost" aria-label="Registra audio, massimo 2 minuti" disabled={disabled} onClick={()=>void start()}><Mic className="h-4 w-4"/></Button>;
+  const discard=()=>{token.current++;stop();set("idle");lock(false)};
+  if(phase==="record")return <div className="order-first flex w-full justify-center p-1.5">
+    <IsolaRegistrazione secondi={seconds} massimo={120} flusso={()=>recorder.current?.stream} onFerma={stop} onScarta={discard}/>
+  </div>;
   return <div className="order-first flex w-full items-center gap-2 p-1 text-xs" role="status">
-    {phase==="record"?<Button size="sm" variant="destructive" onClick={stop}><Square className="mr-1 h-3 w-3"/>Ferma registrazione</Button>:"Preparazione audio…"}
-    <Button size="sm" variant="ghost" onClick={()=>{token.current++;stop();set("idle");lock(false)}}>Annulla</Button>
+    Preparazione audio…
+    <Button size="sm" variant="ghost" onClick={discard}>Annulla</Button>
   </div>;
 }
