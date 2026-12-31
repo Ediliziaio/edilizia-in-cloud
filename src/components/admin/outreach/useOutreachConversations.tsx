@@ -1,3 +1,4 @@
+import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -1703,7 +1704,7 @@ export function useComposeEmail(companyId: string, enabled: boolean, ricerca = "
       };
       if (opts.contactId) reqBody.contact_id = opts.contactId;
       const { data, error } = await supabase.functions.invoke("outreach-send-single", { body: reqBody });
-      if (error) throw error;
+      if (error) throw new Error(await edgeErrorMessage(error, "Invio non riuscito"));
       if (data && (data as { error?: string }).error) throw new Error((data as { error?: string }).error);
       toast.success("Email inviata");
       qc.invalidateQueries({ queryKey: ["outreach-inbox-sent", companyId] });

@@ -30,6 +30,10 @@ Deno.serve(async (req) => {
     const contactId = body?.contact_id ? String(body.contact_id) : null;
     if (!senderId || !to || !html) return errorResponse("Campi mancanti (casella, destinatario, corpo)", 400, corsH);
 
+    if (!/^[^\s@,;<>*]+@[^\s@,;<>*]+\.[^\s@,;<>*]+$/.test(to)) {
+      return errorResponse("Indica un solo indirizzo email valido.", 400, corsH);
+    }
+
     const { data: sender, error: sErr } = await admin
       .from("outreach_sender_accounts")
       .select("id,email,display_name,status,daily_sent,daily_sent_date,provider,smtp_host,smtp_port,smtp_secure,smtp_username,secret_ref,oauth_connection_id")
@@ -40,16 +44,34 @@ Deno.serve(async (req) => {
       return errorResponse("La casella è in pausa o disabilitata", 409, corsH);
     }
 
+    // Anche digitando l'indirizzo senza selezionare la scheda, rispetta
+    // le esclusioni del dominio e le disiscrizioni della rubrica di piattaforma.
+    const [domini, disiscritti] = await Promise.all([
+      admin.from("outreach_suppression").select("value").eq("scope", "domain")
+        .eq("value", to.split("@")[1]).limit(1),
+      admin.from("marketing_contacts").select("id").eq("company_id", PLATFORM_COMPANY)
+        .or("optout_email.eq.true,opt_out.eq.true,unsubscribed.eq.true").ilike("email", to.replace(/[\\%_]/g, "\\$&")).limit(1),
+    ]);
+    if (!domini.data || domini.error || !disiscritti.data || disiscritti.error) {
+      return errorResponse("Verifica delle esclusioni non disponibile. Riprova più tardi.", 503, corsH);
+    }
+    if (domini.data.length) return errorResponse("Dominio escluso dall’outreach.", 409, corsH);
+    if (disiscritti.data.length) return errorResponse("Il destinatario ha disattivato le email.", 409, corsH);
+
     // Personalizzazione: se è collegato un contatto, sostituiamo {{first_name}} &
     // co. PRIMA dell'invio. Senza questo, i chip variabile del compositore
     // arrivavano LETTERALI al prospect ("Ciao {{first_name}}").
     let vars: ReturnType<typeof contactToVars> = {};
     if (contactId) {
-      const { data: contact } = await admin
+      const { data: contact, error: contactError } = await admin
         .from("marketing_contacts")
-        .select("first_name,last_name,company_name,email,phone,province,region,website")
-        .eq("id", contactId).maybeSingle();
-      if (contact) vars = contactToVars(contact);
+        .select("first_name,last_name,company_name,email,phone,province,region,website,optout_email,unsubscribed,opt_out")
+        .eq("company_id", PLATFORM_COMPANY).is("deleted_at", null).eq("id", contactId).maybeSingle();
+      if (contactError) return errorResponse("Verifica del contatto non disponibile.", 503, corsH);
+      if (!contact || contact.optout_email || contact.unsubscribed || contact.opt_out || contact.email?.trim().toLowerCase() !== to) {
+        return errorResponse("Contatto non disponibile o indirizzo cambiato. Controlla la rubrica.", 409, corsH);
+      }
+      vars = contactToVars(contact);
     }
     const seed = hashSeed(to);
     const renderedSubject = renderTemplate(subject, vars, { seed });
