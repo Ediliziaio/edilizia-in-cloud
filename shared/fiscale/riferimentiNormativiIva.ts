@@ -75,13 +75,19 @@ function coppia(
   };
 }
 
-/** Solo la versione DPR: la corrispondenza nel TU non è stata verificata. */
-function soloVecchio(descrizione: string, vecchio: { norma: string; breve: string }, motivo: string): VoceRiferimento {
-  return {
-    descrizione,
-    versioni: [{ ...vecchio, dal: null, al: FINE_DPR, fonte: "DPR 633/1972 (testo vigente al 31/12/2026)" }],
-    nonVerificato: motivo,
-  };
+/** La proroga della legge di bilancio 2027 riguarda solo le lettere e)-i). */
+function reverseChargeTemporaneo(
+  descrizione: string,
+  vecchio: { norma: string; breve: string },
+  lettere: string,
+): VoceRiferimento {
+  const voce = coppia(descrizione, vecchio, {
+    norma: `art. 64, c. 6, lett. ${lettere}, ${TU}`,
+    breve: `art. 64 c.6 lett. ${lettere.replaceAll(")", "")} ${TU}`,
+    fonte: `${NT}, art. 64, cc. 6 e 8, come modificato dalla L. 242/2026, art. 1, c. 135`,
+  });
+  voce.versioni[1].al = "2030-12-31";
+  return voce;
 }
 
 /** Un testo senza articolo, che non cambia col TU. */
@@ -161,15 +167,15 @@ export const RIFERIMENTI_IVA = {
     { norma: "art. 17, c. 6, lett. a-bis), DPR 633/1972", breve: "art. 17 c.6 lett. a-bis DPR 633/72" },
     { norma: `art. 64, c. 6, lett. b), ${TU}`, breve: `art. 64 c.6 lett. b ${TU}`, fonte: `${NT}, art. 64 c. 6 lett. b)` },
   ),
-  rc_cellulari: soloVecchio(
+  rc_cellulari: reverseChargeTemporaneo(
     "Inversione contabile – telefoni cellulari (N6.5)",
     { norma: "art. 17, c. 6, lett. b), DPR 633/1972", breve: "art. 17 c.6 lett. b DPR 633/72" },
-    "Nel TU sono l'art. 64, c. 6, lett. e), ma l'art. 64, c. 8, le dichiara applicabili alle operazioni effettuate fino al 31/12/2026: dal 2027 l'inversione contabile non si applica, salvo proroga da verificare.",
+    "e)",
   ),
-  rc_elettronica: soloVecchio(
+  rc_elettronica: reverseChargeTemporaneo(
     "Inversione contabile – prodotti elettronici (N6.6)",
     { norma: "art. 17, c. 6, lett. c), DPR 633/1972", breve: "art. 17 c.6 lett. c DPR 633/72" },
-    "Nel TU sono l'art. 64, c. 6, lett. f), ma l'art. 64, c. 8, le dichiara applicabili alle operazioni effettuate fino al 31/12/2026: dal 2027 l'inversione contabile non si applica, salvo proroga da verificare.",
+    "f)",
   ),
   rc_completamento_edifici: coppia(
     "Inversione contabile – pulizia, demolizione, impianti, completamento di edifici (N6.7)",
@@ -186,10 +192,10 @@ export const RIFERIMENTI_IVA = {
     { norma: "art. 17, c. 6, DPR 633/1972", breve: "art. 17 c.6 DPR 633/72" },
     { norma: `art. 64, c. 6, ${TU}`, breve: `art. 64 c.6 ${TU}`, fonte: `${NT}, art. 64 c. 6` },
   ),
-  rc_energia: soloVecchio(
+  rc_energia: reverseChargeTemporaneo(
     "Inversione contabile – settore energetico (N6.8)",
     { norma: "art. 17, c. 6, lett. d-bis), d-ter) e d-quater), DPR 633/1972", breve: "art. 17 c.6 lett. d-bis, d-ter, d-quater DPR 633/72" },
-    "Nel TU sono l'art. 64, c. 6, lett. g), h) e i), ma l'art. 64, c. 8, le dichiara applicabili alle operazioni effettuate fino al 31/12/2026: dal 2027 l'inversione contabile non si applica, salvo proroga da verificare.",
+    "g), h) e i)",
   ),
   rc_altri_casi: coppia(
     "Inversione contabile – altri casi (N6.9)",

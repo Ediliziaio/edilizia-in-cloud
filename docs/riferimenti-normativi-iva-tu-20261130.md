@@ -5,6 +5,8 @@ ramo `claude/iva-riferimenti-normativi-6bb075`, nessun push.
 
 ## Aggiornamento del 31 dicembre 2026
 
+La [legge 30 dicembre 2026 n. 242](https://www.gazzettaufficiale.it/eli/id/2026/12/30/26G00262/sg), art. 1, comma 135, proroga al 31 dicembre 2030 la scadenza dell’art. 64, comma 8. Per N6.5, N6.6 e N6.8 le indicazioni di novembre sono quindi superate. La proroga non riguarda il reverse charge edile.
+
 Questa verifica sostituisce le riserve sulla Tabella A delle sezioni 2, 3, 5, 6 e 7 del rapporto di novembre.
 Il [D.Lgs. 10/2026 in Gazzetta Ufficiale](https://www.gazzettaufficiale.it/eli/gu/2026/01/30/24/so/4/sg/pdf#page=148)
 permette di distinguere le operazioni in base al contenuto delle voci. I numeri di pagina sotto sono quelli del PDF.

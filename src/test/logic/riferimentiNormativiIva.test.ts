@@ -71,11 +71,15 @@ describe("senza corrispondenza verificata si ferma, non inventa", () => {
     expect(riferimentoNormativo(voce, GEN_2027)).toMatchObject({ ok: true, norma: `Tabella A, parte ${parte}, D.Lgs. 10/2026` });
   });
 
-  it("art. 64 c. 8 TU: cellulari, elettronica ed energia fino al 31/12/2026, poi niente", () => {
+  it("art. 64 c. 8 TU: proroga fino al 31/12/2030 per cellulari, elettronica ed energia", () => {
     for (const n of ["N6.5", "N6.6", "N6.8"]) {
       expect(riferimentoPerNatura(n, DIC_2026).ok).toBe(true);
-      expect(riferimentoPerNatura(n, GEN_2027).ok).toBe(false);
-      expect(riferimentoNormativoXml(n, GEN_2027)).toBe("");
+      expect(riferimentoPerNatura(n, GEN_2027)).toMatchObject({ ok: true, al: "2030-12-31" });
+      const lettera = n === "N6.5" ? "e" : n === "N6.6" ? "f" : "g, h e i";
+      const previsto = `Inversione contabile art. 64 c.6 lett. ${lettera} D.Lgs. 10/2026`;
+      expect(riferimentoNormativoXml(n, "2027-01-01")).toBe(previsto);
+      expect(riferimentoNormativoXml(n, "2030-12-31")).toBe(previsto);
+      expect(riferimentoNormativoXml(n, "2031-01-01")).toBe("");
     }
   });
 

@@ -149,9 +149,9 @@ describe("quello che la legge chiede nell'XML", () => {
     const rc = [riga("Subappalto opere murarie", 1, 5000, "0", { natura_iva: "N6_3" })];
     expect(testi(fattura(rc, {}, { data_emissione: "2026-12-31" }), "RiferimentoNormativo")).toEqual(["Inversione contabile art. 17 c.6 lett. a DPR 633/72"]);
     expect(testi(fattura(rc, {}, { data_emissione: "2027-01-01" }), "RiferimentoNormativo")).toEqual(["Inversione contabile art. 64 c.6 lett. a D.Lgs. 10/2026"]);
-    // Una natura che dal 2027 non ha una norma verificata: il campo resta vuoto, niente articolo abrogato.
+    // La proroga prevista dalla legge di bilancio copre il 2027.
     const cell = [riga("Telefoni", 1, 1000, "0", { natura_iva: "N6_5" })];
-    expect(testi(fattura(cell, {}, { data_emissione: "2027-01-01" }), "RiferimentoNormativo")).toEqual([]);
+    expect(testi(fattura(cell, {}, { data_emissione: "2027-01-01" }), "RiferimentoNormativo")).toEqual(["Inversione contabile art. 64 c.6 lett. e D.Lgs. 10/2026"]);
   });
   it("la causale del documento arriva nell'XML, spezzata a 200 caratteri", () => {
     const lunga = `IVA 10% art. 7 c.1 lett. b L. 488/1999. ${"Beni significativi: serramenti. ".repeat(10)}`;

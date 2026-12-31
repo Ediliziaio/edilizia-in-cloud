@@ -25,7 +25,7 @@ describe("Passaggio al Testo unico IVA", () => {
       expect(etichettaNaturaIva(n, dopo)).not.toMatch(/633|331\/93|41\/95/);
       expect(etichettaNaturaIva(n, "")).not.toContain("art.");
     }
-    expect(etichettaNaturaIva("N6_5", dopo)).toContain("verificare");
+    expect(etichettaNaturaIva("N6_5", "2031-01-01")).toContain("verificare");
   });
 
   it("aggiorna le sole causali standard della bozza anche tornando a dicembre", () => {
