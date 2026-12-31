@@ -15,22 +15,27 @@ import {
 } from "@/lib/orders/economics";
 
 /** Reuses dedicated query keys and invalidation of the detailed account. */
-export function useOrderEconomicsBase(orderId: string, totalAmount: number, items: EconItem[], enabled = true, ambitoEconomico?: string) {
+export function useOrderEconomicsBase(orderId: string, totalAmount: number, items: EconItem[], enabled = true, ambitoEconomico?: string, foto?: { economia: CanonicalEconomicsRow; istante: number }) {
   const ambito = ambitoEconomico ? [ambitoEconomico] : [];
   const {
-    data: canonicalRow = null,
-    dataUpdatedAt: aggiornatoIl,
-    isPending: canonicalPending,
-    isError: canonicalError,
+    data: cache = null,
+    dataUpdatedAt: ora,
+    isPending: attesa,
+    isError: errore,
   } = useQuery({
     queryKey: ["order-economics-canonical", orderId, ...ambito],
-    enabled: enabled && !!orderId,
+    enabled: enabled && !foto && !!orderId,
     staleTime: 2 * 60 * 1000,
     queryFn: async ({ signal }) => (await leggiEconomiaCommesse<CanonicalEconomicsRow>([orderId], {
       signal,
       colonne: ORDER_ECONOMICS_COLUMNS,
     }))[0] ?? null,
   });
+
+  const canonicalRow = foto?.economia ?? cache;
+  const aggiornatoIl = foto?.istante ?? ora;
+  const canonicalPending = !foto && attesa;
+  const canonicalError = !foto && errore;
 
   const {
     data: vehicleRow = null,

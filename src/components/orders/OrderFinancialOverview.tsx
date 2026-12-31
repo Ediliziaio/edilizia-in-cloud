@@ -99,9 +99,9 @@ export function OrderFinancialOverview(props: Props) {
 }
 
 function ContoVerificato(props: Props) {
-  const merce = useMerceDaFatturare(props.orderId, props.letturaConto?.ambitoEconomico);
+  const merce = useMerceDaFatturare(props.letturaConto?.foto ? undefined : props.orderId, props.letturaConto?.ambitoEconomico);
   const controlli = useAffidabilitaConto(props.orderId);
-  return <Numeri {...props} merce={merce.data} controlli={controlli} />;
+  return <Numeri {...props} merce={props.letturaConto?.foto?.merce ?? merce.data} controlli={controlli} />;
 }
 
 function Numeri(props: Props & {
@@ -118,8 +118,9 @@ function Numeri(props: Props & {
   const mostraCassa = canViewAmounts && (cassa || !canViewMargins);
   const canViewCosts = props.canViewCosts ?? canViewMargins;
   const ambito = props.letturaConto?.ambitoEconomico;
-  const { aggiornatoIl, actual, quality, isPending, isError } = useOrderEconomicsBase(props.orderId, totalAmount, items, canViewMargins, ...(ambito ? [ambito] : []));
-  const impegni = useImpegniAcquisti(props.orderId, canViewMargins && canViewCosts, ambito);
+  const contesto: [string?, Lettura["foto"]?] = ambito ? [ambito, props.letturaConto?.foto] : [];
+  const { aggiornatoIl, actual, quality, isPending, isError } = useOrderEconomicsBase(props.orderId, totalAmount, items, canViewMargins, ...contesto);
+  const impegni = useImpegniAcquisti(props.orderId, canViewMargins && canViewCosts, ambito, props.letturaConto?.foto?.acquisti);
   const impegno = impegni.data?.impegno ?? 0;
   const conImpegni = impegno > 0.005;
   const distinzioneDisponibile = canViewCosts && impegni.isSuccess;

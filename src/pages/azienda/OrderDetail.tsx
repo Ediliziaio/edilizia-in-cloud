@@ -237,6 +237,7 @@ import { downloadNativePDF } from "@/lib/fatturazione/generatePDF";
 
 import { useIsMobile } from "@/hooks/use-mobile";
 import { consumiInProva } from "@/lib/orders/consumoAcquisto";
+import { useFotografiaConto } from "@/hooks/useFotografiaConto";
 import { useLetturaConto } from "@/hooks/useLetturaConto";
 import { useCommessaCampoSync } from "@/hooks/useCommessaCampoSync";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -617,7 +618,10 @@ function OrderDetailInner() {
   const importiFinanziari=useQuery({queryKey:['commessa-importi-finanziari',companyId,id],enabled:!!companyId && !!id && permissions.canViewOrderAmounts && order?.order_type==='appaltatore_lavoro' && order.valorizzazione==='a_misura',
     queryFn:async()=>(await caricaImportiFinanziari(companyId!,[{id:id!}]))[0],staleTime:30000});
 
-  const letturaConto = { ambitoEconomico, ...useLetturaConto(!riepilogoNegato && permissions.canViewMargins && permissions.canViewCosts ? id : undefined, companyId) };
+  const usaFoto = !!order && !!user && !riepilogoNegato && permissions.canViewMargins && permissions.canViewCosts &&
+    permissions.canViewOrderAmounts && !permissions.isLoading && !permissions.loadError && !permissions.actionPolicyInvalid;
+  const foto = useFotografiaConto(id, companyId, ambitoEconomico, usaFoto);
+  const letturaConto = { ambitoEconomico, foto, ...useLetturaConto(!riepilogoNegato && permissions.canViewMargins && permissions.canViewCosts ? id : undefined, companyId) };
   useCommessaCampoSync(id, companyId, !!order && !!user);
 
   /**
@@ -926,7 +930,7 @@ function OrderDetailInner() {
   const quoteFattureIncerte = fattureCollegate.filter(f => f.quota_da_verificare);
   const totaliFatture = riepilogoFattureCommessa(fattureCollegate);
   const quadroQuery = useQuadroPagamenti(schedaPronta && permissions.canViewCosts ? id ?? "" : "");
-  const quadro = quadroQuery.isSuccess && !quadroQuery.isPlaceholderData ? quadroQuery.data : null;
+  const quadro = usaFoto ? foto?.quadro ?? null : quadroQuery.isSuccess && !quadroQuery.isPlaceholderData ? quadroQuery.data : null;
   const pagamentiQuadro = quadro ? totaliQuadro(quadro) : null;
   const salIvato = quadro && permissions.canViewOrderAmounts ? lordoSalConfermato(quadro.sal_cliente) : null;
   const salConfermato = quadro && permissions.canViewOrderAmounts ? ultimoSalConfermato(quadro.sal_cliente) : null;
@@ -1658,7 +1662,7 @@ function OrderDetailInner() {
     rate: displayInstallments,
   });
   // Stessa base della lista. La media locale serve se il dato di commessa manca.
-  const avanzamentoPct = avanzamentoDellaCommessa(order.percentuale_avanzamento ?? phaseProgress?.avgPct ?? null);
+  const avanzamentoPct = avanzamentoDellaCommessa(foto ? foto.avanzamento : order.percentuale_avanzamento ?? phaseProgress?.avgPct ?? null);
 
   const vaiAllaFinanza = (section: OrderDetailSection = "section-pagamenti") => {
     navigateTo({ tab: "finanza", section });
