@@ -1,3 +1,4 @@
+import { useVerificaBancaria } from "./VerificaBancaria";
 import { AvvisiAbbinamento } from "@/components/tesoreria/AvvisiAbbinamento";
 import { coincideImporto } from "@/lib/finance/reconciliationAnalysis";
 import { useCandidatiBanca } from "./useCandidatiBanca";
@@ -816,8 +817,14 @@ function FinancialPicker({
   // Il ref chiude la porta subito: due clic nello stesso istante vedono ancora busy=false.
   const inVolo = useRef(false);
   const [incerto, setIncerto] = useState(false);
-  async function confirm(rows: RigaRipartizione[], note: string) {
+  const verifica = useVerificaBancaria(m);
+  async function confirm(rows: RigaRipartizione[], note: string, titoli: string[]) {
     if (inVolo.current || incerto) return;
+    const serve = rows.some(r => r.tipo !== "prova_fattura");
+    const prova = serve ? await verifica.chiedi(rows.map((r, i) => {
+      return titoli[i] + " · " + r.importo.toLocaleString("it-IT", {style:"currency",currency:"EUR"});
+    }).join(" + ")) : null;
+    if (serve && !prova) return;
     inVolo.current = true;
     setBusy(true);
     let committed = false;
@@ -830,7 +837,8 @@ function FinancialPicker({
           importo: number;
           numero: string;
         }[];
-      }>("bank_conferma_ripartizione", {
+      }>(prova ? "tes_conferma_verificata" : "bank_conferma_ripartizione", {
+        ...prova,
         p_company: company,
         p_tx: m.id,
         p_rows: rows,
@@ -882,6 +890,7 @@ function FinancialPicker({
           {t("Esito incerto. Verifica gli abbinamenti prima di riprovare.")}
         </div>
       )}
+      {verifica.dialogo}
       <RipartizioneMovimento
         resto={m.links.remaining}
         candidati={(query.data ?? []) as CandidatoRipartizione[]}
@@ -892,7 +901,7 @@ function FinancialPicker({
         etichettaDocumenti={
           m.transaction_type === "credit" ? "fatture" : "scadenze"
         }
-        onConferma={(r, n) => void confirm(r, n)}
+        onConferma={(r, n, titoli) => void confirm(r, n, titoli)}
         onModificata={onDirtyChange}
         altre={altre}
         avvisi={(scelti) => <AvvisiAbbinamento company={company} movimento={m} documenti={scelti} />}

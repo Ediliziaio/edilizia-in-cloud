@@ -34,7 +34,7 @@ beforeEach(() => {
   stato.rpc.mockImplementation(async (nome: string): Promise<Risposta> => {
     if (nome === "dettaglio_pagamento_costo") return { data: { id: "costo", company_id: "vulcano", nome: "Fattura 262700691224 - Radius", totale: 3325.92, pagato: 0, residuo: 3325.92, da_verificare: false, senza_prova: 0, puo_registrare_pagamento: true, puo_togliere_pagamento: true, movimenti: [] }, error: null };
     if (nome === "pagamenti_banca_candidati_costo") return { data: { candidati: stato.candidati, puo_collegare: stato.puoCollegare }, error: null };
-    if (nome === "bank_conferma_ripartizione") return { data: { resto: 0 }, error: null };
+    if (nome === "tes_conferma_verificata") return { data: { resto: 0 }, error: null };
     throw new Error(`RPC inattesa ${nome}`);
   });
 });
@@ -50,7 +50,12 @@ it("mostra il movimento di banca e lo collega con le righe proposte", async () =
   expect(await screen.findByText("In banca c'è già")).toBeInTheDocument();
   expect(screen.getByText(/02\/10\/2026 · 3\.325,92\s€ · BPER Banca ···0769/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Collega" }));
-  await waitFor(() => expect(stato.rpc).toHaveBeenCalledWith("bank_conferma_ripartizione", {
+    fireEvent.change(screen.getByLabelText("Riferimento contabile"), {target:{value:"RIF-4001"}});
+    fireEvent.change(screen.getByLabelText("Prova verificata"), {target:{value:"Contabile riga 1"}});
+    fireEvent.click(screen.getByLabelText(/Ho verificato controparte/));
+    fireEvent.click(screen.getByRole("button",{name:"Registra abbinamento"}));
+  await waitFor(() => expect(stato.rpc).toHaveBeenCalledWith("tes_conferma_verificata", {
+    p_fonte:"contabile",p_riferimento:"RIF-4001",p_dettaglio:"Contabile riga 1",p_residuo:3325.92,
     p_company: "vulcano", p_tx: "tx-radius",
     p_rows: [{ tipo: "ricevuta", id: "f1", importo: 3325.92 }],
     p_note: "Collegato dal pagamento della fattura",

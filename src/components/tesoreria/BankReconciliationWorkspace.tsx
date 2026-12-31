@@ -41,6 +41,7 @@ import {
   draftDifference,
   draftPayload,
   draftProblem,
+  verificaLotto,
   ownAccountTransfer,
   proposalClaims,
   strongProposal,
@@ -193,7 +194,7 @@ export function BankReconciliationWorkspace({
   });
   const claims = useMemo(() => proposalClaims(proposals), [proposals]);
   const invalid = selected
-    .map((d) => ({ d, problem: draftProblem(d, selected) }))
+    .map((d) => ({ d, problem: draftProblem(d, selected) ?? verificaLotto(d) }))
     .filter((x) => x.problem);
   const total = selected.reduce((s, d) => s + d.movement.links.remaining, 0);
   const allocated = selected.reduce(

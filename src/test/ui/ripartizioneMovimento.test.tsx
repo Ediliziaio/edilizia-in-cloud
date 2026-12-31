@@ -28,7 +28,7 @@ describe("un movimento su più documenti", () => {
     expect(onConferma).toHaveBeenCalledWith([
       { tipo: "documento", id: "a", importo: 700 },
       { tipo: "documento", id: "b", importo: 300 },
-    ], "");
+    ], "", ["F-a — Rossi", "F-b — Rossi"]);
   });
 
   it("acconto: si cambia l'importo e il resto si abbina dopo", () => {
@@ -74,7 +74,7 @@ it('collega una prova senza presentarla come un nuovo incasso e mantiene il limi
   expect(conferma()).toBeDisabled();
   fireEvent.change(importo('pagata'), { target: { value: '62000' } });
   fireEvent.click(conferma());
-  expect(onConferma).toHaveBeenCalledWith([{ tipo: 'prova_fattura', id: 'pagata', importo: 62000 }], '');
+  expect(onConferma).toHaveBeenCalledWith([{ tipo: 'prova_fattura', id: 'pagata', importo: 62000 }], '', ['F-pagata — Rossi']);
 });
 
 describe("la tendina dei documenti", () => {
@@ -96,4 +96,32 @@ describe("la tendina dei documenti", () => {
     apri(100, [{ ...c("a", 80), sottotitolo: "Griesser Italia · 2026-12-19" }]);
     expect(screen.getByText("Griesser Italia · 19/12/2026")).toBeInTheDocument();
   });
+});
+
+it("distingue il residuo della fattura dal residuo del bonifico e usa solo i centesimi disponibili", () => {
+  const salva = apri(732, [c("a", 600), c("b", 500)]);
+  scegli("a"); scegli("b");
+  fireEvent.change(importo("a"), { target: { value: "399,99" } });
+  expect(screen.getByText(/Resta da pagare sul documento 200,01/)).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent(/200,01/);
+  fireEvent.click(screen.getByRole("button", { name: /Usa 332,01.*F-b/ }));
+  expect(importo("b")).toHaveValue("332,01");
+  expect(screen.getByRole("status")).toHaveTextContent(/movimento coperto/);
+  expect(screen.getByText(/Resta da pagare sul documento 167,99/)).toBeInTheDocument();
+  expect(salva).not.toHaveBeenCalled();
+});
+
+it("mantiene titolo e quota nel riepilogo anche dopo il cambio di pagina", () => {
+  const salva = vi.fn();
+  const pagina = (righe: CandidatoRipartizione[]) => <RipartizioneMovimento resto={700} candidati={righe}
+    inCorso={false} etichettaDocumenti="fatture" onConferma={salva} />;
+  const { rerender } = render(pagina([c("a", 220)]));
+  scegli("a");
+  rerender(pagina([c("b", 480)]));
+  scegli("b");
+  fireEvent.click(conferma());
+  expect(salva).toHaveBeenCalledWith([
+    { tipo:"documento", id:"a", importo:220 },
+    { tipo:"documento", id:"b", importo:480 },
+  ], "", ["F-a — Rossi", "F-b — Rossi"]);
 });

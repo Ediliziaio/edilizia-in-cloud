@@ -9,7 +9,7 @@ export function usePaymentCommandRpc(companyId?:string|null):PaymentRpc {
    :["storna_incasso_atomico","annulla_pagamento_importata","annulla_incasso_scadenza","fattura_importata_torna_da_incassare"].includes(name)?"reverseReceipt"
    :["registra_pagamento_costo","registra_pagamento_costo_con_conto","registra_saldo_fattura_ricevuta"].includes(name)?"spend"
    :["storna_pagamenti_costo","annulla_saldo_fattura_ricevuta","pagamento_costo_annulla"].includes(name)?"reverseSpend"
-   :["riconcilia_bonifico_fattura","riconcilia_bonifico_parlante","riconcilia_banca_quote_commesse","riconcilia_bonifico_parlante_quote","bank_conferma_ripartizione","collega_pagamento_sal_fattura"].includes(name)?"link":null);
+   :["riconcilia_bonifico_fattura","riconcilia_bonifico_parlante","riconcilia_banca_quote_commesse","riconcilia_bonifico_parlante_quote","bank_conferma_ripartizione","tes_conferma_verificata","collega_pagamento_sal_fattura"].includes(name)?"link":null);
   if(p.scoped&&activity&&!p[activity])return Promise.resolve({data:null,error:{code:"42501",message:"Non hai il permesso di consultare questa sezione."}});
   return paymentCommandRpc(native,{...p,companyId},name,args);
  };

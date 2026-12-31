@@ -89,3 +89,17 @@ export async function improntaMovimento(m: {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(parti)));
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+/** Rispetta il verso. Il descrittore è testo da leggere, mai identità verificata. */
+export function riscontriDistyra(t: Record<string, unknown>, uscita: boolean) {
+  const lato = uscita ? "creditor" : "debtor";
+  const parte = record(t[lato]);
+  const nome = testo(t.counterparty_name) ?? testo(t[lato + "_name"]) ?? testo(parte?.name);
+  const iban = testo(t.counterparty_iban) ?? testo(t[lato + "_iban"]) ?? testo(parte?.iban);
+  const originale = Array.isArray(t.remittance_information)
+    ? t.remittance_information.map(testo).filter(Boolean).join(" ").trim()
+    : testo(t.remittance_information);
+  const descriptor = testo(t.descriptor);
+  const riferimento = testo(t.reference_number) ?? testo(t.structured_reference) ?? testo(t.end_to_end_id);
+  return { nome, iban, riferimento, descrizione: originale || descriptor };
+}

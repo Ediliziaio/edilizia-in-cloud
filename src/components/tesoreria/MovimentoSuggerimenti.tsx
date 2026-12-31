@@ -1,3 +1,4 @@
+import { useVerificaBancaria } from "./VerificaBancaria";
 import { useCandidatiBanca } from "./useCandidatiBanca";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -81,15 +82,18 @@ export function useSuggerimentiMovimento(company: string, m: BankMovement, puoAb
 
   const controlli = useAvvisiAbbinamento(company, m, migliori.map((v) => ({ ...v.c, motivi: v.motivi })));
 
+  const verifica = useVerificaBancaria(m);
   async function abbina(c: CandidatoRipartizione) {
     if (!puoAbbinare || inCorso || !migliori.some(v => v.c.key === c.key)) return;
+    const prova = await verifica.chiedi(c.titolo + " · " + money(Math.min(Number(c.residuo), m.links.remaining)));
+    if (!prova) return;
     setInCorso(c.key);
     let salvato = false;
     try {
       const importo = Math.min(Number(c.residuo), m.links.remaining);
       const result = await bankRpc<{ esterne?: { invoice_id: string; provider: string; saldata: boolean; importo: number; numero: string }[] }>(
-        "bank_conferma_ripartizione",
-        { p_company: company, p_tx: m.id, p_rows: [{ tipo: c.tipo, id: c.id, importo }], p_note: null },
+        "tes_conferma_verificata",
+        { ...prova, p_company: company, p_tx: m.id, p_rows: [{ tipo: c.tipo, id: c.id, importo }], p_note: null },
       );
       salvato = true;
       const falliti = await syncBankExternalPayments([{ id: m.id, booking_date: m.booking_date, result }]);
@@ -105,7 +109,7 @@ export function useSuggerimentiMovimento(company: string, m: BankMovement, puoAb
     }
   }
 
-  return { causale, movementId:m.id, controparte, uscita, rifOda, fornitore, oda, candidati, migliori, dellaControparte, apertiControparte, abbina, inCorso, puoAbbinare, controlli };
+  return { dialogo: verifica.dialogo, causale, movementId:m.id, controparte, uscita, rifOda, fornitore, oda, candidati, migliori, dellaControparte, apertiControparte, abbina, inCorso, puoAbbinare, controlli };
 }
 export type SuggerimentiMovimento = ReturnType<typeof useSuggerimentiMovimento>;
 
@@ -159,6 +163,7 @@ export function SuggerimentiAbbinamento({ s, resto }: { s: SuggerimentiMovimento
     c.tipo === "documento" ? linkFattura(c.id, true) : c.tipo === "invoice" ? linkFattura(c.id, false) : null;
   return (
     <div className="w-full min-w-0 basis-full space-y-1">
+      {s.dialogo}
       <p className="flex items-center gap-1 text-xs font-medium text-muted-foreground"><Sparkles className="h-3 w-3 text-primary" />{t("Suggeriti")}</p>
       {/\b(?:ri[. ]?ba|distinta|effetti)\b/i.test(s.causale??"") && <p className="text-xs">{t("Possibile Ri.Ba. cumulativa. Confronta la distinta con le singole scadenze e verifica il totale prima di abbinare.")}</p>}
       <ul className="divide-y rounded-lg border bg-card">
