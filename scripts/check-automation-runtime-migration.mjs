@@ -11,11 +11,11 @@ const other = '00000000-0000-4000-a000-000000000003';
 const node = '00000000-0000-4000-a000-000000000004';
 const entity = '00000000-0000-4000-a000-000000000005';
 await db.exec(`
-create role anon; create role authenticated;
+create role anon; create role authenticated; create role service_role;
 create schema auth;
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.uid', true),'')::uuid$$;
-create function public.has_permission_for_company(uuid,text,uuid) returns boolean language sql stable as $$select coalesce(current_setting('test.super',true)='true',false) or $3=nullif(current_setting('test.company',true),'')::uuid or $3=nullif(current_setting('test.allowed_company',true),'')::uuid$$;
-create function public.utente_sola_lettura(uuid) returns boolean language sql stable as $$select coalesce(current_setting('test.readonly',true)='true',false)$$;
+create function public.has_permission_for_company(uuid,text,uuid) returns boolean language sql stable as $$select coalesce(current_setting('test.super',true)='true',false) or ($2 <> '__solo_amministratori__' and ($3=nullif(current_setting('test.company',true),'')::uuid or $3=nullif(current_setting('test.allowed_company',true),'')::uuid))$$;
+create table public.staff_permissions(user_id uuid,company_id uuid,sola_lettura boolean);
 create table automation_flows(id uuid primary key, company_id uuid, version integer not null default 1, status text default 'draft', config_json jsonb default '{}', allow_reentry boolean default false, updated_at timestamptz default now());
 create table automation_nodes(id uuid primary key, flow_id uuid references automation_flows on delete cascade, company_id uuid, node_type text check(node_type in ('trigger','action','condition','delay','goal','split')), position_x float,position_y float,config_json jsonb,label text);
 create table automation_connections(id uuid primary key, flow_id uuid references automation_flows on delete cascade, company_id uuid, from_node_id uuid references automation_nodes on delete cascade,to_node_id uuid references automation_nodes on delete cascade,label text);
@@ -24,7 +24,6 @@ create table automation_trigger_events(id uuid default gen_random_uuid(),company
 create table automation_flow_versions(id uuid default gen_random_uuid(),flow_id uuid,company_id uuid,version integer,status text,nodes_snapshot jsonb,connections_snapshot jsonb,created_by uuid);
 grant usage on schema public,auth to authenticated; grant all on all tables in schema public to authenticated;
 alter table automation_flows enable row level security;
-create policy tenant on automation_flows to authenticated using (public.has_permission_for_company(auth.uid(),'can_view_automazioni',company_id)) with check (public.has_permission_for_company(auth.uid(),'can_view_automazioni',company_id) and not public.utente_sola_lettura(company_id));
 alter table automation_flow_versions enable row level security;
 create policy own_versions_read on automation_flow_versions for select to authenticated using (company_id=nullif(current_setting('test.company',true),'')::uuid);
 create policy own_versions_insert on automation_flow_versions for insert to authenticated with check (company_id=nullif(current_setting('test.company',true),'')::uuid);
@@ -40,6 +39,7 @@ insert into marketing_contacts(id,company_id,tags) values('${entity}','${company
 create trigger test_crm after update on marketing_contacts for each row execute function fire_marketing_automation();`);
 const sql = await readFile(new URL('../supabase/migrations/20260930173612_automation_runtime_guards.sql', import.meta.url), 'utf8');
 await db.exec(`begin; ${sql} commit;`);
+await db.exec(`create policy tenant on automation_flows to authenticated using (public.has_permission_for_company(auth.uid(),'can_view_automazioni',company_id)) with check (public.has_permission_for_company(auth.uid(),'can_view_automazioni',company_id) and not public.utente_sola_lettura(company_id));`);
 const one = async (sql, params = []) => (await db.query(sql, params)).rows[0];
 const revision = async () => (await one('select updated_at::text as revision from automation_flows where id=$1',[flow])).revision;
 const graph = [{id:node,node_type:'trigger',config_json:{item_id:'contatto_creato'},position_x:0,position_y:0}];
@@ -105,7 +105,7 @@ await test('authorized multi-company editor can save and read snapshots',async()
   assert.equal((await one('select count(*)::int as n from automation_flow_versions')).n,2);
 });
 await test('read-only access does not grant snapshot insert permission',async()=>{
-  await db.exec(`set local role authenticated; set local test.company='${other}'; set local test.allowed_company='${company}'; set local test.readonly='true'`);
+  await db.exec(`set local role authenticated; set local test.company='${other}'; set local test.allowed_company='${company}'; insert into staff_permissions values ('${entity}','${company}',true)`);
   await assert.rejects(()=>db.query('insert into automation_flow_versions(flow_id,company_id,version) values($1,$2,1)',[flow,company]),/row-level security/);
 });
 await test('snapshot reader cannot see another company',async()=>{

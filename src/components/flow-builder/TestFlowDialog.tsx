@@ -59,7 +59,13 @@ export function TestFlowDialog({ open, onClose, onShowPath, flow, companyId, nod
       return data ?? [];
     },
   });
-  const contact = contacts.find(c => c.id === selectedId);
+  const esempi = [
+    { id: "demo-1", first_name: "Anna", last_name: "Rossi", email: "anna@example.org", phone: "", city: "Milano" },
+    { id: "demo-2", first_name: "Luca", last_name: "Verdi", email: "", phone: "+390000000000", city: "Roma" },
+    { id: "demo-3", first_name: "Ada", last_name: "Neri", email: "", phone: "", city: "" },
+  ];
+  const esempio = !platform && esempi.find(c => c.id === selectedId);
+  const contact = esempio || contacts.find(c => c.id === selectedId);
   const company = companies.find(c => c.id === selectedId);
   const triggers = nodes.filter(n => n.type === "trigger" && !n.data.isEmpty);
   const timeZone = flow?.timezone || "Europe/Rome";
@@ -70,7 +76,16 @@ export function TestFlowDialog({ open, onClose, onShowPath, flow, companyId, nod
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
     scenarioPayload = parsed;
   } catch { scenarioError = t("I dati di prova non sono scritti nel modo giusto."); }
-  const selectedRecord = platform ? company : contact;
+  const soglia = nodes.flatMap(n => n.type === "condition" && Array.isArray(n.data.condizioni) ? n.data.condizioni : [])
+    .find(c => typeof c?.campo === "string" && c.campo.startsWith("segnale.") && c.operatore === "maggiore" && String(c.valore).trim() && Number.isFinite(Number(c.valore)));
+  const prove = !platform && triggers.length === 1 && soglia ? [0,1].map(delta => {
+    const valore = Number(soglia.valore) + delta;
+    const campo = soglia.campo.slice(8);
+    return { id: "segnale-" + delta, testo: campo.replaceAll("_"," ") + " = " + valore,
+      payload: { [soglia.campo]: valore, [campo]: valore } };
+  }) : [];
+  const prova = prove.find(p => p.id === selectedId);
+  const selectedRecord = platform ? company : prova || contact;
   const selectedTrigger = triggers.find(n => n.id === scenarioTriggerId);
   const eventId = String(selectedTrigger?.data.itemId ?? selectedTrigger?.data.item_id ?? selectedTrigger?.data.trigger_type ?? "");
   const setScenarioValue = (key: string, value: unknown) => {
@@ -97,6 +112,7 @@ export function TestFlowDialog({ open, onClose, onShowPath, flow, companyId, nod
     };
   }) : [];
   const path = checked && selectedRecord && !scenarioError ? previewAutomationPath(nodes, edges, selectedRecord, timeZone,
+    prova ? { triggerId: triggers[0].id, payload: prova.payload } :
     platform && scenarioPayload ? { triggerId: scenarioTriggerId, payload: scenarioPayload } : undefined, true) : [];
   const stats = useQuery({
     queryKey: ["step-results", companyId, flow?.id], enabled: !!(open && checked && companyId && flow?.id),
@@ -122,6 +138,24 @@ export function TestFlowDialog({ open, onClose, onShowPath, flow, companyId, nod
           <DialogDescription>{t("Scegli una persona: vedi quali passi farebbe e con quali testi, anche per le modifiche non ancora salvate.")}</DialogDescription>
         </DialogHeader>
         <p className="flex gap-2 text-sm"><ShieldCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{t("Nessun messaggio inviato, nessun dato modificato: è solo un'anteprima.")}</p>
+        {!!prove.length && <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">{t("Prova il bivio con dati di esempio")}</legend>
+          <div className="flex flex-wrap gap-2">{prove.map(p => <Button key={p.id} type="button" size="sm"
+            variant={selectedId === p.id ? "default" : "outline"} aria-pressed={selectedId === p.id}
+            onClick={() => { setSelectedId(p.id); setChecked(true); setCompare(false); }}>{p.testo}</Button>)}</div>
+          <p className="text-xs text-muted-foreground">{t("La prova presume che l’evento sia già avvenuto. Gli altri dati restano da verificare.")}</p>
+        </fieldset>}
+        {!platform && <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">{t("Prova con una persona inventata")}</legend>
+          <div className="flex flex-wrap gap-2">
+            {esempi.map((c, i) => <Button key={c.id} type="button" size="sm"
+              variant={selectedId === c.id ? "default" : "outline"} aria-pressed={selectedId === c.id}
+              onClick={() => { setSelectedId(c.id); setChecked(true); setCompare(false); }}>
+              {i === 0 ? t("Solo email") : i === 1 ? t("Solo telefono") : t("Senza recapiti")}
+            </Button>)}
+          </div>
+          {esempio && <p className="text-xs text-muted-foreground">{t("Dati fittizi. Gli eventi e i campi mancanti restano ipotesi.")}</p>}
+        </fieldset>}
         <Input aria-label={platform ? t("Cerca azienda per anteprima") : t("Cerca contatto per anteprima")} placeholder={platform ? t("Cerca un’azienda per nome…") : t("Cerca un contatto per nome o email…")}
           value={search} onChange={e => { setSearch(e.target.value); setCompare(false); setSelectedId(""); setChecked(false); }} />
         {(platform ? companyError : error) && <p role="alert" className="text-sm text-destructive">{t("Impossibile leggere i dati per l’anteprima. Riprova.")}</p>}

@@ -113,6 +113,7 @@ function Editor({ flowId, nuova }: { flowId: string; nuova: boolean }) {
 
   const [pannello, setPannello] = useState<PannelloDestro>(() => (nuova ? { tipo: "partenza" } : null));
   const [simulazione, setSimulazione] = useState<{ grafo: Grafo; path: PreviewStep[] }>();
+  const [scarta, setScarta] = useState(false);
   const [provaAperta, setProvaAperta] = useState(false);
   const [accendiAperta, setAccendiAperta] = useState(false);
   const [uscita, setUscita] = useState(false);
@@ -397,6 +398,7 @@ function Editor({ flowId, nuova }: { flowId: string; nuova: boolean }) {
         canRedo={canRedo}
         activeTab={activeTab}
         onTabChange={setActiveTab}
+        onPublishDraft={() => setAccendiAperta(true)}
         onSave={() => void saveImmediate()}
         onUndo={undo}
         onRedo={redo}
@@ -407,6 +409,24 @@ function Editor({ flowId, nuova }: { flowId: string; nuova: boolean }) {
         onBack={() => (hasUnsavedChanges ? setUscita(true) : navigate(`${prefisso}/automazioni`))}
         tabBadges={{ cronologia: enrollmentCount || undefined }}
       />
+
+      {flow?.draft_graph && <div className="flex items-center justify-between gap-2 border-b bg-muted px-4 py-1 text-xs">
+        <span>{accesa ? tr("Stai modificando la bozza. La versione attiva continua a lavorare.") : tr("Bozza non pubblicata. Accendendo il flusso pubblicherai questi passi.")}</span>
+        <Button size="sm" variant="ghost" disabled={hasUnsavedChanges || isSaving || builder.scartaBozza.isPending}
+          onClick={() => setScarta(true)}>{tr("Scarta bozza")}</Button>
+      </div>}
+      <AlertDialog open={scarta} onOpenChange={setScarta}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("Scartare la bozza salvata?")}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("Perderai le modifiche alla bozza. I passi della versione precedente e lo stato dell’automazione resteranno invariati.")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
+            <Button variant="destructive" onClick={() => { setScarta(false); builder.scartaBozza.mutate(); }}>{tr("Scarta bozza")}</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* La stessa frase dell'elenco, intera, che segue i passi mentre si disegna. */}
       <p aria-live="polite" className="max-h-24 shrink-0 overflow-y-auto border-b bg-card px-4 py-2 text-sm leading-6">
@@ -434,7 +454,8 @@ function Editor({ flowId, nuova }: { flowId: string; nuova: boolean }) {
           else setPannello(partenze.length ? { tipo: "aggiungi", punto: null } : { tipo: "partenza" });
         }}
         onProva={() => { setAccendiAperta(false); setProvaAperta(true); }}
-        onAccendi={() => { setAccendiAperta(false); void togglePublish(); }}
+        modificaAttiva={accesa}
+        onAccendi={() => { setAccendiAperta(false); void togglePublish(accesa); }}
       />
 
       <TestFlowDialog

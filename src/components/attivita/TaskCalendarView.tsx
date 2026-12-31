@@ -54,7 +54,7 @@ export function TaskCalendarView({ mese, cambiaMese, righe, riga, commessa, aggi
       <h3 className="min-w-0 flex-1 truncate text-sm font-semibold first-letter:uppercase" aria-live="polite">{format(mese, "MMMM yyyy", { locale })}
         <span className="ms-2 text-xs font-normal text-muted-foreground">{t("{n} attività", { n: nelMese })}</span></h3>
       <Button size="icon" variant="ghost" className="size-8" aria-label={t("Mese precedente")} onClick={() => cambiaMese(addMonths(mese, -1))}><ChevronLeft className="size-4 rtl:rotate-180" /></Button>
-      <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => cambiaMese(new Date())}>{t("Oggi")}</Button>
+      <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => cambiaMese(parseISO(taskToday()))}>{t("Oggi")}</Button>
       <Button size="icon" variant="ghost" className="size-8" aria-label={t("Mese successivo")} onClick={() => cambiaMese(addMonths(mese, 1))}><ChevronRight className="size-4 rtl:rotate-180" /></Button>
     </div>
     <DndContext sensors={sensori} collisionDetection={pointerWithin} onDragStart={({ active }) => setPresa(String(active.id))} onDragCancel={() => setPresa("")}

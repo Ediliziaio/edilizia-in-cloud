@@ -1,3 +1,4 @@
+import { ModificaPasso } from "@/components/automazioni/ModificaPasso";
 import { CompanyWhatsappQueueAttachment } from "./config-panels/CompanyWhatsappQueueAttachment";
 import { companyWaInvoke, type CompanyWaStatus } from "@/hooks/useCompanyWhatsappLocale";
 import { UniformSelect } from "@/components/ui/uniform-select";
@@ -114,6 +115,11 @@ export function FlowBuilderConfigPanel({
 
   const mancanti = new Set(campiObbligatoriMancanti(itemId, nodeData).map((f) => f.id));
   const campi = isSpecialized || nota ? [] : (catalog?.configSchema ?? []).filter((f) => !(itemId === "webhook_in" && f.id === "webhook_endpoint_id") && f.id !== "label");
+  if (itemId?.startsWith("rapportino_")) campi.push({
+    id: "per_commessa", type: "boolean", label: "Un solo rapportino alla volta per commessa",
+    helpText: "Se attivo, finché un rapportino è in lavorazione gli altri della stessa commessa non entrano in questa automazione.",
+    required: false,
+  });
   const facoltativi = campi.filter((f) => !f.required && !IN_VISTA[itemId]?.includes(f.id));
   // Uno o due campi facoltativi non fanno una sezione: restano dove sono.
   const daParte = facoltativi.length > 2 ? facoltativi : [];
@@ -201,6 +207,7 @@ export function FlowBuilderConfigPanel({
           </div>
         )}
 
+        <ModificaPasso key={selectedNode.id} tipo={itemId} dati={nodeData} applica={handlePatch} />
         {itemId === "attendi" && <DelayConfigPanel config={nodeData} onChange={handleChange} onPatch={handlePatch} />}
         {(itemId === "condition_se" || itemId === "condition_multi") && (
           <ConditionConfigPanel config={nodeData} onChange={handleChange} companyId={companyId} triggerCategory={triggerEntityCategory} triggerItemId={triggerItemId} />

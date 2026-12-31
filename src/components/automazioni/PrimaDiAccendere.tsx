@@ -45,7 +45,7 @@ export function ElencoMessaggi({ messaggi }: { messaggi: Messaggio[] }) {
   );
 }
 
-export function PrimaDiAccendere({ aperta, onChiudi, nome, frase, caricamento, errore, mancano = [], controlli, inCorso, onAccendi, onModifica, onProva, etichettaModifica }: {
+export function PrimaDiAccendere({ modificaAttiva, aperta, onChiudi, nome, frase, caricamento, errore, mancano = [], controlli, inCorso, onAccendi, onModifica, onProva, etichettaModifica }: {
   aperta: boolean;
   onChiudi: () => void;
   nome: string;
@@ -58,6 +58,7 @@ export function PrimaDiAccendere({ aperta, onChiudi, nome, frase, caricamento, e
   /** Per l'editor: righe in più in fondo. */
   controlli?: ReactNode;
   inCorso?: boolean;
+  modificaAttiva?: boolean;
   onAccendi: () => void;
   onModifica?: () => void;
   onProva?: () => void;
@@ -69,7 +70,7 @@ export function PrimaDiAccendere({ aperta, onChiudi, nome, frase, caricamento, e
     <Dialog open={aperta} onOpenChange={(o) => { if (!o && !inCorso) onChiudi(); }}>
       <DialogContent className="flex max-h-[90dvh] flex-col gap-4 sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{mancano.length ? t("Manca ancora qualcosa") : t("Prima di accendere")}</DialogTitle>
+          <DialogTitle>{mancano.length ? t("Manca ancora qualcosa") : modificaAttiva ? t("Prima di pubblicare le modifiche") : t("Prima di accendere")}</DialogTitle>
           <DialogDescription className="break-words">{nome}</DialogDescription>
         </DialogHeader>
         <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1">
@@ -93,14 +94,14 @@ export function PrimaDiAccendere({ aperta, onChiudi, nome, frase, caricamento, e
                 </ul>
               )}
               {controlli}
-              {!mancano.length && <p className="text-xs text-muted-foreground">{t("Lavora sui casi veri da quando la accendi. Puoi spegnerla e correggerla quando vuoi.")}</p>}
+              {!mancano.length && <p className="text-xs text-muted-foreground">{modificaAttiva ? t("I nuovi ingressi useranno la bozza. Se ci sono esecuzioni in corso, la pubblicazione verrà bloccata.") : t("Lavora sui casi veri da quando la accendi. Puoi spegnerla e correggerla quando vuoi.")}</p>}
             </>}
         </div>
         <DialogFooter className="gap-2 sm:space-x-0">
           <Button variant="ghost" onClick={onChiudi} disabled={inCorso}>{t("Annulla")}</Button>
           {onProva && !bloccata && <Button variant="outline" onClick={onProva} disabled={inCorso}>{t("Prova su un contatto")}</Button>}
           {onModifica && <Button variant={mancano.length ? "default" : "outline"} onClick={onModifica} disabled={inCorso}>{etichettaModifica ?? (mancano.length ? t("Apri e completa") : t("Modifica"))}</Button>}
-          {!mancano.length && <Button onClick={onAccendi} disabled={bloccata || inCorso}>{inCorso ? <Loader2 className="animate-spin" /> : <Power />}{t("Accendi")}</Button>}
+          {!mancano.length && <Button onClick={onAccendi} disabled={bloccata || inCorso}>{inCorso ? <Loader2 className="animate-spin" /> : <Power />}{modificaAttiva ? t("Pubblica modifiche") : t("Accendi")}</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

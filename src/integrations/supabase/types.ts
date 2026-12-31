@@ -154154,6 +154154,7 @@ export type Database = {
           acceptance_report_id: string | null
           activity_scope: string | null
           actual_hours: number | null
+          planned_start: string | null
           area_mia: boolean | null
           assigned_to: string | null
           attende_fase_id: string | null
@@ -154194,6 +154195,7 @@ export type Database = {
           acceptance_report_id?: string | null
           activity_scope?: string | null
           actual_hours?: number | null
+          planned_start?: string | null
           area_mia?: never
           assigned_to?: string | null
           attende_fase_id?: string | null
@@ -154234,6 +154236,7 @@ export type Database = {
           acceptance_report_id?: string | null
           activity_scope?: string | null
           actual_hours?: number | null
+          planned_start?: string | null
           area_mia?: never
           assigned_to?: string | null
           attende_fase_id?: string | null

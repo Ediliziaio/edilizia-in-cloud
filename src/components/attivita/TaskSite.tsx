@@ -1,3 +1,4 @@
+import { MaterialiInAttesa } from "./MaterialiInAttesa";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, ListPlus } from "lucide-react";
@@ -16,6 +17,18 @@ import { TaskPackage } from "./TaskPackage";
 import { blocco, campoLibero, tendina, titoloBlocco } from "./taskViewStyles";
 
 const models = {
+  "Non conformità": [
+    "Indicare il punto sulla planimetria e fotografare la difformità",
+    "Assegnare la correzione e concordare la scadenza",
+    "Verificare il ripristino e allegare la foto finale",
+    "Far confermare la risoluzione al responsabile",
+  ],
+  "Materiale mancante": [
+    "Verificare la disponibilità e indicare il materiale mancante",
+    "Confermare la data di consegna con il fornitore",
+    "Ripianificare la posa e registrare il costo del fermo",
+    "Confermare la ricezione del materiale",
+  ],
   Sopralluogo: [
     "Confermare accesso al cantiere",
     "Rilevare quote e ingombri",
@@ -36,7 +49,7 @@ const models = {
     "Compilare il verbale",
   ],
 };
-const conferme = ["Consegna materiali", "Pagamento ricevuto", "Documenti completi"];
+const conferme = ["Difformità risolta", "Consegna materiali", "Pagamento ricevuto", "Documenti completi"];
 const ore = (n: number | null) => n == null ? "—" : `${n} h`;
 
 /** Quello che serve in cantiere: le voci pronte da mettere in checklist, i controlli prima di chiudere, il verbale. */
@@ -64,7 +77,7 @@ export default function TaskSite({ id, company, admin, completed = false, photo,
     queryFn: async () => {
       const [task, items, files] = await Promise.all([
         supabase.from("tasks")
-          .select("id,title,status,estimated_hours,actual_hours,order:orders!tasks_order_id_fkey(order_code,description)")
+          .select("id,title,status,estimated_hours,actual_hours,order_id,stock_item_id,due_date,order:orders!tasks_order_id_fkey(order_code,description)")
           .eq("company_id", company).eq("id", id).single(),
         supabase.from("task_checklist_items").select("id,title,is_completed,position").eq("task_id", id).order("position"),
         supabase.from("task_attachments").select("file_name").eq("task_id", id).eq("company_id", company),
@@ -127,6 +140,8 @@ export default function TaskSite({ id, company, admin, completed = false, photo,
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return <div className="text-sm">
+    {!completed && task.order_id && <MaterialiInAttesa key={id} company={company} order={task.order_id} stock={task.stock_item_id} due={task.due_date}
+      verifica={admin ? ()=>review(t("Consegna materiali")) : undefined}/>}
     {admin && <>
       <TaskCheck company={company} id={id} />
       <section className={blocco}>

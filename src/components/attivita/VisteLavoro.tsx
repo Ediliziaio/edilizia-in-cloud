@@ -1,3 +1,5 @@
+import { parseISO } from "date-fns";
+import { taskToday } from "@/lib/attivita/workspace";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
@@ -110,7 +112,7 @@ export function VisteLavoro({
   );
   const puoCreare = !readOnly && !busy && !(project.startsWith("internal:") && !admin);
   const needle = search.trim().toLowerCase();
-  const oggi = new Date();
+  const oggi = parseISO(taskToday());
   // I numeri delle pillole seguono progetto e persona, non la ricerca: dicono quanto c'è, non quanto si è trovato.
   const nelPerimetro = rows.filter(r => (!project || projectId(r) === project) && (!who || r.assigned_to === who));
   const conta = query.isSuccess ? conteggiQuando(nelPerimetro, oggi, statuses) : undefined;
@@ -128,10 +130,21 @@ export function VisteLavoro({
     persone: admin && staff.length ? staff.filter(canReceiveTask).map(p => ({ value: p.id, label: [p.first_name, p.last_name].filter(Boolean).join(" ") || t("Utente") })) : undefined,
     personaModificabile: r => admin && !r.ufficio_id,
   };
-  const gruppi: GruppoProgetto[] = projects.map(([id, nome]) => {
+  const indicizza = (elenco: DashboardTask[]) => {
+    const indice = new Map<string, DashboardTask[]>();
+    for (const r of elenco) {
+      const id = projectId(r);
+      if (!indice.has(id)) indice.set(id, []);
+      indice.get(id)!.push(r);
+    }
+    return indice;
+  };
+  const perProgetto = indicizza(mode === "progetti" ? rows : []);
+  const inVista = indicizza(mode === "progetti" ? visible : []);
+  const gruppi: GruppoProgetto[] = (mode === "progetti" ? projects : []).map(([id, nome]) => {
     const interno = id.startsWith("internal:");
     return {
-      id, nome, righe: visible.filter(r => projectId(r) === id), tutte: rows.filter(r => projectId(r) === id),
+      id, nome, righe: inVista.get(id) ?? [], tutte: perProgetto.get(id) ?? [],
       puoAggiungere: !readOnly && !busy && id !== SENZA && (interno ? admin : canLink),
       conUfficio: canOpenOffice && !interno && id !== SENZA,
     };

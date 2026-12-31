@@ -5,7 +5,7 @@ import { campiObbligatoriMancanti, emailSenzaOggettoOTesto, TRIGGER_MAP } from "
 import { connectionsToEdges, nodesToReactFlow } from "./hooks/useFlowAdapter";
 import { nomeScelto, nomeVoce } from "./catalog/nomiPassi";
 import type { WorkflowError } from "./panels/WorkflowErrorsPanel";
-import type { Grafo } from "./grafoPassi";
+import { daQuiInPoi, type Grafo } from "./grafoPassi";
 
 type Traduci = (frase: string, valori?: Record<string, string | number>) => string;
 const TOCCA_CONTATTO = [["contatto_aggiornato", "contact_updated", "tag_aggiunto", "tag_rimosso"], ["aggiorna_campo", "update_field", "update_contact", "aggiungi_tag", "rimuovi_tag", "add_tag", "remove_tag"]];
@@ -21,7 +21,7 @@ export function controllaFlusso(g: Grafo, t: Traduci): WorkflowError[] {
 
   if (!passi.length) { generale("errore", t("Scegli da cosa parte e aggiungi almeno un passo.")); return errori; }
   if (!partenze.length) generale("avviso", t("Non ha una partenza: comincia solo quando un'altra automazione ci manda qualcuno."));
-  if (!operativi.length) generale("errore", t("Non fa ancora niente: aggiungi un passo dopo la partenza."));
+  if (!operativi.length) generale("errore", t("Aggiungi almeno un'azione dopo la partenza."));
   if (graphHasCycle(archi)) generale("errore", t("Un collegamento torna a un passo precedente: le azioni si ripeterebbero senza fine."));
   if (partenze.length > 1) generale("avviso", t("Ci sono più partenze: controlla che non facciano entrare la stessa persona due volte."));
   const usa = (voci: string[], tra: typeof passi) => tra.some((n) => voci.includes(String(n.data.itemId)));
@@ -29,6 +29,15 @@ export function controllaFlusso(g: Grafo, t: Traduci): WorkflowError[] {
     generale("avviso", t("La partenza e un passo toccano gli stessi dati: controlla le condizioni, altrimenti può ripartire di continuo."));
   }
 
+  const raggiunti = new Set<string>();
+  const isolate = new Set<string>();
+  const validi = new Set(passi.map(n => n.id));
+  const percorso = { nodes: g.nodes, connections: g.connections.filter(c => validi.has(c.from_node_id) && validi.has(c.to_node_id)) };
+  for (const p of partenze) {
+    const visitati = daQuiInPoi(percorso, p.id);
+    if (!operativi.some(n => visitati.has(n.id))) isolate.add(p.id);
+    visitati.forEach(id => raggiunti.add(id));
+  }
   for (const n of passi) {
     const dati = n.data as Record<string, any>;
     const id = String(dati.itemId ?? "");
@@ -50,7 +59,10 @@ export function controllaFlusso(g: Grafo, t: Traduci): WorkflowError[] {
     if ((n.type === "condition" || n.type === "goal") && !mancano.length) conditionConfigErrors(dati).forEach((m) => metti("errore", m));
     if (n.type === "delay") delayConfigErrors(dati).forEach((m) => metti("errore", m));
 
-    if (n.type !== "trigger" && partenze.length && !archi.some((e) => e.target === n.id)) metti("avviso", t("È staccato dal resto: nessuno ci arriva. Collegalo o eliminalo."));
+    if (n.type === "action" && id.includes("sms") && ![dati.testo, dati.sms_body, dati.message].some(v => typeof v === "string" && v.trim()))
+      metti("errore", t("Manca il testo del messaggio SMS."));
+    if (isolate.has(n.id)) metti("errore", t("Da questa partenza non si raggiunge nessun passo. Collegala a un’azione."));
+    if (n.type !== "trigger" && partenze.length && !raggiunti.has(n.id)) metti("errore", t("È staccato dal resto: nessuno ci arriva. Collegalo o eliminalo."));
     if (["condition", "split"].includes(String(n.type)) && !archi.some((e) => e.source === n.id)) metti("avviso", t("Nessuna delle sue strade fa ancora qualcosa."));
     if (id === "invia_email" && !String(dati.destinatario ?? dati.email_to ?? dati.to ?? "").trim() && partenze.length
       && partenze.every((p) => ["magazzino", "hr"].includes(TRIGGER_MAP[String(p.data.itemId)]?.categoria ?? ""))) {

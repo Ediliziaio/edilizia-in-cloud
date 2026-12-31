@@ -5,14 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useUfficiAttivi } from "@/hooks/useUffici";
-import { capacityPlan, planningDraft } from "@/lib/attivita/capacity";
+import { capacityPlan, planningDraft, sostituti } from "@/lib/attivita/capacity";
 import type { DashboardTask } from "@/lib/attivita/dashboardTasks";
-import { costiOrari, disponibilita } from "@/lib/attivita/datiSquadra";
+import { costiOrari, disponibilita, competenzeSquadra } from "@/lib/attivita/datiSquadra";
 import { giornoRoma, type lavoroSquadra } from "@/lib/attivita/squadra";
 import { indicators, windows } from "@/lib/attivita/taskControl";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { shiftWorkDay } from "@/lib/campo/workDay";
-import { isTaskDoneStatus, type TaskStatusDefinition } from "@/lib/taskStatuses";
+import { isTaskBlockedStatus, isTaskDoneStatus, type TaskStatusDefinition } from "@/lib/taskStatuses";
 import { cn } from "@/lib/utils";
 import { Iniziali } from "./CelleAttivita";
 import { FinestraLavoro } from "./FinestraLavoro";
@@ -86,15 +86,28 @@ export function CaricoLavoro({ companyId, userId, today, until, rows, statuses, 
   const piano = capacityPlan(groups, Object.fromEntries(groups.map(g => [g.id, String(libere(g.id) ?? "")])), until);
   const sigla = new Map(piano.people.map(x => [x.group.id, x.alias]));
   const nomeGruppo = ({ group }: (typeof piano.people)[number]) => persona(group.open[0] ?? group.completed[0]);
-  const sostituzioni = per !== "person" || !p.canViewEmployees || !substitute ? [] : rows.flatMap(row => {
-    if (row.completed_at || isTaskDoneStatus(row.status, statuses) || row.estimated_hours == null || row.ufficio_id || !row.assigned_to || !hr.data?.get(row.assigned_to)?.absent) return [];
-    const servono = Math.max(0, row.estimated_hours - (row.actual_hours ?? 0));
-    const candidato = voci.filter(v => v.settimane && !v.g.incomplete && !hr.data?.get(v.id)?.absent && v.settimane[0] > v.g.load[0] && v.settimane[0] - v.g.load[0] >= servono)
-      .map(v => ({ id: v.id, nome: v.nome, libere: v.settimane![0] - v.g.load[0] })).sort((a, b) => b.libere - a.libere)[0];
-    return candidato ? [{ row, candidato }] : [];
+  const [competenza, scegliCompetenza] = useState("");
+  const abilita = gestione && !p.isLoading && !!p.canViewEmployees && !!substitute && per === "person";
+  const skills = useQuery({
+    queryKey: ["attivita-competenze",scope,today,abilita], enabled: abilita && vista === "carico" && rows.some(r=>r.assigned_to && hr.data?.get(r.assigned_to)?.absent),
+    retry: false, gcTime: 0, queryFn: () => competenzeSquadra(companyId,today),
   });
+  const elencoSkills = [...new Set(Array.from(skills.data?.values() ?? []).flatMap(v => [...v]))].sort();
+  const sedi = new Map(groups.map(g => [g.id,new Set(g.open.flatMap(r => r.order_id ? [r.order_id] : []))]));
+  const assenti = rows.filter(r => !r.completed_at && !isTaskDoneStatus(r.status,statuses) &&
+    !isTaskBlockedStatus(r.status,statuses) && !r.ufficio_id && r.assigned_to && hr.data?.get(r.assigned_to)?.absent &&
+    r.due_date && r.due_date.slice(0,10) <= until && (!r.planned_start || r.planned_start <= today));
+  const sostituzioni = !abilita || !hr.isSuccess || vista !== "carico" ? [] : sostituti(assenti, voci.flatMap(v => {
+    const dati = hr.data.get(v.id);
+    if (!dati || dati.absent || v.g.incomplete || v.g.late.length || v.id === SENZA) return [];
+    return [{id:v.id, nome:v.nome, residue:(libere(v.id) ?? 0)-v.g.load[0],
+      competenze:skills.data?.get(v.id) ?? new Set<string>(), cantieri:sedi.get(v.id) ?? new Set<string>()}];
+  }),competenza);
+  const simulate = Object.values(ore).some(x => x.trim());
+  // Una simulazione aggregata non deve promettere le ore già destinate alle sostituzioni.
+  const spostamenti = sostituzioni.length || competenza ? [] : piano.proposals.filter(x => !hr.data?.get(x.target.group.id)?.absent);
 
-  const carico = voci.filter(v => v.g.incomplete || v.g.load.some(Boolean)).sort((a, b) => b.g.load[0] - a.g.load[0] || b.g.incomplete - a.g.incomplete);
+  const carico = voci.filter(v => v.g.incomplete || v.g.load.some(Boolean) || (per === "person" && !!v.settimane)).sort((a, b) => b.g.load[0] - a.g.load[0] || b.g.incomplete - a.g.incomplete);
   const risultati = voci.filter(v => v.g.planned || v.g.finished || v.g.late.length);
   const titoloGruppo = per === "person" ? t("Persona") : per === "office" ? t("Ufficio") : t("Commessa");
   const conTariffa = !!tariffa && +tariffa > 0;
@@ -154,6 +167,15 @@ export function CaricoLavoro({ companyId, userId, today, until, rows, statuses, 
     {hr.isError && <p role="alert" className="flex items-center gap-2 border-b px-4 py-2 text-xs text-muted-foreground">{t("Ore libere del personale non disponibili")}
       <button type="button" className="font-medium text-primary hover:underline" onClick={() => void hr.refetch()}>{t("Riprova")}</button></p>}
     {storico && costi.isError && <p role="alert" className="border-b px-4 py-2 text-xs text-muted-foreground">{t("Storico costi non disponibile")}</p>}
+    {vista === "carico" && per === "person" && <div className="flex flex-wrap items-center gap-3 border-b px-4 py-2 text-xs">
+      {abilita && elencoSkills.length > 0 && <label>{t("Competenza per le sostituzioni")} <select className={campo} value={competenza} onChange={e=>scegliCompetenza(e.target.value)}>
+        <option value="">{t("Tutte")}</option>{elencoSkills.map(x=><option key={x} value={x}>{x}</option>)}
+      </select></label>}
+      {abilita && skills.isError && <span role="alert">{t("Competenze non disponibili. Verificale prima di assegnare.")}</span>}
+      {simulate && <button type="button" className="font-medium text-primary" onClick={()=>setOre({})}>{t("Simulazione attiva · Ripristina ore")}</button>}
+      {piano.people.some(x=>x.senzaData) && <span>{t("Chi ha attività senza data è escluso dalle proposte di disponibilità.")}</span>}
+      {abilita && assenti.length > sostituzioni.length && <span role="status">{t("Incarichi senza sostituto")}: {assenti.length-sostituzioni.length}</span>}
+    </div>}
     <div className="overflow-x-auto">
       {vista === "carico" ? <table className="w-full whitespace-nowrap text-end text-sm tabular-nums">
         <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground max-lg:whitespace-normal"><tr>
@@ -197,13 +219,13 @@ export function CaricoLavoro({ companyId, userId, today, until, rows, statuses, 
         </tbody>
       </table>}
     </div>
-    {vista === "carico" && per === "person" && (sostituzioni.length > 0 || piano.proposals.length > 0) && <section className="border-t px-4 py-3">
+    {vista === "carico" && per === "person" && (sostituzioni.length > 0 || spostamenti.length > 0) && <section className="border-t px-4 py-3">
       <h3 className="text-sm font-semibold">{t("Proposte")} <span className="text-xs font-normal text-muted-foreground">{t("Prima di spostare il lavoro verifica competenze e cantiere.")}</span></h3>
       <ul className="mt-1 divide-y text-sm">
-        {sostituzioni.map(({ row, candidato }) => <li key={row.id} className="flex items-center gap-3 py-1.5">
-          <span className="min-w-0 flex-1 truncate" title={row.title}><span className="font-medium">{row.title}</span> · {t("{nome} è assente oggi", { nome: persona(row) })}</span>
-          <Button size="sm" variant="outline" className="h-8 shrink-0" onClick={() => substitute?.(row, candidato.id)}>{t("Passa a {nome}", { nome: candidato.nome })}</Button></li>)}
-        {piano.proposals.map(r => <li key={r.source.group.id + r.target.group.id} className="py-2">{t("Sposta {ore} h da {da} a {verso}", { ore: numero(r.amount), da: nomeGruppo(r.source), verso: nomeGruppo(r.target) })}</li>)}
+        {sostituzioni.map(({ row, candidato, ore, stessoCantiere }) => <li key={row.id} className="flex items-center gap-3 py-1.5">
+          <span className="min-w-0 flex-1 truncate" title={row.title}><span className="font-medium">{row.title}</span> · {t("{nome} è assente oggi", { nome: persona(row) })} · {numero(ore)} h {stessoCantiere && t("· stessa commessa")}</span>
+          <Button type="button" disabled={simulate} size="sm" variant="outline" className="h-8 shrink-0" onClick={() => substitute?.(row, candidato.id)}>{t("Passa a {nome}", { nome: candidato.nome })}</Button></li>)}
+        {spostamenti.map(r => <li key={r.source.group.id + r.target.group.id} className="py-2">{t("Sposta {ore} h da {da} a {verso}", { ore: numero(r.amount), da: nomeGruppo(r.source), verso: nomeGruppo(r.target) })}</li>)}
       </ul>
     </section>}
   </FinestraLavoro>;
