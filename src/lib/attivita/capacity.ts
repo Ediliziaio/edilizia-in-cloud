@@ -4,9 +4,15 @@ type Groups = ReturnType<typeof lavoroSquadra>;
 
 /** Ore ancora da fare entro il giorno indicato. L'arretrato è lavoro da fare adesso, quindi conta. */
 export function caricoEntro(rows: DashboardTask[], until: string) {
-  const entro = rows.filter((r) => r.due_date && r.due_date.slice(0, 10) <= until);
+  const entro = rows.filter(
+    (r) => r.due_date && r.due_date.slice(0, 10) <= until,
+  );
   return {
-    ore: entro.reduce((sum, r) => sum + Math.max(0, (r.estimated_hours ?? 0) - (r.actual_hours ?? 0)), 0),
+    ore: entro.reduce(
+      (sum, r) =>
+        sum + Math.max(0, (r.estimated_hours ?? 0) - (r.actual_hours ?? 0)),
+      0,
+    ),
     senzaStima: entro.filter((r) => r.estimated_hours == null).length,
   };
 }
@@ -31,6 +37,7 @@ export function capacityPlan(
       missing,
       available,
       balance,
+      senzaData: group.open.filter((r) => !r.due_date).length,
     };
   });
   const free = people
@@ -39,6 +46,7 @@ export function capacityPlan(
         p.balance !== null &&
         p.balance > 0 &&
         !p.missing &&
+        !p.senzaData &&
         !p.group.overdue.length,
     )
     .map((p) => ({ person: p, left: p.balance! }));
@@ -85,4 +93,53 @@ export function planningDraft(
       ? "Dettaglio limitato ai primi 40 gruppi."
       : "",
   ].join("\n");
+}
+
+export type Risorsa = {
+  id: string;
+  nome: string;
+  residue: number;
+  cantieri: Set<string>;
+  competenze: Set<string>;
+};
+
+/** Pianificazione indicativa. Ogni ora può finanziare una sola proposta. */
+export function sostituti(
+  incarichi: DashboardTask[],
+  persone: Risorsa[],
+  competenza: string,
+) {
+  const candidati = persone
+    .filter((p) => !competenza || p.competenze.has(competenza))
+    .map((p) => ({ ...p }));
+  const risultati = [];
+  const inOrdine = [...incarichi].sort(
+    (a, b) =>
+      (a.due_date ?? "").localeCompare(b.due_date ?? "") ||
+      Number(b.priority === "urgente") - Number(a.priority === "urgente") ||
+      a.id.localeCompare(b.id),
+  );
+  for (const row of inOrdine) {
+    const ore = (row.estimated_hours ?? 0) - (row.actual_hours ?? 0);
+    if (!(ore > 0)) continue;
+    const presente = (p: Risorsa) =>
+      !!row.order_id && p.cantieri.has(row.order_id);
+    const candidato = candidati
+      .filter((p) => p.id !== row.assigned_to && p.residue >= ore)
+      .sort(
+        (a, b) =>
+          Number(presente(b)) - Number(presente(a)) ||
+          b.residue - a.residue ||
+          a.id.localeCompare(b.id),
+      )[0];
+    if (!candidato) continue;
+    candidato.residue -= ore;
+    risultati.push({
+      row,
+      ore,
+      stessoCantiere: presente(candidato),
+      candidato: { ...candidato },
+    });
+  }
+  return risultati;
 }

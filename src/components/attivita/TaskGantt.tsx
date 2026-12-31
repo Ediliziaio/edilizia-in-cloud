@@ -1,3 +1,5 @@
+import { Margini } from "./Margini";
+import { rischiPiano } from "@/lib/attivita/rischi";
 import { useState } from "react";
 import { addDays, differenceInCalendarDays, format, isWeekend, parseISO } from "date-fns";
 import { dataBreve } from "@/lib/attivita/dataBreve";
@@ -61,6 +63,8 @@ export default function TaskGantt({ rows, open, project, person, statuses, proje
   const plan = usePlan(company, all, editable, locked, rows);
   const active = rows.filter(r => !locked(r));
   const path = plan.edges?.length ? critical(active, plan.edges) : undefined;
+  const rischi = rischiPiano(rows.filter(r=>!r.completed_at && status(r).stage!=="done"),plan.edges ?? [],today);
+  const [tariffa, setTariffa] = useState("");
   const style = { gridTemplateColumns: `clamp(150px,24vw,300px) repeat(${span},minmax(${span > 14 ? 30 : 42}px,1fr))` };
   const dayColor = (d: string) => d === today ? "bg-primary/5" : isWeekend(parseISO(d)) ? "bg-muted/50" : "";
 
@@ -82,15 +86,24 @@ export default function TaskGantt({ rows, open, project, person, statuses, proje
         </select>
       </div>
     </div>
+    {!!rischi?.length && <details className="border-t px-3 py-2 text-sm">
+      <summary className="cursor-pointer font-medium text-amber-800 dark:text-amber-300">{t("Lavorazioni a rischio")} · {rischi.length}</summary>
+      <p className="my-2 text-xs text-muted-foreground">{t("Stima minima sui lavori visibili. Include arretrati e dipendenze con date note, anche nei festivi. Le attività con più lavori a valle vengono prima.")}</p>
+      <label className="text-xs">{t("Simula un costo di fermo al giorno (€)")} <input type="number" min="0" className="w-24 rounded border bg-background p-1" value={tariffa} onChange={e=>setTariffa(e.target.value)}/></label>
+      <div className="mt-2 max-h-56 overflow-auto">{rischi.map(({row,giorni,successive})=>
+        <button type="button" key={row.id} className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 border-t py-2 text-start text-xs hover:bg-muted" onClick={()=>open(row)}>
+          <span>{project(row)} · {row.title} {row.stock_item?.name && " · "+row.stock_item.name}</span>
+          <span className="font-medium">{giorni===1 ? t("1 giorno") : t("{n} giorni",{n:giorni})} · {t("Attività collegate a valle")} {successive}
+            {Number(tariffa)>0 && Number.isFinite(Number(tariffa)*giorni) && " · "+(Number(tariffa)*giorni).toLocaleString("it-IT",{style:"currency",currency:"EUR"})}</span>
+        </button>)}</div>
+    </details>}
     {path === null && <p role="alert" className="border-t px-3 py-2 text-xs text-destructive">{t("Dipendenze circolari. Controlla il piano.")}</p>}
     {plan.failed && <p role="alert" className="border-t px-3 py-2 text-xs text-destructive">{t("Dipendenze non disponibili")}</p>}
     {path && active.length > 0 && <details className="border-t px-3 py-2 text-xs">
-      <summary className="cursor-pointer font-medium">{t("Percorso critico: {giorni} giorni, {n} attività senza margine", { giorni: path.days, n: active.filter(r => path.slack.get(r.id) === 0).length })}</summary>
+      <summary className="cursor-pointer font-medium">{!!path.missing && t("Parziale") + " · "}{t("Percorso critico: {giorni} giorni, {n} attività senza margine", { giorni: path.days, n: active.filter(r => path.slack.get(r.id) === 0).length })}</summary>
       <p className="my-2 text-muted-foreground">{t("Quanto può slittare ogni attività senza spostare la fine. Conta giorni di calendario; chi non ha date vale un giorno.")}
         {path.missing > 0 && " " + t("Legami con attività fuori dall’elenco: {n}.", { n: path.missing })}</p>
-      <div className="max-h-56 overflow-y-auto">{active.slice().sort((a, b) => path.slack.get(a.id)! - path.slack.get(b.id)!).map(r => <button type="button" key={r.id} onClick={() => open(r)}
-        className="flex w-full justify-between gap-3 border-t py-1.5 text-start hover:bg-muted/40"><span className="min-w-0 truncate">{r.title}</span>
-        <span className={cn("shrink-0 tabular-nums", !path.slack.get(r.id) && "font-medium text-destructive")}>{path.slack.get(r.id) ? t("{n} giorni di margine", { n: path.slack.get(r.id)! }) : t("Critica")}</span></button>)}</div>
+      <Margini rows={active} slack={path.slack} open={open} />
     </details>}
     <div onDragOver={e => { if (editable) e.preventDefault(); }} onDrop={plan.drop} onDragEnd={plan.reset}>
       <div className="max-h-[65vh] overflow-auto border-y">

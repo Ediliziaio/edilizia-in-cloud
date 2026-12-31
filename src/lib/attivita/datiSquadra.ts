@@ -62,3 +62,22 @@ export async function costiOrari(company: string, today: string, rows: Dashboard
   }
   return result;
 }
+
+/** Caricata soltanto su richiesta nella regia con accesso al personale. */
+export async function competenzeSquadra(company: string, today: string) {
+  const [profili, skills] = await Promise.all([
+    loadDashboardRows((a,b) => supabase.from("hr_profili").select("id,user_id,employee_id")
+      .eq("company_id",company).order("id").range(a,b)),
+    loadDashboardRows((a,b) => supabase.from("employee_skills").select("id,employee_id,skill_key,certificate_expiry,proficiency_level")
+      .eq("company_id",company).order("id").range(a,b)),
+  ]);
+  const utenti = new Map(profili.map(p => [p.employee_id,p.user_id]));
+  const indice = new Map<string,Set<string>>();
+  for (const s of skills) {
+    const id = utenti.get(s.employee_id);
+    if (!id || s.proficiency_level <= 0 || (s.certificate_expiry && s.certificate_expiry < today)) continue;
+    if (!indice.has(id)) indice.set(id,new Set());
+    indice.get(id)!.add(s.skill_key);
+  }
+  return indice;
+}
