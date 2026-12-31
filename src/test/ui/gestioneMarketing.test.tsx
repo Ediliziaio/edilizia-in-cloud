@@ -6,7 +6,7 @@ import { useSocialManagerData } from "@/hooks/useSocialManagerData";
 import { loadSocialPostsLocal } from "@/lib/social/storage";
 import { ImpostazioniPubblicita, type StatoCollegamenti } from "@/components/ads/ImpostazioniPubblicita";
 
-vi.mock("@/hooks/useAdAutomationRules", () => ({ useAdAutomationRules: () => ({ rules: [] }) }));
+vi.mock("@/hooks/useAdAutomationRules", () => ({ useAdAutomationRules: () => ({ rules: [] as const }) }));
 vi.mock("@/hooks/useMetaPixelConfig", () => ({ useMetaPixelConfig: () => ({ isLoading: true }) }));
 vi.mock("@/hooks/useAdSpendGuard", () => ({ useAdSpendGuard: () => ({ config: { monthly_cap_cents: 0, daily_cap_cents: 0, campaign_approval_threshold_cents: 0 }, isLoading: true }) }));
 vi.mock("@/integrations/supabase/client", () => ({
