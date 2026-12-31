@@ -2,15 +2,16 @@
  * Pannello Valorizzazione Magazzino — KPI + tabella articoli con metodo
  * MEDIA / FIFO / LIFO selezionabile.
  *
- * Usa wh_get_valorizzazione (RPC) che combina warehouse_lot_batches per i
- * costi reali; fallback a warehouse_stock.unit_cost per articoli senza lotti.
+ * Usa wh_get_valorizzazione (RPC): «media» è il costo della scheda, lo stesso delle rimanenze a oggi;
+ * FIFO e LIFO leggono i lotti di stock_lotti, e dove il costo del lotto non si sa usano la media.
  *
  * Bug pre-fix: il valore di magazzino non veniva mai calcolato → "Rimanenze"
  * nello SP riclassificato era sempre 0.
  */
 
 import { Button } from "@/components/ui/button";
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { BarraElenco, VisteElenco } from "@/components/orders/BarraElenco";
 import { DaSistemare } from "@/components/shared/DaSistemare";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
@@ -23,22 +24,28 @@ import {
 import { riepilogoValore } from "@/lib/magazzino/riepiloghiMagazzino";
 import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
-import { Calculator, TrendingUp } from "lucide-react";
+import { Calculator, FileText, TrendingUp } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { usePermissions } from "@/hooks/usePermissions";
 import { AssegnaUnitaDialog } from "./AssegnaUnitaDialog";
 import { ArticoloMagazzinoDialog } from "./ArticoloMagazzinoDialog";
 
+const RimanenzeAllaData = lazy(() => import("./RimanenzeAllaData"));
+
 interface Props {
   warehouseId?: string | null;
+  /** Lo stesso deposito col suo nome, per la stampa. */
+  magazzino?: { id: string; nome: string } | null;
   /** Inventario | Lotti | Valore, a destra nella barra. */
   sottoViste?: ReactNode;
 }
 
-export function WarehouseValorizzazionePanel({ warehouseId = null, sottoViste }: Props) {
+export function WarehouseValorizzazionePanel({ warehouseId = null, magazzino = null, sottoViste }: Props) {
   const t = useT();
   const [method, setMethod] = useState<ValorizzazioneMethod>("media");
   const [assegnaUnita, setAssegnaUnita] = useState(false);
+  const [rimanenze, setRimanenze] = useState(false);
+  const { effectiveCompany } = useAuth();
   const [articoloAperto, setArticoloAperto] = useState<string | null>(null);
   const permissions = usePermissions();
   const q = useValorizzazione(method, warehouseId);
@@ -91,7 +98,9 @@ export function WarehouseValorizzazionePanel({ warehouseId = null, sottoViste }:
           { id: "fifo", nome: "FIFO" },
           { id: "lifo", nome: "LIFO" },
         ]} />
+        <Button size="sm" variant="outline" className="h-8" onClick={() => setRimanenze(true)}><FileText aria-hidden="true" />{t("Rimanenze a una data")}</Button>
       </BarraElenco>
+      {rimanenze && effectiveCompany?.id && <Suspense fallback={null}><RimanenzeAllaData companyId={effectiveCompany.id} magazzino={magazzino} onClose={() => setRimanenze(false)} /></Suspense>}
 
       {assegnaUnita && (
         <AssegnaUnitaDialog

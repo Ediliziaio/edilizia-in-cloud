@@ -2,7 +2,7 @@ import type { StockCampo } from "@/hooks/campo/useCampoPrelievo";
 import { quantitaPrelievo } from "./magazzino";
 
 type ArticoloBozza = Pick<StockCampo, "id" | "name" | "warehouse_id" | "magazzino" | "unita_misura" | "disponibile">
-  & Partial<Pick<StockCampo, "ubicazione" | "internal_code">>;
+  & Partial<Pick<StockCampo, "ubicazione" | "internal_code" | "prenotato">>;
 
 export interface BozzaPrelievo {
   id: string;
@@ -41,6 +41,7 @@ function decodificaBozza(contenuto: string): BozzaPrelievo | null {
         && typeof riga.articolo.id === "string" && typeof riga.articolo.name === "string"
         && Number.isFinite(riga.articolo.disponibile) && testoONull(riga.articolo.warehouse_id)
         && testoONull(riga.articolo.magazzino) && testoONull(riga.articolo.unita_misura)
+        && (riga.articolo.prenotato === undefined || Number.isFinite(riga.articolo.prenotato))
         && (riga.articolo.ubicazione === undefined || testoONull(riga.articolo.ubicazione))
         && (riga.articolo.internal_code === undefined || testoONull(riga.articolo.internal_code)))) {
       const idPrecedente = typeof bozza.richiestaId === "string" ? bozza.richiestaId : "";
@@ -126,6 +127,9 @@ export function bozzaPerCantiere(bozze: PrelievoLocale[], companyId: string, use
   return { chiave, cantiere, bozza: BOZZA_PRELIEVO_VUOTA };
 }
 
+/** Quanto una riga toglie al libero, che è di tutti: prima si usa ciò che è già da parte per il suo cantiere. */
+export const quantitaDalLibero = (quantita: number, prenotato = 0) => Math.max(0, Number((quantita - prenotato).toPrecision(15)));
+
 export function quantitaNelleBozze(bozze: PrelievoLocale[]) {
   const totali = new Map<string, number>();
   for (const { bozza } of bozze) {
@@ -133,7 +137,7 @@ export function quantitaNelleBozze(bozze: PrelievoLocale[]) {
     if (bozza.inVerifica) continue;
     for (const { articolo, quantita } of bozza.righe) {
       const valore = quantitaPrelievo(quantita);
-      if (valore > 0) totali.set(articolo.id, (totali.get(articolo.id) ?? 0) + valore);
+      if (valore > 0) totali.set(articolo.id, (totali.get(articolo.id) ?? 0) + quantitaDalLibero(valore, articolo.prenotato));
     }
   }
   return totali;

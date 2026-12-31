@@ -13,6 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Checkbox } from '@/components/ui/checkbox';
 import { SaldiPrimaDopo } from './SaldiPrimaDopo';
+import { oggiRoma } from '@/lib/opportunitaAgenda';
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
 interface Props {open:boolean;onOpenChange:(open:boolean)=>void;stockItem:{id:string;name:string;quantity:number}|null;companyId:string;warehouseName?:string}
@@ -23,20 +24,22 @@ function InventorySession({onOpenChange,stockItem,companyId,warehouseName}:Props
   const t = useT();
  const {user}=useAuth();const magazzino=useMagazzinoAuthorization();const canWrite=magazzino.rettifica;
  const {protocol,snapshot}=useInventoryPreview(companyId,stockItem.id,true);const history=useInventoryHistory(companyId,stockItem.id,true);
- const [actual,setActual]=useState('');const [notes,setNotes]=useState('');const [checked,setChecked]=useState<string[]|null>(null);
+ const [actual,setActual]=useState('');const [notes,setNotes]=useState('');const oggi=oggiRoma();const [giorno,setGiorno]=useState(oggi);const dataConta=giorno&&giorno<oggi?giorno:null;const [checked,setChecked]=useState<string[]|null>(null);
  const [review,setReview]=useState<InventorySnapshot|null>(null);const [apply,setApply]=useState<InventoryCount|null>(null);const [error,setError]=useState<string|null>(null);
  const [uncertain,setUncertain]=useState(false);const flight=useRef(false);
- const [reviewedInput,setReviewedInput]=useState<{quantity:number;serials:string[];notes:string|null}|null>(null);const attemptedCount=useRef<Record<string,unknown>|null>(null);const capture=useWarehouseOperation('inventory-count');const adjustment=useWarehouseOperation('inventory-apply');const pending=capture.isPending||adjustment.isPending;
+ const [reviewedInput,setReviewedInput]=useState<{quantity:number;serials:string[];notes:string|null}|null>(null);const attemptedCount=useRef<Record<string,unknown>|null>(null);const capture=useWarehouseOperation('inventory-count');const captureConData=useWarehouseOperation('inventory-count-date');const adjustment=useWarehouseOperation('inventory-apply');const pending=capture.isPending||captureConData.isPending||adjustment.isPending;
  const state=snapshot.data;const v3=!!protocol.data?.inventory_counts;const serialized=v3&&state?.tracking==='serialized';
  const selected=checked??(state?.serials??[]).filter(u=>u.status!=='inventory_missing').map(u=>u.serial_number);
  const q=review&&reviewedInput?reviewedInput.quantity:serialized?selected.length:quantitaScrittaOZero(actual);
  const whole=!v3||serialized||unitaConsumoConfrontabile(state?.unit)==='pz';
  const coherent=!serialized||state?.quantity===(state?.serials??[]).filter(u=>u.status!=='inventory_missing').length;
- const valid=!!state&&canWrite&&q!==null&&(!whole||Number.isInteger(q))&&q>=state.reserved&&coherent&&(!state.tracking.includes('serialized')||v3);
+ const valid=!!state&&canWrite&&q!==null&&(!whole||Number.isInteger(q))&&q>=state.reserved&&(!giorno||giorno<=oggi)&&coherent&&(!state.tracking.includes('serialized')||v3);
  const difference=q!==null&&state?q-(review?.quantity??state.quantity):null;
  async function saveCount(){if(flight.current||pending||!review||(!uncertain&&!canWrite))return;flight.current=true;setError(null);
   try {
-   if(v3){const payload=uncertain&&attemptedCount.current?attemptedCount.current:{p_stock_item_id:stockItem.id,p_counted:q,p_snapshot:review,p_serial_numbers:reviewedInput?.serials??[],p_notes:reviewedInput?.notes??null};attemptedCount.current=payload;await capture.mutateAsync({rpc:'warehouse_inventory_count_v3',payload});}
+   if(v3){const payload=uncertain&&attemptedCount.current?attemptedCount.current:{p_stock_item_id:stockItem.id,p_counted:q,p_snapshot:review,p_serial_numbers:reviewedInput?.serials??[],p_notes:reviewedInput?.notes??null,...(dataConta?{p_data_competenza:dataConta}:{})};attemptedCount.current=payload;
+    if('p_data_competenza' in payload){const r=await captureConData.mutateAsync({rpc:'warehouse_inventory_count_v4',payload}) as {data_applicabile?:boolean};if(r.data_applicabile===false)toast.info(t("A quella data non c'era abbastanza merce: la rettifica varrà da oggi."));}
+    else await capture.mutateAsync({rpc:'warehouse_inventory_count_v3',payload});}
    else {if(!user?.id)throw new Error('Sessione non disponibile.');const {error}=await supabase.from('inventory_audits').insert({company_id:companyId,stock_item_id:stockItem.id,expected_quantity:review.quantity,counted_quantity:q!,notes:notes||null,performed_by:user.id});if(error)throw error;}
    toast.success(t("Conteggio registrato. La giacenza cambia soltanto applicando la rettifica."));setReview(null);setActual('');setNotes('');setChecked(null);setUncertain(false);void history.refetch();void snapshot.refetch();
   }catch(e){setError((e as Error).message);setUncertain(v3&&movementOutcomeUnknown(e));}finally{flight.current=false;}
@@ -55,6 +58,7 @@ function InventorySession({onOpenChange,stockItem,companyId,warehouseName}:Props
     {!coherent&&<p role="alert" className="text-sm text-destructive">{t("Giacenza e matricole non coincidono: verifica prima le matricole registrate.")}</p>}
     {difference!==null&&<p className={`rounded-xl border p-3 text-sm ${valid?'text-foreground':'text-destructive'}`}>{t("Differenza:")} {difference>0?'+':''}{fmt(difference)} {state.unit}{q!==null&&q<state.reserved?` ${t("· Il conteggio è inferiore alla quantità prenotata.")}`:whole&&q!==null&&!Number.isInteger(q)?` ${t("· Per questo articolo servono unità intere.")}`:''}</p>}
     <Button variant="outline" size="sm" disabled={pending||snapshot.isFetching} onClick={()=>{setChecked(null);void snapshot.refetch();}}>{t("Rileggi giacenza")}</Button>
+    {v3&&<label className="block text-sm font-medium">{t("Vale per il giorno")}<Input type="date" className="mt-1 h-9 w-44" max={oggi} value={giorno} onChange={e=>setGiorno(e.target.value)}/></label>}
     <Textarea aria-label={t("Note inventario")} placeholder={t("Note sul conteggio (facoltative)")} value={notes} onChange={e=>setNotes(e.target.value)} rows={2}/>
     {state.tracking==='serialized'&&!v3&&<p role="alert" className="text-sm text-destructive">{t("Per contare le matricole serve il servizio aggiornato.")}</p>}
    </>}

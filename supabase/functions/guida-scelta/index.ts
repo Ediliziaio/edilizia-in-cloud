@@ -28,8 +28,9 @@ Deno.serve(async (req) => {
       taskKey: "guida_scelta",
       forceModel: "anthropic/claude-haiku-5.5",
       messages: messaggi(richiesta),
-      // Il ragionamento breve sta dentro max_tokens: con dodici soltanto la risposta potrebbe arrivare vuota.
-      params: { reasoning: { effort: "low" }, max_tokens: 300, timeoutMs: 6000 },
+      // Il ragionamento breve sta dentro max_tokens. Con 300, il 31/12/2026, 9 risposte su 50 sono tornate vuote:
+      // si paga ciò che il modello usa (in media 164 token), quindi il tetto largo non alza il costo delle altre.
+      params: { reasoning: { effort: "low" }, max_tokens: 1200, timeoutMs: 9000 },
       modelloUnico: true,
       preferLowLatency: true,
       motivo: "ricerca guide incerta",

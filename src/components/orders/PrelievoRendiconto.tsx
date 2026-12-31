@@ -4,18 +4,21 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { disponibilePerCommessa, leggiPrenotatoCommessa } from "@/lib/magazzino/prenotatoCommessa";
 import { unitaConsumoConfrontabile } from "@/lib/distinta/consumiMateriali";
 import type { RigaRendiconto } from "@/lib/rendiconti/rendicontiGiornalieri";
 
 type Props = {
   riga: RigaRendiconto;
   azienda: string;
+  /** La merce già da parte per questa commessa è sua: si conta nel disponibile. */
+  commessa: string;
   confermato: boolean;
   abilitato: boolean;
   aggiorna: (patch: Partial<RigaRendiconto>) => void;
 };
 
-export function PrelievoRendiconto({ riga, azienda, confermato, abilitato, aggiorna }: Props) {
+export function PrelievoRendiconto({ riga, azienda, commessa, confermato, abilitato, aggiorna }: Props) {
   const tr = useT();
   const [aperto, apri] = useState(false);
   const [testo, cerca] = useState("");
@@ -23,15 +26,16 @@ export function PrelievoRendiconto({ riga, azienda, confermato, abilitato, aggio
   const ricerca = testo.trim().replace(/[%_*]/g, " ");
   const filtro = useDebounce(ricerca);
   const scorte = useQuery({
-    queryKey: ["prelievi-rendiconto", azienda, id, filtro],
+    queryKey: ["prelievi-rendiconto", azienda, commessa, id, filtro],
     enabled: !!abilitato && !riga.da_rapportino_id && (!!id || aperto),
     queryFn: async () => {
       const q = supabase.from("warehouse_stock")
         .select("id, internal_code, name, quantity_available, unita_misura, warehouses(name)")
         .eq("company_id", azienda).eq("tracking_mode", "fungible");
-      const { data, error } = await (id ? q.eq("id", id) : q.ilike("name", "%"+filtro+"%")).order("name").limit(15);
+      const [{ data, error }, prenotato] = await Promise.all([
+        (id ? q.eq("id", id) : q.ilike("name", "%"+filtro+"%")).order("name").limit(15), leggiPrenotatoCommessa(commessa)]);
       if (error) throw error;
-      return data;
+      return data.map(s => ({ ...s, quantity_available: s.quantity_available == null ? null : disponibilePerCommessa(s, prenotato) }));
     },
   });
   const azione = "text-xs font-medium text-primary underline underline-offset-2";

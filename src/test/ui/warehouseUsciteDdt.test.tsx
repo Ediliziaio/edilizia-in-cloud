@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { WarehouseUsciteTab } from "@/components/warehouse/WarehouseUsciteTab";
 import type { UscitaRow } from "@/hooks/warehouse/useWarehouseUscita";
 
-const stato = vi.hoisted(() => ({ writable: true, error: false, chiamate: [] as Array<{ uscitaId: string; ddtExtra: unknown }>, navigazioni: [] as string[] }));
+const stato = vi.hoisted(() => ({ writable: true, error: false, chiamate: [] as Array<{ uscitaId: string; ddtExtra: unknown }>, navigazioni: [] as string[], annulla: vi.fn() }));
 
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-router-dom")>()),
@@ -33,6 +33,7 @@ const USCITE: UscitaRow[] = [
 vi.mock("@/hooks/warehouse/useWarehouseUscita", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/hooks/warehouse/useWarehouseUscita")>()),
   useWarehouseUscite: () => ({ data: USCITE, isLoading: false, isError: stato.error }),
+  useAnnullaUscita: () => ({ isPending: false, isError: false, error: null as null, mutate: stato.annulla }),
   useCreateDdtFromUscita: () => ({
     isPending: false,
     mutateAsync: async (args: { uscitaId: string; ddtExtra: unknown }) => {
@@ -58,6 +59,7 @@ beforeEach(() => {
   stato.error = false;
   stato.chiamate.length = 0;
   stato.navigazioni.length = 0;
+  stato.annulla.mockReset();
 });
 
 describe("Uscite di magazzino e DDT", () => {
@@ -116,5 +118,32 @@ describe("Uscite P0: permessi ed errori", () => {
     disegna();
     expect(screen.getByRole("alert").textContent).toContain("Impossibile caricare le uscite");
     expect(screen.queryByText("U-2026-0004")).toBeNull();
+  });
+});
+
+describe("Annullare un'uscita", () => {
+  it("chiede il motivo e lo manda insieme all'uscita", async () => {
+    disegna();
+    fireEvent.click(screen.getByRole("button", { name: "Annulla l'uscita U-2026-0004" }));
+    const finestra = await screen.findByRole("dialog");
+    const conferma = within(finestra).getByRole("button", { name: "Annulla uscita" });
+    expect(conferma).toBeDisabled();
+    fireEvent.change(within(finestra).getByLabelText("Motivo"), { target: { value: " Quantità sbagliata " } });
+    fireEvent.click(conferma);
+    expect(stato.annulla).toHaveBeenCalledWith({ uscitaId: "u1", motivo: "Quantità sbagliata" }, expect.anything());
+  });
+  it("con la bolla spiega che va eliminata prima, e la apre", async () => {
+    disegna();
+    fireEvent.click(screen.getByRole("button", { name: "Annulla l'uscita U-2026-0002" }));
+    const finestra = await screen.findByRole("dialog");
+    expect(finestra).toHaveTextContent("Elimina prima la bolla");
+    expect(within(finestra).queryByRole("button", { name: "Annulla uscita" })).toBeNull();
+    fireEvent.click(within(finestra).getByRole("button", { name: "Apri bolla" }));
+    expect(stato.navigazioni).toEqual(["/azienda/documenti/d9"]);
+  });
+  it("senza permesso il comando non c'è", () => {
+    stato.writable = false;
+    disegna();
+    expect(screen.queryByRole("button", { name: /Annulla l'uscita/ })).toBeNull();
   });
 });

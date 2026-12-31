@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Truck, Check, User, Loader2 } from "lucide-react";
@@ -27,6 +27,11 @@ import { useRigheComposer, type RigaComposerItem } from "@/components/orders/Rig
 import { CAUSALI_TRASPORTO } from "@/lib/ddt/causaliTrasporto";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { numeroScritto } from "@/lib/parseDecimalIT";
+import { messaggioErrore } from "@/lib/messaggioErrore";
+import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
+import { useMagazzinoBollaCommessa, useMagazzinoDellaBolla, type MagazzinoDellaBolla } from "@/hooks/warehouse/useMagazzinoBollaCommessa";
+import { MagazzinoBollaCommessa } from "@/components/orders/MagazzinoBollaCommessa";
+import { componiMagazzino, type SceltaMagazzino } from "@/lib/magazzino/bollaCommessa";
 
 // ── Types ────────────────────────────────────────────────────────
 
@@ -74,16 +79,29 @@ export function CreaDDTDialog({
   const peso = numeroScritto(pesoKg);
   const pesoIlleggibile = Number.isNaN(peso);
 
+  // Magazzino: la scelta di chi crea la bolla; finché non tocca niente vale quella proposta.
+  const [sceltaFatta, setSceltaFatta] = useState<SceltaMagazzino | null>(null);
+  const [quantita, setQuantita] = useState<Record<string, string>>({});
+  const [uscitaScelta, setUscitaScelta] = useState("");
+  /** La bolla è creata ma il magazzino non è stato scaricato: si riprova da qui, senza farne un'altra. */
+  const [bollaFatta, setBollaFatta] = useState<string | null>(null);
+
   // Reset fields on open
-  useEffect(() => {
+  const [eraAperta, setEraAperta] = useState(false);
+  if (open !== eraAperta) {
+    setEraAperta(open);
     if (open) {
       setCausaleTrasporto("vendita");
       setPorto("Franco");
       setAspettoBeni("");
       setNumeroColli("");
       setPesoKg("");
+      setSceltaFatta(null);
+      setQuantita({});
+      setUscitaScelta("");
+      setBollaFatta(null);
     }
-  }, [open]);
+  }
 
   // ── Fetch order items ────────────────────────────────────────
   const { data: orderItems = [], isLoading: itemsLoading } = useQuery({
@@ -110,6 +128,32 @@ export function CreaDDTDialog({
     orderItems, defaultVat, itemsLoading, open, label: t("Righe della bolla"), contratto: totalAmount,
   });
   const totaleLordo = totals.lordo;
+
+  // ── Magazzino ────────────────────────────────────────────────
+  const { scarico: puoScaricare } = useMagazzinoAuthorization();
+  const magazzino = useMagazzinoBollaCommessa(orderId, companyId, open && puoScaricare);
+  const eseguiMagazzino = useMagazzinoDellaBolla(companyId);
+  const nellaBolla = new Set(previewRighe.map((r) => r.id));
+  const articoli = (magazzino.data?.articoli ?? []).filter((a) => nellaBolla.has(a.id));
+  const uscite = magazzino.data?.uscite ?? [];
+  // Un'uscita senza bolla è quasi sempre proprio questa merce: collegarla evita di scaricarla due volte.
+  const proposta: SceltaMagazzino = uscite.length ? "collega" : articoli.some((a) => a.proposta) ? "scarica" : "niente";
+  const scelta: SceltaMagazzino = magazzino.isError ? "niente" : sceltaFatta === "scarica" && !articoli.some((a) => !a.aMatricola) ? "niente" : sceltaFatta ?? proposta;
+  const { errori, invio } = componiMagazzino(scelta, articoli, quantita, uscitaScelta || uscite[0]?.id || "");
+  const magazzinoFermo = puoScaricare && (magazzino.isLoading || (scelta !== "niente" && !invio));
+  const vaiAllaBolla = (id: string) => {
+    onOpenChange(false);
+    navigate(`/azienda/documenti/${id}?ordine_link=${orderId}`);
+  };
+  const completaMagazzino = async (documentoId: string, cosa: MagazzinoDellaBolla) => {
+    setBollaFatta(documentoId);
+    try {
+      const fatte = await eseguiMagazzino.mutateAsync({ documentoId, scelta: cosa });
+      toast.success(cosa.tipo === "collega" ? t("Uscita {numero} collegata alla bolla", { numero: fatte[0].numero })
+        : t("Magazzino scaricato: uscita {numero}", { numero: fatte.map((u) => u.numero).join(", ") }));
+      vaiAllaBolla(documentoId);
+    } catch { /* l'errore resta nella finestra, con «Riprova» */ }
+  };
 
   // ── Create mutation ──────────────────────────────────────────
   const createMutation = useCreateDocumento();
@@ -187,13 +231,12 @@ export function CreaDDTDialog({
                   err instanceof Error ? err.message : t("Apri il documento e riprova dal dettaglio."),
               });
               // Navighiamo comunque al DDT così l'utente può verificare
-              onOpenChange(false);
-              navigate(`/azienda/documenti/${doc.id}?ordine_link=${orderId}`);
+              vaiAllaBolla(doc.id);
               return;
             }
           }
-          onOpenChange(false);
-          navigate(`/azienda/documenti/${doc.id}?ordine_link=${orderId}`);
+          if (invio) await completaMagazzino(doc.id, invio);
+          else vaiAllaBolla(doc.id);
         },
       }
     );
@@ -308,25 +351,52 @@ export function CreaDDTDialog({
         <Separator />
 
         {/* ── Composizione righe (articoli selezionabili + righe libere) ── */}
-        {composerNode}
+        <fieldset disabled={!!bollaFatta} className="min-w-0 disabled:opacity-60">{composerNode}</fieldset>
+
+        <Separator />
+
+        {magazzino.isError ? (
+          <p role="alert" className="text-sm">{t("Non riesco a leggere il magazzino: la bolla nasce senza scaricarlo.")} <Button type="button" size="sm" variant="outline" onClick={() => void magazzino.refetch()}>{t("Riprova")}</Button></p>
+        ) : magazzino.isLoading ? <p className="text-sm text-muted-foreground">{t("Caricamento…")}</p> : (
+          <MagazzinoBollaCommessa scelta={scelta} onScelta={setSceltaFatta} articoli={articoli} uscite={uscite}
+            uscitaId={uscitaScelta || uscite[0]?.id || ""} onUscita={setUscitaScelta} quantita={quantita}
+            onQuantita={(id, testo) => setQuantita((q) => ({ ...q, [id]: testo }))} errori={errori}
+            bloccato={createMutation.isPending || eseguiMagazzino.isPending} puoScaricare={puoScaricare} />
+        )}
+        {bollaFatta && eseguiMagazzino.isError && (
+          <p role="alert" className="rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive">
+            {t("La bolla è creata, ma il magazzino non è stato aggiornato.")} {messaggioErrore(eseguiMagazzino.error)}
+          </p>
+        )}
 
         <DialogFooter className="gap-2 sm:gap-0">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("Annulla")}
-          </Button>
-          <Button
-            onClick={handleCreaDDT}
-            disabled={createMutation.isPending || schedaFiscale.ferma || previewRighe.length === 0}
-          >
-            {createMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Truck className="h-4 w-4" />
-            )}
-            {createMutation.isPending
-              ? t("Creazione in corso...")
-              : t("Crea bolla")}
-          </Button>
+          {bollaFatta ? (
+            <>
+              <Button variant="outline" disabled={eseguiMagazzino.isPending} onClick={() => vaiAllaBolla(bollaFatta)}>{t("Apri bolla")}</Button>
+              <Button disabled={!invio || eseguiMagazzino.isPending} onClick={() => invio && void completaMagazzino(bollaFatta, invio)}>
+                {eseguiMagazzino.isPending && <Loader2 className="h-4 w-4 animate-spin" />}{t("Riprova")}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
+                {t("Annulla")}
+              </Button>
+              <Button
+                onClick={handleCreaDDT}
+                disabled={createMutation.isPending || eseguiMagazzino.isPending || schedaFiscale.ferma || previewRighe.length === 0 || magazzinoFermo}
+              >
+                {createMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Truck className="h-4 w-4" />
+                )}
+                {createMutation.isPending
+                  ? t("Creazione in corso...")
+                  : invio?.tipo === "scarica" ? t("Crea bolla e scarica") : t("Crea bolla")}
+              </Button>
+            </>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

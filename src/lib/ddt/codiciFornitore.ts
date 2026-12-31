@@ -26,6 +26,9 @@ export function daCodiceFornitore<T extends { id: string; internal_code?: string
   const codice = normalizza(r.codice_articolo);
   if (!codice || codice !== normalizza(match.codice_articolo)) return "verifica";
   const articolo = articoli.find(a => a.id === match.stock_id);
+  // Il codice può essere collegato alla scheda di un altro deposito. Se qui c'è un solo articolo
+  // con quel codice interno o barcode valgono le regole ordinarie, come prima che si imparasse.
+  if (!articolo && articoli.filter(a => normalizza(a.internal_code) === codice || normalizza(a.barcode) === codice).length === 1) return undefined;
   if (!articolo || articoli.some(a => a.id !== articolo.id &&
     (normalizza(a.internal_code) === codice || normalizza(a.barcode) === codice))) return "verifica";
   return articolo;

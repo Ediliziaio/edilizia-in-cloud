@@ -16,6 +16,9 @@ import { Badge } from "@/components/ui/badge";
 import { ScegliInElenco } from "@/components/orders/ScegliInElenco";
 import { useAuth } from "@/contexts/AuthContext";
 import { rigaDiContrattoSimile, type RigaContratto } from "@/lib/orders/rigaDiContrattoSimile";
+import { disponibilePerCommessa, leggiPrenotatoCommessa } from "@/lib/magazzino/prenotatoCommessa";
+import { unitaConsumoConfrontabile } from "@/lib/distinta/consumiMateriali";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { usePermissions } from "@/hooks/usePermissions";
 import { dateFnsCampo, intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -219,26 +222,30 @@ interface Prodotto {
   warehouses: { name: string } | null;
 }
 
-/** Per ogni materiale, il prodotto vero del magazzino e quanti pezzi. Il costo è quello del magazzino. */
+/** Per ogni materiale, il prodotto vero del magazzino e quanto ne esce, nella sua unità. Il costo è quello del magazzino. */
 function ScaricaDalMagazzino({ orderId, righe, agganci, onChiudi }: { orderId: string; righe: Riga[]; agganci: ReadonlyMap<string, RigaContratto | null>; onChiudi: (fatto: boolean) => void }) {
   const t = useT();
   const qc = useQueryClient();
   const { effectiveCompany } = useAuth();
   const [prodotti, setProdotti] = useState<Record<string, string>>({});
-  const [pezzi, setPezzi] = useState<Record<string, string>>(() => Object.fromEntries(righe.map((r) => [id(r), String(r.quantita ?? "")])));
+  /** Solo le quantità corrette a mano: le altre vengono dal rapportino, se l'unità è la stessa. */
+  const [scritte, setScritte] = useState<Record<string, string>>({});
   const { data: magazzino = [], isError, refetch } = useQuery({
-    queryKey: ["magazzino-prodotti-scarico", effectiveCompany?.id],
+    queryKey: ["magazzino-prodotti-scarico", effectiveCompany?.id, orderId],
     enabled: !!effectiveCompany?.id,
     queryFn: async () => {
       const prodotti: Prodotto[] = [];
+      // Per la sua commessa conta anche ciò che è già da parte per lei, e mai ciò che è da parte per le altre.
+      const prenotato = await leggiPrenotatoCommessa(orderId);
       const limite = 500;
       for (let da = 0; ; da += limite) {
         const { data, error } = await supabase.from("warehouse_stock")
           .select("id, name, quantity_available, unita_misura, warehouses(name)")
-          .eq("company_id", effectiveCompany!.id).gt("quantity_available", 0)
+          // Gli articoli a matricola escono dal Magazzino, dove si sceglie la matricola.
+          .eq("company_id", effectiveCompany!.id).eq("tracking_mode", "fungible").gt("quantity", 0)
           .order("name").order("id").range(da, da + limite - 1);
         if (error) throw error;
-        prodotti.push(...(data ?? []));
+        prodotti.push(...(data ?? []).map((p) => ({ ...p, quantity_available: disponibilePerCommessa(p, prenotato) })).filter((p) => p.quantity_available > 0));
         if (!data || data.length < limite) return prodotti;
       }
     },
@@ -262,20 +269,22 @@ function ScaricaDalMagazzino({ orderId, righe, agganci, onChiudi }: { orderId: s
   }
   const prodottoDi = (r: Riga) => scelte.get(id(r)) ?? "";
   const perId = new Map(magazzino.map(p => [p.id, p]));
+  const unitaDi = (r: Riga) => perId.get(prodottoDi(r))?.unita_misura?.trim() || "pz";
+  const quantitaDi = (r: Riga) => scritte[id(r)]
+    ?? (unitaConsumoConfrontabile(r.unita) === unitaConsumoConfrontabile(unitaDi(r)) ? testoDelNumero(r.quantita) : "");
   const richieste = new Map<string, number>();
   for (const r of righe) {
     const prodotto = prodottoDi(r);
-    richieste.set(prodotto, (richieste.get(prodotto) ?? 0) + Number(pezzi[id(r)]));
+    richieste.set(prodotto, Number(((richieste.get(prodotto) ?? 0) + (numeroScritto(quantitaDi(r)) || 0)).toPrecision(15)));
   }
   const erroreRiga = (r: Riga) => {
-    const q = pezzi[id(r)] ?? "";
-    if (!/^[1-9][0-9]*$/.test(q) || !Number.isSafeInteger(Number(q))) {
-      return t("Indica i pezzi interi effettivamente prelevati. La quantità del rapportino resta invariata.");
-    }
     const prodotto = prodottoDi(r);
     if (!perId.has(prodotto)) return t("Scegli il prodotto e verifica il magazzino di origine.");
+    const q = numeroScritto(quantitaDi(r));
+    if (!q) return t("Scrivi quanto è uscito, in {unita}. La quantità del rapportino resta invariata.", { unita: unitaDi(r) });
+    if (unitaConsumoConfrontabile(unitaDi(r)) === "pz" && !Number.isInteger(q)) return t("Questo articolo si conta a pezzi interi.");
     if ((richieste.get(prodotto) ?? 0) > (perId.get(prodotto)?.quantity_available ?? 0)) {
-      return t("I pezzi richiesti superano la disponibilità del magazzino.");
+      return t("La quantità supera la disponibilità del magazzino.");
     }
     return null;
   };
@@ -285,7 +294,7 @@ function ScaricaDalMagazzino({ orderId, righe, agganci, onChiudi }: { orderId: s
       const { data, error } = await db.rpc("materiali_scarica_magazzino", {
         p_order_id: orderId,
         p_righe: righe.map((r) => ({
-          rapportino_id: r.rapportino_id, chiave: r.chiave, stock_item_id: prodottoDi(r), quantita: Number(pezzi[id(r)]),
+          rapportino_id: r.rapportino_id, chiave: r.chiave, stock_item_id: prodottoDi(r), quantita: numeroScritto(quantitaDi(r)), unita: unitaDi(r),
           ...(agganci.get(id(r)) ? { order_item_id: agganci.get(id(r))!.id } : {}),
         })),
       });
@@ -310,10 +319,17 @@ function ScaricaDalMagazzino({ orderId, righe, agganci, onChiudi }: { orderId: s
         {isError && <Button variant="outline" onClick={() => void refetch()}>{t("Magazzino non disponibile. Riprova")}</Button>}
         <ul className="space-y-3">
           {righe.map((r) => (
-            <li key={id(r)} className="grid gap-1.5 sm:grid-cols-[minmax(0,1fr)_5rem]">
+            <li key={id(r)} className="grid gap-1.5 sm:grid-cols-[minmax(0,1fr)_9rem]">
               <p className="text-[13px] font-medium sm:col-span-2">{r.nome} <span className="font-normal text-muted-foreground">· {r.quantita?.toLocaleString(intlCampo()) ?? "—"} {r.unita ?? ""}</span></p>
-              <ScegliInElenco valore={prodottoDi(r)} opzioni={opzioni} etichetta={t("Cerca il prodotto per {nome}", { nome: r.nome })} onScegli={(v) => setProdotti((p) => ({ ...p, [id(r)]: v || " " }))} />
-              <Input className="h-9" inputMode="numeric" aria-label={t("Pezzi di {nome}", { nome: r.nome })} value={pezzi[id(r)] ?? ""} onChange={(e) => setPezzi((p) => ({ ...p, [id(r)]: e.target.value }))} />
+              <ScegliInElenco valore={prodottoDi(r)} opzioni={opzioni} etichetta={t("Cerca il prodotto per {nome}", { nome: r.nome })} onScegli={(v) => {
+                setProdotti((p) => ({ ...p, [id(r)]: v || " " }));
+                // Un altro prodotto può contarsi in un'altra unità: la quantità scritta per quello di prima non vale più.
+                setScritte(({ [id(r)]: _via, ...altre }) => altre);
+              }} />
+              <span className="flex items-center gap-1.5">
+                <Input className="h-9" inputMode="decimal" aria-label={t("Quantità di {nome}", { nome: r.nome })} value={quantitaDi(r)} onChange={(e) => setScritte((p) => ({ ...p, [id(r)]: e.target.value }))} />
+                <span className="w-12 shrink-0 truncate text-xs text-muted-foreground">{perId.has(prodottoDi(r)) ? unitaDi(r) : ""}</span>
+              </span>
               {erroreRiga(r) && <p role="status" className="text-xs text-orange-800 dark:text-orange-300 sm:col-span-2">{erroreRiga(r)}</p>}
               {agganci.get(id(r)) && (
                 <p className="text-xs text-muted-foreground sm:col-span-2">

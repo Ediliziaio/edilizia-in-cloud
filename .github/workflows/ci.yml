@@ -992,6 +992,18 @@ jobs:
           src/test/logic/segnaliCommesse.test.ts
           src/test/logic/valoreGiacenza.test.ts
           src/test/ui/clicSullaRigaCommessa.test.tsx
+          src/test/logic/arriviSenzaDoppioniSql.test.ts
+          src/test/logic/bollaCommessaScaricoSql.test.ts
+          src/test/logic/bollaDaCarico.test.ts
+          src/test/logic/bollaEliminataSql.test.ts
+          src/test/logic/prelievoCommessaMagazzinoSql.test.ts
+          src/test/logic/uscitaAnnullataSql.test.ts
+          src/test/logic/usciteSenzaCostoSql.test.ts
+          src/test/ui/arriviSenzaDoppioni.test.tsx
+          src/test/ui/confermaInBloccoDoppioni.test.tsx
+          src/test/logic/codiciFornitoreImparatiSql.test.ts
+          src/test/logic/codiciRicezione.test.ts
+          src/test/ui/codiciFornitoriSospendi.test.tsx
           src/test/ui/consegneDDTArticoloGiusto.test.tsx
           src/test/ui/creaDdtCommessa.test.tsx
           src/test/ui/ddtUscitaProfiloFiscale.test.tsx

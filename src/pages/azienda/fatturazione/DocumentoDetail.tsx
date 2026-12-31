@@ -490,7 +490,7 @@ export default function DocumentoDetail() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] font-medium leading-tight">{r.descrizione}</p>
                   <p className="mt-0.5 text-[11px] leading-tight text-muted-foreground">
-                    {r.quantita} {r.unita_misura} × {formatCurrency(r.prezzo_unitario)}{doc.tipo !== "ddt" ? ` · ${t("IVA {aliquota_iva}%", { aliquota_iva: String(r.aliquota_iva ?? "") })}` : ""}
+                    {r.quantita} {r.unita_misura}{doc.tipo !== "ddt" ? ` × ${r.prezzo_da_definire ? t("Prezzo da definire") : formatCurrency(r.prezzo_unitario)} · ${t("IVA {aliquota_iva}%", { aliquota_iva: String(r.aliquota_iva ?? "") })}` : ""}
                   </p>
                 </div>
                 {doc.tipo !== "ddt" && <span className="shrink-0 text-[13px] font-semibold tabular-nums">{formatCurrency(r.imponibile)}</span>}

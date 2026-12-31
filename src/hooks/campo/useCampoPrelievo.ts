@@ -7,7 +7,8 @@ import { livelloMagazzinoCampo } from "../../../shared/campo-magazzino";
 
 type CampoRpc = Database["public"]["Functions"];
 
-export type StockCampo = CampoRpc["campo_magazzino_inventario_dettaglio"]["Returns"][number];
+/** `disponibile` comprende `prenotato`: quanto è già da parte per il cantiere scelto. */
+export type StockCampo = CampoRpc["campo_magazzino_inventario_dettaglio"]["Returns"][number] & { prenotato?: number };
 export type CantierePrelievo = CampoRpc["campo_magazzino_cantieri"]["Returns"][number];
 
 export interface RigaPrelievo {
@@ -74,6 +75,36 @@ export function useCampoInventario(companyId: string, search: string, soloDispon
     getNextPageParam: (last, _pages, offset) => last.length === INVENTARIO_PER_PAGINA
       ? offset + INVENTARIO_PER_PAGINA
       : undefined,
+  });
+}
+
+/** Il materiale già da parte per il cantiere scelto: l'inventario mostra solo il libero, e lì risulta esaurito. */
+export function useCampoPrenotati(companyId: string, cantiereId: string, enabled: boolean) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["campo-warehouse-stock", companyId, user?.id, "prenotati", cantiereId],
+    enabled: !!user?.id && !!companyId && !!cantiereId && enabled,
+    staleTime: 30_000,
+    queryFn: async ({ signal }): Promise<StockCampo[]> => {
+      const { data, error } = await supabase.rpc("campo_magazzino_prenotati", { p_azienda: companyId, p_cantiere: cantiereId }).abortSignal(signal);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+/** Gli articoli a matricola: dal cantiere non si prelevano, perché lì la matricola non si può scegliere. */
+export function useCampoAMatricola(companyId: string, enabled: boolean) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["campo-warehouse-stock", companyId, user?.id, "a-matricola"],
+    enabled: !!user?.id && !!companyId && enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async ({ signal }): Promise<string[]> => {
+      const { data, error } = await supabase.rpc("campo_magazzino_a_matricola", { p_azienda: companyId }).abortSignal(signal);
+      if (error) throw error;
+      return (data ?? []).map((a) => a.id);
+    },
   });
 }
 

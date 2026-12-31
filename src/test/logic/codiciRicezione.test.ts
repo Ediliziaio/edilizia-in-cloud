@@ -32,3 +32,9 @@ it("mantiene le verifiche di unità, servizi, matricole e consegne precedenti",(
   expect(preparaCarico({...carico,articoli:[{...a,tracking_mode:"serialized"}]}).invio).toEqual([]);
   expect(preparaCarico({...carico,giaConsegnate:new Set(["r"])}).invio).toEqual([]);
 });
+it("se il codice è collegato alla scheda di un altro deposito valgono le regole ordinarie di questo",()=>{
+  const qui={...a,id:"q",warehouse_id:"w2",internal_code:"X-01",codice:"X-01"};
+  expect(propostaConferma({...base,luogo:()=>"w2",articoliStock:[a,qui]}).r.articolo).toBe("q");
+  expect(preparaCarico({...carico,warehouseId:"w2",articoli:[qui]}).invio[0].stock_item_id).toBe("q");
+  expect(preparaCarico({...carico,warehouseId:"w2",articoli:[qui,{...qui,id:"z"}]}).invio).toEqual([]);
+});
