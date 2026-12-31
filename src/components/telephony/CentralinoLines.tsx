@@ -1,3 +1,4 @@
+import {ProvaAudio} from "./ProvaAudio";
 import { AssistanceControl } from "./AssistanceControl";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -84,6 +85,7 @@ function LineTests({ line, company }: { line: VoiceLine; company: string }) {
           "Esiti inseriti dall’amministratore dopo una prova reale. Il registro non modifica le regole del gestore.",
         )}
       </p>
+      {line.browser && <ProvaAudio/>}
       {checks.isError ? (
         <p role="alert" className="flex flex-wrap items-center gap-2 text-sm">
           {t("Registro non disponibile")}
@@ -101,13 +103,14 @@ function LineTests({ line, company }: { line: VoiceLine; company: string }) {
         <div className="divide-y border-y">
           {(Object.keys(channels) as Channel[]).map((key) => {
             const check = checks.data.find((c) => c.channel === key);
+            const scaduta=check?.passed && Date.parse(check.checked_at)<checks.dataUpdatedAt-30*86400000;
             return (
               <div key={key} className="py-1.5 text-sm">
                 <div className="flex flex-wrap justify-between gap-2">
                   <strong className="font-medium">{t(channels[key])}</strong>
                   <span
                     className={
-                      check?.passed
+                      check?.passed && !scaduta
                         ? "text-emerald-700 dark:text-emerald-300"
                         : check
                           ? "text-orange-800 dark:text-orange-300"
@@ -115,7 +118,7 @@ function LineTests({ line, company }: { line: VoiceLine; company: string }) {
                     }
                   >
                     {check
-                      ? t(check.passed ? "Superato" : "Non superato")
+                      ? t(scaduta ? "Da ripetere · oltre 30 giorni" : check.passed ? "Superato" : "Non superato")
                       : t("Da provare")}
                   </span>
                 </div>

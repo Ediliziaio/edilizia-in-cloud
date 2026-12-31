@@ -167,16 +167,16 @@ const campo = (description: string): SchemaCampo => ({ type: "string", descripti
 
 const DEFINIZIONI_TOOL: Record<string, { description: string; properties: Record<string, SchemaCampo>; required: string[] }> = {
   info_cliente: {
-    description: "Riepilogo del chiamante nel gestionale: intestatario del numero, lavori e preventivi aperti. Usalo a inizio chiamata se serve capire chi chiama. Nessun dato da chiedere: il numero e' quello del chiamante.",
-    properties: { telefono: TELEFONO }, required: [],
+    description: "Chiedi nome completo e indirizzo senza suggerirli e verifica i dati prima di consultare una pratica.",
+    properties: { telefono: TELEFONO, nome: campo("Nome completo dichiarato dal chiamante"), indirizzo: campo("Indirizzo del lavoro dichiarato dal chiamante") }, required: ["nome","indirizzo"],
   },
   stato_consegna: {
     description: "Stato dell'ultima commessa del chiamante: merce arrivata in magazzino, avanzamento dei lavori, fine prevista. Usalo quando chiede 'quando arriva la merce' o 'a che punto siamo'.",
-    properties: { telefono: TELEFONO }, required: [],
+    properties: { telefono: TELEFONO, nome: campo("Nome completo dichiarato dal chiamante"), indirizzo: campo("Indirizzo del lavoro dichiarato dal chiamante") }, required: ["nome","indirizzo"],
   },
   stato_preventivo: {
     description: "Stato dell'ultimo preventivo del chiamante: in preparazione, inviato, visto, accettato, firmato o scaduto.",
-    properties: { telefono: TELEFONO }, required: [],
+    properties: { telefono: TELEFONO, nome: campo("Nome completo dichiarato dal chiamante"), indirizzo: campo("Indirizzo del lavoro dichiarato dal chiamante") }, required: ["nome","indirizzo"],
   },
   disponibilita: {
     description: "Orari liberi in agenda per un giorno. Usalo PRIMA di fissare, se il cliente non ha un orario preciso.",

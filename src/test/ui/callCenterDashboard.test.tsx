@@ -163,6 +163,13 @@ describe("Call center: la pagina", () => {
 });
 
 describe("Call center: chi chiamare", () => {
+  it("ricontrolla la coda prima di comporre e non prende un contatto occupato", async () => {
+    m.risposte.centralino_prendi=false;
+    apri();
+    fireEvent.click(await screen.findByRole("button",{name:/Chiama il prossimo/}));
+    await waitFor(()=>expect(m.rpc).toHaveBeenCalledWith("centralino_prendi",expect.objectContaining({p_contact:"r1",p_release:false})));
+    expect(screen.queryByText("Libera contatto")).not.toBeInTheDocument();
+  });
   it("in cima chi va richiamato, con il motivo e il numero da comporre", async () => {
     m.permessi = { isAdmin: false, canViewMarketingContacts: true };
     apri();

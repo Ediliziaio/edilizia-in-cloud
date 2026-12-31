@@ -1,3 +1,4 @@
+import {identityPrompt,voiceIdentity} from "../_shared/voiceIdentity.ts";
 /**
  * agent-tools — strumenti che l'agente vocale usa DURANTE la chiamata
  *
@@ -140,6 +141,13 @@ Deno.serve(async (req) => {
       return json({ risposta: "Non ho capito quale operazione fare. Posso controllare consegne e preventivi, fissare un appuntamento, aprire una segnalazione o farla richiamare dall'ufficio." });
     }
 
+    if (["info_cliente","stato_consegna","stato_preventivo"].includes(azione)) {
+      const caller=String(body.system__caller_id ?? body.telefono ?? "").replace(/[\s().-]/g,"");
+      if(!await voiceIdentity(admin,companyId,caller,{nome:args.nome,indirizzo:body.indirizzo})) return json(identityPrompt);
+      if(azione==="info_cliente") return json({verificato:true,trovato:true,risposta:"Dati verificati. Chiedi quale pratica vuole consultare."});
+      ctx.rawPhone=caller;
+      ctx.suffix=suffissoTelefono(caller);
+    }
     const result = await eseguiCustomerTool(admin, companyId, ctx, azione, args);
     return json(result);
   } catch (e) {

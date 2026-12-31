@@ -1,3 +1,4 @@
+import { SupervisioneVoce } from "@/components/telephony/SupervisioneVoce";
 /**
  * Wrapper SuperAdmin per la sezione Agenti AI.
  *
@@ -48,7 +49,7 @@ export default function AdminMarketingAgents() {
     <PlatformCompanyProvider>
       <Suspense fallback={<LoadingFallback />}>
         <Routes>
-          <Route index element={<AgentiAIPage />} />
+          <Route index element={<><SupervisioneVoce /><AgentiAIPage /></>} />
           <Route path=":agentId" element={<AgentDetailPage />} />
         </Routes>
       </Suspense>
