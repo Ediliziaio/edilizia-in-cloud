@@ -17,6 +17,7 @@ import {
 import { numeriIlleggibili, numeroDelCampo } from "@/lib/fatturazione/numeriIlleggibili";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { numeroConSegno, numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
+import { etichettaNaturaIva } from "@/lib/fatturazione/etichetteIva";
 import { NATURE_IVA } from "@/types/fatturazione";
 import type { RigaDocumento, ArticoloNative } from "@/types/fatturazione";
 import type { EditorState, Action } from "./useEditorState";
@@ -70,48 +71,18 @@ const ALIQUOTE_RAPIDE = ["22", "10", "4"];
 const IVA_RATES = ["22", "10", "5", "4", "0"];
 
 // IVA options combining aliquote + nature codes for the combined dropdown
-// Elenco completo codici IVA come da normativa italiana vigente (DPR 633/72 e successive modifiche)
-const IVA_COMBINED_OPTIONS: { value: string; label: string; group: string; aliquota: string; natura?: string }[] = [
-  // ═══ Aliquote IVA ordinarie e ridotte ═══
+const gruppiNatura: Record<string, string> = {
+  N1: "Escluse (N1)", N2: "Non soggette (N2)", N3: "Non imponibili (N3)", N4: "Esenti (N4)",
+  N5: "Regime del margine (N5)", N6: "Inversione contabile (N6)", N7: "IVA in altro Stato UE (N7)",
+};
+const IVA_COMBINED_OPTIONS: { value: string; label?: string; group: string; aliquota: string; natura?: string }[] = [
   { value: "22", label: "22% – Aliquota ordinaria", group: "Aliquote IVA", aliquota: "22" },
   { value: "10", label: "10% – Aliquota ridotta", group: "Aliquote IVA", aliquota: "10" },
-  { value: "5", label: "5% – Aliquota ridotta (Tab. A, Parte II-bis)", group: "Aliquote IVA", aliquota: "5" },
-  { value: "4", label: "4% – Aliquota minima (Tab. A, Parte II)", group: "Aliquote IVA", aliquota: "4" },
-
-  // ═══ N1 – Escluse ex art. 15 DPR 633/72 ═══
-  { value: "0_N1", label: "N1 – Escluse ex art. 15 DPR 633/72", group: "Escluse (N1)", aliquota: "0", natura: "N1" },
-
-  // ═══ N2 – Non soggette ad IVA ═══
-  { value: "0_N2_1", label: "N2.1 – Non sogg. artt. da 7 a 7-septies DPR 633/72", group: "Non soggette (N2)", aliquota: "0", natura: "N2_1" },
-  { value: "0_N2_2", label: "N2.2 – Non soggette – altri casi", group: "Non soggette (N2)", aliquota: "0", natura: "N2_2" },
-
-  // ═══ N3 – Non imponibili ═══
-  { value: "0_N3_1", label: "N3.1 – Esportazioni (art. 8 co.1 lett. a/b)", group: "Non imponibili (N3)", aliquota: "0", natura: "N3_1" },
-  { value: "0_N3_2", label: "N3.2 – Cessioni intracomunitarie (art. 41 DL 331/93)", group: "Non imponibili (N3)", aliquota: "0", natura: "N3_2" },
-  { value: "0_N3_3", label: "N3.3 – Cessioni verso San Marino (art. 71)", group: "Non imponibili (N3)", aliquota: "0", natura: "N3_3" },
-  { value: "0_N3_4", label: "N3.4 – Op. assimilate alle esportazioni (art. 8-bis, 9, 72)", group: "Non imponibili (N3)", aliquota: "0", natura: "N3_4" },
-  { value: "0_N3_5", label: "N3.5 – Dichiarazioni d'intento (art. 8 co.1 lett. c)", group: "Non imponibili (N3)", aliquota: "0", natura: "N3_5" },
-  { value: "0_N3_6", label: "N3.6 – Altre operazioni non imponibili", group: "Non imponibili (N3)", aliquota: "0", natura: "N3_6" },
-
-  // ═══ N4 – Esenti art. 10 DPR 633/72 ═══
-  { value: "0_N4", label: "N4 – Esenti art. 10 DPR 633/72", group: "Esenti (N4)", aliquota: "0", natura: "N4" },
-
-  // ═══ N5 – Regime del margine ═══
-  { value: "0_N5", label: "N5 – Regime del margine (artt. 36-40 DL 41/95)", group: "Regime del margine (N5)", aliquota: "0", natura: "N5" },
-
-  // ═══ N6 – Inversione contabile (Reverse Charge) ═══
-  { value: "0_N6_1", label: "N6.1 – Rottami e materiali di recupero (art. 74 co.7-8)", group: "Inversione contabile (N6)", aliquota: "0", natura: "N6_1" },
-  { value: "0_N6_2", label: "N6.2 – Oro e argento puro (art. 17 co.5)", group: "Inversione contabile (N6)", aliquota: "0", natura: "N6_2" },
-  { value: "0_N6_3", label: "N6.3 – Subappalto edile (art. 17 co.6 lett. a)", group: "Inversione contabile (N6)", aliquota: "0", natura: "N6_3" },
-  { value: "0_N6_4", label: "N6.4 – Cessione fabbricati (art. 17 co.6 lett. a-bis)", group: "Inversione contabile (N6)", aliquota: "0", natura: "N6_4" },
-  { value: "0_N6_5", label: "N6.5 – Telefoni cellulari (art. 17 co.6 lett. b)", group: "Inversione contabile (N6)", aliquota: "0", natura: "N6_5" },
-  { value: "0_N6_6", label: "N6.6 – Prodotti elettronici (art. 17 co.6 lett. c)", group: "Inversione contabile (N6)", aliquota: "0", natura: "N6_6" },
-  { value: "0_N6_7", label: "N6.7 – Edile e settori connessi (art. 17 co.6 lett. a-ter)", group: "Inversione contabile (N6)", aliquota: "0", natura: "N6_7" },
-  { value: "0_N6_8", label: "N6.8 – Settore energetico (art. 17 co.6 lett. d-bis/ter/quater)", group: "Inversione contabile (N6)", aliquota: "0", natura: "N6_8" },
-  { value: "0_N6_9", label: "N6.9 – Inversione contabile altri casi (art. 17)", group: "Inversione contabile (N6)", aliquota: "0", natura: "N6_9" },
-
-  // ═══ N7 – IVA assolta in altro Stato UE ═══
-  { value: "0_N7", label: "N7 – IVA assolta in altro Stato membro UE", group: "IVA in altro Stato UE (N7)", aliquota: "0", natura: "N7" },
+  { value: "5", label: "5% – Aliquota ridotta", group: "Aliquote IVA", aliquota: "5" },
+  { value: "4", label: "4% – Aliquota minima", group: "Aliquote IVA", aliquota: "4" },
+  ...Object.keys(NATURE_IVA).map(natura => ({
+    value: `0_${natura}`, natura, aliquota: "0", group: gruppiNatura[natura.split("_")[0]],
+  })),
 ];
 
 /** Build the "value" key from a riga's aliquota + natura */
@@ -139,6 +110,7 @@ function ivaDisplayLabel(riga: RigaDocumento): string {
 // Handlers stabili tramite useCallback nel parent (vedi EditorRigheSection).
 
 interface SortableRowProps {
+  dataEmissione?: string;
   riga: RigaDocumento;
   index: number;
   disabled?: boolean;
@@ -157,6 +129,7 @@ interface SortableRowProps {
 }
 
 function SortableRowImpl({
+  dataEmissione,
   riga,
   index,
   disabled,
@@ -376,16 +349,7 @@ function SortableRowImpl({
                         </span>
                       </SelectTrigger>
                       <SelectContent className="max-h-96 w-[22rem] max-w-[92vw]">
-                        {[
-                          "Aliquote IVA",
-                          "Escluse (N1)",
-                          "Non soggette (N2)",
-                          "Non imponibili (N3)",
-                          "Esenti (N4)",
-                          "Regime del margine (N5)",
-                          "Inversione contabile (N6)",
-                          "IVA in altro Stato UE (N7)",
-                        ].map((group) => {
+                        {["Aliquote IVA", ...Object.values(gruppiNatura)].map((group) => {
                           const items = IVA_COMBINED_OPTIONS.filter((o) => o.group === group);
                           if (items.length === 0) return null;
                           return (
@@ -393,7 +357,7 @@ function SortableRowImpl({
                               <SelectLabel className="text-[11px] font-semibold text-muted-foreground">{group}</SelectLabel>
                               {items.map((opt) => (
                                 <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                                  {opt.label}
+                                  {opt.natura ? etichettaNaturaIva(opt.natura, dataEmissione) : opt.label}
                                 </SelectItem>
                               ))}
                             </SelectGroup>
@@ -438,9 +402,9 @@ function SortableRowImpl({
                 </div>
 
               {/* Natura IVA hint */}
-              {riga.natura_iva && (parseFloat(riga.aliquota_iva) || 0) === 0 && !isAnticipazione && (
+              {riga.natura_iva && (parseFloat(riga.aliquota_iva) || 0) === 0 && (
                 <span className="text-[11px] text-muted-foreground block">
-                  {riga.natura_iva.replace("_", ".")} – {NATURE_IVA[riga.natura_iva as keyof typeof NATURE_IVA] ?? ""}
+                  {etichettaNaturaIva(riga.natura_iva, dataEmissione)}
                 </span>
               )}
 
@@ -503,6 +467,7 @@ function SortableRowImpl({
  * elementi restano identici a livello di valori).
  */
 const SortableRow = memo(SortableRowImpl, (prev, next) => {
+  if (prev.dataEmissione !== next.dataEmissione) return false;
   if (prev.index !== next.index) return false;
   if (prev.disabled !== next.disabled) return false;
   if (prev.aperta !== next.aperta || prev.onToggle !== next.onToggle) return false;
@@ -636,7 +601,7 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
     for (const riga of bsRighe.righe) dispatch({ type: "ADD_RIGA", riga: { ...riga, numero_linea: numero++ } });
     // La fattura deve dire il valore dei beni (art. 1 c. 19 L. 205/2017): oltre alla riga
     // informativa, la frase in Causale, che è il testo libero che arriva nell'XML allo SDI.
-    dispatch({ type: "SET_FIELD", field: "causale", value: causaliConValoreBeni(state.causale as string[] | undefined, bsConto.valoreBeni) });
+    dispatch({ type: "SET_FIELD", field: "causale", value: causaliConValoreBeni(state.causale as string[] | undefined, bsConto.valoreBeni, state.data_emissione) });
     setBsOpen(false);
     setBsBeni("");
     setBsTotale("");
@@ -775,6 +740,7 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
             <SortableContext items={righe.map((r) => r.id)} strategy={verticalListSortingStrategy}>
               {righe.map((riga, i) => (
                 <SortableRow
+                  dataEmissione={state.data_emissione}
                   key={riga.id}
                   riga={riga}
                   index={i}

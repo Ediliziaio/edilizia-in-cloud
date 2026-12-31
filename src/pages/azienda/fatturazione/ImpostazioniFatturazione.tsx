@@ -555,7 +555,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                   <AlertTriangle className="h-4 w-4 text-orange-600 mt-0.5 shrink-0" />
                   <div className="text-sm">
                     <p className="font-medium text-orange-800 dark:text-orange-300">{t("Regime Forfettario")}</p>
-                    <p className="text-orange-700 dark:text-orange-400 text-xs mt-0.5">{t("Le fatture non avranno addebito IVA. Verrà inserita automaticamente la dicitura obbligatoria: \"Operazione effettuata ai sensi dell'art.1 commi da 54 a 89 della Legge n. 190/2014 — Regime forfettario\".")}</p>
+                    <p className="text-orange-700 dark:text-orange-400 text-xs mt-0.5">{t("Le fatture non avranno addebito IVA. La dicitura del regime forfettario segue la data della fattura.")}</p>
                   </div>
                 </div>
               )}
@@ -975,7 +975,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
               <div className="flex items-center justify-between">
                 <div>
                   <Label htmlFor="iva-per-cassa">{t("IVA per cassa")}</Label>
-                  <p className="text-xs text-muted-foreground mt-0.5">{t("Esigibilità IVA differita al momento del pagamento (art. 32-bis DL 83/2012)")}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{t("Esigibilità IVA differita al momento del pagamento")}</p>
                 </div>
                 <Switch data-guide-id="fatt-cassa" id="iva-per-cassa" checked={current.iva_per_cassa ?? false} onCheckedChange={(v) => updateField("iva_per_cassa", v)} />
               </div>
@@ -994,7 +994,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
               <div className="flex items-center justify-between">
                 <div>
                   <Label htmlFor="split-payment">{t("Split payment (fatture alla pubblica amministrazione)")}</Label>
-                  <p className="text-xs text-muted-foreground mt-0.5">{t("Si applica da solo alle fatture verso enti pubblici (art. 17-ter DPR 633/72)")}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{t("Si applica da solo alle fatture verso enti pubblici")}</p>
                 </div>
                 <Switch data-guide-id="fatt-split" id="split-payment" checked={current.split_payment_pa ?? true} onCheckedChange={(v) => updateField("split_payment_pa", v)} />
               </div>

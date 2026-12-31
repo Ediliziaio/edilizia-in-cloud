@@ -62,11 +62,13 @@ describe("senza corrispondenza verificata si ferma, non inventa", () => {
     for (const c of ["22", "ND10", "FCI", "XYZ"]) expect(riferimentoPerCodiceIva(c, GEN_2027).ok).toBe(false);
   });
 
-  it("Tabella A: rinumerata senza tavola per numero → nel 2027 nessun numero", () => {
-    expect(riferimentoNormativo("aliquota_4_prima_casa", DIC_2026)).toMatchObject({ ok: true });
-    const e = riferimentoNormativo("aliquota_4_prima_casa", GEN_2027);
-    expect(e.ok).toBe(false);
-    expect((e as { motivo?: string }).motivo).toMatch(/da confermare/);
+  it.each([
+    ["aliquota_4_prima_casa", "II, n. 19"],
+    ["aliquota_4_costruzione_prima_casa", "II, n. 30"],
+    ["aliquota_10_abitazione_non_prima_casa", "IV, n. 114"],
+    ["manutenzione_abitazioni", "IV, n. 121"],
+  ])("Tabella A per %s", (voce, parte) => {
+    expect(riferimentoNormativo(voce, GEN_2027)).toMatchObject({ ok: true, norma: `Tabella A, parte ${parte}, D.Lgs. 10/2026` });
   });
 
   it("art. 64 c. 8 TU: cellulari, elettronica ed energia fino al 31/12/2026, poi niente", () => {
@@ -154,8 +156,7 @@ describe("i testi dei documenti seguono la data", () => {
     const pagamento = { pagamento: { id: "p", tipo: "acconto", importo: 10000, data: null }, cliente: null } as never;
     expect(bozzaFatturaPagamento(pagamento, "esente", true, DIC_2026).causale?.[1]).toContain("n. 8-bis), DPR 633/1972");
     expect(bozzaFatturaPagamento(pagamento, "esente", true, GEN_2027).causale?.[1]).toBe("Operazione esente IVA — art. 37, c. 1, lett. i), D.Lgs. 10/2026");
-    // La Tabella A non ha una corrispondenza verificata: nel 2027 l'aliquota senza numero.
-    expect(bozzaFatturaPagamento(pagamento, "4", true, GEN_2027).causale?.[1]).toBe("IVA 4% — agevolazione «prima casa»");
+    expect(bozzaFatturaPagamento(pagamento, "4", true, GEN_2027).causale?.[1]).toBe("IVA 4% — agevolazione «prima casa», Tabella A, parte II, n. 19, D.Lgs. 10/2026");
   });
 
   it("clausole della fattura da commessa", () => {
@@ -163,7 +164,7 @@ describe("i testi dei documenti seguono la data", () => {
     expect(testoClausolaAllaData(rc, DIC_2026)).toBe("Operazione soggetta a inversione contabile ai sensi dell'art. 17, c. 6, lett. a-ter), DPR 633/1972: l'IVA è assolta dal committente.");
     expect(testoClausolaAllaData(rc, GEN_2027)).toBe("Operazione soggetta a inversione contabile ai sensi dell'art. 64, c. 6, lett. c), D.Lgs. 10/2026: l'IVA è assolta dal committente.");
     const pc = clausola("iva_4_prima_casa")!;
-    expect(testoClausolaAllaData(pc, GEN_2027)).toBe("Aliquota IVA del 4% (costruzione di abitazione non di lusso «prima casa»), come da dichiarazione del committente agli atti.");
+    expect(testoClausolaAllaData(pc, GEN_2027)).toBe("Aliquota IVA del 4% ai sensi della Tabella A, parte II, n. 30, D.Lgs. 10/2026 (costruzione di abitazione non di lusso «prima casa»), come da dichiarazione del committente agli atti.");
     expect(testoClausolaAllaData(pc, GEN_2027)).not.toContain("{norma}");
   });
 

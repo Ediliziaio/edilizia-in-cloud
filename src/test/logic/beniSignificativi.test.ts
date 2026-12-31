@@ -125,9 +125,10 @@ describe("frase del valore dei beni", () => {
 
 describe("causale con il valore dei beni (arriva nell'XML)", () => {
   it("una volta sola, e si aggiorna se cambia il valore", () => {
-    const a = causaliConValoreBeni(["Detrazione 50%"], 13608.52);
+    const a = causaliConValoreBeni(["Detrazione 50%"], 13608.52, "2026-12-31");
     expect(a).toEqual(["Detrazione 50%", "Ai fini dell'art. 7 comma 1 lett. b) L. 488/1999 e DM 29/12/1999 il valore complessivo dei beni significativi è pari a € 13.608,52"]);
-    const b = causaliConValoreBeni(a, 9000);
+    const b = causaliConValoreBeni(a, 9000, "2027-01-01");
+    expect(b[1]).toContain("art. 35, comma 4, D.Lgs. 10/2026");
     expect(b).toHaveLength(2);
     expect(b[1]).toContain("€ 9.000,00");
     expect(causaliConValoreBeni(undefined, 100)).toHaveLength(1);

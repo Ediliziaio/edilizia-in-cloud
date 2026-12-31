@@ -212,6 +212,11 @@ export const RIFERIMENTI_IVA = {
   non_imponibile_altri_casi: senzaNorma("Non imponibile – altre operazioni (N3.6)", "Non imponibili - altre operazioni"),
 
   // ── Altre norme che i documenti citano ──────────────────────────────────────
+  iva_per_cassa: coppia(
+    "IVA per cassa",
+    { norma: "art. 32-bis del decreto-legge 22 giugno 2012, n. 83", breve: "art. 32-bis DL 83/2012" },
+    { norma: `art. 132 ${TU}`, breve: `art. 132 ${TU}`, fonte: `${NT}, art. 132` },
+  ),
   split_payment: coppia(
     "Scissione dei pagamenti",
     { norma: "art. 17-ter DPR 633/1972", breve: "art. 17-ter DPR 633/72" },
@@ -303,21 +308,32 @@ export const RIFERIMENTI_IVA = {
     { norma: `art. 139 ${TU}`, breve: `art. 139 ${TU}`, fonte: `${NT}, art. 139 (rubrica: art. 74 DPR 633/72)` },
   ),
 
-  // ── Aliquote della Tabella A: numerazione cambiata, corrispondenza NON ufficiale ──
-  aliquota_4_prima_casa: soloVecchio(
+  // GU n. 24 del 30/01/2026, S.O. 4, Tabella A, pp. 148-149 e 155-156.
+  aliquota_4_prima_casa: coppia(
     "Aliquota 4% – abitazione «prima casa»",
     { norma: "Tabella A, parte II, n. 21, DPR 633/1972", breve: "Tab. A, p. II, n. 21 DPR 633/72" },
-    "La Tabella A del TU è rinumerata (parti I-IV) e non riporta per ogni numero quello vecchio: la corrispondenza per contenuto (parte II, n. 19?) è da confermare col commercialista.",
+    { norma: `Tabella A, parte II, n. 19, ${TU}`, breve: `Tab. A, p. II, n. 19 ${TU}`, fonte: `${NT}, Tabella A, parte II, n. 19` },
   ),
-  aliquota_4_costruzione_prima_casa: soloVecchio(
+  aliquota_4_costruzione_prima_casa: coppia(
     "Aliquota 4% – appalto di costruzione «prima casa»",
     { norma: "Tabella A, parte II, n. 39, DPR 633/1972", breve: "Tab. A, p. II, n. 39 DPR 633/72" },
-    "Tabella A del TU rinumerata senza tavola di corrispondenza per numero: da confermare.",
+    { norma: `Tabella A, parte II, n. 30, ${TU}`, breve: `Tab. A, p. II, n. 30 ${TU}`, fonte: `${NT}, Tabella A, parte II, n. 30` },
   ),
-  aliquota_10_abitazione_non_prima_casa: soloVecchio(
+  aliquota_10_abitazione_non_prima_casa: coppia(
     "Aliquota 10% – cessione di abitazione non di lusso",
     { norma: "Tabella A, parte III, n. 127-undecies, DPR 633/1972", breve: "Tab. A, p. III, n. 127-undecies DPR 633/72" },
-    "Tabella A del TU rinumerata (l'aliquota del 10% è nella parte IV) senza tavola di corrispondenza per numero: da confermare.",
+    { norma: `Tabella A, parte IV, n. 114, ${TU}`, breve: `Tab. A, p. IV, n. 114 ${TU}`, fonte: `${NT}, Tabella A, parte IV, n. 114` },
+  ),
+
+  manutenzione_abitazioni: coppia(
+    "Manutenzione ordinaria e straordinaria su immobili a prevalente destinazione abitativa privata",
+    { norma: "art. 7, comma 1, lett. b), L. 488/1999", breve: "art. 7 c.1 lett. b L. 488/99" },
+    { norma: `Tabella A, parte IV, n. 121, ${TU}`, breve: `Tab. A, p. IV, n. 121 ${TU}`, fonte: `${NT}, Tabella A, parte IV, n. 121` },
+  ),
+  beni_significativi: coppia(
+    "Beni significativi negli interventi di recupero",
+    { norma: "art. 7 comma 1 lett. b) L. 488/1999", breve: "art. 7 c. 1 lett. b L. 488/1999" },
+    { norma: `art. 35, comma 4, ${TU}`, breve: `art. 35 c. 4 ${TU}`, fonte: `${NT}, art. 35, c. 4 e Tabella A, parte IV, n. 121` },
   ),
 } satisfies Record<string, VoceRiferimento>;
 
@@ -476,4 +492,30 @@ export function riferimentoPerCodiceIva(codice: string, data: DataOperazione): E
   const f = FATTISPECIE_PER_CODICE_IVA[c];
   if (!f) return { ok: false, fattispecie: c, motivo: `Codice IVA «${c}» senza riferimento normativo noto.` };
   return riferimentoNormativo(f, data);
+}
+
+export function dicituraIvaPerCassa(data: DataOperazione): string {
+  return dicituraAllaData("iva_per_cassa", data, n => `Operazione con IVA per cassa ai sensi dell'${n}`, "Operazione con IVA per cassa");
+}
+
+/** D.Lgs. 117/2026, artt. 232, 234 e 235 c. 4 (GU 152 del 03/07/2026).
+ * I riferimenti del TUIR sono distinti da quelli del Testo unico IVA. */
+export function dicitureForfettario(data: DataOperazione) {
+  const giorno = giornoOperazione(data);
+  if (!giorno) return { regime: "Regime forfettario", ritenuta: "Ricavi e compensi non assoggettati a ritenuta d'acconto" };
+  if (giorno < INIZIO_TU) return {
+    regime: "Operazione effettuata ai sensi dell'art. 1, commi da 54 a 89, della legge 23 dicembre 2014, n. 190 - Regime forfettario",
+    ritenuta: "Ricavi e compensi non assoggettati a ritenuta d'acconto ai sensi dell'art. 1, comma 67, L. 190/2014",
+  };
+  return {
+    regime: "Operazione in regime forfettario ai sensi degli artt. 232 e 234 del D.Lgs. 117/2026",
+    ritenuta: "Ricavi e compensi non assoggettati a ritenuta d'acconto ai sensi dell'art. 235, comma 4, D.Lgs. 117/2026",
+  };
+}
+
+export function notaForfettario(data: DataOperazione): string {
+  const giorno = giornoOperazione(data);
+  if (giorno && giorno < INIZIO_TU) return "Operazione effettuata ai sensi dell'art. 1, commi da 54 a 89, L. n. 190/2014. Non soggetta a ritenuta d'acconto ai sensi del comma 67, L. n. 190/2014.";
+  const { regime, ritenuta } = dicitureForfettario(data);
+  return `${regime}. ${ritenuta}.`;
 }

@@ -18,7 +18,7 @@ import { naturaCassa, ivaRivalsa } from "./controlliFatturaSdi.ts";
 import { iscrizioneRea } from "./datiSocietari.ts";
 
 import { riferimentiPaDelDocumento, xmlRiferimentiPa } from "./riferimentiPaFattura.ts";
-import { normaAllaData, riferimentoNormativoXml } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
+import { dicituraIvaPerCassa, dicitureForfettario, normaAllaData, riferimentoNormativoXml } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
 
 type Dati = Record<string, any>;
 
@@ -458,17 +458,16 @@ export function generateXML(
   const notaDocumento = typeof doc.note_documento === "string" ? doc.note_documento.trim() : "";
   const confronta = (t: string) => testoSdi(t, 100_000);
   if (notaDocumento && !scritte.some((c: string) => confronta(c) === confronta(notaDocumento))) scritte.push(notaDocumento);
-  if (!isInversione && azienda.regime_fiscale === "RF19" && !scritte.some((c) => /190\/2014|forfettari/i.test(c))) {
-    causali.push("Operazione effettuata ai sensi dell'art. 1, commi da 54 a 89, della legge 23 dicembre 2014, n. 190 - Regime forfettario");
-  }
-  if (!isInversione && azienda.regime_fiscale === "RF19" && !scritte.some((c: string) => /ritenut[\s\S]*67|67[\s\S]*ritenut/i.test(c))) {
-    causali.push("Ricavi e compensi non assoggettati a ritenuta d'acconto ai sensi dell'art. 1, comma 67, L. 190/2014");
+  if (!isInversione && azienda.regime_fiscale === "RF19") {
+    const { regime, ritenuta } = dicitureForfettario(doc.data_emissione);
+    if (!scritte.some((c: string) => /forfett?ari|artt?\.\s*(232|234)\b/i.test(c))) causali.push(regime);
+    if (!scritte.some((c: string) => /ritenut[\s\S]*\b(67|235)\b|\b(67|235)\b[\s\S]*ritenut/i.test(c))) causali.push(ritenuta);
   }
   // Diciture che la legge chiede in fattura e che l'XML non dice da solo:
   // l'IVA per cassa va annotata come tale (art. 32-bis DL 83/2012, DM
   // 11/07/2013), la scissione dei pagamenti pure (art. 2 DM 23/01/2015).
   if (riepilogo.some((r: Dati) => r.esigibilita === "D") && !scritte.some((c) => /32-bis|iva per cassa/i.test(c))) {
-    causali.push("Operazione con IVA per cassa ai sensi dell'art. 32-bis del decreto-legge 22 giugno 2012, n. 83");
+    causali.push(dicituraIvaPerCassa(doc.data_emissione));
   }
   if (inSplit && !scritte.some((c) => /scissione|17-ter/i.test(c))) {
     const norma = normaAllaData("split_payment", doc.data_emissione || new Date(), "breve");

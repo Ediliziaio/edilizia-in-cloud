@@ -1,3 +1,4 @@
+import { causaliAllaData } from "@/lib/fatturazione/causaliAllaData";
 import { supabase } from "@/integrations/supabase/client";
 import { pretendiRigheToccate } from "@/lib/impostazioni/erroriPerUtente";
 import type { DocumentoFiscale, RigaDocumento } from "@/types/fatturazione";
@@ -95,11 +96,12 @@ export async function convertiProformaInFattura(proformaId: string,scoped=false)
   // Nasce in bozza e senza numero: il numero lo dà l'emissione. Prima qui si
   // prendeva un numero di fattura subito, e una conversione abbandonata
   // lasciava un buco nella serie.
+  const dataFattura = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
   const dati = {
     tipo: "fattura",
     // Data LOCALE, non UTC: con toISOString() tra mezzanotte e l'1/2 di
     // notte italiane la data di emissione slittava al giorno precedente.
-    data_emissione: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(new Date().getDate()).padStart(2, "0")}`,
+    data_emissione: dataFattura,
     anagrafica_id: doc.anagrafica_id,
     cliente_snapshot: doc.cliente_snapshot,
     // La commessa della proforma resta sulla fattura: prima si perdeva.
@@ -160,7 +162,7 @@ export async function convertiProformaInFattura(proformaId: string,scoped=false)
     esigibilita_iva: doc.esigibilita_iva,
     arrotondamento: doc.arrotondamento,
     // Causale & note
-    causale: doc.causale,
+    causale: Array.isArray(doc.causale) ? causaliAllaData(doc.causale, typeof doc.data_emissione === "string" ? doc.data_emissione : undefined, dataFattura) : doc.causale,
     note_interne: doc.note_interne,
     // Serie
     serie: doc.serie,

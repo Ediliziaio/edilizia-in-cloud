@@ -237,6 +237,16 @@ describe("quello che la legge chiede nell'XML", () => {
     const d2 = fattura([riga("Porta blindata", 1, 1500, "22", { sconto_valore: 100 })]);
     expect(testi(d2, "Importo")).toEqual(["100.00"]);
   });
+  it("RF19 dal 2027 mantiene natura e non ripete le diciture già presenti", () => {
+    const righe = [riga("Consulenza", 1, 500, "0", { natura_iva: "N2_2" })];
+    const az = { ...renova, regime_fiscale: "RF19" };
+    const data_emissione = "2027-01-01";
+    const d = fattura(righe, {}, { data_emissione }, b2b, az);
+    expect(testi(d, "Natura")).toContain("N2.2");
+    const causale = testi(d, "Causale");
+    expect(causale).toHaveLength(2);
+    expect(testi(fattura(righe, {}, { data_emissione, causale }, b2b, az), "Causale")).toEqual(causale);
+  });
   it("regime forfettario: la causale di legge senza caratteri fuori schema", () => {
     const d = fattura([riga("Consulenza", 1, 500, "0", { natura_iva: "N2_2" })], {}, {}, b2b, { ...renova, regime_fiscale: "RF19" });
     expect(testi(d, "Causale")[0]).toMatch(/legge 23 dicembre 2014, n\. 190 - Regime forfettario$/);

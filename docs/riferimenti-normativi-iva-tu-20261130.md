@@ -3,6 +3,26 @@
 30/11/2026 · incarico **L10** di `docs/conformita-iva-normativa-20261130.md` ·
 ramo `claude/iva-riferimenti-normativi-6bb075`, nessun push.
 
+## Aggiornamento del 31 dicembre 2026
+
+Questa verifica sostituisce le riserve sulla Tabella A delle sezioni 2, 3, 5, 6 e 7 del rapporto di novembre.
+Il [D.Lgs. 10/2026 in Gazzetta Ufficiale](https://www.gazzettaufficiale.it/eli/gu/2026/01/30/24/so/4/sg/pdf#page=148)
+permette di distinguere le operazioni in base al contenuto delle voci. I numeri di pagina sotto sono quelli del PDF.
+
+| Operazione già selezionata | Dal 1° gennaio 2027 | Pagina |
+| --- | --- | --- |
+| Cessione prima casa al 4% | Tabella A, parte II, n. 19 | 148 |
+| Appalto di costruzione prima casa al 4% | Tabella A, parte II, n. 30 | 149 |
+| Cessione abitativa al 10% senza requisiti prima casa | Tabella A, parte IV, n. 114 | 155 |
+| Manutenzione agevolata su fabbricati a prevalente destinazione abitativa privata | Tabella A, parte IV, n. 121 | 156 |
+| Beni significativi | Art. 35, comma 4, e DM 29 dicembre 1999 | 31 e 140 |
+
+L'aliquota da sola non determina il diritto all'agevolazione. I riferimenti seguono la data del documento.
+Al cambio di data in bozza o alla conversione di una proforma il sistema riconosce le causali standard per corrispondenza integrale.
+Le diciture personalizzate e i documenti a cavallo d'anno con data di operazione diversa richiedono verifica manuale.
+La [versione 1.10 delle specifiche SdI](https://agenziaentrate.gov.it/portale/specifiche-tecniche-versione-1.10-utilizzabili-dall-11-gennaio-2027)
+è utilizzabile dall'11 gennaio 2027. La decorrenza fiscale del Testo unico è il 1° gennaio.
+
 ## 1. Verifica normativa: confermata su fonte primaria
 
 L'analisi L9 si era fermata a fonti secondarie (§3.9). Qui ogni affermazione è stata

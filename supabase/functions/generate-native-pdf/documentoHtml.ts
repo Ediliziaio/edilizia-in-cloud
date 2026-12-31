@@ -12,7 +12,7 @@
 import { righeTrasportoDdt } from "../../../shared/ddtTrasportoStampa.ts";
 import { eAddebitoSulCliente, mostraCoordinateBeneficiario, pianoStampa } from "../_shared/addebitoCliente.ts";
 import { naturaToXml, riferimentoNormativoNatura } from "../_shared/generateXML.ts";
-import { normaAllaData } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
+import { dicituraIvaPerCassa, notaForfettario, normaAllaData } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
 import { iscrizioneRea } from "../_shared/datiSocietari.ts";
 import { nativePdfSnapshot } from "../_shared/nativePdfSnapshot.ts";
 import {
@@ -52,7 +52,7 @@ export function clausoleDocumento(doc: Record<string, any>): string[] {
   for (const c of causali) {
     const testo = String(c ?? "").trim();
     if (!testo || viste.has(testo)) continue;
-    if (/17-ter|scissione dei pagamenti|32-bis/i.test(testo)) continue;
+    if (/17-ter|scissione dei pagamenti|32-bis|iva per cassa/i.test(testo)) continue;
     viste.add(testo);
     out.push(testo);
   }
@@ -79,7 +79,7 @@ export function noteFiscali(doc: Record<string, any>): string[] {
     }
   }
   if (riepilogo.some((r) => r.esigibilita === "D") || doc.esigibilita_iva === "D") {
-    note.push("Operazione con IVA per cassa ai sensi dell'art. 32-bis del D.L. 22 giugno 2012, n. 83");
+    note.push(dicituraIvaPerCassa(doc.data_emissione));
   }
   if (riepilogo.some((r) => r.esigibilita === "S") || doc.esigibilita_iva === "S") {
     // La norma alla data della fattura: dal 2027 è l'art. 65 del Testo unico IVA.
@@ -303,7 +303,7 @@ export function documentoHtml(documento: Record<string, any>, azienda: Record<st
 
   ` : `<div class="fd-riquadro"><div class="fd-etichetta">Trasporto</div>${righeTrasportoDdt(doc).map(r => `<div>${esc(r)}</div>`).join("")}</div>${noteHtml}`}
 
-  ${!isDdt && azienda.regime_fiscale === "RF19" ? `<div class="fd-forfettario">Operazione effettuata ai sensi dell'art. 1, commi da 54 a 89, L. n. 190/2014. Non soggetta a ritenuta d'acconto ai sensi del comma 67, L. n. 190/2014.</div>` : ""}
+  ${!isDdt && azienda.regime_fiscale === "RF19" ? `<div class="fd-forfettario">${esc(notaForfettario(doc.data_emissione))}</div>` : ""}
 
   ${clausole.length > 0 ? `<div class="fd-avvertenze fd-clausole"><div class="fd-etichetta">Clausole</div>${clausole.map((t) => `<div>${esc(t)}</div>`).join("")}</div>` : ""}
 

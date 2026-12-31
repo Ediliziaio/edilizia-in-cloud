@@ -208,6 +208,17 @@ describe("Regime forfettario (RF19)", () => {
   const xml = generateXML(doc as never, forfettaria as never, "00006");
   const testo = testoSenzaTag(documentoHtml(doc as never, forfettaria as never));
 
+  it("dal 2027 PDF e XML citano lo stesso regime e la stessa esclusione dalla ritenuta", () => {
+    const nuovo = { ...doc, data_emissione: "2027-01-01" };
+    const file = generateXML(nuovo as never, forfettaria as never, "00007");
+    const pdf = testoSenzaTag(documentoHtml(nuovo as never, forfettaria as never));
+    for (const testo of [file, pdf]) {
+      expect(testo).toContain("232 e 234 del D.Lgs. 117/2026");
+      expect(testo).toContain("235, comma 4, D.Lgs. 117/2026");
+      expect(testo).not.toContain("190/2014");
+    }
+  });
+
   it("l'XML dichiara RF19 e il PDF scrive la dicitura di legge, bollo compreso", () => {
     expect(valoriXml(xml, "RegimeFiscale")).toEqual(["RF19"]);
     expect(testo).toContain("art. 1, commi da 54 a 89, L. n. 190/2014");
