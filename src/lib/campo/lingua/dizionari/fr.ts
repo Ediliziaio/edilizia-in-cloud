@@ -85048,5 +85048,18 @@ const dizionario: Dizionario = {
   "Questa uscita ha una bolla. Elimina prima la bolla, poi torna qui per annullare l'uscita.": "Cette sortie a un bon de livraison. Supprimez d'abord le bon, puis revenez ici pour annuler la sortie.",
   "La merce rientra in magazzino al costo di quando è uscita. L'uscita resta in elenco come annullata, col motivo.": "La marchandise revient au dépôt au coût de sa sortie. La sortie reste dans la liste comme annulée, avec le motif.",
   "Es. quantità sbagliata, commessa sbagliata…": "Ex. mauvaise quantité, mauvais chantier…",
+  "Scarica ora il magazzino": "Sortir du stock maintenant",
+  "Collega un'uscita già registrata": "Lier une sortie déjà enregistrée",
+  "Non scaricare": "Ne pas sortir du stock",
+  "Uscita da collegare": "Sortie à lier",
+  "{n} già usciti": "{n} déjà sortis",
+  "Ha le matricole: registra l'uscita dal Magazzino.": "Il a des numéros de série : enregistrez la sortie depuis le Dépôt.",
+  "Questo articolo si conta a pezzi interi.": "Cet article se compte en pièces entières.",
+  "Questa bolla non scarica il magazzino: la giacenza resta com'è. Se la merce parte dal tuo magazzino, registra anche l'uscita.": "Ce bon ne sort rien du stock : la quantité ne change pas. Si la marchandise part de votre dépôt, enregistrez aussi la sortie.",
+  "Uscita {numero} collegata alla bolla": "Sortie {numero} liée au bon de livraison",
+  "Magazzino scaricato: uscita {numero}": "Sorti du stock : sortie {numero}",
+  "Non riesco a leggere il magazzino: la bolla nasce senza scaricarlo.": "Impossible de lire le dépôt : le bon sera créé sans sortie de stock.",
+  "La bolla è creata, ma il magazzino non è stato aggiornato.": "Le bon est créé, mais le stock n'a pas été mis à jour.",
+  "Crea bolla e scarica": "Créer le bon et sortir du stock",
 };
 export default dizionario;

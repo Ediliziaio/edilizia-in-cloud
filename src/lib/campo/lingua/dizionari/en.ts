@@ -85048,5 +85048,18 @@ const dizionario: Dizionario = {
   "Questa uscita ha una bolla. Elimina prima la bolla, poi torna qui per annullare l'uscita.": "This goods issue has a delivery note. Delete the delivery note first, then come back here to cancel it.",
   "La merce rientra in magazzino al costo di quando è uscita. L'uscita resta in elenco come annullata, col motivo.": "The goods go back into stock at the cost they left at. The goods issue stays in the list as cancelled, with the reason.",
   "Es. quantità sbagliata, commessa sbagliata…": "E.g. wrong quantity, wrong job…",
+  "Scarica ora il magazzino": "Take out of stock now",
+  "Collega un'uscita già registrata": "Link a goods issue already recorded",
+  "Non scaricare": "Do not take out of stock",
+  "Uscita da collegare": "Goods issue to link",
+  "{n} già usciti": "{n} already issued",
+  "Ha le matricole: registra l'uscita dal Magazzino.": "It has serial numbers: record the goods issue from the Warehouse.",
+  "Questo articolo si conta a pezzi interi.": "This item is counted in whole pieces.",
+  "Questa bolla non scarica il magazzino: la giacenza resta com'è. Se la merce parte dal tuo magazzino, registra anche l'uscita.": "This delivery note does not take anything out of stock: the balance stays as it is. If the goods leave from your warehouse, record the goods issue too.",
+  "Uscita {numero} collegata alla bolla": "Goods issue {numero} linked to the delivery note",
+  "Magazzino scaricato: uscita {numero}": "Taken out of stock: goods issue {numero}",
+  "Non riesco a leggere il magazzino: la bolla nasce senza scaricarlo.": "The warehouse can't be read: the delivery note will be created without taking stock out.",
+  "La bolla è creata, ma il magazzino non è stato aggiornato.": "The delivery note has been created, but stock was not updated.",
+  "Crea bolla e scarica": "Create delivery note and take out",
 };
 export default dizionario;

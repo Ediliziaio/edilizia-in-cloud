@@ -85048,5 +85048,18 @@ const dizionario: Dizionario = {
   "Questa uscita ha una bolla. Elimina prima la bolla, poi torna qui per annullare l'uscita.": "Zu diesem Ausgang gibt es einen Lieferschein. Lösche zuerst den Lieferschein und storniere dann hier den Ausgang.",
   "La merce rientra in magazzino al costo di quando è uscita. L'uscita resta in elenco come annullata, col motivo.": "Die Ware kommt zu den Kosten beim Ausgang ins Lager zurück. Der Ausgang bleibt mit Grund als storniert in der Liste.",
   "Es. quantità sbagliata, commessa sbagliata…": "Z. B. falsche Menge, falscher Auftrag …",
+  "Scarica ora il magazzino": "Jetzt aus dem Lager ausbuchen",
+  "Collega un'uscita già registrata": "Bereits erfassten Ausgang verknüpfen",
+  "Non scaricare": "Nicht ausbuchen",
+  "Uscita da collegare": "Zu verknüpfender Ausgang",
+  "{n} già usciti": "{n} bereits ausgegeben",
+  "Ha le matricole: registra l'uscita dal Magazzino.": "Hat Seriennummern: Ausgang im Lager erfassen.",
+  "Questo articolo si conta a pezzi interi.": "Dieser Artikel wird in ganzen Stück gezählt.",
+  "Questa bolla non scarica il magazzino: la giacenza resta com'è. Se la merce parte dal tuo magazzino, registra anche l'uscita.": "Dieser Lieferschein bucht nichts aus dem Lager aus: Der Bestand bleibt gleich. Wenn die Ware aus deinem Lager kommt, erfasse auch den Ausgang.",
+  "Uscita {numero} collegata alla bolla": "Ausgang {numero} mit dem Lieferschein verknüpft",
+  "Magazzino scaricato: uscita {numero}": "Aus dem Lager ausgebucht: Ausgang {numero}",
+  "Non riesco a leggere il magazzino: la bolla nasce senza scaricarlo.": "Das Lager ist nicht lesbar: Der Lieferschein wird ohne Ausbuchung erstellt.",
+  "La bolla è creata, ma il magazzino non è stato aggiornato.": "Der Lieferschein ist erstellt, aber das Lager wurde nicht aktualisiert.",
+  "Crea bolla e scarica": "Lieferschein erstellen und ausbuchen",
 };
 export default dizionario;

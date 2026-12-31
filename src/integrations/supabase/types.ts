@@ -160282,6 +160282,10 @@ export type Database = {
         Returns: Json
       }
       billing_import_riprendi: { Args: never; Returns: number }
+      bolla_collega_uscita: {
+        Args: { p_documento_id: string; p_uscita_id: string }
+        Returns: Json
+      }
       bolla_fornitore_norma: { Args: { p_nome: string }; Returns: string }
       bolla_lucchetto: {
         Args: { p_company: string; p_numero: string }
@@ -160289,6 +160293,10 @@ export type Database = {
       }
       bolla_numero_norma: { Args: { p_numero: string }; Returns: string }
       bolla_registra_arrivo: { Args: { p_ddt: string }; Returns: Json }
+      bolla_scarica_magazzino: {
+        Args: { p_documento_id: string; p_request_id: string; p_righe: Json }
+        Returns: Json
+      }
       bolla_stessa_provenienza: {
         Args: {
           a_id: string

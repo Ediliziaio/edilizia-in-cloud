@@ -85048,5 +85048,18 @@ const dizionario: Dizionario = {
   "Questa uscita ha una bolla. Elimina prima la bolla, poi torna qui per annullare l'uscita.": "هذا الخروج له إذن تسليم. احذف إذن التسليم أولاً، ثم ارجع هنا لإلغاء الخروج.",
   "La merce rientra in magazzino al costo di quando è uscita. L'uscita resta in elenco come annullata, col motivo.": "البضاعة ترجع للمخزن بتكلفتها وقت الخروج. يبقى الخروج في القائمة كملغى مع السبب.",
   "Es. quantità sbagliata, commessa sbagliata…": "مثلاً: كمية خطأ، مشروع خطأ…",
+  "Scarica ora il magazzino": "اخصم من المخزن الآن",
+  "Collega un'uscita già registrata": "اربط خروجاً مسجلاً بالفعل",
+  "Non scaricare": "لا تخصم من المخزن",
+  "Uscita da collegare": "الخروج المراد ربطه",
+  "{n} già usciti": "{n} خرجت بالفعل",
+  "Ha le matricole: registra l'uscita dal Magazzino.": "له أرقام تسلسلية: سجّل الخروج من المخزن.",
+  "Questo articolo si conta a pezzi interi.": "هذا الصنف يُعدّ بالقطع الكاملة.",
+  "Questa bolla non scarica il magazzino: la giacenza resta com'è. Se la merce parte dal tuo magazzino, registra anche l'uscita.": "إذن التسليم هذا لا يخصم من المخزن: الرصيد يبقى كما هو. إذا كانت البضاعة تخرج من مخزنك، سجّل الخروج أيضاً.",
+  "Uscita {numero} collegata alla bolla": "تم ربط الخروج {numero} بإذن التسليم",
+  "Magazzino scaricato: uscita {numero}": "تم الخصم من المخزن: خروج {numero}",
+  "Non riesco a leggere il magazzino: la bolla nasce senza scaricarlo.": "تعذرت قراءة المخزن: سيُنشأ إذن التسليم دون الخصم منه.",
+  "La bolla è creata, ma il magazzino non è stato aggiornato.": "تم إنشاء إذن التسليم، لكن لم يتم تحديث المخزن.",
+  "Crea bolla e scarica": "إنشاء إذن التسليم والخصم",
 };
 export default dizionario;

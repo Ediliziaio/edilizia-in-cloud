@@ -85048,5 +85048,18 @@ const dizionario: Dizionario = {
   "Questa uscita ha una bolla. Elimina prima la bolla, poi torna qui per annullare l'uscita.": "هاد الإخراج عندو وصل التسليم. مسح الوصل أولاً، ومن بعد رجع هنا باش تلغي الإخراج.",
   "La merce rientra in magazzino al costo di quando è uscita. L'uscita resta in elenco come annullata, col motivo.": "السلعة ترجع للمخزن بالثمن ديال وقت الإخراج. الإخراج يبقى فاللائحة كملغي مع السبب.",
   "Es. quantità sbagliata, commessa sbagliata…": "مثلاً: كمية غالطة، ورش غالط…",
+  "Scarica ora il magazzino": "نقص من المخزن دابا",
+  "Collega un'uscita già registrata": "ربط إخراج مسجل من قبل",
+  "Non scaricare": "ما تنقصش من المخزن",
+  "Uscita da collegare": "الإخراج اللي غادي يتربط",
+  "{n} già usciti": "{n} خرجات من قبل",
+  "Ha le matricole: registra l'uscita dal Magazzino.": "عندو أرقام تسلسلية: سجل الإخراج من المخزن.",
+  "Questo articolo si conta a pezzi interi.": "هاد السلعة كتحسب بالقطع الكاملة.",
+  "Questa bolla non scarica il magazzino: la giacenza resta com'è. Se la merce parte dal tuo magazzino, registra anche l'uscita.": "هاد الوصل ما كينقصش من المخزن: الكمية كتبقى كيف ما هي. إلا كانت السلعة خارجة من المخزن ديالك، سجل حتى الإخراج.",
+  "Uscita {numero} collegata alla bolla": "تربط الإخراج {numero} مع الوصل",
+  "Magazzino scaricato: uscita {numero}": "تنقص من المخزن: إخراج {numero}",
+  "Non riesco a leggere il magazzino: la bolla nasce senza scaricarlo.": "ما قدرتش نقرا المخزن: الوصل غادي يتصاوب بلا ما ينقص منو.",
+  "La bolla è creata, ma il magazzino non è stato aggiornato.": "تصاوب الوصل، ولكن المخزن ما تحدثش.",
+  "Crea bolla e scarica": "صاوب الوصل ونقص",
 };
 export default dizionario;

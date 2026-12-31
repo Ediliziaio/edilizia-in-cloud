@@ -85330,5 +85330,18 @@ const dizionario: Dizionario = {
   "Questa uscita ha una bolla. Elimina prima la bolla, poi torna qui per annullare l'uscita.": "Această ieșire are un aviz. Șterge întâi avizul, apoi revino aici pentru a anula ieșirea.",
   "La merce rientra in magazzino al costo di quando è uscita. L'uscita resta in elenco come annullata, col motivo.": "Marfa revine în depozit la costul de la ieșire. Ieșirea rămâne în listă ca anulată, cu motivul.",
   "Es. quantità sbagliata, commessa sbagliata…": "Ex. cantitate greșită, lucrare greșită…",
+  "Scarica ora il magazzino": "Scade acum din depozit",
+  "Collega un'uscita già registrata": "Leagă o ieșire deja înregistrată",
+  "Non scaricare": "Nu scădea din depozit",
+  "Uscita da collegare": "Ieșirea de legat",
+  "{n} già usciti": "{n} deja ieșite",
+  "Ha le matricole: registra l'uscita dal Magazzino.": "Are numere de serie: înregistrează ieșirea din Depozit.",
+  "Questo articolo si conta a pezzi interi.": "Acest articol se numără în bucăți întregi.",
+  "Questa bolla non scarica il magazzino: la giacenza resta com'è. Se la merce parte dal tuo magazzino, registra anche l'uscita.": "Acest aviz nu scade din depozit: stocul rămâne la fel. Dacă marfa pleacă din depozitul tău, înregistrează și ieșirea.",
+  "Uscita {numero} collegata alla bolla": "Ieșirea {numero} a fost legată de aviz",
+  "Magazzino scaricato: uscita {numero}": "Scăzut din depozit: ieșirea {numero}",
+  "Non riesco a leggere il magazzino: la bolla nasce senza scaricarlo.": "Depozitul nu poate fi citit: avizul se creează fără să scadă din stoc.",
+  "La bolla è creata, ma il magazzino non è stato aggiornato.": "Avizul este creat, dar depozitul nu a fost actualizat.",
+  "Crea bolla e scarica": "Creează avizul și scade",
 };
 export default dizionario;

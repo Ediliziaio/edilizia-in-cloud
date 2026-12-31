@@ -85310,5 +85310,18 @@ const dizionario: Dizionario = {
   "Questa uscita ha una bolla. Elimina prima la bolla, poi torna qui per annullare l'uscita.": "Kjo dalje ka një fletëdorëzim. Fshi më parë fletëdorëzimin, pastaj kthehu këtu për të anuluar daljen.",
   "La merce rientra in magazzino al costo di quando è uscita. L'uscita resta in elenco come annullata, col motivo.": "Malli kthehet në magazinë me koston e daljes. Dalja mbetet në listë si e anuluar, me arsyen.",
   "Es. quantità sbagliata, commessa sbagliata…": "P.sh. sasi e gabuar, punë e gabuar…",
+  "Scarica ora il magazzino": "Shkarko magazinën tani",
+  "Collega un'uscita già registrata": "Lidh një dalje të regjistruar",
+  "Non scaricare": "Mos shkarko",
+  "Uscita da collegare": "Dalja për t'u lidhur",
+  "{n} già usciti": "{n} të dala tashmë",
+  "Ha le matricole: registra l'uscita dal Magazzino.": "Ka numra serie: regjistro daljen nga Magazina.",
+  "Questo articolo si conta a pezzi interi.": "Ky artikull numërohet me copë të plota.",
+  "Questa bolla non scarica il magazzino: la giacenza resta com'è. Se la merce parte dal tuo magazzino, registra anche l'uscita.": "Kjo fletëdorëzim nuk shkarkon magazinën: gjendja mbetet siç është. Nëse malli niset nga magazina jote, regjistro edhe daljen.",
+  "Uscita {numero} collegata alla bolla": "Dalja {numero} u lidh me fletëdorëzimin",
+  "Magazzino scaricato: uscita {numero}": "Magazina u shkarkua: dalja {numero}",
+  "Non riesco a leggere il magazzino: la bolla nasce senza scaricarlo.": "Magazina nuk lexohet: fletëdorëzimi krijohet pa e shkarkuar.",
+  "La bolla è creata, ma il magazzino non è stato aggiornato.": "Fletëdorëzimi u krijua, por magazina nuk u përditësua.",
+  "Crea bolla e scarica": "Krijo fletëdorëzimin dhe shkarko",
 };
 export default dizionario;

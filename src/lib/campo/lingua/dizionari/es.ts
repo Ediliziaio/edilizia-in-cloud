@@ -85048,5 +85048,18 @@ const dizionario: Dizionario = {
   "Questa uscita ha una bolla. Elimina prima la bolla, poi torna qui per annullare l'uscita.": "Esta salida tiene un albarán. Elimina primero el albarán y vuelve aquí para anular la salida.",
   "La merce rientra in magazzino al costo di quando è uscita. L'uscita resta in elenco come annullata, col motivo.": "La mercancía vuelve al almacén al coste que tenía al salir. La salida queda en la lista como anulada, con el motivo.",
   "Es. quantità sbagliata, commessa sbagliata…": "Ej. cantidad equivocada, obra equivocada…",
+  "Scarica ora il magazzino": "Descargar el almacén ahora",
+  "Collega un'uscita già registrata": "Vincular una salida ya registrada",
+  "Non scaricare": "No descargar",
+  "Uscita da collegare": "Salida que vincular",
+  "{n} già usciti": "{n} ya salidos",
+  "Ha le matricole: registra l'uscita dal Magazzino.": "Tiene números de serie: registra la salida desde el Almacén.",
+  "Questo articolo si conta a pezzi interi.": "Este artículo se cuenta en piezas enteras.",
+  "Questa bolla non scarica il magazzino: la giacenza resta com'è. Se la merce parte dal tuo magazzino, registra anche l'uscita.": "Este albarán no descarga el almacén: las existencias no cambian. Si la mercancía sale de tu almacén, registra también la salida.",
+  "Uscita {numero} collegata alla bolla": "Salida {numero} vinculada al albarán",
+  "Magazzino scaricato: uscita {numero}": "Almacén descargado: salida {numero}",
+  "Non riesco a leggere il magazzino: la bolla nasce senza scaricarlo.": "No se puede leer el almacén: el albarán se crea sin descargarlo.",
+  "La bolla è creata, ma il magazzino non è stato aggiornato.": "El albarán está creado, pero el almacén no se ha actualizado.",
+  "Crea bolla e scarica": "Crear albarán y descargar",
 };
 export default dizionario;
