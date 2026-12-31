@@ -37,6 +37,13 @@ export default function GoogleAdsReport() {
   );
   const periodo = <PeriodoCampagne intervallo={report.dateRange} onScegli={report.setDateRange} />;
 
+  if (report.erroreConto) return (
+    <div role="alert" className="flex items-center gap-3">
+      {t("Non riesco a controllare i collegamenti.")}
+      <Button variant="outline" onClick={report.aggiorna}>{t("Riprova")}</Button>
+    </div>
+  );
+
   if (!report.isLoadingConn && !report.isConnected) return (
     <div className="space-y-4 max-sm:space-y-3">
       <ComandiPagina filtri={periodo} />
@@ -48,6 +55,11 @@ export default function GoogleAdsReport() {
       {/* Quello che il CRM sa già dei contatti arrivati da Google. */}
       {pannelliCrm}
     </div>
+  );
+
+  const valuta = report.connessione?.customer_currency_code;
+  if (valuta && valuta !== "EUR") return (
+    <p role="status" className="p-4 text-sm">{t("Google Ads")} · {t("Valuta")} {valuta} · {t("Dati non disponibili")} (EUR)</p>
   );
 
   const ambito = report.level === "campaign" || (!report.percorso.campaignId && !report.percorso.adGroupId)
@@ -64,11 +76,12 @@ export default function GoogleAdsReport() {
           <RefreshCw className={cn(report.isFetching && "animate-spin")} aria-hidden="true" />{t("Aggiorna")}
         </Button>
       )} />
+      {report.erroreCrm && <AvvisoCampagne grave titolo={t("I contatti non si sono caricati.")} righe={[]} />}
       {report.errore && <AvvisoCampagne grave titolo={t("Google Ads non ha restituito i dati")} righe={[report.errore]} />}
       {report.avvisi.length > 0 && <AvvisoCampagne titolo={t("Report parziale: Google non ha restituito alcuni dati")} righe={report.avvisi} />}
 
       {/* Senza risposta da Google non si mostrano zeri. */}
-      {!report.errore && (
+      {!report.errore && !report.erroreCrm && (
         <>
           <p className="px-1 text-xs text-muted-foreground">
             <span className="font-medium text-foreground">{report.connessione?.customer_descriptive_name || t("Account Google Ads")}</span> · {ambito}

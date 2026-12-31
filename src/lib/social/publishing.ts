@@ -40,6 +40,7 @@ export interface SocialDraftValidationResult {
 }
 
 export interface SocialBulkPost {
+  targetPageIds?: Record<string, string>;
   row: number;
   platforms: string[];
   text: string;
@@ -181,6 +182,7 @@ export function parseSocialBulkCsv(
   return lines.slice(1).map((line, idx) => {
     const cols = parseCsvLine(line);
     const [platformsRaw = "", text = "", hashtagsRaw = "", dateRaw = "", imageUrl = ""] = cols;
+    const richieste = platformsRaw.split(";").filter(id => id.trim());
     const platforms = platformsRaw
       .split(";")
       .map((platform) => platform.trim().toLowerCase())
@@ -196,11 +198,12 @@ export function parseSocialBulkCsv(
       .map((hashtag) => `#${hashtag}`);
     const parsedDate = new Date(dateRaw.trim());
     const isValidDate = Boolean(dateRaw.trim()) && !Number.isNaN(parsedDate.getTime());
-    const hasError = platforms.length === 0 || !text.trim() || !isValidDate;
+    const sconosciute = platforms.length === 0 || platforms.length !== richieste.length;
+    const hasError = sconosciute || !text.trim() || !isValidDate;
 
     return {
       row: idx + 2,
-      platforms: platforms.length > 0 ? platforms : ["instagram"],
+      platforms: Array.from(new Set(platforms)),
       text: text.trim(),
       hashtags,
       scheduled_at: isValidDate ? parsedDate.toISOString() : fallbackDate,
@@ -208,7 +211,7 @@ export function parseSocialBulkCsv(
       status: hasError ? "error" : "ok",
       errorMsg: !text.trim()
         ? "Testo mancante"
-        : platforms.length === 0
+        : sconosciute
           ? "Piattaforme non riconosciute"
           : !isValidDate
             ? "Data non valida (formato: YYYY-MM-DDTHH:MM)"
@@ -311,4 +314,38 @@ export function describePublishResult(
     }
   }
   return issues;
+}
+
+/** Un CSV non offre un selettore di pagina. Ogni destinazione deve essere univoca. */
+export function preparaRigaSocial(
+  riga: SocialBulkPost, rules: SocialPlatformRule[], accounts: SocialMetaTargetsInput["accounts"], now = new Date(),
+): SocialBulkPost {
+  if (riga.status === "error") return riga;
+  const errore = (errorMsg: string): SocialBulkPost => ({ ...riga, status: "error", errorMsg });
+  if (Date.parse(riga.scheduled_at) <= now.getTime() + 60_000) return errore("La data di pubblicazione deve essere futura.");
+  if (riga.image_url) {
+    try {
+      if (new URL(riga.image_url).protocol !== "https:") return errore("Usa un indirizzo HTTPS per l’immagine.");
+    } catch { return errore("Indirizzo dell’immagine non valido."); }
+  }
+  const verifica = validateSocialDraft({
+    selectedPlatforms: riga.platforms, connectedPlatformIds: accounts.map(a => a.platform_id),
+    contentType: "post", fallbackText: riga.text, textByPlatform: {}, hashtags: riga.hashtags,
+    mediaUrl: riga.image_url, publishNow: false, scheduledAt: new Date(riga.scheduled_at), now,
+  }, rules);
+  if (verifica.errors.length) return errore(verifica.errors[0]);
+  if (verifica.demoSelectedPlatforms.length) return errore("Una delle piattaforme scelte non può pubblicare.");
+  if (verifica.warnings.length) return errore(verifica.warnings[0]);
+  const problemi = validateMetaPublishTargets({
+    accounts, selectedPlatforms: riga.platforms, targetPageIds: {}, contentType: "post",
+    media: riga.image_url ? [{ type: "image", url: riga.image_url }] : [],
+  });
+  if (problemi.length) return errore(problemi[0]);
+  const targetPageIds: Record<string, string> = {};
+  for (const id of riga.platforms) {
+    const pagine = metaAccountsFor(accounts, id);
+    if (pagine.length !== 1) return errore("Scegli una pagina per il post.");
+    targetPageIds[id] = pagine[0].page_id;
+  }
+  return { ...riga, targetPageIds };
 }

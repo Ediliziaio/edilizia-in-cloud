@@ -3,6 +3,7 @@
  * devo fare adesso. Sotto, una riga per campagna. I numeri vengono da `useNumeriInserzioni` e valgono per il periodo scritto.
  */
 import "@/components/orders/cost-workspace.css";
+import { Link } from "react-router-dom";
 import { useMemo, useState } from "react";
 import { MoreHorizontal, Pause, Play, Search } from "lucide-react";
 import {
@@ -88,7 +89,7 @@ export function DatiSpesa({ n, inAttesa, motivoSpesa, motivoContatti, obiettivoC
       tono={giudizio === "alto" ? "fare" : undefined}
       extra={costoConfrontabile ? <Variazione ora={n.costoCent} prima={n.costoPrimaCent} meglioSeScende /> : undefined}
       info={n.costoCent === null
-        ? n.spesaCent === null ? motivoSpesa : t("Non è ancora arrivato nessun contatto: il costo si calcola dal primo.")
+        ? n.spesaCent === null ? motivoSpesa : n.contatti === null ? motivoContatti : n.contatti > 0 ? t("Dati non disponibili") : t("Non è ancora arrivato nessun contatto: il costo si calcola dal primo.")
         : giudizio === "pochi" ? t("Con meno di {n} contatti la media cambia a ogni richiesta: aspetta prima di decidere.", { n: MINIMO_PER_GIUDICARE }) : undefined} />
   </>;
 }
@@ -295,7 +296,7 @@ export function CampagneHome({ campagne, numeri, elencoInAttesa, elencoNonLetto,
       <Button size="sm" variant="outline" className="h-8" onClick={onRiprovaElenco}>{t("Riprova")}</Button>
     </div>
   );
-  if (!campagne.length && !elencoInAttesa) return (
+  if (!campagne.length && !elencoInAttesa && !numeri.clienteGoogle && !numeri.erroreGoogle && !inAttesa) return (
     <div className="space-y-3">
       <DaFareAdesso cose={cose} />
       <section className="rounded-xl border bg-card px-5 py-8 sm:px-8">
@@ -316,6 +317,28 @@ export function CampagneHome({ campagne, numeri, elencoInAttesa, elencoNonLetto,
           extra={spesaDelMeseCent === null ? undefined : t("{speso} su {limite}", { speso: euroCent(spesaDelMeseCent, false), limite: euroCent(limiteMeseCent, false) })}
           info={spesaDelMeseCent === null ? motivoSpesa : undefined} to="?tab=impostazioni" />}
       </FasciaNumeri>
+      {numeri.clienteGoogle && (
+        <section aria-label={t("Google Ads")} className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border bg-card px-4 py-3 text-sm">
+          <div>
+            {telefono ? <span className="font-semibold">{t("Google Ads")}</span> :
+              <Link className="font-semibold hover:underline" to={`/azienda/marketing/reportistica?tab=google-ads&dal=${numeri.periodo.da}&al=${numeri.periodo.a}`}>
+                {t("Report Google Ads")} ↗
+              </Link>}
+            <p className="text-xs text-muted-foreground">{t("Conto numero {n}", { n: numeri.clienteGoogle })}</p>
+          </div>
+          {numeri.valutaNonEuro ? <p role="alert">{t("Valuta")} {numeri.valutaNonEuro} · {t("Dati non disponibili")} (EUR)</p>
+            : numeri.riepilogoGoogle && !elencoNonLetto && !elencoInAttesa && (
+              <dl className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
+                <div><dt className="text-xs text-muted-foreground">{t("Speso")}</dt><dd>{euroCent(numeri.riepilogoGoogle.spesaCent)}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">{t("Contatti")}</dt><dd>{numeri.riepilogoGoogle.contatti ?? "—"}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">{t("Costo per contatto")}</dt><dd>{euroCent(numeri.riepilogoGoogle.costoCent)}</dd></div>
+              </dl>
+            )}
+          {!numeri.erroreGoogle && <Button variant="outline" size="sm" className="ml-auto" onClick={numeri.riprova} disabled={numeri.aggiornamentoGoogle}>
+            {numeri.aggiornamentoGoogle ? t("Aggiorno…") : t("Aggiorna")}
+          </Button>}
+        </section>
+      )}
       {elencoNonLetto && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
           <span className="font-medium text-red-700 dark:text-red-300">{motivoParziale}</span>
@@ -324,7 +347,7 @@ export function CampagneHome({ campagne, numeri, elencoInAttesa, elencoNonLetto,
       )}
       {(speseNonLette || contattiNonLetti) && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="font-medium text-red-700 dark:text-red-300">{speseNonLette && contattiNonLetti ? t("Spesa e contatti non si sono caricati.") : speseNonLette ? t("La spesa non si è caricata.") : t("I contatti non si sono caricati.")}</span>
+          <span className="font-medium text-red-700 dark:text-red-300">{numeri.erroreGoogle && "Google Ads · "}{speseNonLette && contattiNonLetti ? t("Spesa e contatti non si sono caricati.") : speseNonLette ? t("La spesa non si è caricata.") : t("I contatti non si sono caricati.")}</span>
           <Button size="sm" variant="outline" className="h-8 text-xs" onClick={numeri.riprova}>{t("Riprova")}</Button>
         </div>
       )}
