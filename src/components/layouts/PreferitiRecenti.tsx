@@ -1,13 +1,13 @@
 /** «Preferiti» e «Aperti di recente» nel menu laterale dell'azienda. Senza niente da mostrare non occupa spazio. */
 import { useId, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ArrowDownUp, ChevronDown, Star } from "lucide-react";
 import { SidebarGroup, SidebarGroupContent, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { VOCE_MENU, VOCE_MENU_ATTIVA, VOCE_MENU_COMPATTA } from "@/components/layouts/stileMenu";
 import { ICONA_SCHEDA, NOME_TIPO_SCHEDA, useNomiSchede, type MenuPersonale } from "@/hooks/useMenuPersonale";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { schedaDaIndirizzo } from "@/lib/menu/menuPersonale";
+import { paginaDelMenu, schedaDaIndirizzo } from "@/lib/menu/menuPersonale";
 import type { NavItem } from "@/lib/sidebarConfig";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +22,29 @@ export function StellaPreferito({ nome, preferito, onClick }: { nome: string; pr
       title={preferito ? t("Rimuovi dai preferiti") : t("Aggiungi ai preferiti")}
       className="menu-stella absolute end-0 top-0 flex h-8 w-8 items-center justify-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
       <Star className="size-3.5" />
+    </button>
+  );
+}
+
+/** Accanto al titolo. Quando il titolo è generico, esplicita il nome della vista. */
+export function StellaPaginaInterna({ menu, pagine }: { menu: MenuPersonale; pagine: NavItem[] }) {
+  const t = useT();
+  const { pathname, search } = useLocation();
+  const commesse = pathname === "/azienda/ordini";
+  const tab = new URLSearchParams(search).get("tab");
+  const url = commesse && (!tab || tab === "ordini")
+    ? pathname : paginaDelMenu(pathname, search, pagine.map((v) => v.url));
+  const voce = url && menu.voce(url);
+  if (!url || !voce) return null;
+  const preferito = menu.ePreferito(url);
+  const nome = t(voce.title);
+  const azione = preferito ? t("Rimuovi dai preferiti") + " · " + nome : t("Aggiungi {nome} ai preferiti", { nome });
+  return (
+    <button type="button" aria-label={azione} title={azione} aria-pressed={preferito}
+      onClick={() => menu.alterna(url)}
+      className="inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-1 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-orange-600">
+      {!commesse && <span className="text-foreground">{nome}</span>}
+      <Star aria-hidden className={cn("size-[18px]", preferito && "fill-current")} />
     </button>
   );
 }

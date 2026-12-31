@@ -26,7 +26,12 @@ import { SoftphoneProvider } from "@/components/telephony/SoftphoneProvider";
 import { navigateToSubdomain } from "@/utils/subdomainNav";
 // Apple Guideline 3.1.1 — su iOS nativo nascondiamo voci che linkano a checkout Stripe
 import { isIOS as isIOSNativePlatform } from "@/lib/mobile/platform";
-import { PreferitiRecenti, StellaPreferito } from "@/components/layouts/PreferitiRecenti";
+import { PostoStella } from "@/components/layouts/PostoStella";
+import { createPortal } from "react-dom";
+import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
+import { useFeatureFlags } from "@/hooks/useFeatureFlags";
+import { accessoSchedeCommesse, pagineInterne } from "@/lib/menu/pagineInterne";
+import { PreferitiRecenti, StellaPreferito, StellaPaginaInterna } from "@/components/layouts/PreferitiRecenti";
 import { siPuoPreferire, useAllineaPreferiti, useMenuPersonale, useNomiSchede, useSegnaRecenti, type MenuPersonale } from "@/hooks/useMenuPersonale";
 import { gruppiSezione, inOrdine, schedaDaIndirizzo } from "@/lib/menu/menuPersonale";
 import type { SezioneMenu } from "@/components/layouts/OrdinaMenu";
@@ -673,7 +678,7 @@ function CruscottoNavItems({ filterNavItems, badgePronti, ordine }: {
 
 }
 
-const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePronti: boolean }) {
+const CompanySidebar = memo(function CompanySidebar({ badgePronti, postoStella }: { badgePronti: boolean; postoStella: HTMLSpanElement | null }) {
   const isMobile = useIsMobile();
   const { signOut, effectiveCompany, profile, isImpersonating, exitImpersonation, role, userRoles, multiCompanyAccesses } = useAuth();
   const hasMultipleCompanies = (multiCompanyAccesses?.length ?? 0) > 1;
@@ -784,7 +789,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
   }, []);
 
   // Dentro l'azienda di un cliente il commercialista ha il suo menu, con una voce accesa per volta.
-  const { attiva: contabilitaInCasa } = useContabilitaGeneraleAttiva(isCommercialistaMode);
+  const { attiva: contabilitaInCasa } = useContabilitaGeneraleAttiva(isCommercialistaMode || (!isMobile && permissions.canViewPrimaNota));
   const areeStudio = useMemo(() => (isCommercialistaMode ? areeCommercialista(contabilitaInCasa === true) : null), [isCommercialistaMode, contabilitaInCasa]);
   const accesaStudio = areeStudio ? voceCommercialistaAccesa(areeStudio, location.pathname, location.search) : null;
 
@@ -825,7 +830,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
 
   // La partita doppia si vede solo con «Contabilità generale in casa» accesa.
   const showGarePilot = !!useGarePilot().role;
-  const { urlSpento } = useSezioniSpente();
+  const { urlSpento, spenta } = useSezioniSpente();
   const filterNavItems = useCallback((items: NavItem[]) => {
     const visible = items.filter(item => (!item.garePilotOnly || showGarePilot) && !urlSpento(item.url));
     // v8.6.83 — Demo Mode policy:
@@ -962,14 +967,24 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
   // Preferiti e aperti di recente: solo fra le pagine che questo utente può aprire adesso.
   const menuPronto = !permissions.isLoading && !gatingLoading && !isCommercialistaMode;
   const vociAmmesse = useMemo(() => macroAreas.flatMap((a) => filterNavItems(a.items)), [filterNavItems]);
-  const personale = useMenuPersonale(vociAmmesse, menuPronto);
+  const { read } = useOrderAuthorization();
+  const { isFeatureEnabled } = useFeatureFlags();
+  const diario = useFeatureAccess("cantieri_avanzati");
+  const giornaleDisponibile = !isScopriPlan && (diario.isEnabled || diario.isPreview);
+  const interne = useMemo(() => {
+    if (!menuPronto || isMobile) return [];
+    const accesso = accessoSchedeCommesse(permissions, read, isFeatureEnabled("surveys_module"), spenta("provvigioni"));
+    return pagineInterne(vociAmmesse, permissions, accesso, contabilitaInCasa === true, giornaleDisponibile).filter((v) => !urlSpento(v.url));
+  }, [menuPronto, isMobile, permissions, read, isFeatureEnabled, spenta, vociAmmesse, contabilitaInCasa, giornaleDisponibile, urlSpento]);
+  const preferibili = useMemo(() => [...vociAmmesse, ...interne], [vociAmmesse, interne]);
+  const personale = useMenuPersonale(preferibili, menuPronto);
   useSegnaRecenti(vociAmmesse, menuPronto);
   useVociPerGuide(vociAmmesse, menuPronto);
   useAllineaPreferiti(badgePronti && menuPronto);
 
   // Se la pagina aperta sta fra i preferiti la sua sezione non si apre da sola: il menu resta fermo e corto.
   const apertaDaiPreferiti = !isCommercialistaMode &&
-    (personale.ePreferito(schedaDaIndirizzo(location.pathname)?.k ?? "") ||
+    (personale.accesa !== null ||
       ALL_NAV_URLS.some((u) => personale.ePreferito(u) && voceSidebarAttiva(u, location.pathname, location.search, ALL_NAV_URLS)));
   const [openAreaId, setOpenAreaId] = useSidebarOpenArea(
     location.pathname,
@@ -1000,6 +1015,8 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
   if (isMobile && !isCommercialistaMode) return null;
 
   return (
+    <>
+    {postoStella && interne.length > 0 && createPortal(<StellaPaginaInterna menu={personale} pagine={interne} />, postoStella)}
     <Sidebar className="border-r" collapsible="icon" pagina={location.pathname}>
       {/* Header logo: sfondo sempre neutro — il colore brand resta su bottoni,
           link e voci attive, non su questa zona. */}
@@ -1177,6 +1194,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
         </Suspense>
       )}
     </Sidebar>
+    </>
   );
 });
 
@@ -1341,6 +1359,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
   // utilizzo restano montati per conservare i dati locali e il focus dei dialog.
   const [supportOpen, setSupportOpen] = useState<boolean | null>(null);
   const [channelDialogOpen, setChannelDialogOpen] = useState<boolean | null>(null);
+  const [postoStella, setPostoStella] = useState<HTMLSpanElement | null>(null);
   const [commandOpen, setCommandOpen] = useState<boolean | null>(null);
   const [deferredRealtimeReady, setDeferredRealtimeReady] = useState(false);
   const attivaServiziSecondari = useCallback(() => setDeferredRealtimeReady(true), []);
@@ -1461,7 +1480,11 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
   const apriAssistenza = () => { if (unreadCount) handleOpenChat(); else setChannelDialogOpen(true); };
   const contenutoAzienda = effectiveCompany?.management_mode === "accounting" && !isCompanyPathAvailable("accounting", location.pathname)
     ? <Navigate to={verificareDelega ? appendSearchToAziendaUrl(accountingHome(permissions), location.search) : accountingHome(permissions)} replace />
-    : sezioni.urlSpento(location.pathname) ? <SezioneSpenta /> : <SenzaPartiPersonali><CompanyPageOutlet /></SenzaPartiPersonali>;
+    : sezioni.urlSpento(location.pathname) ? <SezioneSpenta /> : <SenzaPartiPersonali>
+      <PostoStella.Provider value={!isMobile && !isCommercialistaMode && /^\/azienda\/(ordini|contabilita-generale|documenti|tesoreria|costi)$/.test(location.pathname) ? setPostoStella : null}>
+        <CompanyPageOutlet />
+      </PostoStella.Provider>
+    </SenzaPartiPersonali>;
 
   return (
     <ActionPermissionsProvider permissions={permissions} companyId={effectiveCompany?.id??null} userId={user?.id??null} previewUserId={role==='super_admin'&&isImpersonating&&viewAsRole?viewAsUserId:null}>
@@ -1493,7 +1516,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
           diventa `auto` da specifica. Su telefono resta tutto com'era: lì <main>
           scorre davvero, e lo sticky funzionava già. */}
       <div className={`md:min-h-screen flex w-full ${altezzaBloccata ? "md:h-dvh" : "md:h-auto"} h-[calc(100dvh-env(safe-area-inset-top))] overflow-hidden ${altezzaBloccata ? "" : "md:overflow-x-clip md:overflow-y-visible"}`}>
-        <CompanySidebar badgePronti={deferredRealtimeReady} />
+        <CompanySidebar postoStella={postoStella} badgePronti={deferredRealtimeReady} />
         {/* NIENTE pt-safe qui: il top safe-area è già riservato UNA volta dal
             padding-top del body (html.capacitor body). Aggiungerlo qui lo
             raddoppierebbe → grande spazio bianco in alto su notch/Dynamic Island.

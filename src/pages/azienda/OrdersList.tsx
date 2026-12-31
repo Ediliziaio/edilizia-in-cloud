@@ -1,6 +1,7 @@
+import { StellaAccantoAlTitolo } from "@/components/layouts/PostoStella";
 import { useSezioniSpente } from "@/hooks/useSezioni";
 import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
-import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
+import { accessoSchedeCommesse } from "@/lib/menu/pagineInterne";
 import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import {AvvisoAttesaCommesse} from "@/components/orders/AvvisoAttesaCommesse";
 import {withAbortableClientTimeout} from "@/lib/query-timeout";
@@ -1787,8 +1788,9 @@ function OrdersListInner() {
           <div className="icona-solo-computer hidden h-9 w-9 md:flex rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber text-white items-center justify-center shrink-0 shadow-[0_3px_10px_rgba(249,115,22,0.28)]">
             <Package className="h-4 w-4" />
           </div>
-          <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-1">
             <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900 max-md:sr-only">{t("Commesse")}</h1>
+            <StellaAccantoAlTitolo />
           </div>
           {/* La pipeline scelta vale per tutta la pagina: sta accanto al titolo, non fra i filtri. */}
           <UniformSelect aria-label={t("Pipeline commesse")} className="h-8 w-auto max-w-[180px] shrink-0 text-xs max-md:hidden" disabled={archivioTabella.caricamento || !!archivioTabella.errore}
@@ -2297,20 +2299,21 @@ export default function OrdersList() {
     }, { replace: true });
   };
 
+  const accesso = accessoSchedeCommesse(permissions, orderAccess.read, surveysEnabled, spenta("provvigioni"));
   const tabs = [
     { id: "ordini", label: tr("Commesse"), icon: ClipboardList, show: !soloAcquisti },
     // Giorno per giorno cosa si è lavorato: l'elenco di tutti i cantieri, con le statistiche del mese.
-    { id: "rapportini", label: tr("Rapportini"), icon: NotebookPen, show: permissions.canViewOrders && orderAccess.read },
-    { id: "sopralluoghi", label: tr("Sopralluoghi"), icon: MapIcon, show: surveysEnabled },
+    { id: "rapportini", label: tr("Rapportini"), icon: NotebookPen, show: accesso.rapportini },
+    { id: "sopralluoghi", label: tr("Sopralluoghi"), icon: MapIcon, show: accesso.sopralluoghi },
     // Prima degli ordini perche' e' il passo prima: si chiede il prezzo, poi si ordina.
-    { id: "offerte", label: tr("Richieste d'offerta"), shortLabel: tr("Offerte"), icon: FileQuestion, show: permissions.canViewOrders && orderAccess.read },
+    { id: "offerte", label: tr("Richieste d'offerta"), shortLabel: tr("Offerte"), icon: FileQuestion, show: accesso.offerte },
     // Il centro degli acquisti (23/10/2026): materiali da ordinare, offerte,
     // ordini e consegne in una pipeline. Ha preso il posto di «Acquisti da fare».
-    { id: "acquisto", label: tr("Ordini e Acquisti"), shortLabel: tr("Acquisti"), icon: ShoppingCart, show: (permissions.canViewOrders && orderAccess.read) || permissions.canManagePurchasing },
-    { id: "ddt", label: "Bolle / DDT", icon: FileCheck, show: permissions.canViewOrders && orderAccess.read },
-    { id: "anomalie", label: tr("Anomalie"), icon: AlertTriangle, show: permissions.canViewCosts },
-    { id: "marginalita", label: tr("Marginalità"), icon: PieChart, show: permissions.canViewCosts },
-    { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts && !spenta("provvigioni") && !azioneNegata(permissions, "trasversale.9.2", false) },
+    { id: "acquisto", label: tr("Ordini e Acquisti"), shortLabel: tr("Acquisti"), icon: ShoppingCart, show: accesso.acquisto },
+    { id: "ddt", label: "Bolle / DDT", icon: FileCheck, show: accesso.ddt },
+    { id: "anomalie", label: tr("Anomalie"), icon: AlertTriangle, show: accesso.anomalie },
+    { id: "marginalita", label: tr("Marginalità"), icon: PieChart, show: accesso.marginalita },
+    { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: accesso.provvigioni },
   ].filter((t) => t.show);
   const activeTab = (requestedTab === "programmazione" && permissions.canViewOrders && orderAccess.read) || tabs.some((tab) => tab.id === requestedTab)
     ? requestedTab : (soloAcquisti ? "acquisto" : "ordini");

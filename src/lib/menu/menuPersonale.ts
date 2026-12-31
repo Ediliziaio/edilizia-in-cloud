@@ -47,6 +47,14 @@ export function schedaDaIndirizzo(indirizzo: string): SchedaAperta | null {
 
 /** La voce del menu a cui appartiene la pagina aperta. Quelle che aprono una scheda precisa («?tab=») vincono. */
 export function paginaDelMenu(pathname: string, search: string, indirizzi: readonly string[]): string | null {
+  // La pagina ricorda l’ultima sottoscheda. Il preferito deve riaprire proprio Rapportini.
+  if (pathname === "/azienda/ordini") {
+    const params = new URLSearchParams(search);
+    if (params.get("tab") === "rapportini" && !params.has("rap_sezione")) {
+      params.set("rap_sezione", "rapportini");
+      search = params.toString();
+    }
+  }
   const accese = indirizzi.filter((u) => voceSidebarAttiva(u, pathname, search, indirizzi));
   return accese.find((u) => u.includes("?")) ?? accese.sort((a, b) => b.length - a.length)[0] ?? null;
 }
