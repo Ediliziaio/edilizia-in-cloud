@@ -17,6 +17,9 @@
  *     proseguono;
  *   · avanzamento mentre lavora, riepilogo alla fine.
  */
+import { IconaFile } from "@/components/shared/caricamento/FileCaricamento";
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -28,7 +31,7 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { DialogContentOperativo as DialogContent } from "@/components/orders/generali/design/ContestoOperativo";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
-import { AlertTriangle, FileText, Loader2, Upload, X } from "lucide-react";
+import { AlertTriangle, Loader2, X } from "lucide-react";
 import {
   espandiXmlDaFiles,
   eliminaDoppioniInterni,
@@ -406,11 +409,9 @@ function CorpoImport({ soloXml, companyId, partitaIvaAzienda, onChiudi, onImport
                 aggiungi(Array.from(e.dataTransfer?.files ?? []));
               }}
               onClick={() => inputRef.current?.click()}
-              className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-8 text-center transition-colors ${
-                sopra ? "border-primary bg-primary/10" : "border-muted-foreground/30 hover:border-primary/60"
-              }`}
+              className={areaCaricamento(sopra, "flex flex-col items-center justify-center gap-2 p-8")}
             >
-              <Upload className="h-8 w-8 text-muted-foreground" />
+              <FogliCaricamento />
               <p className="font-medium">{sopra ? t("Lascia qui i file") : t("Trascina qui le fatture")}</p>
               <p className="text-xs text-muted-foreground">{t("oppure fai clic per sceglierle dal disco · XML, p7m, zip, PDF")}</p>
             </div>
@@ -425,10 +426,10 @@ function CorpoImport({ soloXml, companyId, partitaIvaAzienda, onChiudi, onImport
             />
 
             {file.length > 0 && (
-              <div className="max-h-64 space-y-1 overflow-y-auto rounded-md border p-2">
+              <div className="max-h-64 divide-y overflow-y-auto rounded-xl border px-2">
                 {file.map((f) => (
-                  <div key={`${f.name}-${f.size}`} className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/50">
-                    <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <div key={`${f.name}-${f.size}`} className="file-in-arrivo flex items-center gap-3 py-2 text-sm">
+                    <IconaFile nome={f.name} file={f} />
                     <span className="min-w-0 flex-1 truncate">{f.name}</span>
                     <span className="shrink-0 text-xs text-muted-foreground">{pesoLeggibile(f.size)}</span>
                     <Badge variant="outline" className="shrink-0 text-[11px]">{etichettaTipoFile(riconosciTipoFile(f.name))}</Badge>

@@ -19,6 +19,7 @@
  * preventivi» non si cambiano. Il database comunque rifiuta le modifiche di chi non ha il permesso.
  */
 
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseDecimalField, assertFiniteRange } from "@/lib/listino/numeriEditor";
 import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
@@ -1348,7 +1349,7 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
                     </p>
                     <div className="flex items-start gap-4" role="group" aria-labelledby="f-foto-etichetta">
                       {/* Preview */}
-                      <div className="h-28 w-28 rounded-lg border-2 border-dashed border-muted-foreground/25 flex items-center justify-center overflow-hidden bg-muted/50 shrink-0">
+                      <div className="h-28 w-28 rounded-lg flex shrink-0 items-center justify-center overflow-hidden bg-muted/50">
                         {immagineUrl ? (
                           <button
                             type="button"
@@ -1367,10 +1368,10 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
                             </span>
                           </button>
                         ) : (
-                          <div className="flex flex-col items-center gap-1 text-muted-foreground">
+                          <button type="button" disabled={isUploading || isRemoving} onClick={() => fileInputRef.current?.click()} className={casellaCaricamento("flex h-full w-full flex-col items-center justify-center gap-1")}>
                             <ImageIcon className="h-7 w-7" aria-hidden="true" />
                             <span className="text-[10px]">{tr("Nessuna foto")}</span>
-                          </div>
+                          </button>
                         )}
                       </div>
                       {/* Azioni */}

@@ -1,6 +1,8 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, CheckCircle2, FileUp, Files, Images, Loader2, Trash2, Upload, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, FileUp, Files, Images, Loader2, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
@@ -433,8 +435,8 @@ export function ImportaVociDialog({ archivioSeparato, open, onOpenChange, onAggi
       </div>}
 
       {passo === "scegli" && daFile && <div data-zona-rilascio
-        className="flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 px-4 py-10 text-center">
-        <Upload className="h-8 w-8 text-primary" aria-hidden />
+        className={areaCaricamento(false, "flex cursor-default flex-col items-center justify-center gap-3 px-4 py-10")}>
+        <FogliCaricamento />
         <div>
           <p className="text-sm font-medium">{tTesto("Trascina qui i file")}</p>
           <p className="text-xs text-muted-foreground">{tTesto("anche più di uno insieme")}</p>

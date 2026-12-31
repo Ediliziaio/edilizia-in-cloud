@@ -2,6 +2,8 @@
  * Documenti scelti mentre si crea la commessa: salgono quando la commessa
  * nasce. Ogni file ha già la sua cartella (proposta dal nome, correggibile).
  */
+import { IconaFile } from "@/components/shared/caricamento/FileCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -138,8 +140,8 @@ export function PendingFilesUpload({ files, onFilesChange, disabled = false }: P
       </CardHeader>
       <CardContent className="space-y-3 px-4 pb-4 pt-0 sm:px-6">
         {isDragging && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-lg bg-primary/5 border-2 border-dashed border-primary/50 pointer-events-none">
-            <Upload className="h-10 w-10 text-primary/60 mb-2" />
+          <div className="area-caricamento-sopra pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-primary bg-background/90 backdrop-blur-sm">
+            <FogliCaricamento />
             <p className="text-sm font-medium text-primary/70">{t("Trascina i file qui")}</p>
           </div>
         )}
@@ -164,11 +166,14 @@ export function PendingFilesUpload({ files, onFilesChange, disabled = false }: P
               return (
                 <div
                   key={`${pf.file.name}-${pf.file.size}-${index}`}
-                  className="flex flex-col sm:flex-row sm:items-center gap-2 p-2.5 rounded-lg border bg-muted/30"
+                  className="file-in-arrivo flex flex-col gap-2 rounded-xl border bg-background p-2.5 sm:flex-row sm:items-center"
                 >
-                  <div className="flex-1 min-w-0">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <IconaFile nome={pf.file.name} file={pf.file} />
+                    <div className="min-w-0 flex-1">
                     <span className="text-sm font-medium truncate block" title={pf.file.name}>{pf.file.name}</span>
                     <span className="text-xs text-muted-foreground">{fmtBytes(pf.file.size)}</span>
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {cartelle.length > 0 && (

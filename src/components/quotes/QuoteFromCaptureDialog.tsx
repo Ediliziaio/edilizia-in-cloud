@@ -1,3 +1,4 @@
+import "@/components/shared/caricamento/caricamento.css";
 import { stageCommercialUpload } from "@/lib/commercial/storage";
 /**
  * QuoteFromCaptureDialog — modale unificato 3 tab per generazione preventivo
@@ -618,7 +619,7 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
                 {/* Telefono: un'area grande «Scatta o scegli una foto» (il telefono
                     offre fotocamera, galleria o file); dopo la prima foto torna
                     un bottone basso per aggiungerne altre. */}
-                <Button variant="outline" size="lg" className={cn("w-full", images.length === 0 && !pdfProcessing && "max-sm:h-28 max-sm:flex-col max-sm:gap-1.5 max-sm:border-dashed max-sm:border-2")} asChild disabled={pdfProcessing}>
+                <Button variant="outline" size="lg" className={cn("w-full", images.length === 0 && !pdfProcessing && "casella-caricamento border-2 border-dashed border-primary/30 bg-primary/[0.04] hover:border-primary/70 hover:bg-primary/[0.08] max-sm:h-28 max-sm:flex-col max-sm:gap-1.5")} asChild disabled={pdfProcessing}>
                   <span>
                     {pdfProcessing ? (
                       <>

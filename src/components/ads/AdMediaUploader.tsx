@@ -5,8 +5,10 @@
  *   • PNG / JPG / WebP, max 10 MB
  *   • Validazione dimensioni minime (Meta richiede min 600px lato corto)
  */
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useRef, useState } from "react";
-import { Upload, Image as ImageIcon, X, Loader2 } from "lucide-react";
+import { Upload, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -198,9 +200,7 @@ export function AdMediaUploader({ companyId, onUploaded, hint }: Props) {
             const file = e.dataTransfer.files[0];
             if (file) void handleFile(file);
           }}
-          className={`flex items-center gap-2.5 rounded-lg border-2 border-dashed p-2.5 text-left transition sm:p-4 ${
-            dragOver ? "border-orange-400 bg-orange-50" : "border-slate-300 bg-slate-50 dark:border-white/20 dark:bg-white/5"
-          }`}
+          className={areaCaricamento(dragOver, "flex cursor-default items-center gap-2.5 p-2.5 text-left sm:p-4")}
         >
           {preview ? (
             <div className="relative">
@@ -220,9 +220,7 @@ export function AdMediaUploader({ companyId, onUploaded, hint }: Props) {
             </div>
           ) : (
             <>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-200 text-slate-500 dark:bg-white/10 dark:text-slate-400">
-                <ImageIcon className="h-4 w-4" />
-              </div>
+              <FogliCaricamento piccoli />
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-semibold text-slate-700 dark:text-slate-200">
                   <span className="max-sm:hidden">{t("Trascina qui una foto, oppure sceglila")}</span>

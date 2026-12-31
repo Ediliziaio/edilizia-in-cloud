@@ -1,5 +1,7 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ExternalLink, FileText, ImagePlus, Loader2, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ExternalLink, FileText, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -64,8 +66,8 @@ export default function ComputoProgetto({ scope, allegati, onChange, onBusy, fot
     <button type="button" disabled={busy || allegati.length >= 20} onClick={() => input.current?.click()}
       onDragOver={e => { e.preventDefault(); setSopra(true); }} onDragLeave={() => setSopra(false)}
       onDrop={e => { e.preventDefault(); setSopra(false); void carica(Array.from(e.dataTransfer.files)); }}
-      className={`flex w-full items-center gap-3 rounded-xl border-2 border-dashed px-4 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${sopra ? "border-orange-400 bg-orange-50" : "border-slate-200 bg-white hover:border-orange-300 hover:bg-orange-50/40"}`}>
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-orange-50">{busy ? <Loader2 className="h-5 w-5 animate-spin text-orange-500" /> : <ImagePlus className="h-5 w-5 text-orange-500" />}</span>
+      className={areaCaricamento(sopra, "flex w-full items-center gap-3 px-4 py-3 text-left disabled:cursor-not-allowed disabled:opacity-60")}>
+      <FogliCaricamento piccoli occupato={busy} />
       <span className="min-w-0"><span className="block text-sm font-medium text-slate-900">{busy ? t("Salvo i file…") : t("Trascina qui foto, planimetrie o render, o fai clic per sceglierli")}</span>
         <span className="block text-xs text-muted-foreground">{t("JPG, PNG o PDF · fino a 20 file e 50 MB in tutto · quelli con «Includi nel PDF» vanno in fondo al documento")}</span></span>
     </button>

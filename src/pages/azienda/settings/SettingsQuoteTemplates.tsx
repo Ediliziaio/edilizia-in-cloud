@@ -1,3 +1,4 @@
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import React, { useId, useState, useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -208,11 +209,11 @@ function ProductTemplateEditor({ form, updateForm, productImageInputRef, product
         <div>
           <Label className="text-xs text-muted-foreground">{t("Foto prodotto")}</Label>
           <div className="mt-1 flex items-start gap-3">
-            <div className="h-24 w-24 shrink-0 rounded-lg border-2 border-dashed border-emerald-300 bg-white overflow-hidden flex items-center justify-center">
+            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white">
               {form.product_image_url ? (
                 <img loading="lazy" src={getLogoPublicUrl(form.product_image_url)} alt="" className="h-full w-full object-cover" />
               ) : (
-                <ImageIcon className="h-6 w-6 text-emerald-300" />
+                <button type="button" aria-label={t("Carica foto")} disabled={productImageUploading} onClick={() => productImageInputRef.current?.click()} className={casellaCaricamento("flex h-full w-full items-center justify-center")}><ImageIcon className="h-6 w-6" aria-hidden="true" /></button>
               )}
             </div>
             <div className="flex-1 space-y-2">
@@ -1390,11 +1391,11 @@ export function QuoteTemplatesLegacy({ unificato = false }: { unificato?: boolea
                   <div role="group" aria-labelledby="modello-copertina-immagine">
                     <p id="modello-copertina-immagine" className="text-xs font-medium text-muted-foreground">{tr("Immagine copertina")}</p>
                     <div className="mt-1 flex items-start gap-3">
-                      <div className="h-24 w-24 shrink-0 rounded-lg border-2 border-dashed border-pink-300 bg-white overflow-hidden flex items-center justify-center">
+                      <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white">
                         {form.cover_image_url ? (
                           form.cover_image_url.endsWith('.pdf') ? <FileText className="h-8 w-8 text-pink-600" aria-label={tr("Copertina PDF")} /> : <img loading="lazy" src={getLogoPublicUrl(form.cover_image_url)} alt="" className="h-full w-full object-cover" />
                         ) : (
-                          <ImageIcon className="h-6 w-6 text-pink-300" />
+                          <button type="button" aria-label={tr("Carica PDF o immagine")} disabled={coverUploading} onClick={() => coverFileInputRef.current?.click()} className={casellaCaricamento("flex h-full w-full items-center justify-center")}><ImageIcon className="h-6 w-6" aria-hidden="true" /></button>
                         )}
                       </div>
                       <div className="flex-1 space-y-2">
@@ -1995,11 +1996,11 @@ export function QuoteTemplatesLegacy({ unificato = false }: { unificato?: boolea
                     <div role="group" aria-labelledby="modello-offerta-copertina-immagine">
                       <p id="modello-offerta-copertina-immagine" className="text-xs font-medium text-muted-foreground">{tr("Immagine di copertina")}</p>
                       <div className="mt-1 flex items-start gap-3">
-                        <div className="h-24 w-24 shrink-0 rounded-lg border-2 border-dashed border-orange-300 bg-white overflow-hidden flex items-center justify-center">
+                        <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white">
                           {form.cover_image_url ? (
                             form.cover_image_url.endsWith('.pdf') ? <FileText className="h-8 w-8 text-orange-600" aria-label={tr("Copertina PDF")} /> : <img loading="lazy" src={getLogoPublicUrl(form.cover_image_url)} alt={tr("Cover")} className="h-full w-full object-cover" />
                           ) : (
-                            <ImageIcon className="h-6 w-6 text-orange-300" />
+                            <button type="button" aria-label={tr("Carica PDF o immagine")} disabled={coverUploading} onClick={() => coverFileInputRef.current?.click()} className={casellaCaricamento("flex h-full w-full items-center justify-center")}><ImageIcon className="h-6 w-6" aria-hidden="true" /></button>
                           )}
                         </div>
                         <div className="flex-1 space-y-2">

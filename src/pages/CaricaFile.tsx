@@ -9,12 +9,13 @@
  * Non serve l'accesso: il permesso è il token firmato nell'indirizzo, valido per
  * quel percorso soltanto. Accetta solo i contenitori previsti.
  */
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CheckCircle2, FileUp, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, FileUp, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 const CONTENITORI = ["planimetrie", "computi", "stanza-originals", "quote-pdfs"] as const;
 const MASSIMO_MB = 50;
@@ -79,12 +80,9 @@ export default function CaricaFile() {
             onDragOver={(e) => { e.preventDefault(); setSopra(true); }}
             onDragLeave={() => setSopra(false)}
             onDrop={(e) => { e.preventDefault(); setSopra(false); void carica(e.dataTransfer.files?.[0]); }}
-            className={cn(
-              "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-8 text-center transition-colors",
-              sopra ? "border-primary bg-primary/5" : "hover:bg-muted/40",
-            )}
+            className={areaCaricamento(sopra, "flex flex-col items-center justify-center gap-2 p-8 focus-within:ring-2 focus-within:ring-primary")}
           >
-            {stato === "invio" ? <Loader2 className="h-6 w-6 animate-spin text-primary" /> : <FileUp className="h-6 w-6 text-muted-foreground" />}
+            <FogliCaricamento occupato={stato === "invio"} />
             <span className="text-sm font-medium">{stato === "invio" ? "Caricamento…" : "Trascina qui il file o tocca per sceglierlo"}</span>
             <span className="text-xs text-muted-foreground">Fino a {MASSIMO_MB} MB</span>
             <input

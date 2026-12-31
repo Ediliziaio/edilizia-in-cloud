@@ -19,6 +19,8 @@
  *     le celle già presenti.
  */
 
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useCallback, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -26,7 +28,6 @@ import {
   FileSpreadsheet,
   Info,
   Loader2,
-  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -258,13 +259,9 @@ export function ImportMatriceDialog({
         }}
         onDragLeave={() => setDragOver(false)}
         onDrop={onDrop}
-        className={`flex flex-col items-center justify-center gap-2 border-2 border-dashed rounded-md p-6 sm:p-8 cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary ${
-          dragOver
-            ? "border-primary bg-primary/5"
-            : "border-muted-foreground/25 hover:border-primary/50"
-        }`}
+        className={areaCaricamento(dragOver, "flex flex-col items-center justify-center gap-2 p-6 focus-within:ring-2 focus-within:ring-primary sm:p-8")}
       >
-        <Upload className="h-7 w-7 sm:h-8 sm:w-8 text-muted-foreground" aria-hidden />
+        <FogliCaricamento occupato={isParsing} />
         <span className="text-sm font-medium text-center">
           <span className="hidden sm:inline">Trascina qui un file Excel o CSV</span>
           <span className="sm:hidden">Tocca per scegliere un file</span>

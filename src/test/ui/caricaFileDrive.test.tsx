@@ -64,3 +64,18 @@ it("riprova solo il salvataggio fallito e conserva il percorso del file", async 
   expect(mock.insert).toHaveBeenCalledTimes(3);
   expect(mock.insert.mock.calls[2][0]).toEqual(mock.insert.mock.calls[0][0]);
 });
+
+it("si può fermare un solo file mentre parte: gli altri proseguono e quello si riprova", async () => {
+  mock.upload.mockImplementationOnce((_bucket, _path, _file, progresso, segnale) => new Promise<void>((_, rifiuta) => {
+    progresso(45);
+    segnale.addEventListener("abort", () => rifiuta(new Error("Caricamento interrotto")));
+  }));
+  apri([pdf("POS.pdf"), pdf("Verbale.pdf")]);
+  fireEvent.click(screen.getByRole("button", { name: "Archivia 2 file" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Annulla caricamento: POS.pdf" }));
+  await screen.findByText("Caricamento interrotto");
+  await screen.findByText("1 file archiviati · 1 da riprovare");
+  expect(mock.insert).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Riprova 1 file" }));
+  await screen.findByText("2 file archiviati");
+});

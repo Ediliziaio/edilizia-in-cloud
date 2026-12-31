@@ -8,6 +8,9 @@
  *   3. Invoke ai-document-analyzer → classifica, salva audit e lancia parser verticale
  *   4. Mostra risultato + CTA (review computo / dati estratti / redirect / manuale)
  */
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
+import { FileScelto } from "@/components/shared/caricamento/FileCaricamento";
 import { useState, useCallback, useLayoutEffect, useRef, useId } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -27,7 +30,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Upload,
   FileText,
   FileSpreadsheet,
   FileCode,
@@ -881,9 +883,7 @@ function SmartDocumentImportSession({
         {step === 1 && (
           <div className="space-y-4">
             <div
-              className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer max-sm:p-5 ${
-                dragOver ? "border-orange-400 bg-orange-50" : "border-slate-200 hover:border-slate-300"
-              }`}
+              className={areaCaricamento(dragOver, "p-8 max-sm:p-5")}
               onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
               onDragLeave={() => setDragOver(false)}
               onDrop={handleDrop}
@@ -901,12 +901,7 @@ function SmartDocumentImportSession({
                 }}
               />
               {file ? (
-                <div className="flex items-center gap-3 justify-center">
-                  {getFileIcon(file.name)}
-                  <div className="text-left">
-                    <p className="font-medium text-sm">{file.name}</p>
-                    <p className="text-xs text-muted-foreground">{formatBytes(file.size)}</p>
-                  </div>
+                <FileScelto nome={file.name} file={file} dettaglio={formatBytes(file.size)}>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -916,10 +911,10 @@ function SmartDocumentImportSession({
                   >
                     <XCircle className="h-4 w-4" />
                   </Button>
-                </div>
+                </FileScelto>
               ) : (
                 <>
-                  <Upload className="h-10 w-10 mx-auto text-slate-300 mb-3 max-sm:mb-2 max-sm:h-8 max-sm:w-8" />
+                  <FogliCaricamento className="mx-auto mb-3 max-sm:mb-2" />
                   {/* Sul telefono non si trascina: si tocca il riquadro. */}
                   <p className="text-sm font-medium max-sm:hidden">{t("Trascina qui un documento")}</p>
                   <p className="text-sm font-medium sm:hidden">{t("Tocca per scegliere il file")}</p>

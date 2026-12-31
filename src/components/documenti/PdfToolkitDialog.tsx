@@ -15,6 +15,8 @@
  * Librerie: pdf-lib (scrittura/manipolazione) + pdfjs-dist (render).
  * Tutto lazy: questo file è un chunk separato caricato alla prima apertura.
  */
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont } from "pdf-lib";
 import { toast } from "sonner";
@@ -724,8 +726,8 @@ export function PdfToolkitDialog({ open, onOpenChange }: Props) {
 
           {/* ── Tab 1: Immagini → PDF ── */}
           <TabsContent value="img2pdf" className="flex-1 min-h-0 flex flex-col gap-3 mt-3">
-            <label className="shrink-0 flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-orange-300 bg-orange-50/50 px-4 py-5 text-center transition-colors hover:bg-orange-50">
-              <ImagePlus className="h-6 w-6 text-orange-500" />
+            <label className={areaCaricamento(false, "flex shrink-0 flex-col items-center justify-center gap-1.5 px-4 py-5")}>
+              <FogliCaricamento />
               <span className="text-sm font-semibold text-slate-800">{tr("Scegli le immagini")}</span>
               <span className="text-[11px] text-slate-500">{tr("PNG, JPG, WebP — anche più di una, l'ordine si cambia dopo")}</span>
               <input
@@ -922,8 +924,8 @@ export function PdfToolkitDialog({ open, onOpenChange }: Props) {
               </div>
             ) : (
               <>
-                <label className="shrink-0 flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-orange-300 bg-orange-50/50 px-4 py-5 text-center transition-colors hover:bg-orange-50">
-                  {loadingPdf ? <Loader2 className="h-6 w-6 animate-spin text-orange-500" /> : <FilePlus2 className="h-6 w-6 text-orange-500" />}
+                <label className={areaCaricamento(false, "flex shrink-0 flex-col items-center justify-center gap-1.5 px-4 py-5")}>
+                  <FogliCaricamento occupato={loadingPdf} />
                   <span className="text-sm font-semibold text-slate-800">
                     {pages.length > 0 ? tr("Aggiungi un altro PDF (unisci)") : tr("Scegli uno o più PDF")}
                   </span>
@@ -997,8 +999,8 @@ export function PdfToolkitDialog({ open, onOpenChange }: Props) {
 
           {/* ── Tab 3: Comprimi ── */}
           <TabsContent value="compress" className="flex-1 min-h-0 flex flex-col gap-3 mt-3">
-            <label className="shrink-0 flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-orange-300 bg-orange-50/50 px-4 py-5 text-center transition-colors hover:bg-orange-50">
-              <Shrink className="h-6 w-6 text-orange-500" />
+            <label className={areaCaricamento(false, "flex shrink-0 flex-col items-center justify-center gap-1.5 px-4 py-5")}>
+              <FogliCaricamento />
               <span className="text-sm font-semibold text-slate-800">
                 {cmpFile ? cmpFile.name : tr("Scegli il PDF da comprimere")}
               </span>

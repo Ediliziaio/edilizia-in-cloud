@@ -1,3 +1,5 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { quantitaRicevutaLegacy } from "@/lib/ddt/quantitaPerUnita";
 /**
  * Caricare tante bolle insieme (05/11/2026): si scelgono i file, ognuno viene letto, e prima di salvare
@@ -5,14 +7,7 @@ import { quantitaRicevutaLegacy } from "@/lib/ddt/quantitaPerUnita";
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ExternalLink,
-  FileUp,
-  Loader2,
-  Trash2,
-} from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -790,17 +785,14 @@ function BolleAperte({
           style={{ maxHeight: "calc(94dvh - 195px)" }}
         >
           <div
-            className="rounded-xl border-2 border-dashed bg-muted/10 p-4 text-center"
+            className={areaCaricamento(false, "cursor-default p-4")}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
               void aggiungi(Array.from(e.dataTransfer.files));
             }}
           >
-            <FileUp
-              aria-hidden="true"
-              className="mx-auto mb-2 h-6 w-6 text-muted-foreground"
-            />
+            <FogliCaricamento piccoli className="mx-auto mb-2" />
             <p className="text-sm text-muted-foreground">
               {t("Trascina qui PDF e foto: una bolla per file, o un PDF con tante bolle.")}
             </p>

@@ -11,25 +11,12 @@
  * Setup: l'admin deve inserire REPLICATE_API_TOKEN nei Supabase Secrets.
  */
 
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useCallback, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  CheckCircle2,
-  Clapperboard,
-  Copy,
-  Download,
-  ExternalLink,
-  Film,
-  ImagePlus,
-  Info,
-  Loader2,
-  Play,
-  Sparkles,
-  Timer,
-  Trash2,
-  Upload,
-  X,
-  Zap,
+  CheckCircle2, Clapperboard, Copy, Download, ExternalLink, Film, ImagePlus, Info, Loader2, Play, Sparkles, Timer, Trash2, X, Zap,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -393,13 +380,8 @@ export function VideoAIStudio({ companyId, libraryImages = [] }: Props) {
                       const f = e.dataTransfer.files?.[0];
                       if (f) handleImageFile(f);
                     }}
-                    className={cn(
-                      "flex w-full flex-col items-center gap-3 rounded-xl border-2 border-dashed px-6 py-8 text-center transition",
-                      isDragging ? "border-orange-400 bg-orange-50" : "border-gray-200 bg-gray-50 hover:border-gray-300"
-                    )}>
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gray-100">
-                      <Upload className="h-6 w-6 text-gray-400" />
-                    </div>
+                    className={areaCaricamento(isDragging, "flex w-full flex-col items-center gap-3 px-6 py-8")}>
+                    <FogliCaricamento />
                     <div>
                       <p className="font-semibold text-gray-700">{t("Trascina la foto del cantiere")}</p>
                       <p className="text-xs text-gray-500">{t("JPG, PNG, WebP · max 15 MB")}</p>
