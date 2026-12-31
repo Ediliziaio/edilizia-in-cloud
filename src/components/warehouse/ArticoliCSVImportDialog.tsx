@@ -9,6 +9,8 @@
  *   5. Report finale: N inseriti, N errori
  */
 
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useRef, useState } from "react";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
@@ -25,9 +27,7 @@ import { numeroImportazioneMagazzino } from "@/lib/magazzino/numeriImportazione"
 import { unitaConsumoConfrontabile } from "@/lib/distinta/consumiMateriali";
 import { useWarehouseOperation, useWarehouseProtocol } from "@/hooks/warehouse/useWarehouseOperations";
 import { cn } from "@/lib/utils";
-import {
-  Upload, FileSpreadsheet, CheckCircle2, AlertCircle, XCircle, Loader2,
-} from "lucide-react";
+import { Upload, CheckCircle2, AlertCircle, XCircle, Loader2 } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
 
@@ -311,7 +311,7 @@ export function ArticoliCSVImportDialog({ trigger, warehouseId = null, onComplet
 
         {step === "upload" && (
           <div
-            className="flex min-h-[200px] flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed p-8 text-center"
+            className={areaCaricamento(false, "flex min-h-[200px] cursor-default flex-col items-center justify-center gap-3 p-8")}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
@@ -321,12 +321,12 @@ export function ArticoliCSVImportDialog({ trigger, warehouseId = null, onComplet
           >
             {loading ? (
               <>
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                <FogliCaricamento occupato />
                 <p className="text-sm text-muted-foreground">{t("Lettura file in corso…")}</p>
               </>
             ) : (
               <>
-                <FileSpreadsheet className="h-10 w-10 text-muted-foreground" />
+                <FogliCaricamento />
                 <p className="text-sm font-medium">{t("Trascina qui un file CSV o XLSX")}</p>
                 <p className="text-xs text-muted-foreground">{t("oppure")}</p>
                 <Button onClick={() => inputRef.current?.click()}>

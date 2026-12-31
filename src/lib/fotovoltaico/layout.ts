@@ -197,7 +197,7 @@ export function proiettaLayoutInRiquadro(
 }
 
 /** Palette per colorare le diverse falde. */
-const PALETTE_FALDE = ["#1e3a5f", "#2c5184", "#3b6ba5", "#f59e0b", "#10b981", "#8b5cf6"];
+const PALETTE_FALDE = ["#1e3a5f", "#2c5184", "#3b6ba5", "#f59e0b", "#10b981", "#0f766e"];
 
 /**
  * Genera una stringa SVG self-contained con il layout reale dei pannelli.

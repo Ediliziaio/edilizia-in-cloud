@@ -840,7 +840,7 @@ export function getDimensioniChartData(result: MappaInterioreResult): Dimensione
   // Bisogno Primario
   const bisScore = dimensioni.bisogno.primario.score;
   const bisLabel = dimensioni.bisogno.primario.frontend;
-  const bisColor = '#8b5cf6';
+  const bisColor = '#0f766e';
 
   return [
     { name: 'Identità-Risultato', value: idScore, label: idLabel, color: idColor, tooltip: `Score ${idScore}/10 — ${idLabel}. Basso = identità stabile (positivo).` },

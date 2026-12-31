@@ -1,3 +1,6 @@
+import { IconaFile } from "@/components/shared/caricamento/FileCaricamento";
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { SafetyWorkflow } from "@/components/sicurezza/SafetyWorkflow";
@@ -22,7 +25,6 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -270,15 +272,10 @@ export function CaricaDocumentoSicurezzaDialog({
         <fieldset disabled={carica.isPending} className="min-w-0 space-y-3">
           <div
             {...getRootProps({ role: "button", "aria-label": tr("Scegli o trascina i documenti di sicurezza") })}
-            className={cn(
-              "flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed px-4 py-6 text-center",
-              isDragActive
-                ? "border-primary bg-primary/5"
-                : "border-muted-foreground/25 hover:bg-muted/40",
-            )}
+            className={areaCaricamento(isDragActive, "flex flex-col items-center gap-2 px-4 py-6")}
           >
             <input {...getInputProps({ "aria-label": tr("File dei documenti di sicurezza") })} />
-            <FileUp className="h-6 w-6 text-primary" aria-hidden="true" />
+            <FogliCaricamento />
             <p className="text-sm font-medium">
               {tr("Trascina qui i file, o clicca per sceglierli")}
             </p>
@@ -288,8 +285,9 @@ export function CaricaDocumentoSicurezzaDialog({
               {file.map((f, i) => (
                 <div
                   key={`${f.file.name}-${i}`}
-                  className="flex items-center gap-2"
+                  className="file-in-arrivo flex items-center gap-2"
                 >
+                  <IconaFile nome={f.file.name} file={f.file} />
                   <Input
                     value={f.titolo}
                     aria-label={tr("Titolo del documento")}

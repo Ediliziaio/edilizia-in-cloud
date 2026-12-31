@@ -34,7 +34,7 @@ import {
 const CartografiaOperativa = lazy(() => import("@/components/calendar/mappa/CartografiaOperativa"));
 
 /** Un colore per persona, ben distinti su una mappa chiara. */
-const COLORI_PERSONA = ["#2563EB", "#DC2626", "#16A34A", "#9333EA", "#EA580C", "#0891B2", "#DB2777", "#65A30D", "#7C3AED", "#CA8A04"];
+const COLORI_PERSONA = ["#2563EB", "#DC2626", "#16A34A", "#0F766E", "#EA580C", "#0891B2", "#DB2777", "#65A30D", "#4D7C0F", "#CA8A04"];
 
 const durata = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}` : `${min} min`);
 

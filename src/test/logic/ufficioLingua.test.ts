@@ -747,6 +747,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   "Altro — R13": [
     "src/components/orders/CantiereViewNav.tsx",
     "src/components/orders/generali/documenti/OriginaleDocumentoDialog.tsx",
+    "src/components/ui/pdf-viewer.tsx",
+    "src/components/shared/FinestraDocumento.tsx",
     "src/components/orders/generali/investitori/CoperturaMensileInvestitori.tsx",
     "src/components/orders/generali/investitori/MovimentiOperazioneInvestitori.tsx",
     "src/components/orders/generali/investitori/MovimentoPrevistoDialog.tsx",

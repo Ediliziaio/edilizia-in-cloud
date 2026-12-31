@@ -1,3 +1,5 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useRef, useState } from "react";
 import { Camera, FileUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,9 +19,9 @@ export function CaricaDocumentoPianta({ etichetta, formati, accetta, compatta, o
     onDragOver={(e) => { e.preventDefault(); if (!occupato) setSopra(true); }}
     onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSopra(false); }}
     onDrop={(e) => { e.preventDefault(); setSopra(false); if (!occupato) prendi(e.dataTransfer.files); }}
-    className={cn("rounded-xl border border-dashed border-primary/30 bg-primary/[0.035] transition-colors", sopra && "border-primary bg-primary/10",
-      compatta ? "flex flex-wrap items-center gap-2 p-2.5" : "flex flex-col items-center gap-4 px-4 py-8 text-center sm:py-12")}>
-    {!compatta && <span className="grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary"><FileUp className="h-6 w-6" aria-hidden="true" /></span>}
+    className={areaCaricamento(sopra, cn("cursor-default",
+      compatta ? "flex flex-wrap items-center gap-2 p-2.5 text-left" : "flex flex-col items-center gap-4 px-4 py-8 sm:py-12"))}>
+    {!compatta && <FogliCaricamento />}
     <div className={compatta ? "min-w-0 flex-1 basis-40" : undefined}>
       <p className={compatta ? "sr-only" : "text-base font-semibold"}>{etichetta}</p>
       {compatta ? <p className="text-xs text-muted-foreground max-md:hidden">{t("Per cambiare file, trascinalo qui.")}</p>

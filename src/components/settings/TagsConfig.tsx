@@ -49,7 +49,7 @@ const NOMI_COLORI: Record<string, string> = {
   "#16a34a": "Verde",
   "#f97316": "Arancione",
   "#dc2626": "Rosso",
-  "#9333ea": "Viola",
+  "#0f766e": "Verde acqua",
   "#0891b2": "Azzurro",
   "#ca8a04": "Giallo",
   "#475569": "Grigio",

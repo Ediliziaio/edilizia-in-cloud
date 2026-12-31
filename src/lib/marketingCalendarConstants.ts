@@ -16,14 +16,14 @@ export const CALENDAR_COLORS = [
 export const CALENDAR_COLOR_PRESETS: { token: string; label: string; swatch: string; cls: string }[] = [
   { token: "blue", label: "Blu", swatch: "#3b82f6", cls: "bg-tinta-blue-500/20 border-tinta-blue-500 text-tinta-blue-900 dark:text-tinta-blue-200" },
   { token: "green", label: "Verde", swatch: "#22c55e", cls: "bg-green-500/20 border-green-500 text-green-900 dark:text-green-200" },
-  { token: "purple", label: "Viola", swatch: "#a855f7", cls: "bg-tinta-purple-500/20 border-tinta-purple-500 text-tinta-purple-900 dark:text-tinta-purple-200" },
+  { token: "purple", label: "Grigio", swatch: "#64748b", cls: "bg-slate-500/20 border-slate-500 text-slate-900 dark:text-slate-200" },
   { token: "orange", label: "Arancio", swatch: "#f97316", cls: "bg-orange-500/20 border-orange-500 text-orange-900 dark:text-orange-200" },
   { token: "pink", label: "Rosa", swatch: "#ec4899", cls: "bg-pink-500/20 border-pink-500 text-pink-900 dark:text-pink-200" },
   { token: "cyan", label: "Ciano", swatch: "#06b6d4", cls: "bg-cyan-500/20 border-cyan-500 text-cyan-900 dark:text-cyan-200" },
   { token: "red", label: "Rosso", swatch: "#ef4444", cls: "bg-red-500/20 border-red-500 text-red-900 dark:text-red-200" },
   { token: "amber", label: "Ambra", swatch: "#f59e0b", cls: "bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-200" },
   { token: "teal", label: "Verde acqua", swatch: "#14b8a6", cls: "bg-teal-500/20 border-teal-500 text-teal-900 dark:text-teal-200" },
-  { token: "indigo", label: "Indaco", swatch: "#6366f1", cls: "bg-tinta-indigo-500/20 border-tinta-indigo-500 text-tinta-indigo-900 dark:text-tinta-indigo-200" },
+  { token: "indigo", label: "Blu scuro", swatch: "#1d4ed8", cls: "bg-tinta-indigo-500/20 border-tinta-indigo-500 text-tinta-indigo-900 dark:text-tinta-indigo-200" },
 ];
 
 export function colorClassForToken(token: string | null | undefined): string | null {

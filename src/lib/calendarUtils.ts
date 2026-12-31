@@ -18,7 +18,7 @@ export type CalendarEventColors = Record<CalendarEventColorKey, string>;
 export const DEFAULT_CALENDAR_EVENT_COLORS: CalendarEventColors = {
   posa: "#3B82F6",
   lavoro: "#22C55E",
-  appuntamento: "#6366F1",
+  appuntamento: "#1E3A5F",
   merce: "#F59E0B",
   intervento: "#E87722",
   manutenzione: "#0D9488",
@@ -63,15 +63,15 @@ export type CalendarAvvisiPagamento = "tutti" | "rossi" | "off";
 export const ORDER_COLOR_PALETTE = [
   "#2563EB", // blu
   "#0D9488", // teal
-  "#7C3AED", // viola
+  "#4D7C0F", // viola
   "#DB2777", // magenta
   "#EA580C", // arancione
   "#16A34A", // verde
   "#0891B2", // ciano
-  "#9333EA", // porpora
+  "#475569", // porpora
   "#B45309", // ambra scura
   "#DC2626", // rosso
-  "#4F46E5", // indaco
+  "#1D4ED8", // indaco
   "#65A30D", // lime scuro
 ] as const;
 

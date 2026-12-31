@@ -28,7 +28,7 @@ const config: PerTipoConfig = {
     { initials: "SE", name: "SolarEnergy Sud Srl", city: "Bari", months: 16, gradient: "from-eic-orange to-[#c85e0a]" },
     { initials: "FV", name: "FotoVerde Impianti", city: "Palermo", months: 8, gradient: "from-[#0d8f79] to-[#0a6b5a]" },
     { initials: "PR", name: "PowerRoof Srl", city: "Catania", months: 22, gradient: "from-[#1a6fad] to-[#0d4f80]" },
-    { initials: "SI", name: "SunInstall Snc", city: "Salerno", months: 13, gradient: "from-[#7c3aed] to-[#5b21b6]" },
+    { initials: "SI", name: "SunInstall Snc", city: "Salerno", months: 13, gradient: "from-[#0e7490] to-[#155e75]" },
   ],
 
   problemsTitle: "Il vero problema non è il GSE — è perdere margine senza accorgersene.",

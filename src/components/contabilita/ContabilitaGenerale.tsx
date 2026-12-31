@@ -50,6 +50,7 @@ import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useIntestazioneAzienda } from "@/hooks/useIntestazioneAzienda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CampoDataEsercizio } from "./CampoDataEsercizio";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
@@ -1367,7 +1368,7 @@ function Bilancio({ companyId, anno, conti, puoScrivere }: { companyId: string; 
           viste={VISTE_BILANCIO.map(([id, l]) => ({ id, nome: t(l) }))} />}
       >
         <Label htmlFor="bilancio-al" className="text-xs">{t("Bilancio al")}</Label>
-        <Input id="bilancio-al" type="date" className="h-8 w-36 text-xs" min={`${anno}-01-01`} max={`${anno}-12-31`} value={dataBilancio} onChange={e => { if (e.target.value) filtri.imposta("bi_al", e.target.value === `${anno}-12-31` ? "" : e.target.value); }} />
+        <CampoDataEsercizio id="bilancio-al" anno={anno} valore={dataBilancio} onScelta={d => filtri.imposta("bi_al", d === `${anno}-12-31` ? "" : d)} />
         <label className="flex h-8 min-w-0 items-center gap-2 text-xs sm:max-lg:max-w-24 sm:max-lg:leading-tight"><Checkbox checked={dettaglioPartitari} onCheckedChange={v => filtri.imposta("bi_partitari", v === true ? "1" : "0")} />{t("Dettaglio clienti e fornitori")}</label>
       </BarraElenco>
       {!isMobile && (sezioni.attivo.totale > 0 || sezioni.passivo.totale > 0 || mesi.some(m => m.ricavi !== 0 || m.costi !== 0)) && <details className="rounded-xl border bg-card p-3">

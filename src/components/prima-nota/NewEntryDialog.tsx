@@ -1,3 +1,4 @@
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { CommessaCombobox } from "@/components/orders/CommessaCombobox";
@@ -748,7 +749,7 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
                     </Button>
                   </div>
                 ) : (
-                  <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed bg-background px-3 py-2 text-sm text-muted-foreground hover:bg-muted/40">
+                  <label className={casellaCaricamento("flex items-center gap-2 px-3 py-2 text-sm")}>
                     <Paperclip className="h-4 w-4 shrink-0" />
                     <span className="truncate">
                       {entry?.attachment_url ? t("Scegli un file per sostituirlo") : t("Scegli un file — PDF, immagine, Word o Excel, max 10 MB")}

@@ -1,3 +1,6 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
+import { FileScelto } from "@/components/shared/caricamento/FileCaricamento";
 import { useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -453,20 +456,14 @@ export function KnowledgeBaseTab() {
             {addType === "file" && (
               <div
                 {...getRootProps()}
-                className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
-                  isDragActive ? "border-orange-300 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/40" : "border-border hover:border-primary/30"
-                }`}
+                className={areaCaricamento(isDragActive, "p-6")}
               >
                 <input {...getInputProps()} />
                 {addFile ? (
-                  <div className="flex items-center justify-center gap-2">
-                    <FileText className="h-5 w-5 text-primary" />
-                    <span className="text-sm font-medium">{addFile.name}</span>
-                    <span className="text-xs text-muted-foreground">{tr("({valore} KB)", { valore: (addFile.size / 1024).toFixed(0) })}</span>
-                  </div>
+                  <FileScelto nome={addFile.name} file={addFile} dettaglio={tr("({valore} KB)", { valore: (addFile.size / 1024).toFixed(0) })} />
                 ) : (
                   <>
-                    <Upload className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+                    <FogliCaricamento className="mx-auto mb-2" />
                     <p className="text-sm text-muted-foreground">
                       {tr("Trascina un file o clicca per selezionare")}
                     </p>

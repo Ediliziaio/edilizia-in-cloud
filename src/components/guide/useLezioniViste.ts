@@ -6,7 +6,7 @@ const chiaveViste = (utente: string) => `eic-manuale-viste:${utente}`;
 const chiaveCorso = (utente: string) => `eic-manuale-corso:${utente}`;
 
 function leggi(utente: string): string[] {
-  try { return JSON.parse(localStorage.getItem(chiaveViste(utente)) ?? "[]"); } catch { return []; }
+  try { const ids: unknown = JSON.parse(localStorage.getItem(chiaveViste(utente)) ?? "[]"); return Array.isArray(ids) ? ids.filter(x => typeof x === "string") : []; } catch { return []; }
 }
 function scrivi(chiave: string, valore: string) {
   try { localStorage.setItem(chiave, valore); } catch { /* memoria piena o spenta */ }
@@ -14,16 +14,24 @@ function scrivi(chiave: string, valore: string) {
 
 export function useLezioniViste() {
   const utente = useAuth().user?.id ?? "";
-  const [viste, imposta] = useState(() => new Set(leggi(utente)));
-  const [ultimoCorso, ricorda] = useState(() => { try { return localStorage.getItem(chiaveCorso(utente)) ?? ""; } catch { return ""; } });
+  function carica() {
+    let ultimoCorso = "";
+    try { ultimoCorso = localStorage.getItem(chiaveCorso(utente)) ?? ""; } catch { /* memoria spenta */ }
+    return { utente, viste: new Set(leggi(utente)), ultimoCorso };
+  }
+  const [stato, aggiorna] = useState(carica);
+  const corrente = stato.utente === utente ? stato : carica();
+  if (corrente !== stato) aggiorna(corrente);
+  const { viste, ultimoCorso } = corrente;
   function vista(id: string) {
+    if (!utente) return;
     const nuove = new Set(viste).add(id);
-    imposta(nuove);
+    aggiorna(s => ({ ...s, viste: nuove }));
     scrivi(chiaveViste(utente), JSON.stringify([...nuove]));
   }
-  /** Il corso aperto per ultimo: è quello che si propone di riprendere. */
   function segnaCorso(id: string) {
-    ricorda(id);
+    if (!utente) return;
+    aggiorna(s => ({ ...s, ultimoCorso: id }));
     scrivi(chiaveCorso(utente), id);
   }
   return { viste, vista, ultimoCorso, segnaCorso };

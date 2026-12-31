@@ -13,7 +13,7 @@ import type { Materiale3D, Mesh3D, Scena3D, Telecamera3D } from "@/lib/planimetr
 import { CAMPIONI_PBR } from "@/lib/planimetrie/tred/campioniPbr";
 import { RUVIDITA_PIASTRELLA_IN_MAPPA, TRAME_GENERATE } from "@/lib/planimetrie/tred/trameGenerate";
 
-function materialeThree(m: Materiale3D | undefined, tessiture: ReturnType<typeof textureFiniture>): THREE.MeshStandardMaterial {
+function materialeThree(chiave: string, m: Materiale3D | undefined, tessiture: ReturnType<typeof textureFiniture>): THREE.MeshStandardMaterial {
   if (!m) return new THREE.MeshStandardMaterial();
   const trasparente = m.opacita < 1;
   const parametri: THREE.MeshStandardMaterialParameters = {
@@ -30,8 +30,12 @@ function materialeThree(m: Materiale3D | undefined, tessiture: ReturnType<typeof
   // La lucentezza delle fibre è un effetto di anteprima, senza estensioni GLB aggiuntive.
   const velluto = m.velluto ?? (m.tessitura?.trama === "boucle" || m.tessitura?.trama === "lino"
     ? { colore: "#433932", ruvidita: .74 } : undefined);
-  const mat = velluto || m.speculare ? new THREE.MeshPhysicalMaterial({
+  const smalto = ["ceramica", "ceramica_smalto", "induzione", "schermo"].includes(chiave);
+  const levigato = ["quarzo", "piano_travertino", "laccato"].includes(chiave);
+  const mat = smalto || levigato || velluto || m.speculare ? new THREE.MeshPhysicalMaterial({
     ...parametri,
+    ...(smalto ? { clearcoat: .48, clearcoatRoughness: .12 }
+      : levigato ? { clearcoat: .26, clearcoatRoughness: .31 } : {}),
     ...(velluto ? { sheen: 1, sheenColor: new THREE.Color(velluto.colore), sheenRoughness: velluto.ruvidita } : {}),
     ...(m.speculare ? { specularColor: new THREE.Color(m.speculare.colore), specularIntensity: m.speculare.intensita } : {}),
   }) : new THREE.MeshStandardMaterial(parametri);
@@ -119,7 +123,7 @@ export function aggiornaGruppo(gruppo: THREE.Group, scena: Scena3D): void {
     if (!materiale) {
       const prima = risorse.materiali.get(m.materiale);
       const firma = JSON.stringify(dato);
-      materiale = prima && prima.firma === firma ? prima : { firma, metri: tessitura?.metri.slice(), oggetto: materialeThree(dato, risorse.tessiture) };
+      materiale = prima && prima.firma === firma ? prima : { firma, metri: tessitura?.metri.slice(), oggetto: materialeThree(m.materiale, dato, risorse.tessiture) };
       materiali.set(m.materiale, materiale);
     }
     const omonime = prossimeMesh.get(m.id) ?? [];
@@ -213,7 +217,15 @@ export function preparaAmbiente(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   sole.shadow.needsUpdate = true;
   scene.add(sole, sole.target);
 
-  const terreno = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshStandardMaterial({ color: "#dfe3e6", roughness: 1 }));
+  // Una fascia esterna sfuma nel panorama senza coprire il prato vicino alla casa.
+  const disco = new THREE.RingGeometry(0, 1, 64, 20);
+  const pos = disco.getAttribute("position"), colori = [];
+  for (let i = 0; i < pos.count; i++) {
+    const d = Math.hypot(pos.getX(i), pos.getY(i));
+    colori.push(1, 1, 1, 1 - THREE.MathUtils.smoothstep(d, .45, 1));
+  }
+  disco.setAttribute("color", new THREE.Float32BufferAttribute(colori, 4));
+  const terreno = new THREE.Mesh(disco, new THREE.MeshStandardMaterial({ color: "#dfe3e6", roughness: 1 }));
   terreno.rotation.x = -Math.PI / 2;
   terreno.position.y = -0.005;
   terreno.receiveShadow = true;

@@ -441,7 +441,7 @@ function EconomicAnalysis({ revenue, costs, margin, reliable, entries, structure
   const pct = (n: number) => revenue > 0 ? `${(n / revenue * 100).toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%` : "—";
   const width = (n: number) => `${Math.max(0, n) / scale * 100}%`;
   const positiveCosts = entries.reduce((sum, entry) => sum + Math.max(0, entry.importo), 0);
-  const colors = ["#3b82f6", "#f97316", "#6366f1", "#64748b", "#a855f7", "#06b6d4", "#ef4444", "#94a3b8"];
+  const colors = ["#3b82f6", "#f97316", "#1d4ed8", "#64748b", "#0f766e", "#06b6d4", "#ef4444", "#94a3b8"];
   const slices = entries.map((entry, index) => {
     const share = positiveCosts > 0 ? Math.max(0, entry.importo) / positiveCosts * 100 : 0;
     const offset = positiveCosts > 0 ? entries.slice(0, index).reduce((sum, prior) => sum + Math.max(0, prior.importo), 0) / positiveCosts * 100 : 0;

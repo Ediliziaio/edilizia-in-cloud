@@ -1,20 +1,24 @@
 import { useEffect, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Copy, ExternalLink, Printer, QrCode } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Copy, Download, ExternalLink, Info, Printer, QrCode } from "lucide-react";
 import { toast } from "sonner";
+import { chiaveQrCantiere, useQrCantiere } from "@/hooks/useQrCantiere";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { TIPI_DOCUMENTO_CANTIERE, URL_DOCUMENTI_CANTIERE, type TipoDocumentoCantiere } from "@/lib/commesse/documentiCantiere";
+import { FoglioFile } from "@/components/ui/foglio-file";
+import { GRUPPI_DOCUMENTO_CANTIERE, NOME_CORTO_DOCUMENTO_CANTIERE, URL_DOCUMENTI_CANTIERE, type TipoDocumentoCantiere } from "@/lib/commesse/documentiCantiere";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
   orderId: string;
   codice?: string;
   documenti: { id: string; file_name: string; cantiere_tipo?: TipoDocumentoCantiere | null }[];
+  /** Documenti di cantiere che il QR non può mostrare: si dice quanti, o sembrano spariti. */
+  esclusi?: number;
   onClose: () => void;
 }
 
@@ -28,9 +32,14 @@ function stampaQr(png: string, t: ReturnType<typeof useT>, codice?: string) {
   const doc = scheda.document;
   doc.title = "Cartello documenti di cantiere";
   const css = doc.createElement("style");
-  css.textContent = "body{margin:0;font:17pt system-ui;color:#112a45}main{max-width:160mm;margin:20mm auto;padding:12mm;text-align:center;border:2px solid #112a45;border-radius:6mm}h1{font-size:32pt;margin:.3em 0}img{display:block;width:95mm;height:95mm;margin:6mm auto}p{margin:.4em 0}button{display:block;margin:10mm auto;padding:.6em;font:inherit}@media print{button{display:none}}";
+  css.textContent = `@page{size:A4;margin:12mm}*{box-sizing:border-box}body{margin:0;font:15pt system-ui,sans-serif;color:#112a45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+main{max-width:180mm;margin:12mm auto;border:1.2mm solid #15365b;border-radius:7mm;overflow:hidden;text-align:center}
+header{background:#15365b;color:#fff;padding:11mm 8mm 10mm;border-bottom:3mm solid #fb923c}h1{font-size:34pt;line-height:1.1;margin:0}header p{margin:3mm 0 0;font-size:16pt}
+img{display:block;width:104mm;height:104mm;margin:7mm auto 3mm}p{margin:0 10mm}.come{font-size:19pt;font-weight:700}.altre{margin:3mm 10mm 10mm;font-size:12pt;line-height:1.5;color:#475569}
+button{display:block;margin:8mm auto;padding:.6em 1.4em;font:inherit;font-weight:600;color:#fff;background:#15365b;border:0;border-radius:3mm}@media print{main{margin:0 auto}button{display:none}}`;
   doc.head.append(css);
   const main = doc.createElement("main");
+  const testata = doc.createElement("header");
   const titolo = doc.createElement("h1");
   titolo.textContent = "Documenti di cantiere";
   const commessa = doc.createElement("p");
@@ -39,24 +48,26 @@ function stampaQr(png: string, t: ReturnType<typeof useT>, codice?: string) {
   immagine.alt = "QR dei documenti di cantiere";
   immagine.src = png;
   const azione = doc.createElement("p");
-  azione.textContent = "Inquadra il QR per consultare e scaricare i documenti.";
+  azione.className = "come";
+  azione.textContent = "Inquadra il QR con la fotocamera del telefono";
+  // In cantiere non tutti leggono l'italiano: la stessa frase in inglese, rumeno e albanese.
+  const altre = doc.createElement("p");
+  altre.className = "altre";
+  altre.textContent = "Scan to open the site documents · Scanează pentru documentele șantierului · Skanoni për dokumentet e kantierit";
   const stampa = doc.createElement("button");
   stampa.textContent = "Stampa";
   stampa.onclick = () => scheda.print();
-  main.append(titolo, commessa, immagine, azione);
+  testata.append(titolo, commessa);
+  main.append(testata, immagine, azione, altre);
   doc.body.append(main, stampa);
   void immagine.decode().then(() => scheda.print()).catch(() => toast.error(t("Impossibile aprire l’immagine del QR")));
 }
 
-export function QrCantiereDialog({ orderId, codice, documenti, onClose }: Props) {
+export function QrCantiereDialog({ orderId, codice, documenti, esclusi = 0, onClose }: Props) {
   const t = useT();
-  const key = ["commessa-qr-cantiere", orderId];
+  const key = chiaveQrCantiere(orderId);
   const cache = useQueryClient();
-  const query = useQuery({ queryKey: key, queryFn: async () => {
-    const { data, error } = await supabase.from("commessa_qr_cantiere").select("token, documento_ids, revisione").eq("order_id", orderId).maybeSingle();
-    if (error) throw error;
-    return data;
-  }, retry: false });
+  const query = useQrCantiere(orderId);
   const [bozza, setBozza] = useState<{ revisione: string | null; ids: string[] } | null>(null);
   const [confermaRevoca, setConfermaRevoca] = useState<string | null>(null);
   const [mostraLink, setMostraLink] = useState(false);
@@ -66,7 +77,9 @@ export function QrCantiereDialog({ orderId, codice, documenti, onClose }: Props)
   const revisione = attivo?.revisione ?? null;
   const cambiatoAltrove = bozza !== null && bozza.revisione !== revisione;
   const setScelta = (ids: string[]) => setBozza({ revisione, ids });
-  const selezionati = documenti.filter(doc => (bozza?.ids ?? correnti).includes(doc.id)).map(doc => doc.id);
+  // Al primo QR si parte da tutti i documenti adatti: di solito si tolgono uno o due, non si spuntano dieci.
+  const partenza = attivo ? correnti : documenti.map(doc => doc.id);
+  const selezionati = documenti.filter(doc => (bozza?.ids ?? partenza).includes(doc.id)).map(doc => doc.id);
   const tuttiSelezionati = selezionati.length === documenti.length;
   const estranei = correnti.length - correnti.filter(id => documenti.some(doc => doc.id === id)).length;
   const modificato = selezionati.length !== correnti.length || selezionati.some(id => !correnti.includes(id));
@@ -91,9 +104,9 @@ export function QrCantiereDialog({ orderId, codice, documenti, onClose }: Props)
         if (!data) throw new Error(t("QR modificato da un altro utente"));
         return null;
       }
-      if (!bozza || cambiatoAltrove) throw new Error(t("Il QR è stato aggiornato nel frattempo"));
+      if (attivo && !bozza || cambiatoAltrove) throw new Error(t("Il QR è stato aggiornato nel frattempo"));
       const tabella = supabase.from("commessa_qr_cantiere");
-      const comando = bozza.revisione
+      const comando = bozza?.revisione
         ? tabella.update({ documento_ids: selezionati, revisione: crypto.randomUUID() }).eq("order_id", orderId).eq("revisione", bozza.revisione)
         : tabella.insert({ order_id: orderId, documento_ids: selezionati });
       const { data, error } = await comando.select("token, documento_ids, revisione").single();
@@ -110,6 +123,11 @@ export function QrCantiereDialog({ orderId, codice, documenti, onClose }: Props)
     onError: () => { toast.error(t("Modifiche al QR non salvate. Verifica i permessi e ricarica lo stato.")); void query.refetch(); },
   });
 
+  const gruppi = GRUPPI_DOCUMENTO_CANTIERE
+    .map(g => ({ nome: g.nome, documenti: documenti.filter(doc => (g.tipi as readonly string[]).includes(doc.cantiere_tipo ?? "altro")) }))
+    .filter(g => g.documenti.length);
+  const scegliDocumento = (id: string, valore: boolean) => setScelta(valore ? [...selezionati, id] : selezionati.filter(altro => altro !== id));
+
   async function copiaLink() {
     try {
       await navigator.clipboard.writeText(url);
@@ -121,24 +139,29 @@ export function QrCantiereDialog({ orderId, codice, documenti, onClose }: Props)
 
   return <>
     <Dialog open onOpenChange={open => { if (!open && !mutazione.isPending) onClose(); }}>
-      <DialogContent className="flex max-h-[88dvh] max-w-2xl flex-col overflow-y-auto">
+      <DialogContent className="flex max-h-[90dvh] max-w-3xl flex-col gap-3 overflow-y-auto">
         <DialogHeader><DialogTitle className="flex items-center gap-2"><QrCode className="h-5 w-5 text-primary" /> {t("QR documenti di cantiere")}</DialogTitle>
           <DialogDescription>{t("Chiunque abbia il QR può consultare e scaricare i documenti selezionati. Controlla che siano adatti alla condivisione in cantiere.")}</DialogDescription>
         </DialogHeader>
         {query.isPending ? <p role="status" className="text-sm">{t("Caricamento del QR…")}</p> : query.isError ? <div role="alert" className="space-y-2 text-sm">
           <p>{t("Stato del QR non disponibile.")}</p><Button variant="outline" onClick={() => void query.refetch()}>{t("Riprova")}</Button>
         </div> : <>
-          {attivo && <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-muted/40 p-3">
-            {immagine && <img src={immagine} alt={t("QR dei documenti di cantiere")} className="h-28 w-28 rounded bg-white" width={112} height={112} />}
-            <div className="flex-1 space-y-2"><p className="text-sm font-medium">{t("QR attivo")}{!correnti.length && ` · ${t("Nessun documento condiviso")}`}</p>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" onClick={() => stampaQr(immagine, t, codice)} disabled={!immagine}><Printer className="mr-2 h-4 w-4" /> {t("Stampa QR")}</Button>
-                <Button size="sm" variant="outline" asChild><a href={url} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" /> {t("Apri pagina")}</a></Button>
-                <Button size="sm" variant="ghost" onClick={() => void copiaLink()}><Copy className="mr-2 h-4 w-4" /> {t("Copia link")}</Button>
+          <div className={attivo ? "grid gap-4 sm:grid-cols-[212px_minmax(0,1fr)]" : ""}>
+          {attivo && <div className="flex gap-3 self-start rounded-xl border bg-muted/40 p-3 sm:flex-col">
+            {immagine ? <img src={immagine} alt={t("QR dei documenti di cantiere")} className="size-32 shrink-0 rounded-lg border bg-white sm:size-auto sm:w-full" width={186} height={186} />
+              : <span className="aspect-square w-32 shrink-0 animate-pulse rounded-lg bg-muted sm:w-full" aria-hidden="true" />}
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <p className="flex items-center gap-1.5 text-sm font-medium"><span className="size-2 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />{t("QR attivo")}{!correnti.length && ` · ${t("Nessun documento condiviso")}`}</p>
+              <Button size="sm" className="w-full gap-2" onClick={() => stampaQr(immagine, t, codice)} disabled={!immagine}><Printer className="size-4" aria-hidden="true" /> {t("Stampa QR")}</Button>
+              <Button size="sm" variant="outline" className="w-full gap-2" asChild><a href={url} target="_blank" rel="noreferrer"><ExternalLink className="size-4" aria-hidden="true" /> {t("Apri pagina")}</a></Button>
+              <div className="flex gap-1.5">
+                <Button size="sm" variant="ghost" className="flex-1 gap-1.5 px-2" onClick={() => void copiaLink()}><Copy className="size-4" aria-hidden="true" /> {t("Copia link")}</Button>
+                {immagine && <Button size="icon" variant="ghost" className="size-9 shrink-0" asChild><a href={immagine} download={`QR-cantiere${codice ? `-${codice}` : ""}.png`} title={t("Scarica l’immagine del QR")} aria-label={t("Scarica l’immagine del QR")}><Download className="size-4" aria-hidden="true" /></a></Button>}
               </div>
               {mostraLink && <Input aria-label={t("Link da copiare")} value={url} readOnly onFocus={e => e.currentTarget.select()} />}
             </div>
           </div>}
+          <div className="min-w-0 space-y-3">
           {cambiatoAltrove && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted p-3 text-sm">
             <span>{t("La selezione del QR è cambiata mentre la stavi modificando.")}</span>
             <Button size="sm" variant="outline" onClick={() => setBozza(null)}>{t("Carica le modifiche più recenti")}</Button>
@@ -153,18 +176,27 @@ export function QrCantiereDialog({ orderId, codice, documenti, onClose }: Props)
             </div>
             {estranei > 0 && <p className="text-xs text-amber-700">{t("Alcuni documenti del QR sono stati rimossi o hanno cambiato riservatezza o revisione.")}</p>}
             {documenti.length === 0 ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t("Carica un documento di cantiere con accesso operativo. Le revisioni in lavorazione o superate non sono disponibili per il QR.")}</p> :
-              <div className="max-h-64 divide-y overflow-y-auto rounded-lg border">
-                {documenti.map(doc => <label key={doc.id} className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm">
-                  <Checkbox checked={selezionati.includes(doc.id)} disabled={mutazione.isPending || cambiatoAltrove}
-                    onCheckedChange={valore => setScelta(valore ? [...selezionati, doc.id] : selezionati.filter(id => id !== doc.id))} />
-                  <span className="min-w-0 break-words [overflow-wrap:anywhere]">{doc.file_name}<span className="block text-xs text-muted-foreground">{doc.cantiere_tipo && t(TIPI_DOCUMENTO_CANTIERE[doc.cantiere_tipo])}</span></span>
-                </label>)}
+              <div className="max-h-[46dvh] overflow-y-auto rounded-xl border">
+                {gruppi.map(gruppo => <div key={gruppo.nome} role="group" aria-label={t(gruppo.nome)}>
+                  <p className="sticky top-0 z-10 border-b bg-muted px-3 py-1 text-xs font-semibold text-[color:var(--blu)] dark:text-white">{t(gruppo.nome)}</p>
+                  <div className="divide-y border-b">
+                    {gruppo.documenti.map(doc => <label key={doc.id} className="flex cursor-pointer items-center gap-3 px-3 py-1.5 text-[13px] transition-colors hover:bg-orange-50/50 max-sm:min-h-11 dark:hover:bg-orange-500/5">
+                      <Checkbox checked={selezionati.includes(doc.id)} disabled={mutazione.isPending || cambiatoAltrove} onCheckedChange={valore => scegliDocumento(doc.id, valore === true)} />
+                      <FoglioFile nome={doc.file_name} className="shrink-0" />
+                      <span className="min-w-0 flex-1 break-words font-medium [overflow-wrap:anywhere]">{doc.file_name}</span>
+                      {doc.cantiere_tipo && gruppo.nome === "Sicurezza" && <span className="shrink-0 text-xs text-muted-foreground">{t(NOME_CORTO_DOCUMENTO_CANTIERE[doc.cantiere_tipo])}</span>}
+                    </label>)}
+                  </div>
+                </div>)}
               </div>}
+            {esclusi > 0 && <p className="flex items-start gap-1.5 text-xs text-muted-foreground"><Info className="mt-px size-3.5 shrink-0" aria-hidden="true" />{t("Fuori dal QR: {n}. Hanno l’accesso riservato o una revisione non approvata.", { n: esclusi })}</p>}
+          </div>
+          </div>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
             {attivo && <Button variant="ghost" className="mr-auto text-destructive" disabled={mutazione.isPending} onClick={() => setConfermaRevoca(attivo.revisione)}>{t("Revoca QR")}</Button>}
             <Button variant="outline" onClick={onClose} disabled={mutazione.isPending}>{t("Chiudi")}</Button>
-            <Button disabled={mutazione.isPending || cambiatoAltrove || !bozza || !modificato || (!attivo && selezionati.length === 0)} onClick={() => mutazione.mutate({ tipo: "salva" })}>
+            <Button disabled={mutazione.isPending || cambiatoAltrove || (attivo && (!bozza || !modificato)) || (!attivo && selezionati.length === 0)} onClick={() => mutazione.mutate({ tipo: "salva" })}>
               {mutazione.isPending ? t("Salvataggio…") : attivo ? t("Aggiorna documenti") : t("Attiva e genera QR")}
             </Button>
           </div>

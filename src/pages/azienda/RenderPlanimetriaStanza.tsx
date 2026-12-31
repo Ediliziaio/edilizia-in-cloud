@@ -1,3 +1,5 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { esitoSessione, presaInCarico } from "@/lib/planimetrie/render/esitoSessione";
 import { ControlloUsoBloccato } from "@/components/planimetrie/ControlloPrimaDellUso";
 import { controlloPrimaDellUso, esigiVerificaDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
@@ -19,7 +21,7 @@ import { preparaMaterialiStanza } from "@/lib/render/roomMaterialsBoard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Box, Camera, CheckCircle2, Download, ImagePlus, Loader2, RefreshCw, Sofa, Upload, Wand2, Zap } from "lucide-react";
+import { Box, Camera, CheckCircle2, Download, ImagePlus, Loader2, RefreshCw, Sofa, Wand2, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -505,10 +507,10 @@ function EditorRenderStanza() {
                 ) : (
                   <button
                     type="button"
-                    className="flex w-full flex-col items-center gap-3 rounded-xl border-2 border-dashed border-muted-foreground/30 p-10 transition-colors hover:border-primary/50"
+                    className={areaCaricamento(false, "flex w-full flex-col items-center gap-3 p-10")}
                     onClick={() => fileRef.current?.click()}
                   >
-                    <Upload className="h-8 w-8 text-primary/70" />
+                    <FogliCaricamento />
                     <span className="font-semibold">{t("Carica una foto di questa stanza")}</span>
                     <span className="text-sm text-muted-foreground">{t("JPG, PNG o WEBP fino a 20 MB. Meglio frontale e luminosa.")}</span>
                   </button>

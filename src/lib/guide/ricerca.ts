@@ -1,7 +1,10 @@
+import { suggerisciTermine } from "./ortografia";
+import { argomenti } from "./argomenti";
+import { alternative, orienta, destinazione } from "./intenti";
 import { AZIONI, CONCETTI, REGOLE, VUOTE } from "./linguaggio";
 
 export interface GuidaIndicizzata {
-  id: string; titolo: string; percorso: string;
+  id: string; titolo: string; titoloBreve?: string; percorso: string;
   /** Altri modi in cui i clienti fanno la stessa domanda. */
   domande?: string[];
   /** Domande collegate (FAQ): stanno nella guida ma non sono il suo argomento. */
@@ -11,6 +14,8 @@ export interface GuidaIndicizzata {
   /** Le guide sui bisogni più comuni passano avanti a quelle sui dettagli, a parità di pertinenza. */
   principale?: boolean;
 }
+
+const LIMITE = "Questo lavoro si fa in una pagina che il tuo accesso non apre. Chiedi a chi gestisce gli utenti nella tua azienda.";
 
 export type EsitoRicerca =
   /** Una risposta chiara. `altre` sono vicine, non equivalenti. */
@@ -117,7 +122,7 @@ const PRIMA_DI_RISPONDERE: { se: RegExp; chiedi: string; guide: string[] }[] = [
   // Guai tecnici senza una guida: meglio una risposta breve che una guida di un altro lavoro.
   { se: /\b(pagina|schermata|schermo) (e |resta |rimane )?(tutt[oa] )?bianc[oa]\b|\b(programma|gestionale|sito|app|pagina)\b.*\b(lent[oa]|non (si )?(carica|apre))\b|^(e )?(tutto )?(molto )?lent[oa]$/,
     chiedi: "Ricarica la pagina (Ctrl+R, sul Mac ⌘+R). Se resta così prova un’altra connessione, poi scrivi all’assistenza indicando pagina e ora.", guide: [] },
-  { se: /\b(install\w+|scaric\w+|mett\w+)\b.*\b(telefono|cellulare|smartphone|iphone|android)\b|\b(install\w+|scaric\w+) (l )?app\b/,
+  { se: /\b(install\w+|scaric\w+|mett\w+ (?:l )?(?:app|gestionale|programma|icona))\b.*\b(telefono|cellulare|smartphone|iphone|android)\b|\b(install\w+|scaric\w+) (l )?app\b/,
     chiedi: "Apri il gestionale dal browser del telefono. Su iPhone: Condividi, poi «Aggiungi alla schermata Home». Su Android: menu del browser, poi «Installa app».", guide: ["cant-foto-telefono"] },
   { se: /\b(non (vedo|trovo|c e|mi compare|compare|appare)|manca|sparit[oa])\b.*\b(pulsante|bottone|tasto|voce (di|del) menu)\b/,
     chiedi: "Di solito è un permesso: chiedi a chi gestisce gli utenti nella tua azienda. Sul telefono controlla anche in fondo alla pagina.", guide: ["acc-decidere-permessi"] },
@@ -136,6 +141,64 @@ const FATTI = new Set(CONCETTI.filter(c => c.fatto).map(c => "#" + c.id));
 const SPECIFICI = new Set([...FATTI, "#notacredito", "#proforma", "#bozza", "#fornitore", "#passiva", "#dapagare", "#ritenuta", "#parlante", "#funziona"]);
 const CONTORNO = new Set(CONCETTI.filter(c => c.contorno).map(c => "#" + c.id));
 const insieme = (l: Lettura) => new Set([...l.concetti, ...l.parole]);
+
+/** Quanto pesa la somiglianza a pezzi di parola nell'ordine dei risultati, rispetto al voto degli argomenti. */
+const PESO_PEZZI = 0.6;
+/** Una parola della domanda è ritrovata in una guida se ci sono almeno questi pezzi. */
+const PAROLA_RITROVATA = 0.75;
+/** Con meno del 40% delle parole ritrovate, o con una sola, la somiglianza è un caso: non si propone niente. */
+const DOMANDA_RITROVATA = 0.4;
+
+/** Saluti e «come faccio a»: stanno in quasi ogni domanda e non dicono di che cosa si parla. */
+const CORTESIA = new Set("fare faccio facciamo fa fanno ciao buongiorno buonasera salve grazie scusa scusate volevo vorrei sapere favore".split(" ").map(radice));
+
+/** Una parola a pezzi di tre lettere: «assgenato» e «assegnato», «appaltatore» e «appalto» ne hanno molti in comune. */
+const aPezzi = (parola: string) => Array.from({ length: parola.length }, (_, i) => `_${parola}_`.slice(i, i + 3));
+/** Le parole che dicono qualcosa, ognuna coi suoi pezzi. */
+const paroleAPezzi = (testo: string) => normalizza(testo).split(" ").map(radice)
+  .filter(p => p.length > 1 && !VUOTE_RADICI.has(p) && !CORTESIA.has(p)).map(aPezzi);
+
+/**
+ * Somiglianza fra domanda e guide a pezzi di parola (BM25). Trova ciò che il vocabolario non conosce: refusi, parole
+ * derivate, modi di dire scritti quasi uguali nei titoli. Da sola non basta: non sa che «bolla» e «DDT» sono la stessa cosa.
+ */
+function preparaPezzi(guide: GuidaIndicizzata[]) {
+  const quante = guide.map(g => {
+    const m = new Map<string, number>();
+    const segna = (testo: string, peso: number) => { for (const t of paroleAPezzi(testo).flat()) m.set(t, (m.get(t) ?? 0) + peso); };
+    segna(g.titolo, 2);
+    for (const d of g.domande ?? []) segna(d, 1);
+    for (const d of g.faq ?? []) segna(d, 0.5);
+    return m;
+  });
+  const lunghezze = quante.map(m => { let s = 0; for (const n of m.values()) s += n; return s; });
+  const media = lunghezze.reduce((a, b) => a + b, 0) / (guide.length || 1) || 1;
+  const dove = new Map<string, { guida: number; peso: number }[]>();
+  quante.forEach((m, guida) => {
+    for (const [t, n] of m) {
+      const voce = { guida, peso: n * 2.2 / (n + 1.2 * (0.5 + 0.5 * lunghezze[guida] / media)) };
+      const elenco = dove.get(t);
+      if (elenco) elenco.push(voce); else dove.set(t, [voce]);
+    }
+  });
+  return (domanda: string) => {
+    const punti = new Float64Array(guide.length);
+    const scritte = paroleAPezzi(domanda);
+    for (const t of new Set(scritte.flat())) {
+      const elenco = dove.get(t) ?? [];
+      const rarita = Math.log(1 + (guide.length - elenco.length + 0.5) / (elenco.length + 0.5));
+      for (const { guida, peso } of elenco) punti[guida] += rarita * peso;
+    }
+    const massimo = punti.reduce((a, b) => Math.max(a, b), 0) || 1;
+    /** Le parole della domanda devono stare insieme nella stessa frase della guida, non sparse fra domande diverse. */
+    const ritrovata = ({ titolo, domande = [], faq = [] }: GuidaIndicizzata) => [titolo, ...domande, ...faq].some(frase => {
+      const presenti = new Set(paroleAPezzi(frase).flat());
+      const quanteParole = scritte.filter(p => p.filter(t => presenti.has(t)).length >= p.length * PAROLA_RITROVATA).length;
+      return quanteParole >= 2 && quanteParole >= scritte.length * DOMANDA_RITROVATA;
+    });
+    return { simile: punti.map(p => p / massimo), ritrovata };
+  };
+}
 
 const PRONTI = new WeakMap<GuidaIndicizzata[], ReturnType<typeof prepara>>();
 /** Preparare duemila guide blocca la pagina per qualche istante: si fa una volta sola per lo stesso elenco. */
@@ -159,6 +222,34 @@ function prepara(guide: GuidaIndicizzata[]) {
     for (const t of pesi.keys()) presenze.set(t, (presenze.get(t) ?? 0) + 1);
     return { guida, pesi, domande: [titolo, ...domande].map(d => ({ termini: insieme(d), azioni: d.azioni })), azioni: new Set([...titolo.azioni, ...domande.flatMap(d => [...d.azioni])]), titolo: insieme(titolo) };
   });
+  // Una voce senza termini in comune avrebbe comunque punteggio zero.
+  const indice = new Map<string, number[]>();
+  voci.forEach((v, i) => {
+    for (const t of v.pesi.keys()) {
+      const lista = indice.get(t);
+      if (lista) lista.push(i);
+      else indice.set(t, [i]);
+    }
+  });
+  // Correggi solo termini lunghi senza corrispondenza e con una sola
+  // alternativa, limitatamente ai suggerimenti nel catalogo autorizzato.
+  const vocabolario = new Set(guide.flatMap(g => normalizza([g.titolo, ...(g.domande ?? [])].join(" ")).split(" ")));
+  const iniziali = new Map<string, string[]>();
+  for (const parola of vocabolario) {
+    if (parola.length < 5) continue;
+    const c = parola[0];
+    if (!iniziali.has(c)) iniziali.set(c, []);
+    iniziali.get(c)!.push(parola);
+  }
+  function correggi(p: string) {
+    if (p.length < 5) return p;
+    const tecnico = suggerisciTermine(p);
+    if (tecnico !== p && !vocabolario.has(p)) return tecnico;
+    if (vocabolario.has(p)) return p;
+    const simili = iniziali.get(p[0])?.filter(v => refuso(p, v));
+    return simili?.length === 1 ? simili[0] : p;
+  }
+  const confrontaPezzi = preparaPezzi(guide);
   const perId = new Map(guide.map(g => [g.id, g]));
   const rarita = (t: string) => Math.log(1 + guide.length / (1 + (presenze.get(t) ?? 0)));
   const lessico = [...presenze.keys()].filter(t => !t.startsWith("#"));
@@ -180,12 +271,15 @@ function prepara(guide: GuidaIndicizzata[]) {
     return { ...l, parole };
   }
 
-  function punteggi(l: Lettura) {
+  function punteggi(l: Lettura, domanda: string) {
     const termini = [...insieme(l)];
     // Un concetto riconosciuto dice più di una parola qualunque; una parola mai vista nelle guide pesa comunque.
     const importanza = new Map(termini.map(t => [t, rarita(t) * (CONTORNO.has(t) ? 0.4 : t.startsWith("#") ? 1.5 : presenze.has(t) ? 1 : 0.3)]));
     const totale = termini.reduce((s, t) => s + importanza.get(t)!, 0) || 1;
-    return voci.map(v => {
+    const { simile, ritrovata } = confrontaPezzi(domanda);
+    const candidati = new Set(termini.flatMap(t => indice.get(t) ?? []));
+    const votate = [...candidati].sort((a, b) => a - b).map(i => {
+      const v = voci[i];
       let punti = 0, coperti = 0;
       for (const t of termini) {
         const peso = v.pesi.get(t);
@@ -222,30 +316,73 @@ function prepara(guide: GuidaIndicizzata[]) {
       if (voto > 0 && v.guida.principale) voto += copertura >= 0.5 ? 0.11 : 0.05;
       // Si afferma solo se la guida risponde a tutti gli argomenti nominati, non alla maggior parte.
       const intera = [...l.concetti].every(c => CONTORNO.has(c) || (v.pesi.get(c) ?? 0) >= PESI.domande);
-      return { guida: v.guida, titolo: v.titolo, voto, copertura, vicinanza, intera, fa: !l.azioni.size || [...l.azioni].some(a => v.azioni.has(a)) };
-    }).filter(r => r.voto > 0).sort((a, b) => b.voto - a.voto);
+      return { guida: v.guida, titolo: v.titolo, voto, copertura, vicinanza, intera, simile: simile[i], ritrovata: () => ritrovata(v.guida), fa: !l.azioni.size || [...l.azioni].some(a => v.azioni.has(a)) };
+    });
+    // Il voto dice se la guida risponde e decide che cosa affermare; l'ordine tiene conto anche delle parole scritte quasi uguali.
+    const massimo = votate.reduce((m, r) => Math.max(m, r.voto), 0);
+    return votate.filter(r => r.voto > 0).map(r => ({ ...r, ordine: r.voto + PESO_PEZZI * massimo * r.simile })).sort((a, b) => b.ordine - a.ordine);
   }
 
   /** Chi scrive proprio il titolo di una guida, o uno dei suoi modi di chiederla, la trova senza dover scegliere. */
   const frase = (testo: string) => normalizza(testo).replace(/^come /, "");
-  const alla_lettera = new Map<string, GuidaIndicizzata | null>();
+  const alla_lettera = new Map<string, Set<GuidaIndicizzata>>();
   for (const g of guide) for (const d of [g.titolo, ...(g.domande ?? [])]) {
     const k = frase(d);
     // Una frase sola di argomento («ferie») resta una domanda aperta; una condivisa fra due guide non sceglie.
-    if (k.split(" ").length >= 3) alla_lettera.set(k, alla_lettera.has(k) && alla_lettera.get(k) !== g ? null : g);
+    if (k.split(" ").length < 3) continue;
+    if (!alla_lettera.has(k)) alla_lettera.set(k, new Set());
+    alla_lettera.get(k)!.add(g);
   }
 
-  function cerca(domanda: string): EsitoRicerca {
-    const scritta = alla_lettera.get(frase(domanda));
-    if (scritta) return { tipo: "trovata", guida: scritta, altre: punteggi(risolvi(domanda)).map(r => r.guida).filter(g => g !== scritta).slice(0, 4) };
+  // I titoli visibili identificano una lezione anche quando una vecchia domanda
+  // coincide con un alias. Conserviamo le alternative per gli omonimi.
+  const titoliVisibili = new Map<string, Set<GuidaIndicizzata>>();
+  for (const g of guide) {
+    for (const titolo of [g.titolo, g.titoloBreve]) {
+      if (!titolo) continue;
+      const chiave = normalizza(titolo);
+      if (!titoliVisibili.has(chiave)) titoliVisibili.set(chiave, new Set());
+      titoliVisibili.get(chiave)!.add(g);
+    }
+  }
+
+  function principale(domanda: string): EsitoRicerca {
+    const q = normalizza(domanda);
+    const sicurezza = PRIMA_DI_RISPONDERE[0];
+    const orientamento = sicurezza.se.test(q) ? sicurezza : orienta(q);
+    if (orientamento) return { tipo: "nessuna", chiedi: orientamento.chiedi, vicine: orientamento.guide.map(id => perId.get(id)).filter((g): g is GuidaIndicizzata => !!g) };
+    const titoli = titoliVisibili.get(q);
+    if (titoli?.size === 1) {
+      const [guida] = titoli;
+      const altre = [...(alla_lettera.get(frase(q)) ?? [])].filter(g => g !== guida);
+      return { tipo: "trovata", guida, altre };
+    }
+    if (titoli?.size) return { tipo: "scegli", guide: [...titoli] };
+    const id = destinazione(q);
+    if (id) {
+      const guida = perId.get(id);
+      return guida ? { tipo: "trovata", guida, altre: [] } : { tipo: "nessuna", vicine: [], chiedi: LIMITE };
+    }
+    const corrispondenze = alla_lettera.get(frase(domanda));
+    if (corrispondenze && corrispondenze.size > 1) {
+      // Mantieni tutte le corrispondenze testuali prima dei risultati approssimati.
+      const priorita = (g: GuidaIndicizzata) => Number(!!g.principale) + Number((g.domande ?? []).some(d => normalizza(d) === q));
+      return { tipo: "scegli", guide: [...corrispondenze].sort((a,b) => priorita(b) - priorita(a)) };
+    }
+    const scritta = corrispondenze?.values().next().value;
+    if (scritta) return { tipo: "trovata", guida: scritta, altre: punteggi(risolvi(domanda), domanda).map(r => r.guida).filter(g => g !== scritta).slice(0, 4) };
     const domandaPrima = daChiedere(domanda);
     if (domandaPrima) return { tipo: "nessuna", vicine: domandaPrima.guide.map(id => perId.get(id)).filter(g => !!g), chiedi: domandaPrima.chiedi };
     const l = risolvi(domanda);
     const termini = insieme(l);
     if (!termini.size) return { tipo: "nessuna", vicine: [] };
-    const elenco = punteggi(l);
+    const elenco = punteggi(l, domanda);
     if (!elenco.length) return { tipo: "nessuna", vicine: [] };
-    const [prima, seconda] = elenco;
+    const [prima] = elenco;
+    /** Il voto migliore fra le altre: si afferma solo se la prima stacca davvero. */
+    const seconda = elenco.slice(1).reduce((m, r) => Math.max(m, r.voto), 0);
+    /** Le guide scritte con le stesse parole della domanda: si propongono dicendo che non è una risposta sicura. */
+    const somiglianti = elenco.slice(0, 20).filter(r => r.ritrovata()).slice(0, 3).map(r => r.guida);
     const guide = elenco.map(r => r.guida);
     // Un solo argomento e nessun fatto: si chiede, non si indovina.
     const sostanza = [...termini].filter(t => !CONTORNO.has(t));
@@ -257,15 +394,53 @@ function prepara(guide: GuidaIndicizzata[]) {
       return { tipo: "generica", argomento, guide: [...new Set([...principali, ...guide])].slice(0, 8) };
     }
     // Senza nemmeno un argomento riconosciuto ci vuole una somiglianza forte con un modo di chiederla: «che tempo fa domani» non è una guida.
-    if (!l.concetti.size && prima.copertura < 0.75 && (prima.copertura < 0.5 || prima.vicinanza < 0.45)) return { tipo: "nessuna", vicine: [] };
+    if (!l.concetti.size && prima.copertura < 0.75 && (prima.copertura < 0.5 || prima.vicinanza < 0.45)) return { tipo: "nessuna", vicine: somiglianti };
     if (prima.copertura < 0.4 || prima.voto < 0.3) return { tipo: "nessuna", vicine: guide.slice(0, 3) };
     // «Una bolla per portare il materiale»: se un'altra guida ha nel titolo un argomento nominato che alla prima manca, si fa scegliere.
     const contesa = elenco.slice(1, 4).some(r => r.voto >= prima.voto * 0.7 && [...l.concetti].some(c => !CONTORNO.has(c) && r.titolo.has(c) && !prima.titolo.has(c)));
-    // Senza un argomento riconosciuto si propone, non si afferma.
-    if (!contesa && l.concetti.size && prima.voto >= 0.6 && prima.copertura >= 0.8 && prima.fa && prima.intera && prima.voto - (seconda?.voto ?? 0) >= 0.15) return { tipo: "trovata", guida: prima.guida, altre: guide.slice(1, 5) };
-    return { tipo: "scegli", guide: elenco.filter(r => r.voto >= prima.voto * 0.7).slice(0, 5).map(r => r.guida) };
+    // Senza un argomento riconosciuto si propone, non si afferma. E si afferma solo se anche le parole scritte vanno lì.
+    if (!contesa && prima.simile >= 0.6 && l.concetti.size && prima.voto >= 0.6 && prima.copertura >= 0.8 && prima.fa && prima.intera && prima.voto - seconda >= 0.15) return { tipo: "trovata", guida: prima.guida, altre: guide.slice(1, 5) };
+    return { tipo: "scegli", guide: elenco.filter((r, i) => i < 3 || r.ordine >= prima.ordine * 0.7).slice(0, 5).map(r => r.guida) };
   }
-  return { cerca, elenco: (d: string) => punteggi(risolvi(d)) };
+  // Secondo indice solo per le formulazioni incerte. Non trasforma un suggerimento in un'istruzione.
+  function cerca(domanda: string): EsitoRicerca {
+    const originale = principale(domanda);
+    const pulita = normalizza(domanda).replace(/^(buongiorno|buonasera|ciao|salve) /, "");
+    if (titoliVisibili.has(normalizza(domanda))) return originale;
+    const forma = pulita.split(" ").map(correggi).join(" ");
+    let e = originale;
+    if (forma !== pulita && !alla_lettera.has(frase(domanda))) {
+      const altro = principale(forma);
+      if (altro.tipo === "nessuna" && altro.chiedi?.startsWith("Fermati")) return altro;
+      // Mantieni il chiarimento, ma recupera le guide pertinenti dopo la correzione.
+      if (e.tipo === "nessuna" && e.chiedi) {
+        return altro.tipo === "nessuna" && altro.chiedi === e.chiedi && altro.vicine.length > e.vicine.length ? altro : e;
+      }
+      if (altro.tipo === "trovata" && (e.tipo !== "trovata" || e.guida !== altro.guida)) e = {tipo:"scegli", guide:[altro.guida,...altro.altre]};
+      else if (altro.tipo === "scegli") e = altro;
+    }
+    if (e.tipo === "nessuna" && e.chiedi) return e;
+    const q = normalizza(domanda);
+    const composte = alternative(q);
+    if (composte && e.tipo !== "nessuna") {
+      const guide = composte.map(id => perId.get(id)).filter((g): g is GuidaIndicizzata => !!g);
+      return guide.length ? { tipo: "scegli", guide } : { tipo: "nessuna", chiedi: LIMITE, vicine: [] };
+    }
+    const esatte = alla_lettera.get(frase(domanda));
+
+    const corretta = forma;
+    const temi = [...new Set([...argomenti(q), ...(q === corretta ? [] : argomenti(corretta))])].map(id => perId.get(id)).filter((g): g is GuidaIndicizzata => !!g);
+    if (esatte && esatte.size > 1 && e.tipo === "scegli") {
+      const precise = temi.filter(g => esatte.has(g));
+      return { tipo: "scegli", guide: [...new Set([...precise, ...e.guide])] };
+    }
+    if (temi.length && (e.tipo !== "trovata" || (!esatte && e.guida !== temi[0]))) {
+      const vicine = e.tipo === "trovata" ? [e.guida, ...e.altre] : e.tipo === "nessuna" ? e.vicine : e.guide;
+      return { tipo: "scegli", guide: [...new Set([...temi, ...vicine])].slice(0, 5) };
+    }
+    return e;
+  }
+  return { cerca, elenco: (d: string) => punteggi(risolvi(d), d) };
 }
 
 /**

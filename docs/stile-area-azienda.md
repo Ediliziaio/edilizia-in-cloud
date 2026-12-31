@@ -236,3 +236,18 @@ scrive a mano: la danno `PaginaAzienda`, `TestataScheda` e `QuotePageHeader`. Un
 - **Margini**: li dà già `<main>` (12 px). Una pagina con `p-4` o `p-6` da telefono prende `max-md:p-0`, altrimenti la
   testata si sposta. Un elemento nascosto in cima con `max-md:hidden` sposta lo stesso di 12 px: si toglie dal codice.
 - **Misure e caratteri** (`--tel-titolo`, `--tel-nota`…) stanno in `styles/telefono-azienda.css`, dentro `max-width: 767px`.
+
+## Cartelle, file e visore PDF (31/12/2026)
+
+- **Cartelle**: `CartellaVetro` in griglia, `CartellaVetroMini` negli elenchi (`components/ui/cartella-vetro.tsx`). Il colore
+  lo decide il nome (`lib/documenti/tintaCartella.ts`): oro i soldi, verde certificati e sicurezza, azzurro le foto, acqua
+  pratiche e schede tecniche, blu contratti e clienti. Arancione è la cartella scelta, grigia quella vuota.
+- **File senza miniatura**: `FoglioFile` (`components/ui/foglio-file.tsx`), un foglio con la linguetta del tipo.
+- **PDF in un pop-up**: `PdfViewer` (`components/ui/pdf-viewer.tsx`) dentro `FINESTRA_DOCUMENTO` con `TestataDocumento`
+  (`components/shared/FinestraDocumento.tsx`). Mai un `<iframe>` col visore del browser. Gli editor con l'anteprima accanto
+  restano su `PdfBlobLivePreviewPanel`, che segue le modifiche e le sezioni.
+- **Misure**: cartelle 104×86, riquadri dei documenti bassi (anteprima 80 px, sei per riga), nome su una riga e comandi
+  sopra l'anteprima. Ricerca, vista e visibilità su una riga sola.
+- **QR di cantiere**: la pagina pubblica (`pages/public/DocumentiCantiere.tsx`) apre il documento dentro la pagina, mai in
+  una scheda nuova (i telefoni la bloccano), e «Indietro» lo chiude. La commessa dice quanti documenti mancano dal QR.
+- Il motore è il pdf.js già presente: EmbedPDF scarica PDFium da jsdelivr e la CSP (`public/_headers`) lo blocca.

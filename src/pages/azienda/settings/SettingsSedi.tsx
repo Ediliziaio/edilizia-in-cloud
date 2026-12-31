@@ -176,8 +176,8 @@ function SedeAttivitaStrip({ a, onOpen }: { a?: SedeAnalyticsData; onOpen: () =>
 const SEDI_PER_FILTRARE = 5
 
 const COLORI_PRESET = [
-  '#1E3A5F', '#F97316', '#16A34A', '#7C3AED',
-  '#DC2626', '#0891B2', '#CA8A04', '#9333EA',
+  '#1E3A5F', '#F97316', '#16A34A', '#0F766E',
+  '#DC2626', '#0891B2', '#CA8A04', '#4D7C0F',
 ]
 
 /**

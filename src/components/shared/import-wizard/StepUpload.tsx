@@ -1,7 +1,9 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
+import { FileScelto } from "@/components/shared/caricamento/FileCaricamento";
 import { useState, useCallback, useId, useRef } from "react";
-import { Upload, FileSpreadsheet, X } from "lucide-react";
+import { X } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
 import type { ObjectType } from "./StepStart";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -67,30 +69,22 @@ export function StepUpload({ objectType, file, onFileChange, importMode, onImpor
         <button
           type="button"
           aria-label={t("Seleziona un file CSV o Excel")}
-          className={cn(
-            "w-full border-2 border-dashed rounded-xl p-10 text-center cursor-pointer transition-colors",
-            dragOver ? "border-primary bg-primary/5" : "border-muted-foreground/25 hover:border-primary/50"
-          )}
+          className={areaCaricamento(dragOver, "w-full p-10")}
           onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
           onDrop={handleDrop}
           onClick={() => inputRef.current?.click()}
         >
-          <Upload className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
+          <FogliCaricamento className="mx-auto mb-3" />
           <span className="block font-medium mb-1">{t("Trascina qui il file o clicca per selezionare")}</span>
           <span className="block text-sm text-muted-foreground">{t("Formati supportati: .csv, .xls, .xlsx — Max 30MB")}</span>
         </button>
       ) : (
-        <div className="flex items-center gap-3 border rounded-xl p-4 bg-muted/30">
-          <FileSpreadsheet className="h-8 w-8 text-primary shrink-0" />
-          <div className="flex-1 min-w-0">
-            <p className="font-medium text-sm truncate">{file.name}</p>
-            <p className="text-xs text-muted-foreground">{formatSize(file.size)}</p>
-          </div>
+        <FileScelto nome={file.name} file={file} dettaglio={formatSize(file.size)} className="max-w-none">
           <button type="button" aria-label={t("Rimuovi file selezionato")} onClick={() => onFileChange(null)} className="text-muted-foreground hover:text-foreground p-1">
             <X className="h-4 w-4" />
           </button>
-        </div>
+        </FileScelto>
       )}
 
       <input

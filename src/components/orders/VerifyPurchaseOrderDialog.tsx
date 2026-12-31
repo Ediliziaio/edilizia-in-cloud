@@ -6,12 +6,12 @@
  * Step 2: Upload/conferma
  * Step 3: Risultato inline
  */
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
+import { FileScelto } from "@/components/shared/caricamento/FileCaricamento";
 import { useState, useCallback } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  ShieldCheck, Upload, FileText, Image as ImageIcon, Loader2,
-  CheckCircle2,
-} from "lucide-react";
+import { ShieldCheck, Upload, FileText, Image as ImageIcon, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -279,14 +279,10 @@ export function VerifyPurchaseOrderDialog({
             ) : (
               <div className="space-y-3">
                 <Label>{t("Carica documento fornitore")}</Label>
-                <div className="border-2 border-dashed rounded-lg p-6 text-center">
+                <div className={areaCaricamento(false, "p-6")}>
                   {uploadedFile ? (
                     <div className="space-y-2">
-                      <CheckCircle2 className="h-8 w-8 text-emerald-500 mx-auto" />
-                      <p className="text-sm font-medium">{uploadedFile.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {(uploadedFile.size / 1024 / 1024).toFixed(2)} MB
-                      </p>
+                      <FileScelto nome={uploadedFile.name} file={uploadedFile} dettaglio={`${(uploadedFile.size / 1024 / 1024).toFixed(2)} MB`} />
                       <Button
                         variant="outline"
                         size="sm"
@@ -297,7 +293,7 @@ export function VerifyPurchaseOrderDialog({
                     </div>
                   ) : (
                     <label className="cursor-pointer space-y-2 block">
-                      <Upload className="h-8 w-8 text-muted-foreground mx-auto" />
+                      <FogliCaricamento className="mx-auto" />
                       <p className="text-sm text-muted-foreground">
                         {mode === "document_pdf"
                           ? t("Clicca per caricare un PDF (max 10MB)")

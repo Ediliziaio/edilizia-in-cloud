@@ -332,7 +332,7 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
                     const dato: Trascinato = { kind: "esterno", id: e.id, da: i.id };
                     const chip = (
                       <Chip key={e.id} fuori={e.fuoriElenco} modificabile={modificabile} titolo={e.nome} onTogli={() => onCambia({ esterni: (i.esterni ?? []).filter((x) => x !== e.id) })}>
-                        <span className="ml-1 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: e.colore || "#8B5CF6" }} aria-hidden="true" />
+                        <span className="ml-1 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: e.colore || "#0F766E" }} aria-hidden="true" />
                         <span className="truncate">{e.nome}</span>
                       </Chip>
                     );

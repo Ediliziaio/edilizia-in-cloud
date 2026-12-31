@@ -208,7 +208,7 @@ export function GuideAzienda({ scope, children, accesso, apriCanali, assistenzaA
             </SheetHeader>
             <div className="relative my-5">
               <Search aria-hidden className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-              <Input className="pl-9" placeholder={risposteAttive ? "Scrivi cosa devi fare o cosa non va" : "Cerca nelle guide"} aria-label="Cerca nelle guide" value={ricerca} autoComplete="off" maxLength={150} onChange={e => {
+              <Input className="pl-9" placeholder={risposteAttive ? "Cosa vuoi fare? Prova “creare un utente”" : "Cerca nelle guide"} aria-label="Cerca nelle guide" value={ricerca} autoComplete="off" maxLength={150} onChange={e => {
                 if (!ricercaContata && e.target.value.trim()) metriche.registra("ricerca");
                 contaRicerca(Boolean(e.target.value.trim()));
                 setRicerca(e.target.value);

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { KindIcon } from "@/components/orders/filePreview";
+import { FoglioFile } from "@/components/ui/foglio-file";
 import { fileKind, KIND_LABEL } from "@/components/orders/filePreviewUtils";
 import { DocumentFoldersNavigation, SENZA_CARTELLA, TUTTI_DOCUMENTI } from "@/components/orders/DocumentFoldersNavigation";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -421,10 +421,10 @@ function TabellaOriginali({ righe, dove, titoloDove, generaleId, vuoto, descrivi
         file: <td>
           <button type="button" className="flex w-full min-w-0 items-center gap-2 text-left font-medium text-primary hover:underline"
             title={a.file_name} onClick={() => apriOriginale(a)}>
-            <KindIcon kind={tipo} className="size-4 shrink-0" />
+            <FoglioFile nome={a.file_name} mime={a.file_type} className="foglio-file-piccolo" />
             <span className="min-w-0 truncate">{a.file_name}</span>
           </button>
-          <span className="block truncate pl-6 text-[11px] text-muted-foreground md:hidden">
+          <span className="block truncate pl-8 text-[11px] text-muted-foreground md:hidden">
             {[dove ? descrivi(a.order_id) : null, nomeCartella(a)].filter(Boolean).join(" · ")}
             <span className="sm:hidden">{(dove || nomeCartella(a)) && " · "}{data(a.created_at.slice(0, 10))}</span>
           </span>

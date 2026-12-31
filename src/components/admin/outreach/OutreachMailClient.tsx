@@ -97,7 +97,7 @@ const TINTA_CLASSI: Record<TintaBrand, { punto: string; chip: string }> = {
   emerald: { punto: "bg-emerald-500", chip: "border-emerald-200 bg-emerald-50 text-emerald-700" },
   amber: { punto: "bg-orange-500", chip: "border-orange-200 bg-orange-50 text-orange-700" },
   teal: { punto: "bg-teal-500", chip: "border-teal-200 bg-teal-50 text-teal-700" },
-  fuchsia: { punto: "bg-fuchsia-500", chip: "border-fuchsia-200 bg-fuchsia-50 text-fuchsia-700" },
+  blue: { punto: "bg-blue-500", chip: "border-blue-200 bg-blue-50 text-blue-700" },
 };
 
 /** Il brand come lo mostra la Posta: nome e colore. */

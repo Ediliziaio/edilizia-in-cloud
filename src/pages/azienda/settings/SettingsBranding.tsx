@@ -216,7 +216,7 @@ function PallinoColore({ nome, titolo, colori, scelto, disabled, onClick }: {
 }
 
 /** Colori proposti: un clic e la palette si ricava da sola. */
-const COLORI_SUGGERITI = ["#1E40AF", "#0F766E", "#15803D", "#B45309", "#B91C1C", "#7E22CE", "#BE185D", "#334155"];
+const COLORI_SUGGERITI = ["#1E40AF", "#0F766E", "#15803D", "#B45309", "#B91C1C", "#4D7C0F", "#BE185D", "#334155"];
 
 /** Coppie pronte: colore del marchio + colore dei bottoni e delle evidenze. */
 const COPPIE_SUGGERITE: ReadonlyArray<{ nome: string; marchio: string; bottoni: string }> = [

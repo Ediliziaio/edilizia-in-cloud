@@ -373,7 +373,7 @@ export function ContrattoCarta({
                 )}
                 {modulo && (
                   <fieldset disabled={!scrittura || busy} className="space-y-4">
-                    <div className="rounded-xl border-2 border-dashed bg-muted/30 p-4">
+                    <div className="rounded-xl border-2 border-dashed border-primary/30 bg-primary/[0.04] p-4">
                       <Label
                         htmlFor={`carta-file-${contratto.id}`}
                         className="mb-2 block"

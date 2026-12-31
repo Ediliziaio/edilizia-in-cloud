@@ -859,8 +859,8 @@ export function PremiumReportPDF(props: PremiumReportPDFProps) {
             {(() => {
               const sr = getStrategicReading('AVERE', ['LDR', 'PRO', 'COM', 'ESP'] as TraitCode[], traits);
               return (
-                <div style={{ marginTop: 10, padding: 14, borderLeft: `3px solid #8b5cf6`, background: BG_SUBTLE }}>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: '#8b5cf6', marginBottom: 8 }}>Lettura Strategica</div>
+                <div style={{ marginTop: 10, padding: 14, borderLeft: `3px solid #0f766e`, background: BG_SUBTLE }}>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: '#0f766e', marginBottom: 8 }}>Lettura Strategica</div>
                   <div style={{ fontSize: 14, color: TEXT_BODY, lineHeight: 1.6, marginBottom: 4 }}>▸ <strong>Impatto:</strong> {sr.impatto}</div>
                   <div style={{ fontSize: 14, color: TEXT_BODY, lineHeight: 1.6, marginBottom: 4 }}>▸ <strong>Rischio:</strong> {sr.rischio}</div>
                   <div style={{ fontSize: 14, color: TEXT_BODY, lineHeight: 1.6 }}>▸ <strong>Opportunità:</strong> {sr.opportunita}</div>
@@ -1069,7 +1069,7 @@ export function PremiumReportPDF(props: PremiumReportPDFProps) {
       <Section id="narrative-come-relaziona">
         <div style={{ padding: PAGE_PADDING_NARROW }}>
           <div style={{ marginBottom: 10 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#6d28d9', marginBottom: 2, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: '#0f766e', marginBottom: 2, display: 'flex', alignItems: 'center', gap: 8 }}>
               <span>👥</span> <span>Come si Relaziona</span>
             </div>
             <div style={{ fontSize: FONT_CAPTION, color: TEXT_CAPTION, marginBottom: 16 }}>Area AVERE — Relazioni di valore</div>
@@ -1338,8 +1338,8 @@ export function PremiumReportPDF(props: PremiumReportPDFProps) {
                     <div style={{ fontSize: FONT_CAPTION, fontWeight: 700, color: BRAND_ORANGE, marginBottom: 3, letterSpacing: 0.5, textTransform: 'uppercase' }}>Meccanismo di Difesa</div>
                     <div style={{ fontSize: FONT_BODY, color: TEXT_BODY, fontWeight: 600 }}>{mappaInteriore.dimensioni.difesa.dominante?.frontend || 'Equilibrate'}</div>
                   </div>
-                  <div style={{ padding: '14px 16px', border: `1px solid ${BORDER_LIGHT}`, borderRadius: 8, borderTop: `3px solid #8b5cf6` }}>
-                    <div style={{ fontSize: FONT_CAPTION, fontWeight: 700, color: '#8b5cf6', marginBottom: 3, letterSpacing: 0.5, textTransform: 'uppercase' }}>Bisogno Primario</div>
+                  <div style={{ padding: '14px 16px', border: `1px solid ${BORDER_LIGHT}`, borderRadius: 8, borderTop: `3px solid #0f766e` }}>
+                    <div style={{ fontSize: FONT_CAPTION, fontWeight: 700, color: '#0f766e', marginBottom: 3, letterSpacing: 0.5, textTransform: 'uppercase' }}>Bisogno Primario</div>
                     <div style={{ fontSize: FONT_BODY, color: TEXT_BODY, fontWeight: 600 }}>{mappaInteriore.dimensioni.bisogno.primario.frontend}</div>
                   </div>
                 </div>
@@ -1577,7 +1577,7 @@ export function PremiumReportPDF(props: PremiumReportPDFProps) {
             {[
               { area: 'ESSERE', desc: 'Concentrazione sugli obiettivi', traits: 'ORG, AUT, GP', color: BRAND_BLUE },
               { area: 'FARE', desc: 'Azioni concrete', traits: 'ADS, DET, VEN, HRM', color: BRAND_ORANGE },
-              { area: 'AVERE', desc: 'Relazioni di valore', traits: 'LDR, PRO, COM, ESP', color: '#8b5cf6' },
+              { area: 'AVERE', desc: 'Relazioni di valore', traits: 'LDR, PRO, COM, ESP', color: '#0f766e' },
               { area: 'Indicatori', desc: 'Resilienza, focus e valori', traits: 'RC, FIN, SUC, PRI', color: TEXT_CAPTION },
             ].map((row, i) => (
               <div key={row.area} style={{ display: 'flex', alignItems: 'center', padding: '10px 14px', background: i % 2 === 0 ? '#fff' : BG_SUBTLE, borderBottom: `1px solid ${BORDER_LIGHT}` }}>

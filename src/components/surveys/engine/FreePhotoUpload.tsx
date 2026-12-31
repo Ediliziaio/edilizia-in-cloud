@@ -12,6 +12,7 @@
  *
  * Da telefono la foto si salva prima sul telefono e parte da sola: si continua a scattare anche senza linea.
  */
+import "@/components/shared/caricamento/caricamento.css";
 import { useState, useRef } from "react";
 import type { SurveyMediaRow } from "@/types/surveys";
 import { Camera, Images, Trash2, Loader2, ImageIcon } from "lucide-react";
@@ -151,7 +152,7 @@ export function FreePhotoUpload({
           variant="outline"
           onClick={() => cameraRef.current?.click()}
           disabled={uploading || daRiprovare.length > 0}
-          className="h-11 gap-2 border-dashed"
+          className="casella-caricamento h-11 gap-2 border-2 border-dashed border-primary/30 bg-primary/[0.04] hover:border-primary/70 hover:bg-primary/[0.08]"
         >
           {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
           {t("Scatta foto")}
@@ -161,7 +162,7 @@ export function FreePhotoUpload({
           variant="outline"
           onClick={() => galleryRef.current?.click()}
           disabled={uploading || daRiprovare.length > 0}
-          className="h-11 gap-2 border-dashed"
+          className="casella-caricamento h-11 gap-2 border-2 border-dashed border-primary/30 bg-primary/[0.04] hover:border-primary/70 hover:bg-primary/[0.08]"
         >
           <Images className="h-4 w-4" />
           {t("Galleria")}

@@ -1,3 +1,5 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { stageCommercialUpload,type CommercialStorageSourceType } from "@/lib/commercial/storage";
 /**
  * Il preventivo firmato su carta diventa il contratto (29/10/2026).
@@ -16,7 +18,7 @@ import { stageCommercialUpload,type CommercialStorageSourceType } from "@/lib/co
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { FileSignature, FileText, Paperclip, Upload } from "lucide-react";
+import { FileSignature, FileText, Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -114,14 +116,14 @@ export function FirmatoSuCartaDialog({ open, onOpenChange, quote, modulo, onFirm
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <label className="block cursor-pointer rounded-xl border-2 border-dashed p-4 text-center text-sm focus-within:ring-2 focus-within:ring-ring hover:bg-muted/40">
+          <label className={areaCaricamento(false, "block p-4 text-sm focus-within:ring-2 focus-within:ring-ring")}>
             <input type="file" className="sr-only" accept={ACCETTA_SCANSIONE} aria-label={t("Scansione del contratto firmato")}
               disabled={salvando} onChange={(e) => scegli(e.target.files?.[0] ?? null)} />
             {file ? <span className="flex items-center gap-3 text-left">
               {anteprima && file.type.startsWith("image/") ? <img src={anteprima} alt="" className="h-20 w-16 shrink-0 rounded border object-cover" /> : <FileText className="size-8 shrink-0 text-muted-foreground" aria-hidden />}
               <span className="min-w-0 flex-1"><span className="block truncate font-medium">{file.name}</span><span className="text-xs text-blue-700 underline dark:text-blue-300">{t("Cambia file")}</span></span>
             </span> : <>
-              <Upload className="mx-auto mb-1 size-6 text-muted-foreground" aria-hidden />
+              <FogliCaricamento className="mx-auto mb-2" />
               <span className="block font-medium">{t("Scegli la scansione o fai una foto")}</span>
               <span className="block text-xs text-muted-foreground">{t("PDF o foto, fino a 20 MB. Tutte le pagine, con la firma.")}</span>
             </>}

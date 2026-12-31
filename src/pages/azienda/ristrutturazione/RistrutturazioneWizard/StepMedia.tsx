@@ -22,6 +22,8 @@
  * `useMemo`. Niente `Date.now()`/`Math.random()` in render (gli id file usano
  * `crypto.randomUUID()` solo dentro l'handler di upload).
  */
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useMemo, useRef, useState, type DragEvent } from "react";
 import { toast } from "sonner";
 import { riduciFoto } from "@/lib/commesse/riduciFoto";
@@ -274,7 +276,7 @@ export default function StepMedia({ progettoId, media, rilievo }: Props) {
     <div
       className={cn(
         "space-y-3 rounded-xl max-sm:flex max-sm:flex-col max-sm:gap-3 max-sm:space-y-0",
-        trascinando && "outline outline-2 outline-dashed outline-orange-400 outline-offset-4 bg-orange-50/30",
+        trascinando && "outline outline-2 outline-dashed outline-primary outline-offset-4 bg-primary/5",
       )}
       onDragEnter={onDragEnter}
       onDragOver={onDragOver}
@@ -338,9 +340,9 @@ export default function StepMedia({ progettoId, media, rilievo }: Props) {
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={uploading || !companyId}
-          className="flex h-36 w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-orange-200 bg-orange-50/40 text-orange-700 disabled:opacity-60 sm:hidden"
+          className={areaCaricamento(false, "flex h-36 w-full flex-col items-center justify-center gap-2 text-foreground disabled:opacity-60 sm:hidden")}
         >
-          {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <Camera className="h-7 w-7" />}
+          <FogliCaricamento occupato={uploading} />
           <span className="text-[13px] font-medium">{t("Scatta o carica foto")}</span>
         </button>
       )}

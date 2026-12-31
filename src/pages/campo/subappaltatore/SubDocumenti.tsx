@@ -1,3 +1,6 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
+import { IconaFile } from "@/components/shared/caricamento/FileCaricamento";
 import { SuggerimentoDocumento } from "@/components/subappaltatori/SuggerimentoDocumento";
 import { ScambiDitta } from "@/components/subappaltatori/ScambiDitta";
 import { UniformSelect } from "@/components/ui/uniform-select";
@@ -483,7 +486,7 @@ export default function SubDocumenti() {
                 tipo={tipoDoc} senzaData={!dataScadenza} applica={(tipo,data)=>{setTipoDoc(tipo);if(data)setDataScadenza(data)}}/>
               {selectedFile ? (
                 <div className="flex items-center gap-2 p-3 bg-muted border border-border rounded-xl">
-                  <FileText className="w-4 h-4 text-primary" />
+                  <IconaFile nome={selectedFile.name} file={selectedFile} />
                   <p className="text-sm text-foreground flex-1 truncate" dir="auto">{selectedFile.name}</p>
                   <button type="button" aria-label={tr("Rimuovi file")} onClick={() => {setSelectedFile(null);setNomeFile("");setDataScadenza("");}}>
                     <X className="w-4 h-4 text-muted-foreground" />
@@ -492,10 +495,11 @@ export default function SubDocumenti() {
               ) : (
                 <button
                   onClick={() => fileRef.current?.click()}
-                  className="w-full p-4 border-2 border-dashed border-border rounded-xl flex flex-col items-center gap-2 active:border-primary"
+                  type="button"
+                  className={areaCaricamento(false, "flex w-full flex-col items-center gap-2 p-5 active:border-primary")}
                 >
-                  <Upload className="w-5 h-5 text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground">{tr("Tocca per selezionare file")}</p>
+                  <FogliCaricamento />
+                  <p className="text-sm font-medium">{tr("Tocca per selezionare file")}</p>
                   <p className="text-xs text-muted-foreground">{tr("PDF, foto, DOC o DOCX · massimo 15 MB")}</p>
                 </button>
               )}

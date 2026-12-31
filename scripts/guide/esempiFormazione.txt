@@ -1,0 +1,54 @@
+come-giro-lavoro Un cliente chiede di rifare il bagno. Dopo il sopralluogo prepari il preventivo. Quando lo accetta, apri la commessa, registri il lavoro e controlli separatamente fattura e incasso.
+come-commessa Per sapere quanto hai speso per Casa Olmo, parti dalla sua commessa. Controlla che la bolla delle piastrelle e il rapportino del posatore riportino entrambi Casa Olmo.
+come-rapportini Lunedì due persone lavorano sei ore ciascuna. Prima dell’approvazione verifica le dodici ore complessive e controlla che la foto appartenga al cantiere indicato.
+come-preventivi Il cliente cambia il modello degli infissi. Aggiorna la proposta e verifica che la versione accettata riporti il nuovo modello prima di aprire la commessa.
+come-fatture La fattura è stata inviata ieri e il cliente pagherà tra un mese. Oggi controlla l’esito dell’invio. Verifica l’incasso alla data del pagamento.
+come-magazzino Ordini dieci scatole, ne arrivano otto e ne prelevi cinque. Se la giacenza iniziale era zero, restano tre scatole in sede e due ancora da ricevere.
+acc-codice-telefono-nuovo Hai sostituito il telefono ma usi la stessa email. Richiedi il codice dalla schermata di accesso e inseriscilo solo lì. Tieni il codice fuori dai messaggi di assistenza.
+acc-ditta-non-riconosciuta Ti aspettavi Casa Olmo e leggi un’altra ragione sociale. Fermati prima di aprire le schede. Riferisci all’assistenza l’ora e la pagina senza copiare dati aziendali.
+cli-doppio-con-fatture Le schede A e B hanno la stessa partita IVA. A contiene la commessa attiva, B una fattura già emessa. Indica nelle note di B quale scheda usare in futuro e conserva la fattura.
+comm-cliente-indirizzo-sbagliato Il cliente è corretto ma il civico del cantiere è 18 anziché 8. Correggi il civico in «Cantiere» e lascia invariata l’intestazione del cliente.
+comm-creata-due-volte Trovi due lavori con lo stesso nome. Uno ha il preventivo e l’altro contiene già ore approvate. Conserva entrambi finché non hai chiarito come gestire i collegamenti.
+VEN-listino-nuovo-preventivi-vecchi Una voce era a 20 € quando hai preparato la proposta. Oggi il listino indica 23 €. Confronta la vecchia riga con una nuova prima di inviare una revisione.
+VEN-versione-accettata La versione 2 vale 8.000 € e la 3 vale 8.600 €. Prima di usare la più recente, identifica quella accettata e confronta importo e data con la conferma del cliente.
+comm-lavori-gia-avviati Importi a giugno un lavoro iniziato a marzo. Raccogli il contratto, gli incassi di marzo e aprile e le spese già sostenute. Spunta ogni voce quando la ritrovi nel gestionale.
+comm-istruzioni-squadra Scrivi «Ingresso dal cancello nord» nelle istruzioni per il cantiere. Lascia la nota sullo sconto concordato con il cliente nelle note interne.
+comm-riduzione-lavori Il cliente rinuncia a una tinteggiatura da 600 €. Dopo l’approvazione della riduzione, un contratto iniziale di 10.000 € deve risultare di 9.400 €, a parità di altre voci.
+comm-chiusa-saldo-aperto Consegni il lavoro il 20 e il saldo scade il 30. Dopo la chiusura del cantiere controlla che l’importo ancora da incassare sia visibile tra le scadenze.
+acq-sub-quanto-devo Il contratto prevede 100 m² a 25 €/m². Se la misura confermata è 48 m², il valore eseguito è 1.200 €. Controlla eventuali anticipi prima di stabilire il saldo.
+acq-sub-affidare Hai scelto la ditta per 80 m² di posa. Prima della firma confronta nel contratto quantità, prezzo al metro e data di consegna con l’offerta selezionata.
+comm-quanto-costera In «A finire» leggi 3.000 € per i materiali. Apri la voce e verifica se i 900 € già ordinati sono compresi prima di sommarli di nuovo.
+acq-richiesta-non-ordine Chiedi il prezzo a tre fornitori e ne scegli uno. Se l’ordine è ancora in bozza, verifica il destinatario prima di considerare confermata la fornitura.
+acq-chiudere-ordine-parziale Dei venti pannelli ordinati ne arrivano dodici. Se il fornitore conferma che gli otto rimanenti sono annullati, chiudi solo per i dodici realmente ricevuti.
+acq-ordine-due-cantieri Acquisti 100 sacchi. Nelle destinazioni della stessa riga assegna 60 a Casa Olmo e 40 a Casa Pino. Prima di procedere controlla che il totale resti 100.
+acq-manca-materiale Per finire il bagno servono tre sacchi di colla entro venerdì. Specifica prodotto, quantità, data e cantiere. Verifica con l’ufficio se è già partito un ordine.
+acq-bolla-doppia Il PDF e la foto mostrano entrambi il DDT 41. Confronta fornitore, anno e quantità e cerca il movimento già registrato prima di creare una seconda entrata.
+acq-merce-diretta-cantiere Il camion scarica 30 pacchi a Casa Olmo senza passare dalla sede. Controlla la destinazione sulla bolla e verifica che il magazzino centrale non sia aumentato di 30.
+acq-bolla-piu-cantieri Un DDT contiene sanitari per Casa Olmo e radiatori per Casa Pino. Associa ogni riga al suo ordine e alla sua commessa, poi confronta il totale con il documento.
+mag-spostare-altro-cantiere Avanzano sei confezioni a Casa Olmo e ne servono quattro a Casa Pino. Dopo il reso di sei e il prelievo di quattro devono restarne due in magazzino, se prima era vuoto.
+mag-prenotare-cantiere Hai dieci porte disponibili e ne riservi quattro per lunedì. Controlla la prenotazione prima di promettere più di sei porte a un’altra squadra.
+mag-giacenza-sbagliata Trovi cinque scatole sullo scaffale ma la giacenza è zero. Cerca la bolla e confronta il deposito indicato con quello dello scaffale prima di rettificare la quantità.
+comm-rinviare-lavoro-fase La posa slitta da martedì a giovedì. Dopo aver modificato la fase, controlla se il collaudo di venerdì lascia abbastanza tempo e verifica la disponibilità della squadra.
+cant-tempo-viaggio Il tragitto dura 45 minuti e copre 32 km. L’addetto registra i dati del trasporto. L’ufficio verifica a parte i 45 minuti, evitando di contarli due volte.
+pers-aumento-costo-data La nuova tariffa parte il 1° luglio. Confronta un rapportino del 30 giugno e uno del 1° luglio. Solo il secondo deve utilizzare il costo aggiornato.
+cant-telefono-bozze-invii Il telefono perde la rete a fine giornata. Al rientro riapri «Invii» sullo stesso dispositivo. Se il rapportino risulta già inviato, chiedi all’ufficio di verificarlo prima di ricrearlo.
+cant-telefono-foto-notifiche Riesci a fotografare ma non ricevi avvisi. Lascia invariato il permesso della fotocamera e controlla le notifiche nell’app e sul dispositivo.
+cant-telefono-domani Domani inizi alle 7 e oggi hai lavorato altrove. Apri la giornata di domani e controlla indirizzo, squadra e punto di ritrovo prima di partire.
+cant-segnalare-problema Manca il codice della porta da montare. Indica piano, stanza e articolo nella segnalazione e aggiungi una foto dell’etichetta se disponibile.
+comm-sal-gia-fatturato Nel SAL emesso risultano 52 m² e la misura corretta è 50. Annota lo scarto di due metri quadrati e verifica la compensazione con chi prepara il SAL successivo.
+cant-rendiconto-senza-costi Prima di condividere il riepilogo di venerdì controlla l’anteprima. Verifica quali nomi e ore compaiono e confronta l’importo con il prezzo concordato con il cliente.
+fatt-invio-bloccato La pagina si blocca dopo il primo invio. Riapri la stessa fattura e controllane lo stato. Se è ancora in corso, aggiorna lo stato senza premere di nuovo il comando di invio.
+cassa-saldo-diverso-banca Il gestionale è aggiornato a ieri e la banca mostra un accredito di stamattina. Confronta prima i due saldi alla chiusura di ieri, poi verifica l’ultimo aggiornamento.
+fatt-pagata-prima-nota Registri 600 € dalla fattura. Cerca in Prima nota data, conto e importo. Se la riga da 600 € è già presente, evita una seconda registrazione.
+cassa-numeri-iva La fattura riporta 1.000 € di imponibile e 220 € di IVA. Per confrontare il ricavo con il margine usa 1.000 €. Per controllare l’incasso integrale cerca 1.220 €.
+cassa-commesse-non-tornano La lavorazione è di marzo e la fattura è di aprile. Confronta le date del SAL e della fattura prima di attribuire la differenza a una registrazione mancante.
+mkt-post-da-fermare Il post delle 18 contiene la foto sbagliata. Dopo averlo tolto dalla programmazione verifica che risulti in bozza e che non ci siano altre copie previste per lo stesso canale.
+mkt-promemoria-doppio Due messaggi arrivano alle 9 per lo stesso appuntamento. Confronta orario e testo con le regole del calendario e con l’automazione prima di disattivare un avviso.
+mkt-automazione-pausa Un contatto attende il secondo messaggio. Prima di riattivare il flusso controlla se quel messaggio è ancora pertinente, soprattutto se la promozione è scaduta.
+mkt-escludere-clienti Prepara il gruppo dei contatti che non hanno acquistato. Controlla nell’anteprima che un cliente già acquisito sia assente e un potenziale cliente idoneo sia presente.
+VEN-contatto-in-cliente Il contatto ha una nuova email ma la stessa partita IVA di un cliente esistente. Confronta le due schede prima di creare un’altra anagrafica.
+comm-consegna-firmata Alla consegna resta da regolare una porta. Riporta la lavorazione nel verbale e verifica che compaia nel PDF mostrato al cliente prima della firma.
+doc-cosa-vede-squadra La tavola 03 è approvata e la 04 è ancora in revisione. Prima di indicare alla squadra la nuova quota, controlla quale versione risulta disponibile dal cantiere.
+ass-seconda-uscita Il tecnico torna con il ricambio per la stessa perdita. Conserva la storia sul primo intervento. Se il cliente segnala anche un guasto distinto, apri una pratica separata.
+acc-aiuto-persona La guida indica un pulsante assente. Specifica titolo, pagina e passaggio. Prima di aprire il ticket seleziona solo i messaggi utili e rimuovi i dati riservati.
+acq-reso-gia-pagato Hai pagato dieci pezzi e ne restituisci due. Controlla la quantità sulla bolla di reso e tieni distinti il pagamento originale e l’eventuale rimborso del fornitore.

@@ -12,6 +12,7 @@
 //      defaultKind="ddt" multiple accept="image/*,application/pdf" />
 // ============================================================================
 
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { useRef, useState, useCallback, type DragEvent } from "react";
 import {
   Camera, Upload, Image as ImageIcon, FileText, Paperclip, X,
@@ -157,14 +158,11 @@ export function DDTAttachmentUploader({
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
-        className={cn(
-          "relative rounded-lg border-2 border-dashed transition-all overflow-hidden",
-          isDragging
-            ? "border-primary bg-primary/5 scale-[1.01]"
-            : "border-muted-foreground/25 bg-muted/20 hover:border-muted-foreground/40 hover:bg-muted/30",
+        className={areaCaricamento(isDragging, cn(
+          "relative cursor-default overflow-hidden text-left",
           isUploading && "opacity-60 pointer-events-none",
           compact ? "p-3" : "p-4 sm:p-6",
-        )}
+        ))}
       >
         {/* Hidden inputs */}
         <input

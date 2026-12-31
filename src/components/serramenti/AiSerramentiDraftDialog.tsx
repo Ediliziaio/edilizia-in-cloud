@@ -1,8 +1,10 @@
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Camera, CheckCircle2, ImagePlus, Loader2, Mic, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { IsolaRegistrazione } from "@/components/shared/IsolaRegistrazione";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
@@ -50,6 +52,8 @@ type SpeechRecognitionCtor = new () => {
   stop: () => void;
 };
 
+const senzaAudio = (): null => null;
+
 function getSpeechRecognition(): SpeechRecognitionCtor | null {
   if (typeof window === "undefined") return null;
   const w = window as unknown as {
@@ -72,6 +76,13 @@ export function AiSerramentiDraftDialog({
   const [files, setFiles] = useState<File[]>([]);
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
+  const [secondi, setSecondi] = useState(0);
+  useEffect(() => {
+    if (!listening) return;
+    const da = Date.now();
+    const orologio = window.setInterval(() => setSecondi(Math.floor((Date.now() - da) / 1000)), 250);
+    return () => window.clearInterval(orologio);
+  }, [listening]);
   const [result, setResult] = useState<SrAiDraftResult | null>(null);
   const [approvedIds, setApprovedIds] = useState<Set<string>>(new Set());
   const [inserting, setInserting] = useState(false);
@@ -172,6 +183,7 @@ export function AiSerramentiDraftDialog({
       };
       recognition.onend = () => setListening(false);
       recognitionRef.current = recognition;
+      setSecondi(0);
       setListening(true);
       recognition.start();
     } catch {
@@ -268,16 +280,16 @@ export function AiSerramentiDraftDialog({
                 className="max-sm:h-28 max-sm:min-h-0 max-sm:placeholder:text-[13px]"
                 placeholder={t("Esempio: prepara offerta per 3 finestre PVC bianco 1200x1400, 1 porta finestra 900x2200, doppio vetro, posa inclusa, zanzariere su tutte...")}
               />
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant={listening ? "destructive" : "outline"}
-                  size="sm"
-                  onClick={listening ? stopDictation : startDictation}
-                >
-                  <Mic className="mr-1.5 h-4 w-4" />
-                  {listening ? t("Ferma dettatura") : t("Detta richiesta")}
-                </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {listening ? (
+                  // Qui ascolta il browser, senza darci l'audio: l'anello resta fermo.
+                  <IsolaRegistrazione secondi={secondi} flusso={senzaAudio} onFerma={stopDictation} etichettaFerma={t("Ferma dettatura")} />
+                ) : (
+                  <Button type="button" variant="outline" size="sm" onClick={startDictation}>
+                    <Mic className="mr-1.5 h-4 w-4" />
+                    {t("Detta richiesta")}
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="ghost"
@@ -297,9 +309,9 @@ export function AiSerramentiDraftDialog({
               </div>
             </div>
 
-            <div className="rounded-md border border-dashed border-orange-200 bg-orange-50/30 p-3 max-sm:order-first max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
+            <div className="rounded-md border-2 border-dashed border-primary/30 bg-primary/[0.04] p-3 max-sm:order-first max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
               <Label className="mb-2 flex items-center gap-2 max-sm:hidden">
-                <ImagePlus className="h-4 w-4 text-orange-500" />
+                <ImagePlus className="h-4 w-4 text-primary" />
                 {t("Foto rilievo, appunti o vecchi infissi")}
               </Label>
               <input
@@ -309,7 +321,7 @@ export function AiSerramentiDraftDialog({
                 onChange={(event) => handleFiles(event.target.files)}
                 className="text-sm max-sm:hidden"
               />
-              <label className="flex h-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-orange-200 bg-orange-50/40 text-orange-700 sm:hidden">
+              <label className={casellaCaricamento("flex h-24 flex-col items-center justify-center gap-1.5 sm:hidden")}>
                 <Camera className="h-6 w-6" />
                 <span className="text-[13px] font-medium">{t("Scatta o scegli le foto del rilievo")}</span>
                 <input

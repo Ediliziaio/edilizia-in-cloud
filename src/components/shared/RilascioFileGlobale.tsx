@@ -1,3 +1,4 @@
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
@@ -10,6 +11,7 @@ import {
   descriviFormati,
   messaggioEsito,
   valutaFile,
+  zonaPerIncolla,
   zonaSotto,
   type ZonaRilascio,
 } from "@/lib/rilascioFile";
@@ -24,6 +26,8 @@ import {
  *
  * Ascolta su `window` e nella fase di risalita, dopo React: chi ha già una sua
  * area di rilascio ha chiamato `preventDefault` e qui si lascia stare.
+ *
+ * Lo stesso vale per un file incollato con Ctrl/Cmd+V (vedi `zonaPerIncolla`).
  */
 
 /** Pagine con un loro rilascio su tutta la finestra (`data-rilascio-pagina` sul body). */
@@ -106,7 +110,10 @@ function rilascia(e: DragEvent, dt: DataTransfer, t: Traduttore) {
     });
     return;
   }
-  const { input } = zona;
+  consegna(zona.input, files, t);
+}
+
+function consegna(input: HTMLInputElement, files: File[], t: Traduttore) {
   if (input.matches(":disabled")) {
     toast.info(t("Caricamento non disponibile in questo momento"), {
       description: t("Aspetta che finisca l'operazione in corso e riprova."),
@@ -174,11 +181,25 @@ export function RilascioFileGlobale() {
       rilascia(e, e.dataTransfer, tAttuale.current);
     };
 
+    /** Ctrl/Cmd+V con una schermata o un file copiato. Il testo, e chi incolla già per conto suo, non si toccano. */
+    const onIncolla = (e: ClipboardEvent) => {
+      const files = Array.from(e.clipboardData?.files ?? []);
+      if (!files.length || e.defaultPrevented || dentroEditor(e.target) || paginaGestisceDaSola()) return;
+      // Excel e Word copiano le celle anche come immagine: se si sta scrivendo, vince il testo.
+      if (e.clipboardData?.types.includes("text/plain") && e.target instanceof Element && e.target.matches("input,textarea")) return;
+      const zona = zonaPerIncolla(document.activeElement, calcolaZone(document));
+      if (!zona) return;
+      e.preventDefault();
+      consegna(zona.input, files, tAttuale.current);
+    };
+
+    window.addEventListener("paste", onIncolla);
     window.addEventListener("dragenter", onSopra);
     window.addEventListener("dragover", onSopra);
     window.addEventListener("drop", onRilascio);
     return () => {
       clearTimeout(silenzio);
+      window.removeEventListener("paste", onIncolla);
       window.removeEventListener("dragenter", onSopra);
       window.removeEventListener("dragover", onSopra);
       window.removeEventListener("drop", onRilascio);
@@ -197,13 +218,13 @@ export function RilascioFileGlobale() {
           <div
             key={r.chiave}
             style={{ top: r.top, left: r.left, width: r.width, height: r.height }}
-            className={`absolute flex items-center justify-center overflow-hidden rounded-lg border-dashed ${
+            className={`absolute flex items-center justify-center overflow-hidden rounded-xl border-dashed ${
               attiva ? `border-2 ${colore}` : "border border-primary/50"
             }`}
           >
             {attiva && r.height >= 28 && (
-              <div className="flex items-center gap-2 rounded-full bg-background px-3 py-1.5 text-sm font-medium text-foreground shadow">
-                <Upload className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <div className={`flex items-center gap-2.5 bg-background text-sm font-medium text-foreground shadow-lg ${r.height >= 64 ? "area-caricamento-sopra rounded-2xl px-4 py-2.5" : "rounded-full px-3 py-1.5"}`}>
+                {r.height >= 64 ? <FogliCaricamento piccoli /> : <Upload className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
                 <span className="truncate">{vista.etichetta}</span>
                 {vista.dettaglio && r.width >= 360 && (
                   <span className="truncate text-xs font-normal text-muted-foreground">{vista.dettaglio}</span>

@@ -4,6 +4,7 @@
  * l'anteprima con quello che è stato corretto; il modello si crea solo confermando, e poi si
  * rifinisce nell'editor come gli altri.
  */
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { useState } from "react";
 import { Camera, Loader2, Sparkles, X } from "lucide-react";
 import { riduciFile } from "@/lib/commesse/riduciFoto";
@@ -89,7 +90,7 @@ export function GeneraModelloAi({ categoria, esito, onEsito }: {
         />
       </div>
       <div className="space-y-1.5">
-        <label className="flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed px-3 text-sm hover:bg-muted/40">
+        <label className={casellaCaricamento("flex min-h-10 items-center justify-center gap-2 px-3 text-sm")}>
           <Camera className="h-4 w-4" />
           {fogli.length ? tr("Aggiungi altre foto del foglio") : tr("Oppure: foto o PDF del vostro modulo su carta")}
           <input type="file" className="sr-only" accept={TIPI_FOGLIO.join(",")} multiple

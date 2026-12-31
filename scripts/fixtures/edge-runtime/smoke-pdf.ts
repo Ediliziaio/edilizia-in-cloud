@@ -1,5 +1,5 @@
 // PDF creati in memoria: nessun file cliente, servizio AI, database o costo.
-import { PDFDocument, StandardFonts } from 'https://esm.sh/pdf-lib@1.17.1';
+import { PDFDocument, StandardFonts } from 'npm:pdf-lib@1.17.1';
 import { extractPdfWithCoverage } from '../../../supabase/functions/_shared/pdfExtraction.ts';
 const native = await PDFDocument.create();
 const font = await native.embedFont(StandardFonts.Helvetica);

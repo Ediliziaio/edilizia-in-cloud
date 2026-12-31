@@ -1,3 +1,4 @@
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useState, useRef, useEffect, useLayoutEffect, type ReactNode } from "react";
 import { riduciFoto } from "@/lib/commesse/riduciFoto";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -7,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Loader2, User, Paperclip, X, FileText, Image as ImageIcon, MessageSquare, Upload, Sparkles, BookOpen } from "lucide-react";
+import { Send, Loader2, User, Paperclip, X, FileText, Image as ImageIcon, MessageSquare, Sparkles, BookOpen } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
 import { formatDateTime } from "@/lib/formatters";
 import type { TicketMessage } from "@/types/tickets";
@@ -354,8 +355,8 @@ export function TicketChat({
       onDrop={disabled ? undefined : handleDrop}
     >
       {isDragging && (
-        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-primary/10 border-2 border-dashed border-primary rounded-lg backdrop-blur-sm">
-          <Upload className="h-10 w-10 text-primary mb-2" />
+        <div className="area-caricamento-sopra pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-primary bg-background/90 backdrop-blur-sm">
+          <FogliCaricamento />
           <p className="text-sm font-medium text-primary">{t("Rilascia per allegare")}</p>
         </div>
       )}

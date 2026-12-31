@@ -19,7 +19,7 @@ const W = 1000;
 const H = 700;
 const C: [number, number] = [500, 330];
 const ORANGE = "#F97415";
-const PALETTE = ["#F97415", "#3b82f6", "#22c55e", "#8b5cf6", "#f59e0b", "#06b6d4", "#ec4899"];
+const PALETTE = ["#F97415", "#3b82f6", "#22c55e", "#0f766e", "#f59e0b", "#06b6d4", "#ec4899"];
 
 // Puntini di fondo, sparsi con un seme fisso (uguali nel prerender e nel browser).
 const DUST = Array.from({ length: 46 }, (_, i) => {

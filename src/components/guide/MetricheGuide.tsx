@@ -38,13 +38,13 @@ export function GiudizioGuida({ assistenza }: { assistenza?: () => void }) {
   }
   if (scelta !== undefined) return (
     <div role="status" className="mt-2 text-xs">
-      {scelta ? "Grazie per il giudizio." : "Se ti serve ancora aiuto, puoi consultare un’altra guida."}
+      {scelta ? "Grazie per il giudizio." : "Dove ti sei fermato? Indica il passaggio e il messaggio che hai visto quando chiedi aiuto. Evita dati personali o bancari."}
       {!scelta && assistenza && <Button type="button" size="sm" variant="link" className="px-1" onClick={assistenza}>Apri assistenza</Button>}
     </div>
   );
   return (
     <div className="mt-2 flex flex-wrap items-center gap-1 text-xs" role="group" aria-label="Valuta la guida">
-      Ti è stata utile?
+      Sei riuscito a completare l’operazione?
       <Button type="button" size="sm" variant="outline" onClick={() => vota(true)}>Sì</Button>
       <Button type="button" size="sm" variant="outline" onClick={() => vota(false)}>No</Button>
     </div>
