@@ -29659,6 +29659,9 @@ export type Database = {
           morning_briefing_minute: number
           name: string
           notes: string | null
+          nps_sent_30d: boolean
+          nps_sent_90d: boolean
+          nps_sent_at: string | null
           numero_rea: string | null
           onboarding_vertical_completed: boolean
           operational_address: string | null
@@ -29842,6 +29845,9 @@ export type Database = {
           morning_briefing_minute?: number
           name: string
           notes?: string | null
+          nps_sent_30d?: boolean
+          nps_sent_90d?: boolean
+          nps_sent_at?: string | null
           numero_rea?: string | null
           onboarding_vertical_completed?: boolean
           operational_address?: string | null
@@ -30025,6 +30031,9 @@ export type Database = {
           morning_briefing_minute?: number
           name?: string
           notes?: string | null
+          nps_sent_30d?: boolean
+          nps_sent_90d?: boolean
+          nps_sent_at?: string | null
           numero_rea?: string | null
           onboarding_vertical_completed?: boolean
           operational_address?: string | null

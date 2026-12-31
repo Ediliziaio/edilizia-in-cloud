@@ -11,7 +11,7 @@ begin
    ('private.f24_proteggi_origine()','-','85ae75325e77d4b3553229ddab9703dcc945cab49bdf866ca088403c602db2cc'),
    ('private.f24_segue_prima_nota()','fe991dda43dfb5a72e166d37de66a951cb723ca76397eaf110c61caf3bb43a4a','413adea9c9c311c6b6e13c4b132fc4fd440f0c9fde38b6d2006fe242c18f5c6c'),
    ('private.tes_autorizza_v3(uuid, uuid, jsonb)','-','d53c723d6ef31a21746dd4c869217c81259725c065f165720c01ece82bd2a835'),
-   ('private.tes_classifica(uuid, uuid)','b875f51fc49ac2726f3cad5827df79e33d3cc1f656fccc7fc4067ed8e2c3c208','8b88e39468e7f8822cfe2d9c15cf969271300e4d300cadcb8f097c984667e6da'),
+   ('private.tes_classifica(uuid, uuid)','b875f51fc49ac2726f3cad5827df79e33d3cc1f656fccc7fc4067ed8e2c3c208','6b38068639e51c7b538d92c22fa8360c9aa6b44811d95ce5a4dd0523eb702207'),
    ('private.tes_decidi_v3(uuid, uuid, uuid, numeric, boolean)','-','d8b052c99b0119051f3426426e0c95d6104c31946b261dc7900454660cf4cf70'),
    ('private.tes_documento_v3(uuid, text, uuid)','-','a535c239f875c3aba768a93acff62f59ea34aa123a826e6d98d80e93b235aed3'),
    ('private.tes_esamina(uuid)','-','d2037f637515b2050c9142e85e408ebd3e7faa3192d6f73b3e674e7a4622f790'),
@@ -908,7 +908,7 @@ declare r record; impronta text;
 begin
  for r in select * from (values
    ('private.f24_segue_prima_nota()','fe991dda43dfb5a72e166d37de66a951cb723ca76397eaf110c61caf3bb43a4a','413adea9c9c311c6b6e13c4b132fc4fd440f0c9fde38b6d2006fe242c18f5c6c'),
-   ('private.tes_classifica(uuid, uuid)','b875f51fc49ac2726f3cad5827df79e33d3cc1f656fccc7fc4067ed8e2c3c208','8b88e39468e7f8822cfe2d9c15cf969271300e4d300cadcb8f097c984667e6da'),
+   ('private.tes_classifica(uuid, uuid)','b875f51fc49ac2726f3cad5827df79e33d3cc1f656fccc7fc4067ed8e2c3c208','6b38068639e51c7b538d92c22fa8360c9aa6b44811d95ce5a4dd0523eb702207'),
    ('public.contabilita_quadratura_banca(uuid, date)','4c0f8c73960ad187f034a6ab6b5d513c9a364a85ddf04e461f6691dc5b30601e','bc51f02f7c5fd54ded3f33f0182564982e96c6aff42cb9829f4e588368d934cf'),
    ('public.silvio_tool_verifica_quadrature_contabili(uuid, date, date)','a68c88c50f6a5a1c57d9afd7b3e6d41cfc7cbe8da5ed509d52807ff003524291','4e0984628ee30f4091ad7d117fea5ededa6fe3d922ad1d6da287a812d3b097f7')
  ) as attese(firma,prima,dopo) loop

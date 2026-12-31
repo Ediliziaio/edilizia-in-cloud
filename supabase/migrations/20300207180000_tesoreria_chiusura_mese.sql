@@ -10,7 +10,7 @@ begin
    ('private.f24_proteggi_origine()','-','85ae75325e77d4b3553229ddab9703dcc945cab49bdf866ca088403c602db2cc'),
    ('private.f24_segue_prima_nota()','fe991dda43dfb5a72e166d37de66a951cb723ca76397eaf110c61caf3bb43a4a','413adea9c9c311c6b6e13c4b132fc4fd440f0c9fde38b6d2006fe242c18f5c6c'),
    ('private.tes_autorizza_v3(uuid, uuid, jsonb)','-','d53c723d6ef31a21746dd4c869217c81259725c065f165720c01ece82bd2a835'),
-   ('private.tes_classifica(uuid, uuid)','b875f51fc49ac2726f3cad5827df79e33d3cc1f656fccc7fc4067ed8e2c3c208','8b88e39468e7f8822cfe2d9c15cf969271300e4d300cadcb8f097c984667e6da'),
+   ('private.tes_classifica(uuid, uuid)','b875f51fc49ac2726f3cad5827df79e33d3cc1f656fccc7fc4067ed8e2c3c208','6b38068639e51c7b538d92c22fa8360c9aa6b44811d95ce5a4dd0523eb702207'),
    ('private.tes_decidi_v3(uuid, uuid, uuid, numeric, boolean)','-','d8b052c99b0119051f3426426e0c95d6104c31946b261dc7900454660cf4cf70'),
    ('private.tes_documento_v3(uuid, text, uuid)','-','a535c239f875c3aba768a93acff62f59ea34aa123a826e6d98d80e93b235aed3'),
    ('private.tes_esamina(uuid)','-','d2037f637515b2050c9142e85e408ebd3e7faa3192d6f73b3e674e7a4622f790'),
@@ -821,6 +821,7 @@ AS $function$
 DECLARE
  t public.bank_transactions; amt numeric; impegnato numeric; resto numeric; cred boolean;
  tx_iban text; tx_nome text; tx_chiave text; causale text; ncaus text;
+ tes_ids_v4 uuid[]; tes_numeri_v4 text[];
  tes_candidati_v3 jsonb[]:=ARRAY[]::jsonb[]; tes_conflitti_v3 jsonb[]:=ARRAY[]::jsonb[]; tes_anonimo_v3 boolean:=false; tes_nomi_v3 jsonb:='{}'; tes_n_v3 int:=0; tes_match_v3 boolean; cands jsonb:='[]'; confl jsonb:='[]'; c jsonb; rec record; pend record;
  num text; nnum text; subj text; motivi jsonb; conf jsonb; forza text; chiave text; party text; iban_doc text; verified boolean;
  own_accounts text[]; legs jsonb; ex jsonb; forti jsonb; medie jsonb; deboli jsonb;
@@ -1017,6 +1018,35 @@ BEGIN
  -- Fornitori nominati nella causale (18/11/2026): una volta per movimento, non fattura per fattura.
  IF NOT cred THEN forn_ids:=ARRAY(SELECT s.id FROM public.suppliers s WHERE s.company_id=p_company AND private.tes_soggetto_in_causale(s.name,ncaus)); END IF;
 
+ -- Per un incasso anonimo la vista operativa calcola pagamenti e storni
+ -- soltanto per un insieme conservativo. Nessuna decisione viene presa qui.
+ -- Il nucleo numerico di una fattura deve comparire sia nel numero originale
+ -- sia fra i blocchi di cifre della causale. Il controllo completo resta sotto.
+ IF tes_anonimo_v3 AND amt>0 THEN
+  tes_numeri_v4:=ARRAY(
+    SELECT DISTINCT ltrim(blocco[1],'0')
+    FROM regexp_matches(private.tes_norm(causale),'([0-9]+)','g') as numeri(blocco)
+    WHERE ltrim(blocco[1],'0')<>''
+  );
+  tes_ids_v4:=ARRAY(
+    SELECT id FROM (
+      SELECT d.id FROM public.documenti_fiscali d
+      WHERE d.company_id=p_company AND d.deleted_at IS NULL
+      UNION ALL
+      SELECT i.id FROM public.invoices i
+      WHERE i.company_id=p_company AND i.deleted_at IS NULL AND (
+        i.document_type IN ('credit_note','TD04','TD08')
+        OR abs(greatest(round(coalesce(i.total,0),2),0)-greatest(coalesce(i.paid_amount,0),0)-amt)<=greatest(diff_max,0.005)
+        OR i.id IN (SELECT p.invoice_id FROM public.invoice_payments p WHERE p.company_id=p_company)
+        OR i.id IN (SELECT nc.credited_invoice_id FROM public.invoices nc
+                    WHERE nc.company_id=p_company AND nc.credited_invoice_id IS NOT NULL)
+        OR EXISTS(SELECT FROM unnest(tes_numeri_v4) n WHERE strpos(i.invoice_number,n)>0)
+      )
+    ) possibili LIMIT 257
+  );
+  -- Non troncare mai: con un insieme ampio usa la lettura generale.
+  IF cardinality(tes_ids_v4)>256 THEN tes_ids_v4:=NULL; END IF;
+ END IF;
  -- Candidati documentali
  FOR rec IN
   SELECT CASE WHEN coalesce(d.origine,'nativa')='nativa' THEN 'documento' ELSE 'invoice' END tipo,d.id,d.numero titolo,d.numero numero,coalesce(d.anno,extract(year FROM d.data_emissione)::int) anno,
@@ -1024,7 +1054,7 @@ BEGIN
    private.tes_iban(coalesce(d.cliente_snapshot->>'iban',d.cliente_snapshot->>'iban_bancario')) iban, NULL::uuid supplier_id,
    round(d.totale_da_pagare-coalesce(d.importo_pagato,0)-coalesce(d.stornato,0),2) residuo, d.data_scadenza scad, (d.tipo='nota_credito') nc, d.data_emissione emissione
   FROM public.documenti_fiscali_elenco_operativo d
-  WHERE cred AND d.company_id=p_company AND d.deleted_at IS NULL
+  WHERE (tes_ids_v4 IS NULL OR d.id=ANY(tes_ids_v4)) AND cred AND d.company_id=p_company AND d.deleted_at IS NULL
     AND (NOT coalesce(tes_anonimo_v3,false) OR d.tipo='nota_credito'
       OR abs(d.totale_da_pagare-coalesce(d.importo_pagato,0)-coalesce(d.stornato,0)-amt)<=greatest(diff_max,0.005)
       OR private.tes_numero_in_causale(causale,private.tes_numero_nucleo(d.numero),
@@ -1197,7 +1227,7 @@ BEGIN
    AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(cands) x WHERE x->>'forza'='forte') THEN
   SELECT d.id, d.numero, round(greatest(0,least(coalesce(d.totale_da_pagare,0),coalesce(d.importo_pagato,0))-coalesce((SELECT sum(br.matched_amount) FROM public.bank_reconciliations br WHERE br.company_id=p_company AND br.unmatched_at IS NULL AND d.id IN(br.invoice_id,br.documento_id)),0)),2) tot INTO pend
     FROM public.documenti_fiscali_elenco_operativo d
-   WHERE d.company_id=p_company AND d.deleted_at IS NULL
+   WHERE (tes_ids_v4 IS NULL OR d.id=ANY(tes_ids_v4)) AND d.company_id=p_company AND d.deleted_at IS NULL
      AND d.tipo IN('fattura','fattura_pa','parcella','fattura_accompagnatoria','fattura_riepilogativa','nota_debito')
      AND d.totale_da_pagare>0.005 AND d.totale_da_pagare-coalesce(d.importo_pagato,0)-coalesce(d.stornato,0)<=0.005
      AND amt<=d.totale_da_pagare+greatest(diff_max,0.005)
@@ -1663,7 +1693,7 @@ declare r record; impronta text;
 begin
  for r in select * from (values
    ('private.f24_segue_prima_nota()','fe991dda43dfb5a72e166d37de66a951cb723ca76397eaf110c61caf3bb43a4a','413adea9c9c311c6b6e13c4b132fc4fd440f0c9fde38b6d2006fe242c18f5c6c'),
-   ('private.tes_classifica(uuid, uuid)','b875f51fc49ac2726f3cad5827df79e33d3cc1f656fccc7fc4067ed8e2c3c208','8b88e39468e7f8822cfe2d9c15cf969271300e4d300cadcb8f097c984667e6da'),
+   ('private.tes_classifica(uuid, uuid)','b875f51fc49ac2726f3cad5827df79e33d3cc1f656fccc7fc4067ed8e2c3c208','6b38068639e51c7b538d92c22fa8360c9aa6b44811d95ce5a4dd0523eb702207'),
    ('public.contabilita_quadratura_banca(uuid, date)','4c0f8c73960ad187f034a6ab6b5d513c9a364a85ddf04e461f6691dc5b30601e','bc51f02f7c5fd54ded3f33f0182564982e96c6aff42cb9829f4e588368d934cf'),
    ('public.silvio_tool_verifica_quadrature_contabili(uuid, date, date)','a68c88c50f6a5a1c57d9afd7b3e6d41cfc7cbe8da5ed509d52807ff003524291','4e0984628ee30f4091ad7d117fea5ededa6fe3d922ad1d6da287a812d3b097f7')
  ) as attese(firma,prima,dopo) loop

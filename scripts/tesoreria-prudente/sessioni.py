@@ -8,7 +8,7 @@ import threading
 import time
 
 
-def misura(container, database, auth, jobs):
+def misura(container, database, auth, jobs, *, annulla=False):
     if not __debug__ or not re.fullmatch('eic-history-[a-f0-9]{10}', container):
         raise ValueError('Richiesto container del replay')
     if database not in ('postgres', 'eic_prima', 'eic_dopo'):
@@ -34,7 +34,7 @@ def misura(container, database, auth, jobs):
                 body = f"""begin; set local statement_timeout='60s';{auth}
                 select extract(epoch from clock_timestamp());
                 {query}
-                select extract(epoch from clock_timestamp());commit;
+                select extract(epoch from clock_timestamp());{'rollback' if annulla else 'commit'};
                 """
                 out, err = proc.communicate(body.encode(), timeout=180)
                 if proc.returncode:
