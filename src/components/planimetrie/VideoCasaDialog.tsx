@@ -43,6 +43,7 @@ import { scaricaBlob } from "@/components/orders/generali/vendita/scarica";
 
 export default function VideoCasaDialog({
   documento,
+  pianoFoto,
   pilota,
   memoria,
   ambito,
@@ -51,6 +52,7 @@ export default function VideoCasaDialog({
   chiudi,
 }: {
   documento: Planimetria;
+  pianoFoto?:import("./StudioFotografico").PianoFoto;
   pilota?: {pianta:string;versione:number};
   memoria?: string;
   ambito: string;
@@ -298,7 +300,7 @@ export default function VideoCasaDialog({
             Genera il tour con le stanze suggerite oppure personalizza il percorso sulla pianta.
           </DialogDescription>
         </DialogHeader>
-        <TourCinema key={ambito} piano={pilota} scene={scene.length?scene:tourAutomatico(stanze,[])} memoria={chiave} riordina={(da,a)=>{
+        <TourCinema pianoFoto={pianoFoto} key={ambito} piano={pilota} scene={scene.length?scene:tourAutomatico(stanze,[])} memoria={chiave} riordina={(da,a)=>{
             const lista=[...(scene.length ? scene : tourAutomatico(stanze, []))];
             lista.splice(a,0,...lista.splice(da,1));modifica(lista)
           }} riproduci={async (op,signal)=>{

@@ -2,6 +2,7 @@
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
+import { daFotografia } from "../../../supabase/functions/planimetria-video/protocollo";
 import { promptCinema } from "../../../shared/planimetrie/regiaSeedance";
 it("vincola materiali, esposizione, traiettoria e fedeltà della stanza", () => {
   const testo = promptCinema("destra", { taglio: false });
@@ -22,6 +23,7 @@ it(
  create function deduct_render_credit_v3(uuid,uuid,uuid,jsonb) returns json language sql as $$update public.render_credits set balance=balance-1 returning json_build_object('status','ok','ledger_id',gen_random_uuid())$$;
  create function refund_render_credit_all(uuid,uuid,jsonb) returns void language sql as $$update public.render_credits set balance=balance+3$$;`);
       await db.exec(readFileSync("supabase/migrations/20300207090000_planimetria_clip_cinema.sql", "utf8"));
+      await db.exec(readFileSync("supabase/migrations/20300208131500_cinema_da_fotografia.sql", "utf8"));
       const prenota = (modello: string, n: number) =>
         db.query(
           `select prenota_clip_cinema(company_id,gen_random_uuid(),id,7,'${modello}',${n},gen_random_uuid()) from planimetrie`,
@@ -30,6 +32,8 @@ it(
       await prenota("seedance-2.6", 0);
       await expect(prenota("seedance-2.6", 0)).rejects.toThrow();
       await prenota("seedance-2.6-flash", 0);
+      await prenota("seedance-2.6-foto", 0);
+      await expect(prenota("seedance-2.6-foto", 0)).rejects.toThrow();
       await db.exec("update planimetria_clip_cinema set stato='completato'");
       await expect(prenota("seedance-2.6", 0)).rejects.toThrow();
       await prenota("seedance-2.6", 3);
@@ -45,3 +49,21 @@ it(
     }
   },
 );
+it("anima solo la fotografia confermata e rifiuta prove diverse da quella autorizzata", async () => {
+  const b = Buffer.alloc(32);
+  b.write("89504e470d0a1a0a", "hex");
+  b.writeUInt32BE(720, 16);
+  b.writeUInt32BE(1280, 20);
+  const input = { foto: "data:image/png;base64," + b.toString("base64"), formato: "9:16", conferma: true };
+  const r = await daFotografia(input, false);
+  expect(r).toMatchObject({
+    model: "bytedance/seedance-2.6",
+    duration: 5,
+    resolution: "1080p",
+    generate_audio: false,
+    frame_images: [{ frame_type: "first_frame", image_url: { url: input.foto } }],
+  });
+  await expect(daFotografia(input, true)).rejects.toThrow();
+  await expect(daFotografia({ ...input, conferma: false }, false)).rejects.toThrow();
+  await expect(daFotografia({ ...input, formato: "16:9" }, false)).rejects.toThrow();
+});

@@ -103,3 +103,10 @@ export function promptCinema(m: keyof typeof azioni, regia?: Regia) {
     "Expose for the interior with a gentle highlight rolloff at the windows, soft penumbra beneath objects, indirect daylight colored by the floor. Keep verticals upright and focus deep. No zoom pulses, lens breathing, fisheye, flare, drifting furniture, moving doors or new light sources. Silent footage.",
   ].join("\n");
 }
+
+export const promptFotografia = [
+  "One continuous five-second live-action architectural film. Start on the supplied photograph, which defines the actual finished home, every material and every object.",
+  "Make a restrained, perfectly stabilized 35 cm forward dolly with a slight lateral slide to the right at constant eye height. Produce true depth parallax between foreground and background. Keep the same focal length, deep focus and upright verticals. Ease gently to a stop.",
+  "Preserve the exact floor plan, door positions, cabinetry, furniture, upholstery seams, wood grain, wall texture and color palette. Keep all objects and doors still. Only subtle physically correct changes in reflections with camera travel. Keep sunlight and shadow direction, white balance and exposure constant.",
+  "No newly revealed spaces, no added decor, no people, no text, no zoom, no cuts, no bending lines, no texture drift. Silent.",
+].join("\n");

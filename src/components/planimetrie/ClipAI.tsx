@@ -9,6 +9,7 @@ import { useBlobRef } from "./useBlobRef";
 import { scaricaBlob } from "@/components/orders/generali/vendita/scarica";
 type Piano = { pianta: string; versione: number };
 const messaggi: Record<string, string> = {
+  foto: "Per questa prova scegli il PNG originale del soggiorno.",
   attesa: "Generazione in corso…",
   prenotato: "Richiesta già registrata. Controlla l’esito.",
   assente: "Nessuna clip per questa versione.",
@@ -20,13 +21,15 @@ const messaggi: Record<string, string> = {
   scaduto: "File scaduto.",
 };
 
-function Risultato({
+export function Risultato({
+  foto,
   piano,
   modello,
   viste,
   scena,
   formato,
 }: {
+  foto?: string;
   piano: Piano;
   modello: string;
   viste: string[];
@@ -41,6 +44,8 @@ function Risultato({
   const lock = useRef(false),
     tentativi = useRef(0);
   const [tariffa, prezzo] = useState<{ crediti: number; prova: boolean }>();
+  const fotografica = modello === "seedance-2.6-foto";
+  const pronto = fotografica ? !!foto : viste.length === 2;
   const nome = modello.endsWith("flash") ? "Seedance 2.6 Flash" : "Seedance 2.6";
   const richiesta = useRef(crypto.randomUUID());
   useEffect(() => {
@@ -55,7 +60,7 @@ function Risultato({
     };
   }, [piano, modello, formato]);
   async function esegui(azione: "crea" | "stato" | "scarica") {
-    if (lock.current || (azione === "crea" && (!ok || !tariffa || viste.length !== 2))) return;
+    if (lock.current || (azione === "crea" && (!ok || !tariffa || !pronto))) return;
     lock.current = true;
     attendi(true);
     consenti(false);
@@ -69,10 +74,10 @@ function Risultato({
           ...(azione === "crea"
             ? {
                 conferma: true,
-                viste,
                 formato,
-                regia: regiaPilota([scena], formato),
-                movimento: scena.movimento,
+                ...(fotografica
+                  ? { foto }
+                  : { viste, regia: regiaPilota([scena], formato), movimento: scena.movimento }),
                 richiesta: richiesta.current,
                 crediti: tariffa?.crediti,
                 prova: tariffa?.prova,
@@ -115,16 +120,18 @@ function Risultato({
       ) : (
         <p>Tariffa da configurare</p>
       )}
-      {tariffa && viste.length === 2 && (!stato || stato === "assente" || stato === "saldo") && (
+      {tariffa && pronto && (!stato || stato === "assente" || stato === "saldo") && (
         <>
           <label className="flex items-start gap-2">
             <input
-              type="checkbox" aria-label={"Conferma costo e invio a "+nome}
+              type="checkbox"
+              aria-label={"Conferma costo e invio a " + nome}
               checked={ok}
               disabled={busy}
               onChange={(e) => consenti(e.target.checked)}
             />
-            Autorizzo l’invio delle due viste e del prompt a OpenRouter e ByteDance e il costo indicato.
+            Autorizzo l’invio {fotografica ? "del render selezionato" : "delle due viste"} e del prompt a
+            OpenRouter e ByteDance e il costo indicato.
           </label>
           <Button disabled={!ok || busy} onClick={() => void esegui("crea")}>
             Genera con {nome}
@@ -132,6 +139,12 @@ function Risultato({
         </>
       )}
       <div className="flex flex-wrap gap-2">
+        {fotografica && (
+          <p className="w-full text-xs">
+            Il controllo recupera la tua ultima clip fotografica per questa versione della pianta, anche se
+            hai cambiato stanza.
+          </p>
+        )}
         <Button variant="outline" disabled={busy} onClick={() => void esegui("stato")}>
           Controlla {nome}
         </Button>
@@ -217,8 +230,8 @@ export function ClipAI({
         Clip AI fotorealistica · Seedance 2.6 e Flash
       </summary>
       <p className="my-3">
-        Ripresa interna senza audio, con porte e luce ferme. Controlla i due fotogrammi prima dell’invio. L’AI può alterare la
-        geometria. Le anteprime sono gratuite.
+        Ripresa interna senza audio, con porte e luce ferme. Controlla i due fotogrammi prima dell’invio. L’AI
+        può alterare la geometria. Le anteprime sono gratuite.
       </p>
       <div className="flex flex-wrap gap-2">
         <select
