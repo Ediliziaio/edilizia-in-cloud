@@ -319,14 +319,17 @@ export function PdfBlobLivePreviewPanel({
         const fitScale = Math.min(1.6, availableWidth / size.width, (viewportHeight - pageInset * 2) / size.height);
         return page.getViewport({ scale: fitScale * zoom });
       });
+      // Sugli schermi fitti si disegna al doppio dei punti, altrimenti il testo è sfocato. I documenti lunghi
+      // restano a uno: qui le pagine si disegnano tutte, e al doppio occuperebbero quattro volte la memoria.
+      const densita = pageCount <= 12 ? Math.min(2, Math.max(1, window.devicePixelRatio || 1)) : 1;
       // Size EVERY page before scrolling: sequential canvas growth previously
       // displaced later pages while a selected destination was being reached.
       for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
         const canvas = container.querySelector<HTMLCanvasElement>(`canvas[data-page="${pageNumber}"]`);
         if (!canvas) continue;
         const viewport = viewports[pageNumber - 1];
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
+        canvas.width = Math.floor(viewport.width * densita);
+        canvas.height = Math.floor(viewport.height * densita);
         canvas.style.width = `${viewport.width}px`;
         canvas.style.height = fitWholePage ? `${viewport.height}px` : "";
         canvas.style.maxWidth = zoom <= 1 ? "100%" : "none";
@@ -349,7 +352,7 @@ export function PdfBlobLivePreviewPanel({
         const bufferContext = buffer.getContext("2d");
         const context = canvas.getContext("2d");
         if (!context || !bufferContext) continue;
-        renderTask = page.render({ canvasContext: bufferContext, viewport, canvas: buffer });
+        renderTask = page.render({ canvasContext: bufferContext, viewport, canvas: buffer, ...(densita > 1 && { transform: [densita, 0, 0, densita, 0, 0] }) });
         await renderTask.promise;
         if (cancelled || pdfDocRef.current !== pdfDocument) return;
         context.drawImage(buffer, 0, 0);

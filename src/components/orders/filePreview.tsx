@@ -3,10 +3,11 @@
  * Le funzioni e i tipi stanno in filePreviewUtils.ts (fast-refresh).
  *
  * La miniatura è quella creata al caricamento e salvata accanto al file
- * (thumb_path); senza, un'icona per tipo. Cliccando, il file si scarica.
+ * (thumb_path); senza, un foglio con la linguetta del tipo. Cliccando, il file si scarica.
  */
 import { useState } from "react";
 import { FileText, ImageIcon, FileSpreadsheet, File as FileIcon } from "lucide-react";
+import { FoglioFile } from "@/components/ui/foglio-file";
 import { fileKind, type FileKind, type PreviewableFile } from "./filePreviewUtils";
 
 export function KindIcon({ kind, className }: { kind: FileKind; className?: string }) {
@@ -26,23 +27,22 @@ export function FileThumb({
   thumbUrl?: string;
   size?: "sm" | "md" | "tile";
 }) {
-  const kind = fileKind(file);
-  const box = size === "tile" ? "h-full w-full" : size === "sm" ? "h-10 w-10 rounded-md border" : "h-12 w-12 rounded-md border";
-  const icon = size === "tile" ? "h-8 w-8" : size === "sm" ? "h-4 w-4" : "h-5 w-5";
   const [rotta, setRotta] = useState(false);
+  const foto = !!thumbUrl && !rotta;
+  const box = size === "tile" ? "h-full w-full" : `${size === "sm" ? "h-9 w-9" : "h-12 w-12"} rounded-md`;
 
   return (
-    <div className={`${box} shrink-0 overflow-hidden bg-muted/40 flex items-center justify-center`}>
-      {thumbUrl && !rotta ? (
+    <div className={`${box} flex shrink-0 items-center justify-center overflow-hidden ${foto ? `bg-muted/40 ${size === "tile" ? "" : "border"}` : size === "tile" ? "sfondo-foglio" : ""}`}>
+      {foto ? (
         <img
           src={thumbUrl}
           alt={file.file_name}
           loading="lazy"
-          className={`h-full w-full object-cover ${kind === "pdf" ? "object-top" : ""}`}
+          className={`h-full w-full object-cover ${fileKind(file) === "pdf" ? "object-top" : ""}`}
           onError={() => setRotta(true)}
         />
       ) : (
-        <KindIcon kind={kind} className={`${icon} text-muted-foreground/70`} />
+        <FoglioFile nome={file.file_name} mime={file.file_type} grande={size === "tile"} />
       )}
     </div>
   );

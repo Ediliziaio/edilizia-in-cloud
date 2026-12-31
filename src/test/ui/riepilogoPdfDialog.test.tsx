@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { RiepilogoPdfDialog } from "@/components/orders/RiepilogoPdfDialog";
 import { GRUPPI_SINTETICO } from "@/lib/orders/riepilogoCommessaDati";
 
+vi.mock("@/components/ui/pdf-viewer", () => ({ PdfViewer: ({ nomeFile }: { nomeFile: string }) => <p>{`Visore di ${nomeFile}`}</p> }));
+
 const file = { blob: new Blob(["pdf"], { type: "application/pdf" }), filename: "Riepilogo-commessa-C-1.pdf" };
 const apri = () => {
   const onPrepara = vi.fn().mockResolvedValue(file);
@@ -13,8 +15,6 @@ const apri = () => {
 
 describe("Scelta del Riepilogo commessa", () => {
   it("completa: tutto, senza filtri", async () => {
-    URL.createObjectURL = vi.fn(() => "blob:prova");
-    URL.revokeObjectURL = vi.fn();
     const { onPrepara, onOpenChange } = apri();
     fireEvent.click(screen.getByRole("button", { name: "Scarica PDF" }));
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
@@ -32,12 +32,10 @@ describe("Scelta del Riepilogo commessa", () => {
   });
 
   it("per il cliente: chiede la versione filtrata e mostra l'anteprima prima di scaricare", async () => {
-    URL.createObjectURL = vi.fn(() => "blob:prova");
-    URL.revokeObjectURL = vi.fn();
     const { onPrepara } = apri();
     fireEvent.click(screen.getByLabelText(/Per il cliente/));
     fireEvent.click(screen.getByRole("button", { name: "Anteprima" }));
-    expect(await screen.findByTitle("Riepilogo-commessa-C-1.pdf")).toBeTruthy();
+    expect(await screen.findByText("Visore di Riepilogo-commessa-C-1.pdf")).toBeTruthy();
     expect(onPrepara.mock.calls[0][0].perCliente).toBe(true);
   });
 });
