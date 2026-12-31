@@ -19,12 +19,12 @@ vi.mock("@/lib/commesse/miniatura", () => ({ caricaMiniatura: async (): Promise<
 vi.mock("@/lib/commercial/storage", () => ({ stageCommercialUpload: async (): Promise<null> => null }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
-  auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => undefined } } }) },
+  auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe: (): undefined => undefined } } }) },
   storage: { from: () => ({ remove: m.remove }) },
   from: () => ({
     insert: m.insert,
-    select: () => ({ eq: () => ({ order: () => ({ limit: async () => ({ data: m.esistenti, error: null }) }) }) }),
-    delete: () => ({ eq: (_c: string, id: string) => ({ eq: () => ({ select: async () => { m.elimina(id); return { data: [{ id }], error: null }; } }) }) }),
+    select: () => ({ eq: () => ({ order: () => ({ limit: async () => ({ data: m.esistenti, error: null as null }) }) }) }),
+    delete: () => ({ eq: (_c: string, id: string) => ({ eq: () => ({ select: async () => { m.elimina(id); return { data: [{ id }], error: null as null }; } }) }) }),
   }),
 } }));
 
