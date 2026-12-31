@@ -38,6 +38,7 @@ export interface RichiestaFotogramma {
   quotaPiano?: number;
   animaInterni?: boolean;
   cinema?: boolean;
+  portaLibera?: string;
   decora?: boolean;
 }
 
@@ -96,6 +97,11 @@ async function disegnaFotogramma(r: RichiestaVistaProgetto & { localeId?: string
   const ambiente = preparaAmbiente(renderer, scene);
   adattaAmbiente(ambiente, scena);
   const gruppo = creaGruppo(scena);
+  if (r.portaLibera) {
+    for (const o of gruppo.children) {
+      if (o.userData.id === "ante-porta:"+r.portaLibera || o.userData.id === "ferramenta-porta:"+r.portaLibera) o.visible = false;
+    }
+  }
   scene.add(gruppo);
   const camera = cameraPerFotogramma(r.telecamera, larghezza / altezza);
   // con l'aspetto scelto (facciata, infissi, cielo, ora, alberi) la vista è quella del 3D realistico

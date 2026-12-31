@@ -1,3 +1,4 @@
+import { ingressoCinema } from "@/lib/planimetrie/cinemaCasa";
 import { describe, expect, it } from "vitest";
 import bilocale from "../../../shared/planimetrie/esempi/bilocale.json";
 import type { Planimetria } from "../../../shared/planimetrie/modello";
@@ -89,4 +90,24 @@ describe("tour cinematografico", () => {
     expect(misura.x).toBeLessThan(0.55);
     expect(pianta.elementi.some((e) => e.tipo === "tavolino")).toBe(false);
   });
+});
+
+it("attraversa soltanto l'apertura reale fra locali adiacenti e rinuncia davanti a un ostacolo", () => {
+  const pi = { ...pianta, elementi: pianta.elementi.filter(() => false) };
+  const da = { ...scene[0], pianta: pi },
+    a = { ...scene[1], pianta: pi };
+  const ingresso = ingressoCinema(da, a, "fatto", "16:9")!;
+  expect(ingresso?.porta).toBeTruthy();
+  expect(ingressoCinema(da, { ...a, piano: "altro" }, "fatto", "16:9")).toBeUndefined();
+  expect(ingressoCinema(da, { ...a, pianta: { ...pi, aperture: [] } }, "fatto", "16:9")).toBeUndefined();
+  const [x, , z] = ingresso.camera.posizione;
+  pi.elementi.push({
+    tipo: "armadio",
+    id: "blocco",
+    centro: { x: x * 100, y: z * 100 },
+    rotazione: 0,
+    larghezza: 80,
+    profondita: 50,
+  });
+  expect(ingressoCinema(da, a, "fatto", "16:9")).toBeUndefined();
 });

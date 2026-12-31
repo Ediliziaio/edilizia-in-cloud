@@ -74,6 +74,7 @@ export function TourCinema({
   const [qualita, scegli] = useState<QualitaCinema>("hd");
   const [taglio, ritaglia] = useState<Taglio | "duo">("duo");
   const [stile, arreda] = useState<StileVideo>("organico");
+  const [cammina, passeggiata] = useState(false);
   const [esterno, fuori] = useState(false);
   const [illuminazione, illumina] = useState("giorno");
   const tramonto = illuminazione === "tramonto";
@@ -112,6 +113,7 @@ export function TourCinema({
     qualita,
     stile,
     esterno,
+    cammina,
     illuminazione,
     importo,
     nomi,
@@ -129,6 +131,7 @@ export function TourCinema({
           qualita,
           tagli,
           esterno: esterno && !confronto,
+          cammina: cammina && !confronto,
           tramonto,
           stile: confronto ? "originale" : stile,
           importo: costo,
@@ -235,6 +238,12 @@ export function TourCinema({
             </label>
           )}
 
+          {!confronto && (
+            <label className="col-span-2 flex items-center gap-2 text-sm text-foreground">
+              <input type="checkbox" checked={cammina} onChange={(e) => passeggiata(e.target.checked)} />
+              Attraversa le porte libere
+            </label>
+          )}
           {programma === "cliente" && (
             <label className="col-span-2">
               Totale da mostrare nel video (€), facoltativo

@@ -13,6 +13,7 @@ import {
 import { codificaCinema } from "./codificaCinema";
 import {
   carrello,
+  ingressoCinema,
   dimensioniCinema,
   sequenzaCinema,
   type Cinema,
@@ -79,6 +80,11 @@ export async function filmatoCasa(
       avanza(i + 1, 0);
       const fase = s.fase ?? vista;
       const richiesta = ripresa(s, fase, larghezza, altezza);
+      const ingresso =
+        cinema?.cammina && !confronto && !s.esterno
+          ? ingressoCinema(scene[i - 1], s, fase, formato)
+          : undefined;
+      if (ingresso) richiesta.telecamera = ingresso.camera;
       if (confronto && fase === "progetto") {
         // Mantiene la stessa lente se la posa del rilievo è libera anche dopo i lavori.
         const prima = ripresa(scene[i - 1], "fatto", larghezza, altezza).telecamera;
@@ -125,7 +131,14 @@ export async function filmatoCasa(
         continue;
       }
       await riprendiStanza(
-        { ...richiesta, scena: edificio, animaInterni, cinema: !!cinema, decora: cinema?.decora },
+        {
+          ...richiesta,
+          scena: edificio,
+          portaLibera: ingresso?.porta,
+          animaInterni,
+          cinema: !!cinema,
+          decora: cinema?.decora,
+        },
         async (origine, disegna) => {
           // Per le riprese consecutive dello stesso ambiente cambiano solo camera e movimento.
           const inizio = i;
@@ -134,7 +147,9 @@ export async function filmatoCasa(
             const scheda = ctx && schede && !t.esterno && schedaStanza(t, larghezza, altezza);
             const quanti = scadenza(i + 1) - scadenza(i);
             const { telecamera } = i === inizio ? richiesta : ripresa(t, vista, larghezza, altezza);
-            const delta = cinema && !edificio && !confronto ? carrello(t, fase, telecamera) : undefined;
+            const delta =
+              ingresso?.delta ??
+              (cinema && !edificio && !confronto ? carrello(t, fase, telecamera) : undefined);
             for (let j = 0; j < quanti; j++) {
               signal.throwIfAborted();
               const u = j / (quanti - 1),
@@ -198,6 +213,7 @@ export async function filmatoCasa(
               avanza(i + 1, Math.round(((j + 1) * 100) / quanti));
             }
             if (
+              ingresso ||
               edificio ||
               confronto ||
               scene[i + 1]?.pianta !== s.pianta ||
