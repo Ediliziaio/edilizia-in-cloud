@@ -57,8 +57,9 @@ export const CLAUSOLE_FATTURA: ClausolaFattura[] = [
   {
     id: "iva_10_recupero",
     titolo: "IVA agevolata 10% (manutenzione)",
-    testo: "Aliquota IVA del 10% ai sensi dell'art. 7, comma 1, lett. b), L. 488/1999: intervento di manutenzione ordinaria o straordinaria su immobile a prevalente destinazione abitativa privata.",
+    testo: "Aliquota IVA del 10%{norma}: intervento di manutenzione ordinaria o straordinaria su immobile a prevalente destinazione abitativa privata.",
     profili: ["privato", "condominio"],
+    norma: { fattispecie: "manutenzione_abitazioni", prima: " ai sensi della " },
     aiuto: "Si spunta da sola se la commessa è al 10%.",
   },
   {
@@ -90,7 +91,7 @@ export const CLAUSOLE_FATTURA: ClausolaFattura[] = [
     profili: ["privato", "impresa", "condominio"],
     effetto: "trattenuta",
     percentuale: 5,
-    aiuto: "Toglie la trattenuta dall'importo: negli appalti si fattura quello che si incassa (art. 6, c. 3, DPR 633/72) e la trattenuta si fattura quando viene svincolata.",
+    aiuto: "Toglie la trattenuta dall'importo: negli appalti si fattura quello che si incassa e la trattenuta si fattura quando viene svincolata.",
   },
   // ── Impresa ──
   {
@@ -169,7 +170,9 @@ export const CLAUSOLE_FATTURA: ClausolaFattura[] = [
 export function testoClausolaAllaData(c: Pick<ClausolaFattura, "testo" | "norma">, data: DataOperazione = new Date()): string {
   if (!c.norma) return c.testo;
   const n = normaAllaData(c.norma.fattispecie, data);
-  return c.testo.replace("{norma}", n ? `${c.norma.prima}${n}` : "");
+  const prima = c.norma.fattispecie === "manutenzione_abitazioni" && n?.startsWith("art.")
+    ? " ai sensi dell'" : c.norma.prima;
+  return c.testo.replace("{norma}", n ? `${prima}${n}` : "");
 }
 
 export function clausola(id: string): ClausolaFattura | undefined {

@@ -1,3 +1,4 @@
+import { notaForfettario } from "../../../shared/fiscale/riferimentiNormativiIva";
 import { righeTrasportoDdt } from "../../../shared/ddtTrasportoStampa";
 import { eAddebitoSulCliente, mostraCoordinateBeneficiario, pianoStampa } from "@/lib/fatturazione/addebitoCliente";
 import type { EditorState } from "@/pages/azienda/fatturazione/editor/useEditorState";
@@ -296,7 +297,7 @@ export function PreviewFattura({ documento, azienda, logoAziendale, marchio, sca
 
         {!isDdt && az.regime_fiscale === "RF19" && (
           <div className="fd-forfettario">
-            Operazione effettuata ai sensi dell'art. 1, commi da 54 a 89, L. n. 190/2014. Non soggetta a ritenuta d'acconto ai sensi del comma 67, L. n. 190/2014.
+            {notaForfettario(doc.data_emissione ?? "")}
           </div>
         )}
 

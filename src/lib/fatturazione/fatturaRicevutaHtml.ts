@@ -7,7 +7,7 @@ export const TIPI_DOCUMENTO: Record<string, string> = {
   TD01: "Fattura", TD02: "Acconto/anticipo su fattura", TD03: "Acconto/anticipo su parcella",
   TD04: "Nota di credito", TD05: "Nota di debito", TD06: "Parcella",
   TD16: "Integrazione fattura reverse charge interno", TD17: "Integrazione/autofattura per acquisto servizi dall'estero",
-  TD18: "Integrazione per acquisto di beni intracomunitari", TD19: "Integrazione/autofattura per acquisto di beni ex art. 17 c.2",
+  TD18: "Integrazione per acquisto di beni intracomunitari", TD19: "Integrazione/autofattura per acquisto di beni già in Italia da non residenti",
   TD20: "Autofattura per regolarizzazione", TD24: "Fattura differita", TD25: "Fattura differita (triangolari)",
   TD26: "Cessione di beni ammortizzabili", TD27: "Autoconsumo o cessioni gratuite",
 };

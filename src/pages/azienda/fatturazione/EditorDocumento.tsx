@@ -776,7 +776,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
                     <p className="font-medium text-blue-800">
                       {state.tipo === "integrazione_servizi_estero" ? t("Autofattura TD17 — Acquisto servizi dall'estero") :
                        state.tipo === "integrazione_beni_ue" ? t("Integrazione TD18 — Acquisto beni intracomunitari (UE)") :
-                       t("Integrazione TD19 — Beni già in Italia (art. 17 c. 2)")}
+                       t("Integrazione TD19 — Beni già in Italia da non residenti")}
                     </p>
                     <OriginaleEstero azienda={aziendaAllegati} ricevuta={state.fattura_ricevuta_id}/>
                     <p className="text-blue-700 text-xs mt-0.5">

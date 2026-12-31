@@ -95,6 +95,11 @@ describe("diciture nell'XML", () => {
   const causali = (xml: string) =>
     Array.from(new DOMParser().parseFromString(xml, "application/xml").getElementsByTagName("Causale")).map((c) => c.textContent ?? "");
 
+  it("IVA per cassa dal 2027", () => {
+    const c = causali(generateXML(doc("D", { data_emissione: "2027-01-01" }), azienda, "00001"));
+    expect(c).toEqual([expect.stringContaining("art. 132 D.Lgs. 10/2026")]);
+  });
+
   it("IVA per cassa: la dicitura dell'art. 32-bis", () => {
     const c = causali(generateXML(doc("D"), azienda, "00001"));
     expect(c.some((t) => /32-bis/.test(t))).toBe(true);

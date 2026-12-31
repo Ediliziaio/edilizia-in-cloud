@@ -1,3 +1,4 @@
+import { causaliAllaData } from "@/lib/fatturazione/causaliAllaData";
 import { normalizzaSede } from "../../../../../supabase/functions/_shared/sedeFiscale";
 import { normalizzaCliente } from "@/lib/fatturazione/clienteSnapshot";
 import { useCallback, useMemo, useReducer, useEffect, useRef, useState } from "react";
@@ -415,6 +416,10 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
       }
       return recalculate({
         ...state,
+        ...(action.field === "data_emissione" && typeof action.value === "string" && Array.isArray(state.causale)
+          && (!state.stato || state.stato === "bozza")
+          ? { causale: causaliAllaData(state.causale, state.data_emissione, action.value) }
+          : {}),
         // Split tolto: la sua dicitura in causale non è più vera.
         ...(action.field === "esigibilita_iva" && action.value !== "S" && Array.isArray(state.causale)
           ? { causale: (state.causale as unknown[]).filter((c) => !DICITURA_SPLIT.test(String(c ?? ""))) as typeof state.causale }

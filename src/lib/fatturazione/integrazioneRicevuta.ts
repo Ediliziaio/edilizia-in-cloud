@@ -12,7 +12,7 @@ export const TIPI_INTEGRAZIONE: { tipo: TipoIntegrazione; etichetta: string }[] 
   { tipo: "reverse_charge_interno", etichetta: "TD16 · Reverse charge interno (subappalto, edilizia)" },
   { tipo: "integrazione_servizi_estero", etichetta: "TD17 · Servizi acquistati dall'estero" },
   { tipo: "integrazione_beni_ue", etichetta: "TD18 · Beni acquistati in UE" },
-  { tipo: "integrazione_beni_extra_ue", etichetta: "TD19 · Beni ex art. 17 c.2 (già in Italia)" },
+  { tipo: "integrazione_beni_extra_ue", etichetta: "TD19 · Beni già in Italia da non residenti" },
 ];
 
 export interface RicevutaDaIntegrare {
