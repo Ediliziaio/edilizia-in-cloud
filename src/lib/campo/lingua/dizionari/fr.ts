@@ -85063,5 +85063,7 @@ const dizionario: Dizionario = {
   "Crea bolla e scarica": "Créer le bon et sortir du stock",
   "{quantita} da parte per questo cantiere": "{quantita} mis de côté pour ce chantier",
   "Non riesco a leggere il materiale da parte per il cantiere.": "Impossible de lire le matériel mis de côté pour le chantier.",
+  "Scrivi quanto è uscito, in {unita}. La quantità del rapportino resta invariata.": "Indiquez la quantité sortie, en {unita}. La quantité du rapport reste inchangée.",
+  "La quantità supera la disponibilità del magazzino.": "La quantité dépasse le stock disponible.",
 };
 export default dizionario;

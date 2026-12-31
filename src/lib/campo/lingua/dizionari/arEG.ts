@@ -85063,5 +85063,7 @@ const dizionario: Dizionario = {
   "Crea bolla e scarica": "إنشاء إذن التسليم والخصم",
   "{quantita} da parte per questo cantiere": "{quantita} محجوزة لهذا الموقع",
   "Non riesco a leggere il materiale da parte per il cantiere.": "تعذرت قراءة المواد المحجوزة للموقع.",
+  "Scrivi quanto è uscito, in {unita}. La quantità del rapportino resta invariata.": "اكتب الكمية التي خرجت بوحدة {unita}. كمية التقرير تبقى كما هي.",
+  "La quantità supera la disponibilità del magazzino.": "الكمية أكبر من المتاح في المخزن.",
 };
 export default dizionario;

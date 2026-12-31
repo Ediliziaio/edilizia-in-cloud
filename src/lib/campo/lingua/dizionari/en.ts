@@ -85063,5 +85063,7 @@ const dizionario: Dizionario = {
   "Crea bolla e scarica": "Create delivery note and take out",
   "{quantita} da parte per questo cantiere": "{quantita} set aside for this site",
   "Non riesco a leggere il materiale da parte per il cantiere.": "The material set aside for the site can't be read.",
+  "Scrivi quanto è uscito, in {unita}. La quantità del rapportino resta invariata.": "Enter how much left the warehouse, in {unita}. The quantity in the daily report stays the same.",
+  "La quantità supera la disponibilità del magazzino.": "The quantity is more than the warehouse has available.",
 };
 export default dizionario;

@@ -85345,5 +85345,7 @@ const dizionario: Dizionario = {
   "Crea bolla e scarica": "Creează avizul și scade",
   "{quantita} da parte per questo cantiere": "{quantita} puse deoparte pentru acest șantier",
   "Non riesco a leggere il materiale da parte per il cantiere.": "Nu pot citi materialul pus deoparte pentru șantier.",
+  "Scrivi quanto è uscito, in {unita}. La quantità del rapportino resta invariata.": "Scrie cât a ieșit, în {unita}. Cantitatea din raport rămâne neschimbată.",
+  "La quantità supera la disponibilità del magazzino.": "Cantitatea depășește disponibilul din depozit.",
 };
 export default dizionario;

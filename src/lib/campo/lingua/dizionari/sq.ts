@@ -85325,5 +85325,7 @@ const dizionario: Dizionario = {
   "Crea bolla e scarica": "Krijo fletëdorëzimin dhe shkarko",
   "{quantita} da parte per questo cantiere": "{quantita} të lëna mënjanë për këtë kantier",
   "Non riesco a leggere il materiale da parte per il cantiere.": "Nuk lexohet dot materiali i lënë mënjanë për kantierin.",
+  "Scrivi quanto è uscito, in {unita}. La quantità del rapportino resta invariata.": "Shkruaj sa ka dalë, në {unita}. Sasia e raportit mbetet e pandryshuar.",
+  "La quantità supera la disponibilità del magazzino.": "Sasia e kalon gjendjen e disponueshme në magazinë.",
 };
 export default dizionario;
