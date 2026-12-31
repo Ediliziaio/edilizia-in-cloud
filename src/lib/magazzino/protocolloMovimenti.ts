@@ -119,6 +119,9 @@ export function warehouseResponseVerified(operation: string, response: unknown, 
       && (!payload || (row.order_item_id === payload.p_order_item_id && row.reserved === payload.p_quantity));
     case "reso": return typeof row.quantita === "number" && Number.isFinite(row.quantita) && row.quantita > 0;
     case "transfer": return typeof row.transfer_id === "string" && row.status === "ricevuto";
+    case "inventory-session-open": return typeof row.id === "string" && typeof row.ripresa === "boolean";
+    case "inventory-session-apply": return typeof row.id === "string" && count(row.contate) && count(row.rettifiche);
+    case "inventory-count-date":
     case "inventory-count": return typeof row.id === "string" && typeof row.difference === "number" && Number.isFinite(row.difference);
     case "inventory-apply": return typeof row.id === "string" && row.adjustment_applied === true;
     case "import": return count(row.inserted);
