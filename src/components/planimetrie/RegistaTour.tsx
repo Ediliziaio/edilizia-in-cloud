@@ -9,6 +9,7 @@ import type { Taglio } from "@/lib/planimetrie/cinemaCasa";
 import type { Planimetria } from "../../../shared/planimetrie/modello";
 import { movimentoValido } from "../../../shared/planimetrie/direzioneTour";
 import {
+  RenderRespinto,
   anima,
   fotografa,
   inquadra,
@@ -23,7 +24,7 @@ import { montaTour } from "./tred/montaggioTour";
 
 function Foto({ file, nome }: { file: Blob; nome: string }) {
   const ref = useBlobRef<HTMLImageElement>(file, "src");
-  return <img ref={ref} alt={nome} className="aspect-video w-full rounded-md object-contain bg-black" />;
+  return <img ref={ref} alt={nome} className="aspect-video w-full rounded-md object-cover bg-black" />;
 }
 function Clip({ file, nome }: { file: Blob; nome: string }) {
   const ref = useBlobRef<HTMLVideoElement>(file, "src");
@@ -176,6 +177,14 @@ export default function RegistaTour({
         aggiorna({ ...corrente, ...foto });
       } catch (e) {
         if (signal.aborted) throw e;
+        if (e instanceof RenderRespinto && !corrente.inviata) {
+          try {
+            localStorage.removeItem(chiave(r.s));
+          } catch {
+            /* archivio non disponibile */
+          }
+          aggiorna({ ...corrente, sid: undefined });
+        }
         problemi.push(r.s.nome + " · " + (e instanceof Error ? e.message : "Render non disponibile"));
         if (!corrente.sid) break;
       }
@@ -264,8 +273,10 @@ export default function RegistaTour({
                 <Foto file={r.foto ?? r.vista.png} nome={(r.foto ? "Render · " : "Vista 3D · ") + r.s.nome} />
                 <p className="text-xs">
                   {r.foto ? "Render AI" : r.sid ? "Render richiesto" : "Vista 3D"} ·{" "}
-                  {r.vista.metadati.aperture_visibili.length} aperture in campo ·{" "}
-                  {r.vista.metadati.arredi_inquadrati?.length ?? 0} arredi
+                  {r.vista.metadati.aperture_visibili.length}{" "}
+                  {r.vista.metadati.aperture_visibili.length === 1 ? "apertura" : "aperture"} in campo ·{" "}
+                  {r.vista.metadati.arredi_inquadrati?.length ?? 0}{" "}
+                  {r.vista.metadati.arredi_inquadrati?.length === 1 ? "arredo" : "arredi"}
                 </p>
                 {r.foto && (
                   <details>
@@ -325,8 +336,9 @@ export default function RegistaTour({
               {!!daFare && (
                 <label className="block">
                   <input type="checkbox" checked={fotoOk} onChange={(e) => approva(e.target.checked)} />{" "}
-                  Autorizzo l’invio di viste e vincoli al servizio render AI per {daFare} ambienti · massimo{" "}
-                  {daFare} crediti render
+                  Autorizzo l’invio di viste e vincoli al servizio render AI per {daFare}{" "}
+                  {daFare === 1 ? "ambiente" : "ambienti"} · massimo {daFare}{" "}
+                  {daFare === 1 ? "credito" : "crediti"} render
                 </label>
               )}
               <Button disabled={!!daFare && !fotoOk} onClick={() => void esegui(render)}>
