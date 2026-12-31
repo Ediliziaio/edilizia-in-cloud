@@ -49,6 +49,15 @@ describe("Prelievi da cantiere (Magazzino)", () => {
     expect(screen.queryByText("Prelievi da cantiere")).toBeNull();
   });
 
+  it("un reso si riconosce, si conferma come rientro e lascia il prelievo com'era", async () => {
+    state.prelievi = [prelievo(), { ...prelievo(), id: "p2", tipo: "reso" }];
+    mostra();
+    expect(await screen.findByText("Prelievi e resi da cantiere")).toBeInTheDocument();
+    expect(screen.getAllByText("Torna in magazzino")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Approva" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Conferma il rientro" })).toBeInTheDocument();
+  });
+
   it("scrive la quantità all'italiana con la sua unità", async () => {
     state.prelievi = [prelievo()];
     mostra();

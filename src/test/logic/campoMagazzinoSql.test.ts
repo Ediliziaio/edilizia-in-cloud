@@ -9,6 +9,8 @@ import migrazione from "../../../supabase/migrations/20290504125650_magazzino_ca
 import definizioneUnita from "../../../supabase/migrations/20281030180000_rientro_e_contratti_correzioni.sql?raw";
 import riepilogoMateriali from "../../../supabase/migrations/20290506134200_campo_materiali_cantiere_unita.sql?raw";
 import inventarioDettaglio from "../../../supabase/migrations/20290506141000_campo_magazzino_ubicazioni_disponibilita.sql?raw";
+import statoResi from "../../../supabase/migrations/20290420125000_magazzino_flussi_transazionali.sql?raw";
+import resoDalCantiere from "../../../supabase/migrations/20300213090000_reso_dal_cantiere.sql?raw";
 
 const db = new PGlite();
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -68,6 +70,23 @@ beforeAll(async () => {
     await tx.exec(inventarioDettaglio);
   });
   await db.exec("grant select, insert, update, delete on prelievi_campo to authenticated");
+  const saldo = statoResi.match(/CREATE OR REPLACE FUNCTION public\.warehouse_return_state_v2[\s\S]*?END \$\$;/);
+  if (!saldo) throw new Error("Saldo dei resi non trovato");
+  await db.exec(`
+    alter table warehouse_movements add column id uuid primary key default gen_random_uuid(), add column unit_cost numeric,
+      add column costo_provvisorio boolean default false, add column rendiconto_id uuid, add column created_at timestamptz default clock_timestamp();
+    alter table warehouse_stock add column tracking_mode text default 'bulk';
+    alter table order_items add column unita_misura text, add column status text;
+    create table stock_units(id uuid, serial_number text, status text, delivered_to_order_id uuid);
+    create table warehouse_unit_exits(movement_id uuid, stock_unit_id uuid, returned_by uuid);
+    create table warehouse_return_allocations(id uuid primary key default gen_random_uuid(), outbound_movement_id uuid not null,
+      return_movement_id uuid not null, stock_unit_id uuid, quantity numeric not null);
+  `);
+  await db.exec(saldo[0]);
+  await db.transaction(async (tx) => {
+    await tx.exec(resoDalCantiere);
+    await tx.exec(resoDalCantiere);
+  });
 }, 30_000);
 
 afterAll(async () => { await db.close(); });
@@ -76,7 +95,7 @@ beforeEach(async () => {
   await db.exec(`
     truncate companies, profiles, staff_permissions, warehouses, warehouse_assignments, warehouse_stock, warehouse_sections,
       warehouse_movements, orders, prelievi_campo, order_campo_assignments, squadre_commesse, squadre_test,
-      order_items, campo_rapportini;
+      order_items, campo_rapportini, warehouse_return_allocations;
     insert into companies values ('${azienda}', true), ('${esterna}', false);
     insert into profiles(id,company_id,role) values ('${operaio}','${azienda}','employee'),
       ('${collega}','${azienda}','employee'), ('${admin}','${azienda}','company_admin');
@@ -273,5 +292,82 @@ describe("app operaio — autorizzazioni, inventario e prelievi", () => {
     expect(await leggi(operaio, azienda, cantiere)).toEqual([{ stock_item_id: tubo }]);
     await db.query("update staff_permissions set magazzino_campo = 'nessuno' where user_id = $1", [operaio]);
     await expect(leggi(operaio, azienda, cantiere)).rejects.toThrow(/non accessibili/);
+  });
+});
+
+describe("app operaio — il materiale avanzato torna in magazzino", () => {
+  const reso = uuid(701), rigaOrdine = uuid(702);
+  const uscite = async (righe: [quantita: number, costo: number, riga?: string][]) => {
+    for (const [quantita, costo, riga] of righe) await db.query(`insert into warehouse_movements
+      (stock_item_id,movement_type,quantity,performed_by,company_id,warehouse_id,order_id,order_item_id,unit_cost)
+      values ($1,'scarico',$2,$3,$4,$5,$6,$7,$8)`, [tubo, quantita, admin, azienda, deposito, cantiere, riga ?? null, costo]);
+  };
+  const daRendere = (utente = operaio, orderId = cantiere) =>
+    come<{ stock_item_id: string; rendibile: string }>(utente, "select stock_item_id, rendibile::float rendibile from campo_magazzino_da_rendere($1,$2)", [azienda, orderId]);
+  const rendi = async (quantita: number, { id = reso, utente = operaio, orderId = cantiere, stock = tubo } = {}) =>
+    (await come<{ e: { id: string; stato: string } }>(utente, "select campo_magazzino_rendi($1,$2,$3::jsonb,'Avanzo',$4) e",
+      [azienda, orderId, JSON.stringify([{ stock_item_id: stock, quantita }]), id]))[0].e;
+  const senzaConferma = () => db.query("update companies set magazzino_prelievo_conferma = false where id = $1", [azienda]);
+  const rientri = async () => (await db.query<{ q: number; c: number; o: string | null }>(
+    `select m.quantity::float q, m.unit_cost::float c, m.order_item_id o from warehouse_movements m
+     join warehouse_return_allocations a on a.return_movement_id = m.id and a.quantity = m.quantity
+     where m.rientro_commessa order by m.created_at`)).rows;
+
+  it("rientra subito, col costo delle uscite da cui viene, e un doppio invio non raddoppia", async () => {
+    await senzaConferma();
+    await uscite([[2, 10], [3, 12, rigaOrdine]]);
+    await db.query("insert into order_items(id,order_id,stock_item_id,unita_misura) values ($1,$2,$3,'m')", [rigaOrdine, cantiere, tubo]);
+    expect(await daRendere()).toEqual([{ stock_item_id: tubo, rendibile: 5 }]);
+    const prima = await giacenza();
+    expect(await rendi(4)).toEqual({ id: reso, stato: "consegnato" });
+    expect(await rendi(4)).toEqual({ id: reso, stato: "consegnato" });
+    expect(await giacenza()).toBe(prima + 4);
+    expect((await rientri()).sort((a, b) => a.c - b.c)).toEqual([{ q: 2, c: 10, o: null }, { q: 2, c: 12, o: rigaOrdine }]);
+    expect(await daRendere()).toEqual([{ stock_item_id: tubo, rendibile: 1 }]);
+    await expect(rendi(1.5, { id: uuid(703) })).rejects.toThrow(/rimasto in cantiere/);
+  });
+
+  it("con la conferma aspetta l'ufficio: impegna la quantità, e la giacenza sale solo all'approvazione", async () => {
+    await uscite([[5, 10]]);
+    const prima = await giacenza();
+    expect((await rendi(3)).stato).toBe("richiesto");
+    expect(await giacenza()).toBe(prima);
+    expect(await daRendere()).toEqual([{ stock_item_id: tubo, rendibile: 2 }]);
+    await expect(rendi(3, { id: uuid(703) })).rejects.toThrow(/rimasto in cantiere/);
+    await expect(come(operaio, "select prelievo_campo_approva($1)", [reso])).rejects.toThrow(/non autorizzata/);
+    await come(admin, "select prelievo_campo_approva($1)", [reso]);
+    expect(await giacenza()).toBe(prima + 3);
+    expect(await rientri()).toEqual([{ q: 3, c: 10, o: null }]);
+    await expect(come(admin, "select prelievo_campo_approva($1)", [reso])).rejects.toThrow(/già gestito/);
+    await expect(come(operaio, "select prelievo_campo_richiedi_ddt($1)", [reso])).rejects.toThrow(/non trovato/);
+  });
+
+  it("un reso rifiutato libera la quantità, e se nel frattempo il materiale è stato usato l'approvazione si ferma", async () => {
+    await uscite([[5, 10]]);
+    await rendi(5);
+    await come(admin, "select prelievo_campo_rifiuta($1, 'Non è arrivato')", [reso]);
+    expect(await daRendere()).toEqual([{ stock_item_id: tubo, rendibile: 5 }]);
+    await rendi(5, { id: uuid(703) });
+    await db.query("insert into campo_rapportini values ($1,$2,$3,'approvato',$4::jsonb)",
+      [cantiere, azienda, collega, JSON.stringify([{ stock_item_id: tubo, quantita: 2, unita: "m" }])]);
+    const prima = await giacenza();
+    await expect(come(admin, "select prelievo_campo_approva($1)", [uuid(703)])).rejects.toThrow(/al massimo 3/);
+    expect(await giacenza()).toBe(prima);
+    expect(await rientri()).toEqual([]);
+  });
+
+  it("solo chi può prelevare, sui suoi cantieri, e mai gli articoli a matricola", async () => {
+    await senzaConferma();
+    await uscite([[5, 10]]);
+    await expect(daRendere(collega)).rejects.toThrow(/non autorizzati/);
+    await expect(rendi(1, { utente: collega })).rejects.toThrow(/non autorizzati/);
+    await expect(rendi(1, { orderId: nonAssegnato })).rejects.toThrow(/non autorizzati/);
+    await expect(rendi(1, { orderId: cantiereEsterno })).rejects.toThrow(/non autorizzati/);
+    await expect(rendi(1, { stock: cemento })).rejects.toThrow(/rimasto in cantiere/);
+    await expect(rendi(-1)).rejects.toThrow(/rimasto in cantiere/);
+    await expect(come(operaio, "select private.campo_reso_carica($1,$2,'[]',$3)", [azienda, cantiere, operaio])).rejects.toThrow(/permission denied/);
+    await db.query("update warehouse_stock set tracking_mode = 'serialized' where id = $1", [tubo]);
+    expect(await daRendere()).toEqual([]);
+    await expect(rendi(1)).rejects.toThrow(/rimasto in cantiere/);
   });
 });

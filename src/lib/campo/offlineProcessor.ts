@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { salvaChecklistSicurezza, type ChecklistDaSalvare } from "./salvaChecklistSicurezza";
 // Caricati con la coda, così il primo tentativo al ritorno della rete ha già i gestori.
 import { inviaPrelievoInCoda, type PrelievoInCoda } from "./prelievoInCoda";
+import { inviaResoInCoda, type ResoInCoda } from "./resoInCoda";
 import { inviaRapportoInCoda, type RapportoInCoda } from "./rapportoInCoda";
 import { inviaTecnicaInCoda } from "./tecnicaInCoda";
 import type { RigaConFotoInCoda, SegnalazioneInCoda, SpesaInCoda } from "./spese";
@@ -43,7 +44,7 @@ export async function processCampoOffline(item: SyncItem) {
     }
     return inviaTecnicaInCoda(item.payload as DatiBozzaTecnica, await syncOperationId(item));
   }
-  if (item.type === "prelievo" || item.type === "rapportino") {
+  if (item.type === "prelievo" || item.type === "reso" || item.type === "rapportino") {
     const { data: azienda, error } = await supabase.rpc("get_my_company_id");
     if (error || !azienda || azienda !== companyId) {
       throw new SyncDeferredError("L’invio riprende quando è disponibile l’azienda della registrazione.");
@@ -51,6 +52,9 @@ export async function processCampoOffline(item: SyncItem) {
   }
   if (item.type === "prelievo") {
     return inviaPrelievoInCoda(item.payload as PrelievoInCoda, await syncOperationId(item));
+  }
+  if (item.type === "reso") {
+    return inviaResoInCoda(item.payload as ResoInCoda, await syncOperationId(item));
   }
   if (item.type === "rapportino") {
     return inviaRapportoInCoda(item.payload as RapportoInCoda, await syncOperationId(item));

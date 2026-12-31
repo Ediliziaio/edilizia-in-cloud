@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, ChevronRight, Loader2 } from "lucide-react";
+import { Check, ChevronRight, Loader2, Undo2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -56,6 +56,43 @@ export function PrelieviInCoda({ companyId, userId }: { companyId: string; userI
   );
 }
 
+/** I resi che aspettano sul telefono. Quello rifiutato dal server non ha scritto niente: si può togliere e rifare. */
+export function ResiInCoda({ companyId, userId }: { companyId: string; userId: string | undefined }) {
+  const t = useT();
+  const coda = useCodaCampo(companyId, userId, "reso");
+  const online = useOnlineStatus();
+  if (!coda.length) return null;
+  return (
+    <ul aria-label={t("Resi in coda")} className="mb-2 divide-y rounded-xl border bg-card text-sm">
+      {coda.map(voce => (
+        <li key={voce.id} className="space-y-1 p-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <span className="min-w-0 break-words font-semibold">{t("Reso")} · {voce.payload.nomeCantiere || t("Cantiere assegnato")}</span>
+            <span className="shrink-0 rounded-full bg-amber-100 px-1.5 text-xs font-semibold leading-5 text-amber-900">
+              {voce.status === "failed" ? t("Da verificare") : voce.status === "syncing" ? t("Invio…") : t("In coda")}
+            </span>
+          </div>
+          <ul className="space-y-1">
+            {voce.payload.righe.map(riga => <li key={riga.stock_item_id} className="flex items-start justify-between gap-2">
+              <span className="min-w-0 break-words">{riga.name}</span>
+              <span className="shrink-0 font-medium">{formatoQuantitaMagazzino.format(riga.quantita)} {riga.unita}</span>
+            </li>)}
+          </ul>
+          {voce.status === "failed" && <>
+            <p className="break-words text-xs text-destructive">{t(voce.lastError ?? "")}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" className="min-h-11" disabled={!online}
+                onClick={() => void syncQueue.retryFailed(i => i.id === voce.id)
+                  .then(syncQueue.processQueue).catch(() => toast.error(t("Non riesco a riprovare l’invio.")))}>{t("Riprova reso")}</Button>
+              <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={() => void syncQueue.remove(voce.id)}>{t("Togli")}</Button>
+            </div>
+          </>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function CampoPrelievi({ companyId, puoPrelevare }: { companyId: string; puoPrelevare: boolean }) {
   const t = useT();
   const cronologia = useMieiPrelievi(companyId);
@@ -93,9 +130,10 @@ export function CampoPrelievi({ companyId, puoPrelevare }: { companyId: string; 
       <ul aria-label={t("I miei prelievi")} className="divide-y rounded-xl border bg-card">
         {prelievi.map((prelievo) => {
           const stato = stati[prelievo.stato] ?? stati.richiesto;
+          const reso = prelievo.tipo === "reso";
           const cantiere = cantieri.get(prelievo.order_id ?? "");
           const nomeCantiere = cantiere ? nomeCantierePrelievo(cantiere) : prelievo.order_id ? t("Cantiere assegnato") : t("Senza cantiere");
-          const mostraDdt = prelievo.stato === "consegnato" && (prelievo.documento_numero || prelievo.ddt_richiesto || puoPrelevare);
+          const mostraDdt = !reso && prelievo.stato === "consegnato" && (prelievo.documento_numero || prelievo.ddt_richiesto || puoPrelevare);
           return (
             <li key={prelievo.id} className="px-2.5 pb-2.5">
               <div className="flex min-h-11 items-center justify-between gap-2 text-sm leading-tight">
@@ -113,6 +151,7 @@ export function CampoPrelievi({ companyId, puoPrelevare }: { companyId: string; 
                   {dataPrelievo.format(new Date(prelievo.data))}
                 </time>
               </div>
+              {reso && <p className="mb-1 flex items-center gap-1 text-xs font-semibold text-primary"><Undo2 aria-hidden="true" className="size-3.5" />{t("Reso al magazzino")}</p>}
               <div className="flex items-start gap-2">
                 <ul className="min-w-0 flex-1 space-y-1 text-sm leading-5">
                   {prelievo.righe.map((riga, indice) => (
@@ -126,7 +165,7 @@ export function CampoPrelievi({ companyId, puoPrelevare }: { companyId: string; 
                 </ul>
                 <div className="flex w-[4.75rem] shrink-0 justify-end">
                   <span className={`rounded-full px-1.5 text-xs font-semibold leading-5 ${stato.className}`}>
-                    {t(stato.label)}{stato === stati.richiesto && <span className="sr-only"> {t("di conferma")}</span>}
+                    {t(reso && prelievo.stato === "consegnato" ? "Rientrato" : stato.label)}{stato === stati.richiesto && <span className="sr-only"> {t("di conferma")}</span>}
                   </span>
                 </div>
               </div>

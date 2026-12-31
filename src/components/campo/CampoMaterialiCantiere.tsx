@@ -3,17 +3,21 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { ChevronDown, Package, PackagePlus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { CampoReso } from "@/components/campo/CampoReso";
 import { useCampoMagazzinoConfig } from "@/hooks/campo/useCampoPrelievo";
 import { supabase } from "@/integrations/supabase/client";
 import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 import { queryKeys } from "@/lib/queryKeys";
+import { PILLOLA } from "@/lib/campo/stileCampo";
+import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const PER_PAGINA = 30;
 
-export function CampoMaterialiCantiere({ companyId, orderId, chiuso = false, apri = false }: {
+export function CampoMaterialiCantiere({ companyId, orderId, nomeCantiere = "", chiuso = false, apri = false }: {
   companyId: string;
   orderId: string;
+  nomeCantiere?: string;
   chiuso?: boolean;
   apri?: boolean;
 }) {
@@ -38,12 +42,16 @@ export function CampoMaterialiCantiere({ companyId, orderId, chiuso = false, apr
         <span className="flex-1">{t("Materiali in cantiere")}</span>
         <ChevronDown aria-hidden="true" className={aperto ? "h-4 w-4 rotate-180" : "h-4 w-4"} />
       </Button>
-      {config.data?.livello === "prelievi" && !chiuso && (
-        <Button asChild variant="outline" className="mt-2 min-h-11 w-full gap-2 text-primary">
-          <Link to={`/campo/magazzino?order_id=${encodeURIComponent(orderId)}`}>
-            <PackagePlus aria-hidden="true" className="h-4 w-4" /> {t("Preleva materiale")}
-          </Link>
-        </Button>
+      {config.data?.livello === "prelievi" && (
+        // Su un cantiere chiuso non si prende più niente, ma l'avanzo si riporta proprio allora.
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {!chiuso && (
+            <Link to={`/campo/magazzino?order_id=${encodeURIComponent(orderId)}`} className={cn(PILLOLA, "w-full text-primary")}>
+              <PackagePlus aria-hidden="true" className="size-4" />{t("Preleva materiale")}
+            </Link>
+          )}
+          <CampoReso companyId={companyId} userId={config.userId} orderId={orderId} nomeCantiere={nomeCantiere} conferma={config.data.conferma} />
+        </div>
       )}
       <div id={idPannello} hidden={!aperto}>
         {aperto && <RiepilogoMateriali companyId={companyId} orderId={orderId} userId={config.userId} />}

@@ -17,6 +17,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { AccessoMagazzinoOperai } from "@/components/warehouse/AccessoMagazzinoOperai";
 import { totaliRitiri, type RitiroCampo } from "@/lib/magazzino/ritiriCantiere";
 
 const STATI: Record<string, { label: string; className: string }> = {
@@ -44,7 +45,7 @@ export function RitiriDalCantiere({ sottoViste }: { sottoViste?: ReactNode }) {
     queryFn: async () => {
       const dal = subDays(new Date(), giorni).toISOString();
       const { data, error } = await supabase.from("prelievi_campo")
-        .select("id, data, righe, note, order_id, operaio_id, stato, documento_numero, motivo_rifiuto")
+        .select("id, tipo, data, righe, note, order_id, operaio_id, stato, documento_numero, motivo_rifiuto")
         .eq("company_id", companyId!).gte("data", dal).order("data", { ascending: false }).limit(500);
       if (error) throw error;
       const ritiri = (data ?? []) as unknown as RitiroCampo[];
@@ -95,8 +96,9 @@ export function RitiriDalCantiere({ sottoViste }: { sottoViste?: ReactNode }) {
         </Select>
         <VisteElenco label="Mostra" valore={vista} onCambia={setVista} viste={[{ id: "elenco", nome: "Elenco" }, { id: "totali", nome: "Totali per materiale" }]} />
         <span className="text-xs text-muted-foreground tabular-nums">
-          {dati.isSuccess ? `${ritiri.length} ${ritiri.length === 1 ? "ritiro" : "ritiri"}` : ""}
+          {dati.isSuccess ? `${ritiri.length} ${ritiri.some(r => r.tipo === "reso") ? "tra ritiri e resi" : ritiri.length === 1 ? "ritiro" : "ritiri"}` : ""}
         </span>
+        <AccessoMagazzinoOperai companyId={companyId} />
       </BarraElenco>
 
       {dati.isLoading && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Carico i ritiri…</p>}
@@ -105,7 +107,7 @@ export function RitiriDalCantiere({ sottoViste }: { sottoViste?: ReactNode }) {
         <Card><CardContent className="flex flex-col items-center gap-1 py-8 text-center">
           <History className="size-8 text-muted-foreground/40" aria-hidden="true" />
           <p className="text-sm font-medium">Nessun ritiro nel periodo</p>
-          <p className="text-xs text-muted-foreground">Qui compare chi ha preso cosa, per quale cantiere, dall’app degli operai.</p>
+          <p className="text-xs text-muted-foreground">Qui compare chi ha preso cosa, per quale cantiere, dall’app degli operai. Con «Chi può prelevare» decidi a chi aprirla.</p>
         </CardContent></Card>
       )}
 
@@ -119,7 +121,8 @@ export function RitiriDalCantiere({ sottoViste }: { sottoViste?: ReactNode }) {
             </thead>
             <tbody className="divide-y">
               {ritiri.map(r => {
-                const stato = STATI[r.stato] ?? STATI.richiesto;
+                const reso = r.tipo === "reso";
+                const stato = reso && r.stato === "consegnato" ? { ...STATI.consegnato, label: "Rientrato" } : STATI[r.stato] ?? STATI.richiesto;
                 const righe = Array.isArray(r.righe) ? r.righe : [];
                 const elenco = righe.map(riga => `${riga.name} ${nf.format(Number(riga.quantita))} ${riga.unita ?? ""}`.trim()).join(" · ");
                 return (
@@ -128,7 +131,7 @@ export function RitiriDalCantiere({ sottoViste }: { sottoViste?: ReactNode }) {
                     <td className="whitespace-nowrap font-medium">{nomePersona(r.operaio_id)}</td>
                     <td className="max-w-[220px] truncate" title={nomeCantiere(r.order_id)}>{nomeCantiere(r.order_id)}</td>
                     <td className="max-w-[360px]" title={elenco}>
-                      <span className="line-clamp-1">{elenco || "—"}</span>
+                      <span className="line-clamp-1">{reso && <span className="font-medium text-primary">Reso · </span>}{elenco || "—"}</span>
                       {r.note && <span className="line-clamp-1 text-xs text-muted-foreground">{r.note}</span>}
                       {r.motivo_rifiuto && <span className="block text-xs text-red-700">Rifiutato: {r.motivo_rifiuto}</span>}
                     </td>
@@ -146,13 +149,14 @@ export function RitiriDalCantiere({ sottoViste }: { sottoViste?: ReactNode }) {
         <div className="overflow-x-auto rounded-lg border bg-card">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground">
-              <tr><th className="px-3 py-2 text-left font-medium">Materiale</th><th className="px-3 py-2 text-right font-medium">Consegnato</th><th className="px-3 py-2 text-right font-medium">Da approvare</th><th className="px-3 py-2 text-left font-medium">Chi</th></tr>
+              <tr><th className="px-3 py-2 text-left font-medium">Materiale</th><th className="px-3 py-2 text-right font-medium">Consegnato</th><th className="px-3 py-2 text-right font-medium">Riportato</th><th className="px-3 py-2 text-right font-medium">Da approvare</th><th className="px-3 py-2 text-left font-medium">Chi</th></tr>
             </thead>
             <tbody className="divide-y">
               {totali.map(t => (
                 <tr key={t.chiave} className="[&>td]:px-3 [&>td]:py-1.5">
                   <td>{t.nome}</td>
                   <td className="text-right font-semibold tabular-nums">{nf.format(t.consegnato)} {t.unita ?? ""}</td>
+                  <td className="text-right tabular-nums text-muted-foreground">{t.reso ? `${nf.format(t.reso)} ${t.unita ?? ""}` : "—"}</td>
                   <td className="text-right tabular-nums text-muted-foreground">{t.daApprovare ? `${nf.format(t.daApprovare)} ${t.unita ?? ""}` : "—"}</td>
                   <td className="text-xs text-muted-foreground">{t.persone.map(nomePersona).join(", ")}</td>
                 </tr>

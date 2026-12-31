@@ -100,9 +100,10 @@ describe("Magazzino: ritiri dal cantiere sommati per materiale", () => {
       r("1", "consegnato", "marco", [{ stock_item_id: "cem", name: "Cemento", quantita: 2, unita: "sacchi" }]),
       r("2", "consegnato", "luca", [{ stock_item_id: "cem", name: "Cemento", quantita: 3, unita: "sacchi" }, { stock_item_id: "col", name: "Collante", quantita: 1 }]),
       r("3", "richiesto", "marco", [{ stock_item_id: "cem", name: "Cemento", quantita: 4, unita: "sacchi" }]),
+      { ...r("5", "consegnato", "luca", [{ stock_item_id: "cem", name: "Cemento", quantita: 1.5, unita: "sacchi" }]), tipo: "reso" },
       r("4", "rifiutato", "anna", [{ stock_item_id: "cem", name: "Cemento", quantita: 99 }]),
     ]);
-    expect(totali[0]).toMatchObject({ nome: "Cemento", consegnato: 5, daApprovare: 4, persone: ["marco", "luca"] });
+    expect(totali[0]).toMatchObject({ nome: "Cemento", consegnato: 5, reso: 1.5, daApprovare: 4, persone: ["marco", "luca"] });
     expect(totali[1]).toMatchObject({ nome: "Collante", consegnato: 1, daApprovare: 0 });
   });
 });

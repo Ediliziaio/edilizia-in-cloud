@@ -8,6 +8,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, HardHat, PackagePlus } from "lucide-react";
+import { CampoReso } from "@/components/campo/CampoReso";
 import { RiepilogoMateriali } from "@/components/campo/CampoMaterialiCantiere";
 import { useCampoCantieriPrelievo, useMieiPrelievi } from "@/hooks/campo/useCampoPrelievo";
 import { useMiaGiornata } from "@/hooks/campo/useCampoGiornata";
@@ -39,7 +40,9 @@ export function cantieriPerMateriali(
   return [...tutti.values()].sort((a, b) => Number(b.oggi) - Number(a.oggi) || b.ritiri - a.ritiri || a.nome.localeCompare(b.nome));
 }
 
-export function MaterialiPerCantiere({ companyId, userId, puoPrelevare }: { companyId: string; userId: string; puoPrelevare: boolean }) {
+export function MaterialiPerCantiere({ companyId, userId, puoPrelevare, richiedeConferma }: {
+  companyId: string; userId: string; puoPrelevare: boolean; richiedeConferma: boolean;
+}) {
   const t = useT();
   const cantieri = useCampoCantieriPrelievo(companyId, puoPrelevare);
   const ritiri = useMieiPrelievi(companyId);
@@ -72,10 +75,15 @@ export function MaterialiPerCantiere({ companyId, userId, puoPrelevare }: { comp
             {espanso && (
               <div className="border-t px-3 pb-3">
                 <RiepilogoMateriali companyId={companyId} orderId={c.id} userId={userId} />
-                {puoPrelevare && (cantieri.data ?? []).some(a => a.id === c.id) && (
-                  <Link to={`/campo/magazzino?order_id=${encodeURIComponent(c.id)}`} className={cn(PILLOLA, "mt-3 w-full text-primary")}>
-                    <PackagePlus aria-hidden="true" className="size-4" />{t("Prendi materiale per questo cantiere")}
-                  </Link>
+                {puoPrelevare && (
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {(cantieri.data ?? []).some(a => a.id === c.id) && (
+                      <Link to={`/campo/magazzino?order_id=${encodeURIComponent(c.id)}`} className={cn(PILLOLA, "w-full text-primary")}>
+                        <PackagePlus aria-hidden="true" className="size-4" />{t("Prendi materiale per questo cantiere")}
+                      </Link>
+                    )}
+                    <CampoReso companyId={companyId} userId={userId} orderId={c.id} nomeCantiere={c.nome} conferma={richiedeConferma} />
+                  </div>
                 )}
               </div>
             )}

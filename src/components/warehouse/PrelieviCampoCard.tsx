@@ -7,7 +7,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Loader2, PackageCheck, Check, X, User, Calendar, Building2, FileText } from "lucide-react";
+import { Loader2, PackageCheck, Check, X, User, Calendar, Building2, FileText, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -20,7 +20,7 @@ import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Riga { stock_item_id: string; name: string; quantita: number; unita?: string | null }
 interface PrelievoRow {
-  id: string; data: string; righe: Riga[]; note: string | null;
+  id: string; tipo: "prelievo" | "reso"; data: string; righe: Riga[]; note: string | null;
   order_id: string | null; operaio_id: string | null;
   stato: string; ddt_richiesto: boolean; documento_id: string | null; documento_numero: string | null;
 }
@@ -41,7 +41,7 @@ export function PrelieviCampoCard() {
       const { data, error } = await supabase
         // Tabella nuova, non ancora nei tipi generati.
         .from("prelievi_campo" as never)
-        .select("id, data, righe, note, order_id, operaio_id, stato, ddt_richiesto, documento_id, documento_numero")
+        .select("id, tipo, data, righe, note, order_id, operaio_id, stato, ddt_richiesto, documento_id, documento_numero")
         .eq("company_id" as never, companyId as never)
         .or("stato.eq.richiesto,and(stato.eq.consegnato,ddt_richiesto.eq.true,documento_id.is.null)")
         .order("data" as never, { ascending: true });
@@ -92,7 +92,10 @@ export function PrelieviCampoCard() {
         void qc.invalidateQueries({ queryKey: queryKeys.warehouse.movementsRegistry(companyId) });
         if (orderId) void qc.invalidateQueries({ queryKey: ["order-material-usage", orderId, companyId] });
       }
-      toast.success(v.tipo === "approva" ? t("Prelievo approvato: giacenza scaricata") : v.tipo === "rifiuta" ? t("Prelievo rifiutato") : t("Bolla generata (bozza)"));
+      const reso = prelievi.find(p => p.id === v.id)?.tipo === "reso";
+      toast.success(v.tipo === "genera_ddt" ? t("Bolla generata (bozza)")
+        : v.tipo === "approva" ? reso ? t("Reso confermato: materiale di nuovo in giacenza") : t("Prelievo approvato: giacenza scaricata")
+        : reso ? t("Reso rifiutato") : t("Prelievo rifiutato"));
     },
     onError: (e: unknown) => toast.error(t("Operazione non riuscita"), { description: e instanceof Error ? e.message : t("Riprova.") }),
     onSettled: () => setBusyId(null),
@@ -114,7 +117,7 @@ export function PrelieviCampoCard() {
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <PackageCheck className="h-5 w-5 text-orange-600" />
-          {t("Prelievi da cantiere")}
+          {t(prelievi.some(p => p.tipo === "reso") ? "Prelievi e resi da cantiere" : "Prelievi da cantiere")}
           <Badge className="bg-orange-50 text-orange-800">{prelievi.length}</Badge>
         </CardTitle>
       </CardHeader>
@@ -134,7 +137,7 @@ export function PrelieviCampoCard() {
                     </Button>
                     <Button size="sm" className="flex-1 gap-1.5" disabled={busy}
                             onClick={() => { setBusyId(p.id); azione.mutate({ id: p.id, tipo: "approva" }); }}>
-                      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} {t("Approva")}
+                      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} {t(p.tipo === "reso" ? "Conferma il rientro" : "Approva")}
                     </Button>
                   </div>
                 </div>
@@ -174,6 +177,7 @@ function RigaTesta({ p, operai, commesse }: {
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        {p.tipo === "reso" && <span className="inline-flex items-center gap-1 font-semibold text-primary"><Undo2 className="h-3 w-3" />{t("Torna in magazzino")}</span>}
         <span className="inline-flex items-center gap-1"><User className="h-3 w-3" />{p.operaio_id ? (operai[p.operaio_id] ?? t("Operaio")) : "—"}</span>
         <span className="inline-flex items-center gap-1"><Calendar className="h-3 w-3" />{format(new Date(p.data), "d MMM HH:mm", { locale: dateFnsCampo() })}</span>
         {p.order_id && <span className="inline-flex items-center gap-1"><Building2 className="h-3 w-3" />{commesse[p.order_id] ?? t("Commessa")}</span>}

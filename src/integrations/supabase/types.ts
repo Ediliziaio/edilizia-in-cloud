@@ -101984,6 +101984,7 @@ export type Database = {
           order_id: string | null
           righe: Json
           stato: string
+          tipo: string
           warehouse_id: string | null
         }
         Insert: {
@@ -102003,6 +102004,7 @@ export type Database = {
           order_id?: string | null
           righe?: Json
           stato?: string
+          tipo?: string
           warehouse_id?: string | null
         }
         Update: {
@@ -102022,6 +102024,7 @@ export type Database = {
           order_id?: string | null
           righe?: Json
           stato?: string
+          tipo?: string
           warehouse_id?: string | null
         }
         Relationships: []
@@ -160850,6 +160853,17 @@ export type Database = {
           livello: string
         }[]
       }
+      campo_magazzino_da_rendere: {
+        Args: { p_azienda: string; p_cantiere: string }
+        Returns: {
+          magazzino: string
+          nome: string
+          rendibile: number
+          stock_item_id: string
+          unita_misura: string
+          warehouse_id: string
+        }[]
+      }
       campo_magazzino_inventario: {
         Args: { p_azienda: string; p_cerca: string; p_offset: number }
         Returns: {
@@ -160940,6 +160954,16 @@ export type Database = {
           unita_misura: string
           warehouse_id: string
         }[]
+      }
+      campo_magazzino_rendi: {
+        Args: {
+          p_azienda: string
+          p_cantiere: string
+          p_note: string
+          p_richiesta_id: string
+          p_righe: Json
+        }
+        Returns: Json
       }
       campo_materiali_cantiere: {
         Args: { p_azienda: string; p_cantiere: string; p_offset: number }
