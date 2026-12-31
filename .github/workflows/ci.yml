@@ -176,6 +176,8 @@ jobs:
           src/test/ui/statoCodaAllegati.test.tsx
           src/test/ui/caricamentoFile.test.tsx
           src/test/logic/caricaConRipresa.test.ts
+          src/test/logic/caricamentiComuni.test.ts
+          src/test/ui/caricamentiSottofondo.test.tsx
       - name: Verify blocked AI queues, fencing and cron destinations in isolated PostgreSQL
         run: |
           node scripts/test-email-ai-queue.mjs

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrderAttachments } from "@/components/orders/OrderAttachments";
-import { setupRadixMenus, scegliNelMenu } from "@/test/helpers/radixMenus";
+import { setupRadixMenus } from "@/test/helpers/radixMenus";
 setupRadixMenus();
 const state = vi.hoisted(() => ({from: vi.fn(), rpc: vi.fn(), folderError: false, attachmentError: false, clientError: false, deniedUpdate: false, rows: [] as object[], retryFolders: vi.fn(), download: vi.fn(), update: vi.fn(), success: vi.fn(), error: vi.fn(), scopes: [] as [string, unknown][]}));
 vi.mock("sonner", () => ({toast: {success: state.success, error: state.error}}));
@@ -50,7 +50,7 @@ describe("Documenti commessa: elenco e letture affidabili", () => {
     draw(); await screen.findByRole("button", {name: document.file_name});
     fireEvent.click(screen.getByRole("button", {name: document.file_name}));
     expect(state.download).toHaveBeenCalledWith(document.file_url, document.file_name, undefined);
-    expect(screen.getByRole("combobox", {name: "Categoria documenti"})).toBeInTheDocument();
+    expect(screen.getByRole("button", {name: "Tutti i documenti: 1 documenti"})).toBeInTheDocument();
     expect(state.rpc).toHaveBeenCalledWith("documenti_cliente_della_commessa", {p_order_id: "order"});
   });
   it("rispetta una preferenza griglia già salvata", async () => {
@@ -60,7 +60,7 @@ describe("Documenti commessa: elenco e letture affidabili", () => {
   it("non mostra un archivio vuoto se la lettura degli allegati fallisce", async () => {
     state.rows = []; state.attachmentError = true; draw();
     expect(await screen.findByRole("alert")).toHaveTextContent("Documenti o categorie non disponibili");
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", {name: "Categorie dei documenti"})).not.toBeInTheDocument();
   });
   it("segnala separatamente i documenti cliente mancanti per errore", async () => {
     state.clientError = true; draw();
@@ -150,12 +150,12 @@ describe("Documenti commessa: elenco e letture affidabili", () => {
   });
   it("azzera ricerca, categoria e visibilità passando a un'altra commessa", async () => {
     const view = draw(); await screen.findByRole("button", {name: document.file_name});
-    await scegliNelMenu("Categoria documenti", /^Preventivi/);
+    fireEvent.click(screen.getByRole("button", {name: /^Preventivi: /}));
     fireEvent.change(screen.getByRole("textbox", {name: "Cerca documenti"}), {target: {value: "assente"}});
     fireEvent.click(screen.getByRole("button", {name: "Condivisi con cliente: 0 documenti"}));
     view.changeOrder("other");
     await screen.findByRole("button", {name: document.file_name});
-    expect(screen.getByRole("combobox", {name: "Categoria documenti"})).toHaveTextContent("Tutti i documenti");
+    expect(screen.getByRole("button", {name: "Tutti i documenti: 1 documenti"})).toHaveAttribute("aria-current", "true");
     expect(screen.getByRole("textbox", {name: "Cerca documenti"})).toHaveValue("");
     expect(screen.getByRole("button", {name: "Tutti: 1 documenti"})).toHaveAttribute("aria-pressed", "true");
   });

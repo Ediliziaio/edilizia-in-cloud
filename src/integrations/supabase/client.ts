@@ -11,6 +11,7 @@ import { segnalaBloccoDaRisposta } from "@/lib/creditoEsaurito";
 import { authStorage } from "./authStorage";
 import { fetchWithTimeout } from "./timedFetch";
 import { creaFetchAuthConRipresa } from "./authFetch";
+import { creaFetchCaricamenti } from "@/lib/caricamenti/fetchCaricamenti";
 import { bloccoSessione } from "./bloccoSessione";
 import { creaFetchRinnovoUnico } from "./rinnovoUnico";
 import { protectedBankUrl } from "@/lib/finance/protectedBankRequests";
@@ -101,7 +102,8 @@ async function fetchTraducendoGliErrori(originale: RequestInfo | URL, init?: Req
 
 export const supabase = createClient<AppDatabase>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   global: {
-    fetch: fetchTraducendoGliErrori,
+    // I file: interruzione, ripresa e avanzamento per ogni pagina. Vedi lib/caricamenti/fetchCaricamenti.
+    fetch: creaFetchCaricamenti(fetchTraducendoGliErrori),
   },
   auth: {
     // La sessione sta in un cookie sul dominio comune, non nella memoria del

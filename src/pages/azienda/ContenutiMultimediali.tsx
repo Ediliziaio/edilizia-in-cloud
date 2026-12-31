@@ -79,6 +79,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { CercaConFiltri, KpiMobili, PannelloFiltri, PilloleFiltro, RigaMobile } from "@/components/mobile/FiltriMobile";
 import { AzioniDrive, ZipDrive } from "@/components/documenti/AzioniDrive";
+import { FoglioFile } from "@/components/ui/foglio-file";
+import { CartellaVetro, CartellaVetroMini, FilaCartelle } from "@/components/ui/cartella-vetro";
 import { CaricaFileDriveDialog } from "@/components/documenti/CaricaFileDriveDialog";
 import { attachmentStorage } from "@/components/orders/filePreviewUtils";
 import { problemaFile } from "@/lib/commesse/documentiCommessa";
@@ -1493,6 +1495,7 @@ function DriveAzienda() {
     [customFolders, activeCustomFolder],
   );
   const cartelleRadice = useMemo(() => sottocartelle(customFolders, null), [customFolders]);
+  const cartelleInCima = cartelleRadice.length > 0 && !vistaClienti && !activeCustomFolderId && activeTab === "tutti" && raccolta === "tutti" && !query.trim();
 
   // Le cartelle dei clienti si leggono solo quando si aprono: la funzione passa
   // per tutte le commesse dell'azienda.
@@ -2208,15 +2211,18 @@ function DriveAzienda() {
             </div>}
             {vistaClienti && !vistaClienti.cartella && <NavigazioneClienti key={vistaClienti.cliente ?? "clienti"} vista={vistaClienti} clienti={clienti} commesse={commesseClienteAperto} cartelle={cartelleClienteAperto}
               caricamento={driveClienti.isLoading} errore={driveClienti.error?.message ?? null} onApri={apriClienti} />}
-            {activeCustomFolder?.mode === "manual" && (sottocartelleAttive.length > 0 || puoScrivere) && <div className="flex flex-wrap gap-2" aria-label={t("Sottocartelle")}>
-              {sottocartelleAttive.map(folder => <Button key={folder.id} type="button" variant="outline" size="sm" className="h-8 gap-1.5" onClick={() => selectCustomFolder(folder.id)}>
-                <Folder className="h-4 w-4 text-orange-600" /> {folder.name}
-                <Badge variant="secondary" className="h-5 min-w-6 justify-center text-[10px]">{countsByCustomFolder.get(folder.id) ?? 0}</Badge>
-              </Button>)}
+            {/* In cima al Drive le cartelle create dall'azienda, da aprire con un tocco; dentro una cartella, le sue sottocartelle. */}
+            {cartelleInCima && <FilaCartelle etichetta={t("Cartelle")}>
+              {cartelleRadice.map(folder => <CartellaVetro key={folder.id} nome={folder.name} documenti={countsByCustomFolder.get(folder.id) ?? 0}
+                onClick={() => selectCustomFolder(folder.id)} />)}
+            </FilaCartelle>}
+            {activeCustomFolder?.mode === "manual" && (sottocartelleAttive.length > 0 || puoScrivere) && <FilaCartelle etichetta={t("Sottocartelle")}>
+              {sottocartelleAttive.map(folder => <CartellaVetro key={folder.id} nome={folder.name} documenti={countsByCustomFolder.get(folder.id) ?? 0}
+                onClick={() => selectCustomFolder(folder.id)} />)}
               {puoScrivere && <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 text-muted-foreground" onClick={() => apriCartella(undefined, activeCustomFolder)}>
                 <FolderPlus className="h-4 w-4" /> {t("Nuova cartella qui")}
               </Button>}
-            </div>}
+            </FilaCartelle>}
             <p role="status" className="text-xs text-muted-foreground">{estensioneArchivio ? t("{n} risultati finora · Caricamento in corso…",{n:filteredItems.length}) : t(filteredItems.length === 1 ? "{n} risultato" : "{n} risultati", { n: filteredItems.length })}</p>
           </CardHeader>
           <CardContent className="p-0">
@@ -2615,8 +2621,9 @@ function DriveAzienda() {
       {caricamento && companyId && user && puoScrivere && <CaricaFileDriveDialog key={`${companyId}:${user.id}`}
         open={!showSmartImport} companyId={companyId} userId={user.id} iniziali={caricamento.file} cartellaIniziale={caricamento.cartellaId}
         cartelle={cartelleManualiConPercorso} analizzati={analizzati} onClose={chiudiCaricamento}
-        onArchiviati={folderId => {
+        onArchiviati={(folderId, inSottofondo) => {
           void sincronizzaArchivio();
+          if (inSottofondo) return;
           setQuery("");
           if (folderId) selectCustomFolder(folderId);
           else selectSystemFolder("tutti");
@@ -2744,39 +2751,31 @@ function NavigazioneClienti({ vista, clienti, commesse, cartelle, caricamento, e
   const cercaInput = (quanti: number, etichetta: string) => quanti > 8
     ? <Input aria-label={etichetta} placeholder={`${etichetta}…`} value={cerca} onChange={e => setCerca(e.target.value)} className="h-8 text-xs" />
     : null;
-  const griglia = cartelle.map(c => <Button key={c.chiave} type="button" variant="outline" size="sm" className="h-9 justify-between gap-1.5"
-    onClick={() => onApri({ cliente: vista.cliente, commessa: vista.commessa, cartella: c.chiave })}>
-    <span className="flex min-w-0 items-center gap-1.5"><Folder className={cn("h-4 w-4 shrink-0", c.documenti ? "text-orange-600" : "text-muted-foreground")} /><span className="truncate">{t(c.nome)}</span></span>
-    <Badge variant="secondary" className="h-5 min-w-6 justify-center text-[10px]">{c.documenti}</Badge>
-  </Button>);
-  if (vista.cliente && vista.commessa) return <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label={t("Cartelle della commessa")}>{griglia}</div>;
+  const griglia = cartelle.map(c => <CartellaVetro key={c.chiave} nome={t(c.nome)} documenti={c.documenti}
+    onClick={() => onApri({ cliente: vista.cliente, commessa: vista.commessa, cartella: c.chiave })} />);
+  if (vista.cliente && vista.commessa) return <FilaCartelle etichetta={t("Cartelle della commessa")}>{griglia}</FilaCartelle>;
   if (vista.cliente) return <div className="space-y-3">
     <div className="space-y-2">
       <p className="text-xs font-medium text-muted-foreground">{t("Commesse")}</p>
       {cercaInput(commesse.length, t("Cerca commessa"))}
-      <div className="grid max-h-60 gap-2 overflow-y-auto sm:grid-cols-2" aria-label={t("Commesse del cliente")}>
-        {commesse.filter(c => nomeCommessa(c).toLowerCase().includes(filtro)).map(c => <Button key={c.id} type="button" variant="outline" size="sm" className="h-9 justify-between gap-1.5"
-          onClick={() => onApri({ cliente: vista.cliente, commessa: c.id })}>
-          <span className="flex min-w-0 items-center gap-1.5"><FolderOpen className="h-4 w-4 shrink-0 text-orange-600" /><span className="truncate">{c.codice || c.descrizione ? nomeCommessa(c) : t("Commessa senza codice")}</span></span>
-          <Badge variant="secondary" className="h-5 min-w-6 justify-center text-[10px]">{c.documenti}</Badge>
-        </Button>)}
-      </div>
+      <FilaCartelle className="max-h-64 overflow-y-auto" etichetta={t("Commesse del cliente")}>
+        {commesse.filter(c => nomeCommessa(c).toLowerCase().includes(filtro)).map(c => <CartellaVetro key={c.id} raccolta
+          nome={c.codice || c.descrizione ? nomeCommessa(c) : t("Commessa senza codice")} documenti={c.documenti}
+          onClick={() => onApri({ cliente: vista.cliente, commessa: c.id })} />)}
+      </FilaCartelle>
     </div>
     <div className="space-y-2">
       <p className="text-xs font-medium text-muted-foreground">{t("Cartelle di tutte le commesse")}</p>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label={t("Cartelle del cliente")}>{griglia}</div>
+      <FilaCartelle etichetta={t("Cartelle del cliente")}>{griglia}</FilaCartelle>
     </div>
   </div>;
   if (clienti.length === 0) return <p className="text-xs text-muted-foreground">{t("Nessun documento nelle commesse: le cartelle dei clienti si riempiono da sole quando carichi documenti, ordini, bolle o fatture su una commessa.")}</p>;
   return <div className="space-y-2">
     {cercaInput(clienti.length, t("Cerca cliente"))}
-    <div className="grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3" aria-label={t("Clienti")}>
-      {clienti.filter(c => c.nome.toLowerCase().includes(filtro)).map(c => <Button key={c.chiave} type="button" variant="outline" size="sm" className="h-9 justify-between gap-1.5"
-        onClick={() => onApri({ cliente: c.chiave })}>
-        <span className="flex min-w-0 items-center gap-1.5"><Folder className="h-4 w-4 shrink-0 text-orange-600" /><span className="truncate">{c.nome}</span></span>
-        <Badge variant="secondary" className="h-5 min-w-6 justify-center text-[10px]">{c.documenti}</Badge>
-      </Button>)}
-    </div>
+    <FilaCartelle className="max-h-[22.5rem] overflow-y-auto" etichetta={t("Clienti")}>
+      {clienti.filter(c => c.nome.toLowerCase().includes(filtro)).map(c => <CartellaVetro key={c.chiave} tinta="blu" nome={c.nome} documenti={c.documenti}
+        onClick={() => onApri({ cliente: c.chiave })} />)}
+    </FilaCartelle>
   </div>;
 }
 
@@ -2801,13 +2800,13 @@ function FolderNavButton({
       onClick={onClick}
       aria-current={active ? "true" : undefined}
       className={cn(
-        "flex w-full items-start gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors",
+        "flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors",
         active ? "bg-orange-50 font-semibold text-orange-700" : "text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
-      <Icon className="mt-0.5 h-4 w-4 shrink-0" />
+      <CartellaVetroMini nome={label} documenti={count} attiva={active} icona={Icon === Folder ? undefined : Icon} />
       <span className="min-w-0 flex-1">
-        <span className="flex items-center justify-between gap-2">
+        <span className="flex min-h-[26px] items-center justify-between gap-2">
           <span className="truncate">{label}</span>
           <Badge variant="secondary" className="h-5 min-w-6 shrink-0 justify-center text-[10px]">
             {count}
@@ -2952,11 +2951,13 @@ function GalleriaDrive({items,selezionato,scegli,grandi}:{grandi?:boolean;items:
     </div>}
     <div key={corrente} className={cn("grid grid-cols-2 gap-2 sm:max-h-[58vh] sm:overflow-y-auto", grandi?"sm:grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))]":"sm:grid-cols-[repeat(auto-fill,minmax(140px,1fr))]")}>
       {items.slice(corrente*25,corrente*25+25).map(item=><button type="button" key={item.id} title={item.fileName} aria-pressed={item.id===selezionato} onClick={()=>scegli(item.id)}
-        className="min-w-0 rounded-xl border p-1.5 text-left hover:border-blue-300 aria-pressed:border-blue-600 aria-pressed:bg-blue-50/60">
-        <MiniaturaDocumento item={item} grande className="aspect-[4/3] w-full bg-muted/50" iconaClassName="size-9"/>
-        <span className="mt-2 block truncate text-xs font-medium">{nomeBreveDrive(item.fileName)}</span>
-        <span className="mt-1 block truncate text-[11px] text-muted-foreground">{item.linkedEntityLabel||item.areaLabel}</span>
+        className="group min-w-0 overflow-hidden rounded-xl border bg-card text-left transition-[box-shadow,border-color] hover:border-orange-200 hover:shadow-md aria-pressed:border-orange-400 aria-pressed:bg-orange-50/60 dark:aria-pressed:bg-orange-500/10">
+        <MiniaturaDocumento item={item} grande className={cn("w-full rounded-none", grandi ? "h-36" : "h-24")+" border-x-0 border-t-0"} iconaClassName="size-9"/>
+        <span className="block px-2.5 pb-2 pt-2">
+        <span className="block truncate text-[13px] font-medium">{nomeBreveDrive(item.fileName)}</span>
+        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{item.linkedEntityLabel||item.areaLabel}</span>
         <span className="block truncate text-[11px] text-muted-foreground">{formatDate(item.lastActivityAt)}{item.statusTone==="error" || item.statusTone==="warning" ? " · "+statusLabel(item):""}</span>
+        </span>
       </button>)}
     </div>
   </div>;
@@ -2981,7 +2982,7 @@ function VirtualizedMediaList({
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => 58,
+    estimateSize: () => 52,
     overscan: 6,
   });
 
@@ -3039,7 +3040,7 @@ function MediaRow({
   const canOpen = resolveMediaLibraryOpenTarget(item).kind !== "missing";
 
   return (
-    <div className={cn("flex min-w-0 flex-1 items-center gap-2 p-2.5 transition-colors hover:bg-muted/40", selected && "bg-primary/5")}>
+    <div className={cn("flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 transition-colors hover:bg-muted/50", selected && "bg-orange-50/70 dark:bg-orange-500/10")}>
       <button type="button" onClick={onSelect} aria-pressed={selected}
         className="flex min-w-0 flex-1 items-center gap-2.5 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <MiniaturaDocumento key={item.id} item={item} className="h-9 w-9" iconaClassName="h-4 w-4" />
@@ -3337,13 +3338,15 @@ function MiniaturaDocumento({
   return (
     <span
       ref={ref}
-      className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-md border bg-background", className)}
+      className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-md", className, indirizzo && !nonCaricata ? "border bg-background" : grande && "sfondo-foglio")}
       aria-hidden="true"
     >
       {indirizzo && !nonCaricata ? (
         <img src={indirizzo} alt="" decoding="async" onError={() => setNonCaricata(true)} className="h-full w-full object-cover" />
       ) : (
-        <IconaFileDrive item={item} className={cn("text-muted-foreground", iconaClassName)} />
+        item.category === "riservati" || item.source === "ai_analysis"
+          ? <IconaFileDrive item={item} className={cn("text-muted-foreground", iconaClassName)} />
+          : <FoglioFile nome={item.fileName} mime={item.mimeType} grande={grande} />
       )}
     </span>
   );

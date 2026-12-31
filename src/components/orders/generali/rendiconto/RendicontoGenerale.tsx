@@ -6,7 +6,7 @@
 // possono scaricare in un colpo i tre modelli (completo, banca, soci). Da telefono si vede
 // solo lo storico.
 // @react-pdf/renderer ed exceljs arrivano con un import dinamico: sono i pezzi pesanti.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { Download, FileSpreadsheet, FileText, Files, Loader2, Mail, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,8 @@ import { TIPO_XLSX } from "@/lib/orders/generali/rendicontoExcel";
 import { cn } from "@/lib/utils";
 import { logger } from "@/utils/logger";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+
+const PdfViewer = lazy(() => import("@/components/ui/pdf-viewer").then(m => ({ default: m.PdfViewer })));
 
 let moduloPdf: Promise<{
   pdf: typeof import("@react-pdf/renderer").pdf;
@@ -528,8 +530,8 @@ function Editor({ riepilogo, onChiudi, input, candidate, disponibili, versioni, 
           )}
         </form>
 
-        <div className="relative min-h-[70vh] rounded-md border bg-muted/30">
-          {anteprima && <iframe title={t("Anteprima del rendiconto")} src={anteprima.url} className="h-full min-h-[70vh] w-full rounded-md" />}
+        <div className="relative h-[70vh] overflow-hidden rounded-xl border bg-muted/30">
+          {anteprima && <Suspense fallback={null}><PdfViewer leggi={async () => anteprima.blob} chiave={anteprima.url} nomeFile={nomeFileDossier(anteprima.dati)} conScarica={false} /></Suspense>}
           {preparo && (
             <div className="absolute inset-0 flex items-center justify-center gap-2 bg-background/60 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" /> {t("Preparo il PDF…")}

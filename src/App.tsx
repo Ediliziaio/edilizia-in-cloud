@@ -33,6 +33,7 @@ const MobileBootstrap = isNative
   : (() => null) as React.FC;
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { RilascioFileGlobale } from "@/components/shared/RilascioFileGlobale";
+import { IndicatoreCaricamenti } from "@/components/shared/caricamento/IndicatoreCaricamenti";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryCache, MutationCache } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
@@ -622,6 +623,7 @@ const Gestionale = () => (
      <ConfirmProvider>
       <Sonner offset={{ bottom: 88 }} />
       <RilascioFileGlobale />
+      <IndicatoreCaricamenti />
       <BrowserRouter>
         <LocalRouteBoundary>
         <BootGuardDismiss />

@@ -4,9 +4,9 @@ import { AttachmentAccessDialog } from "./AttachmentAccessDialog";
  * Documenti della commessa, divisi nelle cartelle dell'azienda
  * (Impostazioni → Cantieri & Costi → Cartelle documenti).
  *
- * Filtro categorie compatto; l'esplorazione delle cartelle resta facoltativa.
+ * Cartelle di vetro in fila; quelle vuote si aprono a richiesta.
  * Si caricano tanti file insieme, da pulsante o trascinandoli sulla card
- * o direttamente su una cartella nella vista di esplorazione.
+ * o direttamente sopra una cartella, che si apre per riceverli.
  */
 import { EtichettaRevisione, RevisioneDocumentoDialog } from "@/components/orders/RevisioneDocumento";
 import { useMemo, useRef, useState, type ReactNode } from "react";
@@ -60,9 +60,10 @@ import { FileThumb } from "./filePreview";
 import { useUrlMiniature, toStoragePath, fmtBytes, fileKind, KIND_LABEL, KIND_TINT,
          scaricaAllegato, attachmentStorage, type PreviewableFile } from "./filePreviewUtils";
 import { CaricaDocumentiDialog } from "./CaricaDocumentiDialog";
-import { TIPI_DOCUMENTO_CANTIERE, documentoAdattoAlQr, type TipoDocumentoCantiere } from "@/lib/commesse/documentiCantiere";
+import { NOME_CORTO_DOCUMENTO_CANTIERE, TIPI_DOCUMENTO_CANTIERE, documentoAdattoAlQr, type TipoDocumentoCantiere } from "@/lib/commesse/documentiCantiere";
 import { QrCantiereDialog } from "./QrCantiereDialog";
-import { OfficeSelect } from "./OfficeSelect";
+import { useQrCantiere } from "@/hooks/useQrCantiere";
+import { CartellaVetro, FilaCartelle } from "@/components/ui/cartella-vetro";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { useCartelleDocumenti } from "@/hooks/useCartelleDocumenti";
 import { invalidaChecklistCollegate } from "@/hooks/useGeneraleDocumenti";
@@ -162,6 +163,7 @@ const ACCENTI = {
 /** Selezione nel pannello: tutte, una cartella, o i file senza cartella. */
 const TUTTI = TUTTI_DOCUMENTI;
 const SENZA = SENZA_CARTELLA;
+const TIPI_CANTIERE = Object.keys(TIPI_DOCUMENTO_CANTIERE) as TipoDocumentoCantiere[];
 
 export function OrderAttachments(props: OrderAttachmentsProps) {
   // Filtri e conferme appartengono alla commessa, non alla pagina riutilizzata.
@@ -243,6 +245,11 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
   const documentiCantiere = useMemo(() => attachments.filter(a => a.cantiere_tipo), [attachments]);
   const documentiGenerali = useMemo(() => [...attachments.filter(a => !a.cantiere_tipo), ...documentiCliente], [attachments, documentiCliente]);
   const inCantiere = sezione === "cantiere";
+  // Il QR è una scelta fissa di documenti: uno caricato dopo non ci entra da solo, e va detto qui.
+  const qr = useQrCantiere(orderId, inCantiere && editable && permissions.isAdmin);
+  const adattiAlQr = useMemo(() => documentiCantiere.filter(documentoAdattoAlQr), [documentiCantiere]);
+  const nelQr = adattiAlQr.filter(a => qr.data?.documento_ids.includes(a.id)).length;
+  const fuoriDalQr = qr.data ? adattiAlQr.length - nelQr : 0;
   const accento = ACCENTI[sezione];
   const tutti = inCantiere ? documentiCantiere : documentiGenerali;
 
@@ -515,10 +522,14 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
         {(inCantiere && editable && permissions.isAdmin || isDragging || mostraFiltri) && <div className="space-y-3">
 
           {inCantiere && editable && permissions.isAdmin && (
-            <div className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background/70 px-3 py-2.5 ${accento.bordo}`}>
-              <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-muted/40 px-3 py-2">
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-background text-[color:var(--blu)] dark:text-white"><QrCode className="size-5" aria-hidden="true" /></span>
+              <div className="min-w-0 flex-1 basis-52">
                 <p className="text-sm font-medium">{t("QR documenti di cantiere")}</p>
-                <p className="text-xs text-muted-foreground">{t("Scegli i documenti consultabili sul posto e stampa il QR della commessa.")}</p>
+                <p className="text-xs text-muted-foreground">{!qr.data || adattiAlQr.length === 0
+                  ? t("Scegli i documenti consultabili sul posto e stampa il QR della commessa.")
+                  : t("{n} di {totale} documenti nel QR", { n: nelQr, totale: adattiAlQr.length })}
+                  {fuoriDalQr > 0 && <span className="font-medium text-orange-700 dark:text-orange-300"> · {t("Da aggiungere: {n}", { n: fuoriDalQr })}</span>}</p>
               </div>
               <Button type="button" variant="outline" size="sm" className="gap-2" onClick={() => setQrAperto(true)}><QrCode className="h-4 w-4" /> {t("Gestisci QR")}</Button>
             </div>
@@ -539,23 +550,27 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
             </div>
           )}
 
-          {mostraFiltri && <div className="flex flex-col gap-2 xl:flex-row xl:items-start">
-            {inCantiere
-              ? <label className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium xl:flex-none">{t("Tipo")}
-                  <OfficeSelect label={t("Tipo di documento di cantiere")} value={tipoCantiere} onValueChange={setTipoCantiere}
-                    className="h-11 min-w-0 flex-1 text-sm font-normal sm:w-72 sm:flex-none"
-                    options={[{ value: TUTTI, label: t("Tutti i tipi") }, ...Object.entries(TIPI_DOCUMENTO_CANTIERE).map(([value, label]) => ({ value, label: t(label) }))]} />
-                </label>
-              : <DocumentFoldersNavigation
-                  compact
-                  cartelle={cartelle} conteggi={conteggi} totale={tutti.length} senzaCartella={senzaCartella}
-                  mancanti={mancanti.map((c) => c.id)} loading={caricoCartelle}
-                  selezione={selezione} onSelect={setSelezione} puoGestireCartelle={puoGestireCartelle}
-                  sopraCartella={sopraCartella}
-                  onDragOverCartella={editable ? (_e, id) => setSopraCartella(id) : undefined}
-                  onDropCartella={editable ? handleDrop : undefined}
-                />}
+          {mostraFiltri && inCantiere && <nav aria-label={t("Tipo di documento di cantiere")} style={{ minHeight: 0 }} className="min-w-0"><FilaCartelle>
+            {[TUTTI, ...TIPI_CANTIERE].map(id => {
+              const nome = id === TUTTI ? t("Tutti i documenti") : t(NOME_CORTO_DOCUMENTO_CANTIERE[id as TipoDocumentoCantiere]);
+              const n = id === TUTTI ? tutti.length : tutti.filter(a => a.cantiere_tipo === id).length;
+              return <CartellaVetro key={id} nome={nome} documenti={n} attiva={tipoCantiere === id} raccolta={id === TUTTI}
+                etichetta={t("{nome}: {n} documenti", { nome, n })} onClick={() => setTipoCantiere(id)} />;
+            })}
+          </FilaCartelle></nav>}
+          {mostraFiltri && !inCantiere && <DocumentFoldersNavigation
+            compact
+            cartelle={cartelle} conteggi={conteggi} totale={tutti.length} senzaCartella={senzaCartella}
+            mancanti={mancanti.map((c) => c.id)} loading={caricoCartelle}
+            selezione={selezione} onSelect={setSelezione} puoGestireCartelle={puoGestireCartelle}
+            sopraCartella={sopraCartella}
+            onDragOverCartella={editable ? (_e, id) => setSopraCartella(id) : undefined}
+            onDropCartella={editable ? handleDrop : undefined}
+          />}
 
+          {/* Ricerca, vista e visibilità su una riga sola, quando c'è posto. */}
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+          {mostraFiltri && <div className="flex min-w-0 flex-1 flex-col gap-2 xl:flex-row xl:items-center">
             {tutti.length > 0 && (
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <div className="relative flex-1 min-w-0">
@@ -566,18 +581,18 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
                     aria-label={t("Cerca documenti")}
                     onChange={(e) => setRicerca(e.target.value)}
                     placeholder={inCantiere || selezione === TUTTI ? t("Cerca nei documenti…") : t("Cerca in «{nome}»…", { nome: selezione === SENZA ? t("Senza cartella") : nomeCartella(selezione) })}
-                    className="h-11 bg-background pl-8"
+                    className="h-9 bg-background pl-8 text-sm max-sm:h-11"
                   />
                 </div>
                 <div className="flex shrink-0 rounded-md border bg-background p-0.5" role="group" aria-label={t("Vista documenti")}>
                   <Button
-                    type="button" size="icon" variant={vista === "griglia" ? "secondary" : "ghost"} className="h-10 w-10"
+                    type="button" size="icon" variant={vista === "griglia" ? "secondary" : "ghost"} className="tap-compact h-8 w-8 max-sm:h-10 max-sm:w-10"
                     onClick={() => cambiaVista("griglia")} aria-pressed={vista === "griglia"} aria-label={t("Vista con anteprime")}
                   >
                     <LayoutGrid className="h-4 w-4" />
                   </Button>
                   <Button
-                    type="button" size="icon" variant={vista === "elenco" ? "secondary" : "ghost"} className="h-10 w-10"
+                    type="button" size="icon" variant={vista === "elenco" ? "secondary" : "ghost"} className="tap-compact h-8 w-8 max-sm:h-10 max-sm:w-10"
                     onClick={() => cambiaVista("elenco")} aria-pressed={vista === "elenco"} aria-label={t("Vista elenco")}
                   >
                     <List className="h-4 w-4" />
@@ -587,14 +602,14 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
             )}
           </div>}
 
-          {tutti.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2">
+          {tutti.length > 0 && <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
             <div role="group" aria-label={t("Visibilità documenti")} className="flex flex-wrap gap-1">
               {([
                 ["tutti", t("Tutti"), tutti.length],
                 ["interni", t("Interni"), tutti.length - condivisi],
                 ["condivisi", t("Condivisi con cliente"), condivisi],
               ] as const).map(([value, label, count]) => <Button key={value} type="button" size="sm"
-                variant={visibilita === value ? "secondary" : "ghost"} className="min-h-10 gap-2"
+                variant={visibilita === value ? "secondary" : "ghost"} className="tap-compact h-8 gap-1.5 px-2.5 text-xs max-sm:h-10"
                 aria-label={t("{etichetta}: {n} documenti", { etichetta: label, n: count })}
                 aria-pressed={visibilita === value} onClick={() => setVisibilita(value)}>
                 {value === "condivisi" ? <><span className="sm:hidden">{t("Condivisi")}</span><span className="hidden sm:inline">{label}</span></> : label}
@@ -605,13 +620,14 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
               <X className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{t("Azzera filtri")}
             </Button>}
           </div>}
+          </div>
         </div>}
 
         {!inCantiere && erroreCliente && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm"><span>{t("Documenti del cliente non disponibili. L'elenco mostra solo gli allegati della commessa.")}</span><Button type="button" variant="outline" size="sm" onClick={() => { void rileggiCliente(); }}>{t("Riprova documenti cliente")}</Button></div>}
         {!inCantiere && caricoCliente && <p role="status" className="text-xs text-muted-foreground">{t("Verifica documenti del cliente…")}</p>}
         {!inCantiere && mancanti.length > 0 && (
-          <div className="flex items-start gap-2 rounded-md border border-amber-300/70 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+          <div className="flex items-start gap-2 rounded-md border border-amber-300/70 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            <AlertTriangle className="mt-px size-3.5 shrink-0" />
             <span>
               <strong>{t("Mancano:")}</strong>{" "}
               {mancanti.map((c, i) => (
@@ -660,7 +676,7 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
                       : t("Nessun documento in questa cartella.")}
               </div>
             ) : (
-              <div className={vista === "griglia" ? "grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4" : "overflow-hidden rounded-xl border divide-y bg-background"}>
+              <div className={vista === "griglia" ? "grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-8" : "overflow-hidden rounded-xl border divide-y bg-background"}>
                 {visibili.map((attachment) => (
                   <AttachmentItem
                     key={attachment.id}
@@ -702,7 +718,7 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
           onMostraCantiere={!inCantiere ? () => { setDialogAperto(false); setSezione("cantiere"); azzeraFiltri(); } : undefined}
         />
       )}
-      {qrAperto && <QrCantiereDialog orderId={orderId} codice={orderCode} documenti={documentiCantiere.filter(documentoAdattoAlQr)} onClose={() => setQrAperto(false)} />}
+      {qrAperto && <QrCantiereDialog orderId={orderId} codice={orderCode} documenti={adattiAlQr} esclusi={documentiCantiere.length - adattiAlQr.length} onClose={() => setQrAperto(false)} />}
     </Card>
   );
 }
@@ -738,9 +754,9 @@ function AzioniDocumento({
   const [accessOpen,setAccessOpen] = useState(false);
   const {isAdmin} = usePermissions();
   return (
-    <div className={`flex items-center gap-1 shrink-0 ${compatta ? "" : "col-span-2 justify-end sm:col-span-1"}`}>
+    <div className={`flex items-center shrink-0 ${compatta ? "" : "gap-1"} ${compatta ? "" : "col-span-2 justify-end sm:col-span-1"}`}>
       {!daCliente && !compatta && (editable ? <Button type="button" variant="ghost" size="sm"
-        className={`min-h-10 gap-1.5 text-xs ${attachment.visible_to_customer ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"}`}
+        className={`tap-compact h-8 gap-1.5 text-xs max-sm:h-10 ${attachment.visible_to_customer ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"}`}
         disabled={visibilityPending} aria-label={attachment.visible_to_customer ? t("Visibilità di {nome}: condiviso con cliente", { nome: attachment.file_name }) : t("Visibilità di {nome}: interno", { nome: attachment.file_name })}
         onClick={() => setConfermaVisibilita(true)}>
         {attachment.visible_to_customer ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
@@ -752,7 +768,7 @@ function AzioniDocumento({
       <Button
         variant="ghost"
         size="icon"
-        className="h-10 w-10"
+        className="tap-compact h-8 w-8 max-sm:h-10 max-sm:w-10"
         aria-label={t("Scarica {nome}", { nome: attachment.file_name })}
         onClick={(e) => {
           e.stopPropagation();
@@ -766,7 +782,7 @@ function AzioniDocumento({
         <>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-10 w-10" aria-label={t("Altre azioni per {nome}", { nome: attachment.file_name })} onClick={(e) => e.stopPropagation()}>
+              <Button variant="ghost" size="icon" className="tap-compact h-8 w-8 max-sm:h-10 max-sm:w-10" aria-label={t("Altre azioni per {nome}", { nome: attachment.file_name })} onClick={(e) => e.stopPropagation()}>
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -859,32 +875,34 @@ function AttachmentItem(props: AttachmentItemProps) {
 
   if (vista === "griglia") {
     return (
-      <div className="group relative flex flex-col overflow-hidden rounded-lg border bg-card transition-colors hover:border-primary/40">
+      <div className="group relative flex flex-col overflow-hidden rounded-xl border bg-card transition-[box-shadow,border-color] hover:border-orange-200 hover:shadow-md dark:hover:border-orange-500/40">
         <button
           type="button"
           onClick={onPreview}
           aria-label={t("Scarica {nome}", { nome: attachment.file_name })}
-          className="relative aspect-[4/3] w-full overflow-hidden bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="relative h-20 w-full overflow-hidden border-b focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <FileThumb file={file} thumbUrl={thumbUrl} size="tile" />
-          <span className={`absolute left-1.5 top-1.5 rounded px-1.5 py-0.5 text-[10px] font-semibold ${KIND_TINT[kind]}`}>
+          {thumbUrl && <span className={`absolute left-2 top-2 rounded px-1.5 py-0.5 text-[10px] font-semibold ${KIND_TINT[kind]}`}>
             {t(KIND_LABEL[kind])}
-          </span>
+          </span>}
           {daCliente && (
-            <span className="absolute right-1.5 top-1.5 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+            <span className="absolute bottom-1.5 left-1.5 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800 dark:bg-sky-950 dark:text-sky-300">
               {t("Dal cliente")}
             </span>
           )}
         </button>
-        <div className="flex items-start gap-1 px-2.5 py-2 min-w-0">
-          <button type="button" onClick={onPreview} className="min-w-0 flex-1 text-left" title={attachment.file_name}>
-            <span className="block break-words text-xs font-medium [overflow-wrap:anywhere]">{attachment.file_name}</span>
-            <span className="block truncate text-[11px] text-muted-foreground">
-              {nomeCartella ? `${nomeCartella} · ` : ""}{peso ? `${peso} · ` : ""}{data}
-            </span>
-            {!daCliente && <span className="block text-[11px] text-muted-foreground">{attachment.visible_to_customer ? t("Condiviso con cliente") : t("Interno")}</span>}
-            <EtichettaRevisione doc={attachment} />
-          </button>
+        <button type="button" onClick={onPreview} className="tap-compact block w-full min-w-0 px-2 py-1.5 text-left"
+          title={[attachment.file_name, peso].filter(Boolean).join(" · ")}>
+          <span className="block truncate text-xs font-medium">{attachment.file_name}</span>
+          <span className="block truncate text-[11px] text-muted-foreground">
+            {!daCliente && <><span className={attachment.visible_to_customer ? "text-sky-700 dark:text-sky-400" : undefined}>{attachment.visible_to_customer ? t("Condiviso con cliente") : t("Interno")}</span> · </>}
+            {nomeCartella ? `${nomeCartella} · ` : ""}{data}
+          </span>
+          <EtichettaRevisione doc={attachment} />
+        </button>
+        {/* Sopra l'anteprima: accanto al nome gli toglievano metà della riga. */}
+        <div className={`absolute right-1 top-1 rounded-lg ${thumbUrl ? "bg-card/85" : ""}`}>
           <AzioniDocumento {...props} compatta />
         </div>
       </div>
@@ -892,7 +910,7 @@ function AttachmentItem(props: AttachmentItemProps) {
   }
 
   return (
-    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-3 py-3 transition-colors hover:bg-muted/30 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 px-3 py-1.5 transition-colors hover:bg-orange-50/50 dark:hover:bg-orange-500/5 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
       <button
         type="button"
         onClick={onPreview}
@@ -906,7 +924,7 @@ function AttachmentItem(props: AttachmentItemProps) {
         <button
           type="button"
           onClick={onPreview}
-          className="block max-w-full break-words text-left text-sm font-medium hover:underline [overflow-wrap:anywhere]"
+          className="block max-w-full break-words text-left text-[13px] font-medium hover:underline [overflow-wrap:anywhere]"
           title={attachment.file_name}
         >
           {attachment.file_name}
@@ -915,7 +933,7 @@ function AttachmentItem(props: AttachmentItemProps) {
         <span className="text-xs text-muted-foreground flex flex-wrap gap-x-1.5">
           {nomeCartella && (
             <span className="inline-flex items-center gap-1 text-foreground/70">
-              <Folder className="h-3 w-3" /> {nomeCartella} ·
+              <Folder className="h-3 w-3 text-orange-500" aria-hidden="true" /> {nomeCartella} ·
             </span>
           )}
           {daCliente && (
