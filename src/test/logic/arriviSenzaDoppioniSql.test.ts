@@ -8,7 +8,7 @@ const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")
 const [azienda, utente, commessa, fornitore, magazzino, bolla, riga, oda, rigaOda, articolo, bolla2, riga2, magazzino2, altroFornitore, altro] =
   [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(id);
 const leggi = (f: string) => readFileSync(f, "utf8");
-const MIGRAZIONE = leggi("supabase/migrations/20300208100000_arrivi_senza_doppioni.sql");
+const MIGRAZIONE = leggi("supabase/migrations/20300208130000_arrivi_senza_doppioni.sql");
 let db: PGlite;
 
 beforeAll(async () => {

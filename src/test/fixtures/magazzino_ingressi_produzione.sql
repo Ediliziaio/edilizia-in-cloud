@@ -1,5 +1,5 @@
 -- Definizioni degli ingressi di magazzino com'erano in produzione il 31/12/2026, PRIMA di
--- 20300208100000_arrivi_senza_doppioni. Solo codice, nessun dato. Le usa arriviSenzaDoppioniSql.test.ts:
+-- 20300208130000_arrivi_senza_doppioni. Solo codice, nessun dato. Le usa arriviSenzaDoppioniSql.test.ts:
 -- la migrazione corregge questi corpi per ancore, e deve trovarli come sono davvero.
 
 CREATE OR REPLACE FUNCTION public.unita_confrontabile(p text)
