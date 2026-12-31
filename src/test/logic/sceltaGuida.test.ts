@@ -6,6 +6,15 @@ import { conScelte, creaRicerca, incerta, type GuidaIndicizzata } from "@/lib/gu
 const { guide } = JSON.parse(readFileSync("public/guide/indice.json", "utf8")) as { guide: GuidaIndicizzata[] };
 const motore = creaRicerca(guide);
 
+/** Con il solo voto restavano fuori dalle prime venti: nessuna parola in comune con gli argomenti conosciuti. */
+const ESEMPI = [
+  ["esportare tutto, cambio programma", "653"],
+  ["Non voglio dare l'accesso alla mia banca, posso comunque segnare i movimenti su un conto mio?", "431"],
+  ["voglio vedere chi e dentro al programma adesso e se qualcuno a lasciato aperto", "117"],
+  ["non lavoriamo più con un fornitore, non voglio cancellare gli ordini vecchi", "680"],
+  ["quali lavori vanno peggio", "1769"],
+] as const;
+
 describe("scelta della guida con un modello piccolo", () => {
   it("legge solo risposte fatte di numeri", () => {
     expect(leggiScelte("3, 7", 20)).toEqual([2, 6]);
@@ -19,7 +28,7 @@ describe("scelta della guida con un modello piccolo", () => {
     const titoli = ["Come faccio una fattura?", "Come la correggo?"];
     expect(leggiRichiesta({ domanda: "come fatturo", titoli })).toEqual({ domanda: "come fatturo", titoli });
     for (const no of [null, {}, { domanda: "x", titoli }, { domanda: "a".repeat(301), titoli }, { domanda: "come fatturo", titoli: ["una"] },
-      { domanda: "come fatturo", titoli: Array(21).fill("t") }, { domanda: "come fatturo", titoli: ["a", 3] }]) expect(leggiRichiesta(no)).toBeUndefined();
+      { domanda: "come fatturo", titoli: Array(61).fill("t") }, { domanda: "come fatturo", titoli: ["a", 3] }]) expect(leggiRichiesta(no)).toBeUndefined();
   });
 
   it("non manda fuori email, telefoni, partite IVA e codici fiscali", () => {
@@ -27,10 +36,14 @@ describe("scelta della guida con un modello piccolo", () => {
     expect(senzaDati("la marca da 2 euro sulla fattura 118 del 2026")).toBe("la marca da 2 euro sulla fattura 118 del 2026");
   });
 
-  it("resta corta: venti titoli stanno in circa 500 token", () => {
-    const titoli = motore.candidate("ho sbagliato a mettere il cliente nella fattura", 20).map(g => g.titolo);
-    expect(titoli).toHaveLength(20);
-    expect(messaggi({ domanda: "ho sbagliato a mettere il cliente nella fattura", titoli }).map(m => m.content).join("").length).toBeLessThan(2600);
+  it("resta corta: sessanta titoli stanno in circa 1.700 token", () => {
+    const titoli = motore.candidate("ho sbagliato a mettere il cliente nella fattura", 60).map(g => g.titolo);
+    expect(titoli).toHaveLength(60);
+    expect(messaggi({ domanda: "ho sbagliato a mettere il cliente nella fattura", titoli }).map(m => m.content).join("").length).toBeLessThan(6000);
+  });
+
+  it("fra le candidate c'è la guida giusta anche per chi racconta con parole sue", () => {
+    for (const [domanda, id] of ESEMPI) expect(motore.candidate(domanda, 60).map(g => g.id), domanda).toContain(id);
   });
 
   it("chiede aiuto solo quando serve", () => {
