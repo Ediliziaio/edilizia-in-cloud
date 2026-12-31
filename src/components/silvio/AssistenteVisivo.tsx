@@ -94,7 +94,8 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
   const guidati = locali || confronto ? undefined : dedicati;
   const passi: readonly (readonly [string, string, (HTMLElement | "premi")?])[] | undefined = locali ?? dedicati;
   const [indice, imposta] = useState(() => (avvio && Math.abs(Date.now()-avvio)<10000) || (!confronto && dedicati && daContinuare()) ? 0 : -1);
-  useEffect(() => { sessionStorage.removeItem(CONTINUA); }, []);
+  // «documenti/nuovo» è di passaggio: crea la bozza e si sposta subito al suo indirizzo, dove la guida deve ancora riprendere.
+  useEffect(() => { if (!/\/documenti\/nuovo\/?$/.test(pagina)) sessionStorage.removeItem(CONTINUA); }, [pagina]);
   const [offerta, proponi] = useState(false);
   useEffect(() => {
     if (!passi || indice !== -1 || avvio || offerta) return;
