@@ -235,7 +235,7 @@ export function vistaInternaArredata(pianta: PiantaPer3D, localeId: string, opzi
         for (const e of elementi) {
           if (e.tipo !== "divano" && e.tipo !== "letto") continue;
           const lato = coordinateLocali(p, e).y;
-          if (lato < 0) s -= 5;
+          if (lato < 0) s -= aspetto < .8 ? 35 : 5;
         }
         for (const a of finestre) {
           const q = proietta(t, aspetto, a.angoli[0].map((v, k) => (v + a.angoli[2][k]) / 2) as V3);

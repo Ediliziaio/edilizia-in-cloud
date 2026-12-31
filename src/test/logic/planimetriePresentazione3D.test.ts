@@ -23,6 +23,8 @@ describe("Presentazione del trilocale", () => {
   });
   it.each(["soggiorno","camera"])("evita di riprendere da dietro gli arredi di %s", id => {
     const e = pianta.elementi.find(e => e.localeId === id)!;
+    const verticale = vistaInternaArredata(pianta, id, { panoramica: true, verticale: true, aspetto: 9/16, fov: 82 });
+    expect(verticale.posizione[2]).toBeGreaterThan(e.centro.y / 100);
     const c = vistaInternaArredata(pianta, id, { panoramica: true, aspetto: 16/9 });
     expect(c.posizione[2]).toBeGreaterThan(e.centro.y / 100);
     expect(c.posizione[1]).toBeCloseTo(1.48);
