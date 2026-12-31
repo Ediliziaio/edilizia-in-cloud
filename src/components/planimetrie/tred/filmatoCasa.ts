@@ -52,17 +52,19 @@ export async function filmatoCasa(
   );
   const zip = video ? null : new (await import("jszip")).default();
   const durata =
-    cinema?.programma === "immobiliare"
-      ? 60
-      : cinema?.programma === "social"
-        ? 30
-        : durataCasa(scene.length);
+    cinema?.programma === "immobiliare" ? 60 : cinema?.programma === "social" ? 30 : durataCasa(scene.length);
   const scadenza = (i: number) => Math.round((i * fps * durata) / scene.length);
-  const codifica = video
-    ? await codificaCinema(larghezza, altezza, fps, !!cinema && fps >= 24, durata)
-    : null;
+  const live = cinema?.live;
+  const mp4 =
+    video && !live && cinema?.mp4 && typeof VideoEncoder !== "undefined"
+      ? await (await import("./mp4Casa")).mp4Casa(larghezza, altezza, fps, durata)
+      : null;
+  const codifica =
+    video && !live
+      ? (mp4 ?? (await codificaCinema(larghezza, altezza, fps, !!cinema && fps >= 24, durata)))
+      : null;
   try {
-    const sfuma = dissolvenza && video && scene.length > 1;
+    const sfuma = !live && dissolvenza && video && scene.length > 1;
     function superficie() {
       const tela = document.createElement("canvas");
       tela.width = larghezza;
@@ -71,10 +73,11 @@ export async function filmatoCasa(
     }
     // Memoria costante indipendente dalla durata. Si conserva soltanto l'ultimo fotogramma.
     const precedente = sfuma ? superficie() : null;
-    const ctx = video && (schede || precedente) ? superficie() : null;
+    const ctx = video && (schede || precedente || cinema?.marchio) ? superficie() : null;
     if ((schede || precedente) && video && !ctx) throw Error("Memoria grafica insufficiente.");
     const confronto = cinema?.programma === "confronto";
     for (let i = 0; i < scene.length; i++) {
+      if (live && i !== live.indice) continue;
       const s = scene[i];
       signal.throwIfAborted();
       avanza(i + 1, 0);
@@ -152,7 +155,7 @@ export async function filmatoCasa(
             const delta =
               ingresso?.delta ??
               (cinema && !edificio && !confronto ? carrello(t, fase, telecamera) : undefined);
-            for (let j = 0; j < quanti; j++) {
+            const frame = (j: number) => {
               signal.throwIfAborted();
               const u = j / (quanti - 1),
                 k = u * u * (3 - 2 * u);
@@ -211,7 +214,26 @@ export async function filmatoCasa(
                   ctx.fillText(testo, 14 * scala, altezza - 14 * scala, larghezza - 28 * scala);
                 }
               }
-              await codifica!.aggiungi(ctx?.canvas ?? origine, j === 0);
+              if (ctx && cinema?.marchio) {
+                const scala = Math.min(larghezza, altezza) / 360;
+                ctx.save();
+                ctx.font = "600 " + 13 * scala + "px system-ui";
+                ctx.textAlign = "right";
+                ctx.fillStyle = "#132b27cc";
+                const w = Math.min(larghezza * 0.64, ctx.measureText(cinema.marchio).width + 24 * scala);
+                ctx.fillRect(larghezza - w - 12 * scala, altezza - 78 * scala, w, 28 * scala);
+                ctx.fillStyle = "white";
+                ctx.fillText(cinema.marchio, larghezza - 24 * scala, altezza - 59 * scala, w - 24 * scala);
+                ctx.restore();
+              }
+              return ctx?.canvas ?? origine;
+            };
+            if (live) {
+              await live.avvia((t) => frame(Math.round(t * (quanti - 1))));
+              break;
+            }
+            for (let j = 0; j < quanti; j++) {
+              await codifica!.aggiungi(frame(j), j === 0);
               avanza(i + 1, Math.round(((j + 1) * 100) / quanti));
             }
             if (
@@ -245,7 +267,7 @@ export async function filmatoCasa(
         estensione: "zip",
       };
     }
-    return { blob: await codifica!.completa(), estensione: "webm" };
+    return { blob: live ? new Blob() : await codifica!.completa(), estensione: mp4 ? "mp4" : "webm" };
   } finally {
     codifica?.libera();
   }

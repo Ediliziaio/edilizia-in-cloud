@@ -48,7 +48,7 @@ function Riga({ nome, children }: { nome: string; children: ReactNode }) {
 export function DettaglioCampagna({ companyId, companyName, campagna: c, campagne, numeri, mancanze, puoDecidere, conto, limiteMeseCent, onIndietro, onModifica, onDuplica, onElimina, onStato, onCrea, onChiediOk, onApprova, onCollega, onAggiorna, aggiornamento, onConsiglio }: {
   companyId?: string; companyName: string;
   campagna: CampagnaAperta;
-  campagne: CampagnaDaContare[];
+  campagne: readonly CampagnaDaContare[];
   numeri: ReturnType<typeof useNumeriInserzioni>;
   mancanze: Mancanza[];
   puoDecidere: boolean;
@@ -151,6 +151,7 @@ export function DettaglioCampagna({ companyId, companyName, campagna: c, campagn
           { id: "contatti", nome: contatti ? `${t("Contatti")} (${contatti.length})` : t("Contatti") },
           { id: "fatta", nome: t("Annunci e pubblico") },
         ]} />
+        {vista === "risultati" && !contare && <p role="status">{t("Dati non disponibili")}</p>}
         {vista === "risultati" && contare && <RisultatiCampagna companyId={companyId} numeri={numeri} campagne={campagne} campagna={contare} budgetGiornoCent={c.budgetGiornoCent} contatti={contatti} onAggiorna={onAggiorna} aggiornamento={aggiornamento} />}
         {vista === "contatti" && <ContattiCampagna contatti={contatti} inAttesa={numeri.inAttesa} nonLetti={numeri.contattiNonLetti} nonPartita={!suFacebook} onRiprova={numeri.riprova} />}
         {vista === "fatta" && (

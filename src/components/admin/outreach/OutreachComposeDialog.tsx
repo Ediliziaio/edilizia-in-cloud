@@ -1,3 +1,4 @@
+import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -68,7 +69,7 @@ export function OutreachComposeDialog({ companyId }: { companyId: string }) {
       const { data, error } = await supabase.functions.invoke("outreach-send-single", {
         body: { sender_account_id: senderId, to: to.trim(), subject, html: body },
       });
-      if (error) throw error;
+      if (error) throw new Error(await edgeErrorMessage(error, "Invio non riuscito"));
       if (data?.error) throw new Error(data.error);
       toast.success("Email inviata");
       setOpen(false); setTo(""); setSubject(""); setBody(""); setContactId("");

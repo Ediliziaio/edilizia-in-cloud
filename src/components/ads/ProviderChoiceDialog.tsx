@@ -254,6 +254,7 @@ export function ProviderChoiceDialog({ open, onOpenChange, onConfirm }: Props) {
         {/* Sotto-selettore canale Google (visibile solo se Google scelto) */}
         {selected === "google" && (
           <div className="rounded-xl border border-orange-200 bg-orange-50/40 p-4">
+            <p className="mb-2 text-sm text-orange-900">{t("Le campagne Google si avviano e si fermano da Google Ads.")}</p>
             <p className="mb-3 text-sm font-semibold text-orange-900">{t("Quale canale Google vuoi usare?")}</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {GOOGLE_CHANNELS.map((channel) => {

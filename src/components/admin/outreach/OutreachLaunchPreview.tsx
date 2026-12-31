@@ -1,3 +1,5 @@
+import { SimulazioneAvvio } from "./SimulazioneAvvio";
+import type { FlowNode } from "../../../../supabase/functions/_shared/outreach-flow";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,8 +10,8 @@ import { pianoAvvio, type AnteprimaAvvio } from "./outreachLaunchPlan";
 const data = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", dateStyle: "long", timeStyle: "short" });
 const numero = (n: number) => n.toLocaleString("it-IT");
 
-export function OutreachLaunchPreview({ companyId, sequenceId, sequenceName, resume, onClose, onLaunched }: {
-  companyId: string; sequenceId: string; sequenceName: string; resume: boolean;
+export function OutreachLaunchPreview({ companyId, sequenceId, sequenceName, resume, nodi, tracking, onClose, onLaunched }: {
+  companyId: string; sequenceId: string; sequenceName: string; resume: boolean; nodi: FlowNode[]; tracking: boolean;
   onClose: () => void; onLaunched: () => void;
 }) {
   const args = { p_company: companyId, p_sequence: sequenceId };
@@ -85,6 +87,7 @@ export function OutreachLaunchPreview({ companyId, sequenceId, sequenceName, res
                 La capacità è condivisa tra le campagne e il resto passa alle finestre successive. Gli invii futuri mantengono la data programmata.
               </p>}
             </div>}
+            <SimulazioneAvvio nodi={nodi} tracking={tracking} />
             {conferma.isError && <p role="alert" className="text-sm text-destructive">{conferma.error.message}</p>}
           </div>
         )}

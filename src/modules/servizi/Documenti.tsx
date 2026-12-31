@@ -11,6 +11,8 @@ import { Card } from "@/components/ui/card";
 import { caricaPdfJsBrowser } from "@/lib/pdfjsBrowser";
 import {
   ArrowRight,
+  FolderOpen,
+  X,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -157,27 +159,48 @@ export function Documenti({
   const [q, cerca] = useState(""),
     [tipo, filtra] = useState("");
   const tutti = consegne(richieste);
-  const elenco = consegne(richieste, q, tipo);
+  const [ambiente, scegli] = useState("");
+  const elenco = consegne(richieste, q, tipo).filter(
+    ({ r }) => !ambiente || r.risposte?.Ambiente === ambiente,
+  );
+  const azzera = () => {
+    cerca("");
+    filtra("");
+    scegli("");
+  };
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Documenti consegnati</h2>
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <FolderOpen className="size-5 text-orange-600" />
+          Archivio documenti
+        </h2>
         <span role="status" className="text-sm text-muted-foreground">
           {elenco.length} di {tutti.length}
         </span>
       </div>
-      <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+      <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
         <div className="relative">
           <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
           <Input
             type="search"
             aria-label="Cerca documenti"
-            className="bg-card pl-10"
+            className="bg-card pl-10 pr-9"
             placeholder="File, servizio, pratica o partita IVA"
             value={q}
             onChange={(e) => cerca(e.target.value)}
           />
         </div>
+        <select
+          aria-label="Tipo di consegna"
+          className={campo + " bg-card"}
+          value={ambiente}
+          onChange={(e) => scegli(e.target.value)}
+        >
+          <option value="">Tutte le consegne</option>
+          {import.meta.env.DEV && <option value="sandbox">Documenti di prova</option>}
+          <option value="facsimile">Facsimili locali</option>
+        </select>
         <select
           className={campo + " bg-card"}
           aria-label="Servizio dei documenti"
@@ -194,6 +217,12 @@ export function Documenti({
           ))}
         </select>
       </div>
+      {(q || tipo || ambiente) && (
+        <Button variant="ghost" size="sm" onClick={azzera}>
+          <X />
+          Azzera filtri
+        </Button>
+      )}
       {!elenco.length && (
         <Card className="p-6 text-center text-sm">
           {tutti.length
@@ -201,50 +230,87 @@ export function Documenti({
             : "Qui troverai i documenti consegnati nelle tue pratiche."}
         </Card>
       )}
-      {elenco.map(({ e, r }) => (
-        <Card
-          key={e.documento}
-          className="flex flex-wrap items-center gap-3 p-4 text-sm"
-        >
-          <span className="rounded-xl bg-orange-50 p-3 text-orange-700">
-            <FileText className="size-5" />
-          </span>
-          <div className="min-w-0 flex-auto basis-52">
-            <p className="text-xs text-muted-foreground">
-              {new Date(e.data).toLocaleDateString("it-IT")} · {e.mittente}
-            </p>
-            <strong className="break-all">{e.file}</strong>
-            <p className="text-muted-foreground">{r.voce}</p>
-            <button
-              className="mt-1 flex items-center gap-1 text-xs font-medium hover:underline"
-              onClick={() => apri(r.id)}
-            >
-              Pratica #{r.id.slice(0, 8).toUpperCase()}
-              <ArrowRight size={13} />
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {/\.pdf$/i.test(e.file || "") && (
+      {elenco.map(({ e, r }) => {
+        const pdf = /\.pdf$/i.test(e.file || "");
+        const modo = r.risposte?.Ambiente;
+        const prova = modo === "sandbox" || modo === "facsimile";
+        const iva = r.risposte?.["Partita IVA"];
+        return (
+          <Card
+            key={e.documento}
+            className="flex flex-wrap items-center gap-4 p-4 text-sm transition-shadow hover:shadow-md sm:p-5"
+          >
+            <div className="flex min-w-0 flex-1 basis-72 items-start gap-3">
+              <span className="flex w-12 shrink-0 flex-col items-center gap-1 rounded-xl bg-orange-50 py-2 text-orange-700 dark:bg-orange-950 dark:text-orange-300">
+                <FileText className="size-5" />
+                <span className="text-[10px] font-bold tracking-wide">
+                  {pdf ? "PDF" : "FILE"}
+                </span>
+              </span>
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="break-words text-base font-semibold leading-tight">
+                    {r.voce || r.titolo}
+                  </h3>
+                  {prova && (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                      {modo === "sandbox" ? "Documento di prova" : "Facsimile"}
+                    </span>
+                  )}
+                </div>
+                {!prova && (
+                  <p className="break-all text-xs text-muted-foreground">
+                    {e.file}
+                  </p>
+                )}
+                <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <time dateTime={e.data}>
+                    {new Date(e.data).toLocaleDateString("it-IT", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </time>
+                  {iva && <span>P. IVA {iva}</span>}
+                  {r.cantiere && <span>{r.cantiere}</span>}
+                  {!prova && <span>{e.mittente}</span>}
+                </p>
+                <button
+                  className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                  onClick={() => apri(r.id)}
+                >
+                  Pratica #{r.id.slice(0, 8).toUpperCase()}{" "}
+                  <ArrowRight size={13} />
+                </button>
+              </div>
+            </div>
+            <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+              {pdf && (
+                <Button
+                  className="flex-1"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void scarica(e.documento!, true)}
+                >
+                  <Eye />
+                  Anteprima
+                </Button>
+              )}
               <Button
+                className="flex-1"
                 size="sm"
-                variant="outline"
-                onClick={() => void scarica(e.documento!, true)}
+                variant="brand"
+                onClick={() => void scarica(e.documento!)}
               >
-                <Eye />
-                Anteprima
+                <Download />
+                {pdf ? "Scarica PDF" : "Scarica"}
               </Button>
-            )}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void scarica(e.documento!)}
-            >
-              <Download />
-              Scarica
-            </Button>
-          </div>
-        </Card>
-      ))}
+            </div>
+          </Card>
+        );
+      })}
     </section>
   );
 }

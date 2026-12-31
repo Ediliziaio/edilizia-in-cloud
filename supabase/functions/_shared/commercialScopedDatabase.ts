@@ -1,3 +1,4 @@
+import { collegaEsclusioniCoda } from "./emailSuppression.ts";
 /** Service database restricted to a persisted automation queue. No node-supplied actor/scope. */
 type Row = Record<string, unknown>;
 type Response = { data: unknown; error: unknown; count?: number | null; status?: number };
@@ -125,5 +126,6 @@ export async function createCommercialScopedDatabase<T extends Database>(db: T, 
   };
   const result=Reflect.get(target,property,receiver);return typeof result==='function'?result.bind(target):result;
  }}) as T;
+ collegaEsclusioniCoda(scoped, db as unknown as Parameters<typeof collegaEsclusioniCoda>[1], context.companyId, mode);
  verifiedModes.set(scoped,mode);return scoped;
 }

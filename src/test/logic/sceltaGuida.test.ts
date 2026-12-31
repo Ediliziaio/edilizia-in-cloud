@@ -1,0 +1,50 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { leggiRichiesta, leggiScelte, messaggi, senzaDati } from "../../../supabase/functions/_shared/sceltaGuida";
+import { conScelte, creaRicerca, incerta, type GuidaIndicizzata } from "@/lib/guide/ricerca";
+
+const { guide } = JSON.parse(readFileSync("public/guide/indice.json", "utf8")) as { guide: GuidaIndicizzata[] };
+const motore = creaRicerca(guide);
+
+describe("scelta della guida con un modello piccolo", () => {
+  it("legge solo risposte fatte di numeri", () => {
+    expect(leggiScelte("3, 7", 20)).toEqual([2, 6]);
+    expect(leggiScelte("[3]", 20)).toEqual([2]);
+    expect(leggiScelte("0", 20)).toEqual([]);
+    expect(leggiScelte("1,1,2,3,4", 20)).toEqual([0, 1, 2]);
+    for (const no of ["", "La 3", "25", "ecco: 2", "99, 98"]) expect(leggiScelte(no, 20)).toBeUndefined();
+  });
+
+  it("rifiuta le richieste fuori forma prima di spendere", () => {
+    const titoli = ["Come faccio una fattura?", "Come la correggo?"];
+    expect(leggiRichiesta({ domanda: "come fatturo", titoli })).toEqual({ domanda: "come fatturo", titoli });
+    for (const no of [null, {}, { domanda: "x", titoli }, { domanda: "a".repeat(301), titoli }, { domanda: "come fatturo", titoli: ["una"] },
+      { domanda: "come fatturo", titoli: Array(21).fill("t") }, { domanda: "come fatturo", titoli: ["a", 3] }]) expect(leggiRichiesta(no)).toBeUndefined();
+  });
+
+  it("non manda fuori email, telefoni, partite IVA e codici fiscali", () => {
+    expect(senzaDati("scrivi a mario@ditta.it o al +39 333 123 4567, p.iva 01234567890, RSSMRA80A01H501U")).not.toMatch(/mario|333|4567|0123|RSSMRA/);
+    expect(senzaDati("la marca da 2 euro sulla fattura 118 del 2026")).toBe("la marca da 2 euro sulla fattura 118 del 2026");
+  });
+
+  it("resta corta: venti titoli stanno in circa 500 token", () => {
+    const titoli = motore.candidate("ho sbagliato a mettere il cliente nella fattura", 20).map(g => g.titolo);
+    expect(titoli).toHaveLength(20);
+    expect(messaggi({ domanda: "ho sbagliato a mettere il cliente nella fattura", titoli }).map(m => m.content).join("").length).toBeLessThan(2600);
+  });
+
+  it("chiede aiuto solo quando serve", () => {
+    const serve = (d: string) => incerta(motore.cerca(d), d);
+    expect(serve(guide.find(g => g.principale)!.titolo)).toBe(false);
+    expect(serve("fatture")).toBe(false);
+    expect(serve("vedo i dati di un'altra azienda")).toBe(false);
+    expect(serve("non riesco a capire dove finiscono i soldi del capannone")).toBe(true);
+  });
+
+  it("mette davanti le scelte e non inventa una risposta se non ce n’è", () => {
+    const [a, b, c, d] = guide;
+    expect(conScelte({ tipo: "scegli", guide: [a, b, c] }, [d, b])).toEqual({ tipo: "scegli", guide: [d, b, a, c] });
+    expect(conScelte({ tipo: "nessuna", vicine: [a] }, [b])).toEqual({ tipo: "scegli", guide: [b, a] });
+    expect(conScelte({ tipo: "scegli", guide: [a, b] }, [])).toEqual({ tipo: "nessuna", vicine: [a, b] });
+  });
+});
