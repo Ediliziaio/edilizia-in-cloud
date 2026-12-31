@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { conScelte, incerta, normalizza, proposte, type creaRicerca, type EsitoRicerca } from "@/lib/guide/ricerca";
+import { conScelte, incerta, normalizza, proposte, voceGuida, type creaRicerca, type EsitoRicerca, type GuidaIndicizzata } from "@/lib/guide/ricerca";
 
 /** La stessa domanda sulle stesse guide non si chiede due volte: si ricordano le risposte finché la pagina è aperta. */
 const ricordate = new Map<string, Promise<string[] | undefined>>();
@@ -8,9 +8,9 @@ const ATTESA = 800;
 /** Su 130 domande difficili di dettaglio la guida giusta c'era 109 volte con le 20 di prima, 125 con queste. Oltre non migliora. */
 const CANDIDATE = 60;
 
-async function chiedi(domanda: string, candidate: { id: string; titolo: string }[]): Promise<string[] | undefined> {
+async function chiedi(domanda: string, candidate: GuidaIndicizzata[]): Promise<string[] | undefined> {
   const { data, error } = await supabase.functions.invoke<{ scelte: number[] | null }>("guida-scelta", {
-    body: { domanda: domanda.slice(0, 300), titoli: candidate.map(g => g.titolo.slice(0, 200)) },
+    body: { domanda: domanda.slice(0, 300), titoli: candidate.map(voceGuida) },
   });
   if (error || !Array.isArray(data?.scelte)) return;
   return data.scelte.flatMap((n): string[] => candidate[n] ? [candidate[n].id] : []);

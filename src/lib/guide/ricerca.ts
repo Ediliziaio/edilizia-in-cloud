@@ -248,6 +248,9 @@ export const proposte = (e: EsitoRicerca) => e.tipo === "trovata" ? [e.guida, ..
 /** Vale la pena di chiedere un aiuto solo se la ricerca non ha già risposto, chiesto un chiarimento o trovato un argomento. */
 export const incerta = (e: EsitoRicerca, domanda: string) => (e.tipo === "scegli" || (e.tipo === "nessuna" && !e.chiedi)) && normalizza(domanda).split(" ").length >= 2;
 
+/** Come si presenta una guida a chi sceglie: due titoli possono essere quasi uguali, le frasi dei clienti li distinguono. */
+export const voceGuida = (g: GuidaIndicizzata) => (g.domande?.length ? `${g.titolo} — ${g.domande.slice(-2).join(" / ")}` : g.titolo).slice(0, 200);
+
 /** Mette davanti le guide scelte. Nessuna scelta: quelle vicine restano visibili, ma non passano per una risposta. */
 export function conScelte(e: EsitoRicerca, scelte: GuidaIndicizzata[]): EsitoRicerca {
   const prima = proposte(e);
