@@ -53,7 +53,7 @@ type Props = {
   onShowroom?: (id: string) => void;
 };
 
-const COLORI_DI_SERIE = ["#2563eb", "#f97316", "#059669", "#9333ea", "#e11d48", "#0891b2"];
+const COLORI_DI_SERIE = ["#2563eb", "#f97316", "#059669", "#1e3a5f", "#e11d48", "#0891b2"];
 const PASTIGLIA = "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium";
 const TOCCO = "max-md:h-11 max-md:w-11";
 

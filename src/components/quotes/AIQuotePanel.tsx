@@ -6,6 +6,7 @@ import { alleggerisciFoto } from "@/lib/commesse/riduciFoto";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { IsolaRegistrazione } from "@/components/shared/IsolaRegistrazione";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -25,7 +26,6 @@ import { Input } from "@/components/ui/input";
 import {
   Sparkles,
   Mic,
-  MicOff,
   ChevronDown,
   ChevronUp,
   ChevronRight,
@@ -154,6 +154,18 @@ function AIQuotePanelSession({
     }
     setIsRecording(false);
   }, []);
+
+  /** Butta via la registrazione: il microfono si spegne e non parte nessuna trascrizione. */
+  const scartaRegistrazione = () => {
+    const mr = mediaRecorderRef.current;
+    if (mr && mr.state !== "inactive") {
+      mr.onstop = null;
+      mr.stop();
+      mr.stream.getTracks().forEach((t) => t.stop());
+    }
+    if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+    setIsRecording(false);
+  };
 
   // Cleanup su unmount: evita che timer + MediaRecorder + microfono rimangano
   // attivi se il componente viene smontato durante una registrazione (es. utente
@@ -435,7 +447,11 @@ function AIQuotePanelSession({
         <div className="border border-violet-200 border-t-0 rounded-b-lg p-4 space-y-4 max-sm:p-3 max-sm:space-y-3">
 
           {(stato === "idle" || stato === "errore") && (
-            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "testo" | "voce" | "foto")}>
+            <Tabs value={activeTab} onValueChange={(v) => {
+              // Cambiando scheda il registratore non si vede più: il microfono non resta acceso di nascosto.
+              if (isRecording && v !== "voce") stopRecording();
+              setActiveTab(v as "testo" | "voce" | "foto");
+            }}>
               <TabsList className="w-full">
                 <TabsTrigger value="testo" className="flex-1 tap-compact"><ChevronRight className="h-3.5 w-3.5 mr-1.5" />{tr("Testo")}</TabsTrigger>
                 {!simulazione && <TabsTrigger value="voce" className="flex-1 tap-compact"><Mic className="h-3.5 w-3.5 mr-1.5" />{tr("Voce")}</TabsTrigger>}
@@ -528,32 +544,25 @@ function AIQuotePanelSession({
               <TabsContent value="voce" className="mt-3">
                 <div className="flex flex-col items-center gap-4 py-6 max-sm:py-3">
                   {isRecording ? (
-                    <div className="text-center">
-                      <div className="relative">
-                        <button
-                          onMouseUp={stopRecording}
-                          onTouchEnd={stopRecording}
-                          className="h-20 w-20 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center animate-pulse"
-                        >
-                          <MicOff className="h-8 w-8 text-white" />
-                        </button>
-                      </div>
-                      <p className="mt-3 text-sm font-medium text-red-600">
-                        {tr("Registrazione: {n}s / 90s", { n: recordingSeconds })}
-                      </p>
-                      <p className="text-xs text-muted-foreground">{tr("Rilascia per fermare")}</p>
-                    </div>
+                    <IsolaRegistrazione
+                      secondi={recordingSeconds}
+                      massimo={90}
+                      flusso={() => mediaRecorderRef.current?.stream}
+                      onFerma={stopRecording}
+                      onScarta={scartaRegistrazione}
+                    />
                   ) : (
                     <div className="text-center">
                       <button
-                        onMouseDown={startRecording}
-                        onTouchStart={startRecording}
-                        className="h-20 w-20 rounded-full bg-violet-600 hover:bg-violet-700 flex items-center justify-center transition-colors"
+                        type="button"
+                        aria-label={tr("Inizia registrazione")}
+                        onClick={startRecording}
+                        className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-primary transition-colors hover:bg-primary/90"
                       >
                         <Mic className="h-8 w-8 text-white" />
                       </button>
                       <p className="mt-3 text-sm text-muted-foreground">
-                        {tr("Tieni premuto per registrare")}
+                        {tr("Inizia registrazione")}
                       </p>
                       <p className="text-xs text-muted-foreground">{tr("Max 90 secondi")}</p>
                     </div>

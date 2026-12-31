@@ -104,7 +104,7 @@ export function profileName(p: Profile | undefined) {
 }
 
 const COLORI = [
-  "bg-tinta-blue-600", "bg-green-600", "bg-orange-600", "bg-tinta-purple-600", "bg-pink-600", "bg-teal-600",
+  "bg-tinta-blue-600", "bg-green-600", "bg-orange-600", "bg-slate-600", "bg-pink-600", "bg-teal-600",
   "bg-tinta-indigo-600", "bg-rose-600", "bg-amber-700", "bg-cyan-700", "bg-emerald-700", "bg-tinta-violet-600",
 ];
 

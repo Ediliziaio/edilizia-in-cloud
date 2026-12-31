@@ -26,7 +26,7 @@ export const COLORI_CIAMBELLA = [
   COLORI_GRAFICO.blu,
   COLORI_GRAFICO.verde,
   COLORI_GRAFICO.arancio,
-  COLORI_GRAFICO.viola,
+  COLORI_GRAFICO.petrolio,
   COLORI_GRAFICO.rosso,
   "hsl(var(--muted-foreground))",
 ];

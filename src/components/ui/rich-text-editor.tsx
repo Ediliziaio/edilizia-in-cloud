@@ -455,7 +455,7 @@ function Toolbar({
           <div className="grid grid-cols-7 gap-1">
             {[
               "#000000", "#475569", "#94a3b8", "#dc2626", "#ea580c",
-              "#ca8a04", "#16a34a", "#0891b2", "#1d4ed8", "#7c3aed",
+              "#ca8a04", "#16a34a", "#0891b2", "#1d4ed8", "#0f766e",
               "#db2777", "#10b981", "#f97316", "#173b67",
             ].map((c) => (
               <button

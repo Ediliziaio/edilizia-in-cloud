@@ -9,7 +9,7 @@ import { Plus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "sonner";
 
-const TAG_COLORS = ["#6366f1", "#ec4899", "#f59e0b", "#10b981", "#ef4444", "#8b5cf6", "#06b6d4"];
+const TAG_COLORS = ["#1d4ed8", "#ec4899", "#f59e0b", "#10b981", "#ef4444", "#0f766e", "#06b6d4"];
 
 interface CompanyTagsCellProps {
   companyId: string;

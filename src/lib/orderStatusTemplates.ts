@@ -39,7 +39,7 @@ export const availableColors = [
   "#16A34A", // verde
   "#CA8A04", // ambra
   "#DC2626", // rosso
-  "#7C3AED", // viola
+  "#0F766E", // viola
   "#0891B2", // ciano
   "#EA580C", // arancione
   "#DB2777", // rosa

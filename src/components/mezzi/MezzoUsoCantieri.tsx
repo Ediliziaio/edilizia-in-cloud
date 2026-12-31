@@ -17,7 +17,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const RIQUADRO = "min-w-0 space-y-2 rounded-xl border bg-card p-3";
 const GIORNI = 90;
-const COLORI = ["#EA580C", "#2563EB", "#16A34A", "#9333EA", "#DB2777", "#0891B2", "#CA8A04", "#475569"];
+const COLORI = ["#EA580C", "#2563EB", "#16A34A", "#0F766E", "#DB2777", "#0891B2", "#CA8A04", "#475569"];
 
 export function MezzoUsoCantieri({ mezzoId, tipo }: { mezzoId: string; tipo: string }) {
   const tr = useT();

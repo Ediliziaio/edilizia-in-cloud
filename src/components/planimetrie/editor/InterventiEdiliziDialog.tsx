@@ -160,7 +160,7 @@ export function InterventiEdiliziDialog({ pianta, interventi, solaLettura = fals
             seleziona({ tipo: "elemento", id: el.id });
         } }}><title>{el.etichetta || el.tipo}</title></circle>)}
             <g pointerEvents="none">{primitive.map((g, n) => g.tipo === "area" ? <polygon key={n} points={svgPunti(g.punti)} fill={g.interventoId === attivo ? "#f9731640" : "#94a3b830"} stroke={g.interventoId === attivo ? "#ea580c" : "#94a3b8"} strokeWidth={2 * scala}/> : g.tipo === "percorso" ? <polyline key={n} points={svgPunti(g.punti)} fill="none" stroke={g.interventoId === attivo ? "#ea580c" : "#94a3b8"} strokeWidth={4 * scala}/> : <circle key={n} cx={g.punti[0].x} cy={-g.punti[0].y} r={6 * scala} fill="#ea580c"/>)}
-              {!!vertici.length && <><polyline points={svgPunti(vertici)} fill="none" stroke="#7c3aed" strokeWidth={3 * scala}/>{vertici.map((p, n) => <circle key={n} cx={p.x} cy={-p.y} r={4 * scala} fill="#7c3aed"/>)}</>}
+              {!!vertici.length && <><polyline points={svgPunti(vertici)} fill="none" stroke="#0f766e" strokeWidth={3 * scala}/>{vertici.map((p, n) => <circle key={n} cx={p.x} cy={-p.y} r={4 * scala} fill="#0f766e"/>)}</>}
               {corrente.nodi.map(n => <text key={n.id} x={n.posizione.x + 9 * scala} y={-n.posizione.y - 6 * scala} fontSize={12 * scala} fill="#9a3412">{t(n.nome)}</text>)}
             </g>
           </svg>

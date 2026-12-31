@@ -1677,7 +1677,7 @@ export function Elenco({ interventi, modificabile, persone, squadre, mezzi, quan
             {esterniVisibili.map((e) => (
               <Trascinabile disabled={!modificabile} key={e.id} dato={{ kind: "esterno", id: e.id, da: null }} scelto={èScelto("esterno", e.id)} onScegli={() => onScegli({ kind: "esterno", id: e.id, da: null })}
                 className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-700">
-                <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: e.colore || "#8B5CF6" }} aria-hidden="true" />
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: e.colore || "#0F766E" }} aria-hidden="true" />
                 <span className="truncate">{e.nome}</span>
               </Trascinabile>
             ))}

@@ -60,7 +60,7 @@ export const TASK_STATUS_TONE_CLASSES: Record<TaskStatusTone, {
     column: "border-t-violet-500",
     panel: "bg-violet-50/70",
     text: "text-violet-700",
-    chart: "#8b5cf6",
+    chart: "#0f766e",
   },
   rose: {
     badge: "border-rose-200 bg-rose-50 text-rose-700",

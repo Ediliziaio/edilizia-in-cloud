@@ -24,7 +24,7 @@ import {
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const PALETTE = [
-  "#F97316", "#2563EB", "#16A34A", "#7C3AED", "#DB2777",
+  "#F97316", "#2563EB", "#16A34A", "#0F766E", "#DB2777",
   "#0891B2", "#CA8A04", "#DC2626", "#0EA5E9", "#64748B",
 ];
 

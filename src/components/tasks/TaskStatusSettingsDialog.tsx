@@ -16,7 +16,7 @@ import {
 
 /** «In attesa» non si sceglie: ci pensa il flusso, finché non si chiude l'attività precedente. */
 const FASI: [TaskStatusStage, string][] = [["todo", "Da fare"], ["active", "Operativa"], ["review", "Revisione"], ["done", "Chiusura"]];
-const COLORI: [TaskStatusTone, string][] = [["slate", "Neutro"], ["blue", "Blu"], ["amber", "Ambra"], ["emerald", "Verde"], ["violet", "Viola"], ["rose", "Rosso"]];
+const COLORI: [TaskStatusTone, string][] = [["slate", "Neutro"], ["blue", "Blu"], ["amber", "Ambra"], ["emerald", "Verde"], ["violet", "Grigio"], ["rose", "Rosso"]];
 const COLONNE = "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.25rem] items-center gap-2 px-4 sm:grid-cols-[minmax(0,1fr)_10rem_9rem_2.25rem]";
 
 /** Gli stati seguono il lavoro: prima quelli da iniziare, in fondo quelli chiusi. Lo stesso ordine delle colonne in bacheca. */

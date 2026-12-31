@@ -19,7 +19,7 @@ interface Module {
 const CATEGORY_COLORS: Record<string, string> = {
   Cantieri: "#3b82f6",
   Finanziario: "#F97415",
-  Marketing: "#8b5cf6",
+  Marketing: "#0f766e",
   HR: "#f59e0b",
   AI: "#ec4899",
 };

@@ -15,7 +15,7 @@ import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 const SERIE: Array<{ tipo: TipoEvento; nome: string; colore: string }> = [
   { tipo: "lavoro", nome: "Lavori", colore: COLORI_GRAFICO.blu },
   { tipo: "merce", nome: "Consegne", colore: COLORI_GRAFICO.arancio },
-  { tipo: "appuntamento", nome: "Appuntamenti", colore: COLORI_GRAFICO.viola },
+  { tipo: "appuntamento", nome: "Appuntamenti", colore: COLORI_GRAFICO.petrolio },
 ];
 
 export interface GiornoCarico {

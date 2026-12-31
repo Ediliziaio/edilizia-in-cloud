@@ -145,7 +145,7 @@ export function spicchio(cx: number, cy: number, esterno: number, interno: numbe
   return `M ${punto(esterno, da)} A ${esterno} ${esterno} 0 ${grande} 1 ${punto(esterno, a)} L ${punto(interno, a)} A ${interno} ${interno} 0 ${grande} 0 ${punto(interno, da)} Z`;
 }
 
-const COLORI_TORTA = ["#1E3A5F", "#F97316", "#0891b2", "#16a34a", "#d97706", "#7c3aed", "#db2777", "#64748b", "#65a30d"];
+const COLORI_TORTA = ["#1E3A5F", "#F97316", "#0891b2", "#16a34a", "#d97706", "#0f766e", "#db2777", "#64748b", "#65a30d"];
 
 export function sezioneGraficiCosti(kit: KitPdf, dossier: DossierEconomico) {
   const { C, fmt, styles } = kit;

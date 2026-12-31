@@ -12,12 +12,12 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // Palette predefinita per nuovi tag
 const COLOR_PALETTE = [
-  "#6366f1", "#8b5cf6", "#ec4899", "#ef4444",
+  "#1d4ed8", "#0f766e", "#ec4899", "#ef4444",
   "#f97316", "#eab308", "#22c55e", "#14b8a6",
   "#3b82f6", "#64748b",
 ];
 const COLOR_NAMES: Record<string, string> = {
-  "#6366f1": "Indaco", "#8b5cf6": "Viola", "#ec4899": "Rosa", "#ef4444": "Rosso",
+  "#1d4ed8": "Blu scuro", "#0f766e": "Verde acqua", "#ec4899": "Rosa", "#ef4444": "Rosso",
   "#f97316": "Arancione", "#eab308": "Giallo", "#22c55e": "Verde", "#14b8a6": "Turchese",
   "#3b82f6": "Blu", "#64748b": "Grigio",
 };

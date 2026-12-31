@@ -304,7 +304,7 @@ describe("disegni quotati", () => {
     const e = bagnoRettangolare();
     const s = schedeMestiere(e.locale, e.stato);
     const d = disegnoPiantaLocale(e.locale, e.stato, s.pareti, { mestieri: ["piastrellista"], voci: vociDellaTavola(s, ["piastrellista"]) });
-    const trama = d.segni.filter(x => x.t === "linea" && x.tratto.colore === "#c026d3" && x.tratto.spessore === 0.1);
+    const trama = d.segni.filter(x => x.t === "linea" && x.tratto.colore === "#b45309" && x.tratto.spessore === 0.1);
     // 60x120 in verticale su 167x232: fughe a x = 60 e 120, a y = 120.
     expect(trama.map(x => x.t === "linea" ? (x.a[0] === x.b[0] ? `x${x.a[0]}` : `y${x.a[1]}`) : "").sort()).toEqual(["x120", "x60", "y120"]);
     expect(d.segni.some(x => x.t === "linea" && x.rif === "riv-doccia" && x.tratto.spessore === 0.9)).toBe(true);

@@ -8,7 +8,7 @@ import { proiettaLayout, type PannelloGeo } from "@/lib/fotovoltaico/layout";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-const PALETTE = ["#1e3a5f", "#2c5184", "#3b6ba5", "#f59e0b", "#10b981", "#8b5cf6"];
+const PALETTE = ["#1e3a5f", "#2c5184", "#3b6ba5", "#f59e0b", "#10b981", "#0f766e"];
 
 export function FvLayoutTetto({
   panels,

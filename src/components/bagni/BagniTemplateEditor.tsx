@@ -102,7 +102,7 @@ const PALETTE_PRESETS: Array<{ nome: string; color_primary: string; color_second
   { nome: "Verde natura",      color_primary: "#14532D", color_secondary: "#65A30D", color_accent: "#0EA5E9", color_text: "#1C1917" },
   { nome: "Grafite elegante",  color_primary: "#1F2937", color_secondary: "#D97706", color_accent: "#0891B2", color_text: "#111827" },
   { nome: "Bordeaux caldo",    color_primary: "#7F1D1D", color_secondary: "#B45309", color_accent: "#15803D", color_text: "#1C1917" },
-  { nome: "Indaco moderno",    color_primary: "#3730A3", color_secondary: "#EC4899", color_accent: "#10B981", color_text: "#1E1B4B" },
+  { nome: "Blu moderno",    color_primary: "#1D4ED8", color_secondary: "#EC4899", color_accent: "#10B981", color_text: "#0F2F4A" },
 ];
 
 // Campi {placeholder} sostituiti nel PDF (cover hero/subhero/eyebrow). Riusabili

@@ -3,6 +3,21 @@ import tailwindcssAnimate from "tailwindcss-animate";
 import colors from "tailwindcss/colors";
 
 /**
+ * NIENTE VIOLA in Edilizia in Cloud (decisione del titolare). Le classi `violet-*`, `purple-*`, `fuchsia-*` e
+ * `indigo-*` sono in centinaia di file: qui prendono un petrolio (gli azzurri di Tailwind un gradino più scuri,
+ * così il testo bianco si legge) o il blu. I colori scritti a mano li controlla src/test/logic/nienteViola.test.ts.
+ */
+const { cyan } = colors;
+const petrolio = {
+  50: cyan[50], 100: cyan[100], 200: cyan[200], 300: cyan[300], 400: cyan[500], 500: cyan[600],
+  600: cyan[700], 700: cyan[800], 800: cyan[900], 900: cyan[950], 950: "#042f3b",
+};
+/** Per distinguerlo dal blu negli elenchi di categorie: lo stesso blu, più scuro. */
+const bluScuro = {
+  ...colors.blue, 300: colors.blue[400], 500: colors.blue[700], 600: colors.blue[800], 700: colors.blue[900], 800: colors.blue[950],
+};
+
+/**
  * Colore che in white-label diventa quello del marchio. Senza la variabile vale il
  * colore di EdiliziaInCloud (stesso aspetto di prima); con `<alpha-value>` restano
  * validi i modificatori di trasparenza (`bg-orange-500/10`, `border-eic-orange/30`).
@@ -12,7 +27,7 @@ const marchio = (variabile: string, predefinito: string): string =>
   `rgb(var(--${variabile}, ${predefinito}) / <alpha-value>)`;
 
 /**
- * Le tinte fredde di Tailwind (blue, sky, indigo, violet, purple). Nell'area azienda prendono i
+ * Le tinte fredde (blue, sky, indigo e quelle che erano viola: violet, purple, fuchsia). Nell'area azienda prendono i
  * toni del blu del marchio (variabili --tono-* in src/styles/area-azienda.css); altrove restano
  * identiche. Dove il colore è una scelta dell'utente o distingue delle categorie si usa la
  * famiglia fissa `tinta-*` (es. `bg-tinta-violet-500`), che non cambia mai.
@@ -78,10 +93,11 @@ export default {
         allerta: colors.orange,
         blue: fisso("blu", "blu", colors.blue),
         sky: fisso("cielo", "cielo", colors.sky),
-        indigo: fisso("blu", "blu", colors.indigo),
-        violet: tono("ardesia", colors.violet),
-        purple: tono("ardesia", colors.purple),
-        tinta: { blue: colors.blue, sky: colors.sky, indigo: colors.indigo, violet: colors.violet, purple: colors.purple },
+        indigo: fisso("blu", "blu", colors.blue),
+        violet: tono("ardesia", petrolio),
+        purple: tono("ardesia", petrolio),
+        fuchsia: tono("ardesia", petrolio),
+        tinta: { blue: colors.blue, sky: colors.sky, indigo: bluScuro, violet: colors.stone, purple: petrolio },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

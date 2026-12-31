@@ -24,7 +24,7 @@ export const agentGroups = [
     area: "Vendite",
     agents: ["Sales", "Direttore vendite", "Marketing", "Cliente tutor"],
     icon: BriefcaseBusiness,
-    color: "#8b5cf6",
+    color: "#0f766e",
   },
   {
     area: "Regole",

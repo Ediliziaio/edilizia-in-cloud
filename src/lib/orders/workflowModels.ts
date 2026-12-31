@@ -4,7 +4,7 @@ export type WorkflowMeaning = "acquired" | "preparation" | "scheduled" | "execut
 export interface WorkflowStep { name: string; meaning: WorkflowMeaning; icon: string; color: string }
 export interface OrderWorkflowModel { key: string; label: string; hint: string; statuses: WorkflowStep[] }
 const icons: Record<WorkflowMeaning, string> = { acquired: "FileSignature", preparation: "ClipboardCheck", scheduled: "CalendarClock", execution: "HardHat", verification: "ShieldCheck", delivered: "CheckCircle2" };
-const colors: Record<WorkflowMeaning, string> = { acquired: "#2563EB", preparation: "#D97706", scheduled: "#7C3AED", execution: "#DB2777", verification: "#0891B2", delivered: "#16A34A" };
+const colors: Record<WorkflowMeaning, string> = { acquired: "#2563EB", preparation: "#D97706", scheduled: "#0F766E", execution: "#DB2777", verification: "#0891B2", delivered: "#16A34A" };
 const steps = (values: [string, WorkflowMeaning][]): WorkflowStep[] => values.map(([name, meaning]) => ({name, meaning, icon: icons[meaning], color: colors[meaning]}));
 const common: [string, WorkflowMeaning][] = [["Commessa Acquisita", "acquired"], ["Preparazione Cantiere", "preparation"], ["Lavori Programmati", "scheduled"], ["Lavori in Corso", "execution"], ["Verifiche Finali", "verification"], ["Consegnata", "delivered"]];
 

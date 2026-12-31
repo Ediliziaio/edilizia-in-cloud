@@ -26,7 +26,7 @@
 .quote-photo-role > svg { flex: 0 0 12px; }
 .quote-photo-role select { width: 100%; min-width: 0; max-width: 190px; min-height: 24px; padding: 2px 3px; border: 1px solid #e1e8f1; border-radius: 5px; background: #f0f4f9; color: inherit; font: inherit; font-size: 11px; }
 .quote-photo-card[data-photo-role="desired"] .quote-photo-role { color: #75617d; }
-.quote-photo-card[data-photo-role="desired"] select { border-color: #e9e1eb; background: #f6f1f7; }
+.quote-photo-card[data-photo-role="desired"] select { border-color: #e9e1eb; background: #eff6fa; }
 .quote-photo-card[data-photo-role="drawing"] .quote-photo-role { color: #557b76; }
 .quote-photo-card[data-photo-role="drawing"] select { border-color: #dceae6; background: #eff6f3; }
 .quote-photo-remove { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: 0 0 32px; border: 0; border-radius: 5px; background: transparent; color: #8793a7; }

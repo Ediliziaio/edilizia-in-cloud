@@ -5,7 +5,7 @@ import { CountUp } from "./CountUp";
 import { FadeUp } from "./FadeUp";
 
 const icons = [Gauge, Timer, UserX, ReceiptText, ShieldCheck, FileCheck];
-const accents = ["#F97316", "#FDA76B", "#38BDF8", "#22C55E", "#FACC15", "#A78BFA"];
+const accents = ["#F97316", "#FDA76B", "#38BDF8", "#22C55E", "#FACC15", "#38A3B8"];
 
 export function CruscottoKPI() {
   return (
