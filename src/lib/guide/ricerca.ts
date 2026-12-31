@@ -143,11 +143,13 @@ const CONTORNO = new Set(CONCETTI.filter(c => c.contorno).map(c => "#" + c.id));
 const insieme = (l: Lettura) => new Set([...l.concetti, ...l.parole]);
 
 /** Quanto pesa la somiglianza a pezzi di parola nell'ordine dei risultati, rispetto al voto degli argomenti. */
-const PESO_PEZZI = 0.6;
+const PESO_PEZZI = 0.9;
 /** Una parola della domanda è ritrovata in una guida se ci sono almeno questi pezzi. */
 const PAROLA_RITROVATA = 0.75;
 /** Con meno del 40% delle parole ritrovate, o con una sola, la somiglianza è un caso: non si propone niente. */
 const DOMANDA_RITROVATA = 0.4;
+/** Sotto questa somiglianza con ogni modo di chiederla, una domanda è di un altro mondo: «quale banca dà il mutuo migliore». */
+const SOMIGLIANZA_MINIMA = 0.35;
 
 /** Saluti e «come faccio a»: stanno in quasi ogni domanda e non dicono di che cosa si parla. */
 const CORTESIA = new Set("fare faccio facciamo fa fanno ciao buongiorno buonasera salve grazie scusa scusate volevo vorrei sapere favore".split(" ").map(radice));
@@ -273,8 +275,9 @@ function prepara(guide: GuidaIndicizzata[]) {
 
   function punteggi(l: Lettura, domanda: string) {
     const termini = [...insieme(l)];
-    // Un concetto riconosciuto dice più di una parola qualunque; una parola mai vista nelle guide pesa comunque.
-    const importanza = new Map(termini.map(t => [t, rarita(t) * (CONTORNO.has(t) ? 0.4 : t.startsWith("#") ? 1.5 : presenze.has(t) ? 1 : 0.3)]));
+    // Un concetto riconosciuto dice più di una parola qualunque; una parola mai vista nelle guide pesa quanto le altre:
+    // «congelare le lasagne» non deve trovare una risposta solo perché «posso» c’è dappertutto.
+    const importanza = new Map(termini.map(t => [t, rarita(t) * (CONTORNO.has(t) ? 0.4 : t.startsWith("#") ? 1.5 : 1)]));
     const totale = termini.reduce((s, t) => s + importanza.get(t)!, 0) || 1;
     const { simile, ritrovata } = confrontaPezzi(domanda);
     const candidati = new Set(termini.flatMap(t => indice.get(t) ?? []));
@@ -371,6 +374,8 @@ function prepara(guide: GuidaIndicizzata[]) {
     }
     const scritta = corrispondenze?.values().next().value;
     if (scritta) return { tipo: "trovata", guida: scritta, altre: punteggi(risolvi(domanda), domanda).map(r => r.guida).filter(g => g !== scritta).slice(0, 4) };
+    // «Tempo» e «domani» stanno in tante guide, ma il meteo non è una di quelle.
+    if (/^(che tempo (fa|fara)|previsioni del tempo|(il )?meteo (di )?(oggi|domani))\b/.test(q)) return { tipo: "nessuna", vicine: [] };
     const domandaPrima = daChiedere(domanda);
     if (domandaPrima) return { tipo: "nessuna", vicine: domandaPrima.guide.map(id => perId.get(id)).filter(g => !!g), chiedi: domandaPrima.chiedi };
     const l = risolvi(domanda);
@@ -382,7 +387,7 @@ function prepara(guide: GuidaIndicizzata[]) {
     /** Il voto migliore fra le altre: si afferma solo se la prima stacca davvero. */
     const seconda = elenco.slice(1).reduce((m, r) => Math.max(m, r.voto), 0);
     /** Le guide scritte con le stesse parole della domanda: si propongono dicendo che non è una risposta sicura. */
-    const somiglianti = elenco.slice(0, 20).filter(r => r.ritrovata()).slice(0, 3).map(r => r.guida);
+    const somiglianti = elenco.slice(0, 20).filter(r => r.vicinanza >= 0.2 && r.ritrovata()).slice(0, 3).map(r => r.guida);
     const guide = elenco.map(r => r.guida);
     // Un solo argomento e nessun fatto: si chiede, non si indovina.
     const sostanza = [...termini].filter(t => !CONTORNO.has(t));
@@ -394,8 +399,8 @@ function prepara(guide: GuidaIndicizzata[]) {
       return { tipo: "generica", argomento, guide: [...new Set([...principali, ...guide])].slice(0, 8) };
     }
     // Senza nemmeno un argomento riconosciuto ci vuole una somiglianza forte con un modo di chiederla: «che tempo fa domani» non è una guida.
-    if (!l.concetti.size && prima.copertura < 0.75 && (prima.copertura < 0.5 || prima.vicinanza < 0.45)) return { tipo: "nessuna", vicine: somiglianti };
-    if (prima.copertura < 0.4 || prima.voto < 0.3) return { tipo: "nessuna", vicine: guide.slice(0, 3) };
+    if (!l.concetti.size && prima.copertura < 0.75 && (prima.copertura < 0.5 || prima.vicinanza < 0.3)) return { tipo: "nessuna", vicine: somiglianti };
+    if (prima.copertura < 0.4 || prima.voto < 0.3 || prima.vicinanza < SOMIGLIANZA_MINIMA) return { tipo: "nessuna", vicine: guide.slice(0, 3) };
     // «Una bolla per portare il materiale»: se un'altra guida ha nel titolo un argomento nominato che alla prima manca, si fa scegliere.
     const contesa = elenco.slice(1, 4).some(r => r.voto >= prima.voto * 0.7 && [...l.concetti].some(c => !CONTORNO.has(c) && r.titolo.has(c) && !prima.titolo.has(c)));
     // Senza un argomento riconosciuto si propone, non si afferma. E si afferma solo se anche le parole scritte vanno lì.
