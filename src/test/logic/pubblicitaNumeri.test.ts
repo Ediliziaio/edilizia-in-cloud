@@ -95,3 +95,22 @@ describe("la creazione guidata", () => {
     expect(spiegaErroreFacebook("Qualcosa di mai visto")).toBeNull();
   });
 });
+
+describe("Precisione del costo per contatto", () => {
+  it("somma le frazioni di centesimo prima di arrotondare anche fra campagne", () => {
+    const campagne = ["a", "b"].map(id => c(id, { piattaforma: "google", codice: id }));
+    const spese = campagne.map(r => ({ campagna: r.id, nome: r.nome, piattaforma: r.piattaforma, giorno: g(-1), cent: 0, micros: 4900 }));
+    const n = calcolaNumeri({ campagne, spese, contatti: [contatto("1", "a"), contatto("2", "b")], periodo });
+    expect(n.totale).toMatchObject({ spesaCent: 1, costoCent: 0, contatti: 2 });
+  });
+  it("un costo manuale con due campagne omonime non viene conteggiato due volte", () => {
+    const campagne = [c("a", { nome: "Bagni" }), c("b", { nome: "Bagni" })];
+    const n = calcolaNumeri({ campagne, spese: [{ campagna: null, piattaforma: "meta", giorno: g(-1), nome: "Bagni", cent: 10000 }], contatti: [], periodo });
+    expect(n.totale.spesaCent).toBeNull();
+  });
+  it("un contatto senza spesa leggibile su una campagna sospesa non riduce il costo aziendale", () => {
+    const campagne = [c("a"), c("b", { inCorso: false })];
+    const n = calcolaNumeri({ campagne, spese: spesa("a", [-1]), contatti: [contatto("1", "a"), contatto("2", "b")], periodo });
+    expect(n.totale.costoCent).toBeNull();
+  });
+});

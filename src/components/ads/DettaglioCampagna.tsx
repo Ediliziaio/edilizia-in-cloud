@@ -151,6 +151,7 @@ export function DettaglioCampagna({ companyId, companyName, campagna: c, campagn
           { id: "contatti", nome: contatti ? `${t("Contatti")} (${contatti.length})` : t("Contatti") },
           { id: "fatta", nome: t("Annunci e pubblico") },
         ]} />
+        {vista === "risultati" && !contare && <p role="status">{t("Dati non disponibili")}</p>}
         {vista === "risultati" && contare && <RisultatiCampagna companyId={companyId} numeri={numeri} campagne={campagne} campagna={contare} budgetGiornoCent={c.budgetGiornoCent} contatti={contatti} onAggiorna={onAggiorna} aggiornamento={aggiornamento} />}
         {vista === "contatti" && <ContattiCampagna contatti={contatti} inAttesa={numeri.inAttesa} nonLetti={numeri.contattiNonLetti} nonPartita={!suFacebook} onRiprova={numeri.riprova} />}
         {vista === "fatta" && (
