@@ -72,7 +72,7 @@ import { METEO } from "@/lib/campo/rapportiniUfficio";
 import { cn } from "@/lib/utils";
 import {
   andamentoMese, campiRicercaRapportino, cantiereSuDueRighe, codiceAccanto, COLONNE_CSV, committenteDi, daControllare, feriali, filtraRapportini, giorniDelMese, giornoFeriale, intensita, mappaMese, meseValido, nomeCantiere,
-  oreDi, perCantiere, perGiorno, perPersona, personeDi, righeCsv, SENZA_COMMITTENTE, spostaMese, statoDi, totaliRapportini,
+  oreDi, orePerEsito, perCantiere, perGiorno, perPersona, personeDi, righeCsv, SENZA_COMMITTENTE, spostaMese, statoDi, totaliRapportini,
   type RapportinoRiga, type VistaRapportini,
 } from "@/lib/orders/rapportiniMese";
 import { etichettaPeriodoRapportini, intervalloRapportini, type PeriodoRapportini } from "@/lib/orders/periodoRapportini";
@@ -331,6 +331,7 @@ function Pagina({ companyId }: { companyId?: string }) {
   const filtrate = useMemo(() => giorno ? filtraRapportini(senzaGiorno, { giorno }) : senzaGiorno, [senzaGiorno, giorno]);
   const documenti = useMemo(() => vista === "elenco" ? documentiCantiere(filtrate, [], "rapportino") : [], [filtrate, vista]);
   const totali = useMemo(() => totaliRapportini(filtrate), [filtrate]);
+  const oreEsito = useMemo(() => orePerEsito(filtrate), [filtrate]);
   const mostraAndamento = statisticheAperte && !isMobile && periodo === "mese";
   const andamento = useMemo(() => mostraAndamento ? andamentoMese(senzaGiorno, mese) : [], [mostraAndamento, senzaGiorno, mese]);
   // Senza filtri le tendine e il riepilogo usano gli stessi gruppi.
@@ -392,7 +393,10 @@ function Pagina({ companyId }: { companyId?: string }) {
 
   const numeri: { label: string; valore: string; nota?: string; onClick?: () => void; evidenza?: boolean; attivo?: boolean; soloScrivania?: boolean }[] = [
     { label: t("Rapportini"), valore: totali.rapportini.toLocaleString(intlCampo()), attivo: false, onClick: stato ? () => imposta({ rap_stato: null }) : undefined },
-    { label: t("Ore lavorate"), valore: ore(totali.ore) },
+    {
+      label: t("Ore lavorate"), valore: ore(totali.ore),
+      nota: [t("Ore approvate") + " " + ore(oreEsito.approvate), t("Ore in attesa") + " " + ore(oreEsito.attesa)].join(" · "),
+    },
     { label: t("Cantieri"), valore: totali.cantieri.toLocaleString(intlCampo()) },
     { label: t("Persone"), valore: totali.persone.toLocaleString(intlCampo()), soloScrivania: true },
     {

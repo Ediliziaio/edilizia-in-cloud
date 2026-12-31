@@ -1,3 +1,4 @@
+import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
 import { Dato } from "@/components/shared/FasciaNumeri";
 import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { SimulaLavorazione } from "../SimulaLavorazione";
@@ -101,7 +102,14 @@ export function TabCommesse({ anno }: Props) {
   const companyId = effectiveCompany?.id;
 
   // I lavori per sé non hanno un ricavo: una riga sola, fuori dai numeri qui sotto.
-  const { canViewCosts } = usePermissions();
+  const { canViewCosts, canViewOrders } = usePermissions();
+  const orderAccess = useOrderAuthorization();
+  const rapportini = (id: string) => canViewOrders && orderAccess.read ? (
+    <Link className="inline-flex py-1 text-xs text-primary underline-offset-2 hover:underline"
+      to={`/azienda/ordini?tab=rapportini&rap_periodo=personalizzato&rap_da=${anno}-01-01&rap_a=${anno}-12-31&rap_cantiere=${encodeURIComponent(id)}`}>
+      {t("Rapportini")} · {anno}
+    </Link>
+  ) : null;
   const interne = useSpesaInterne(anno, !!canViewCosts);
 
   // Formula condivisa con il dettaglio commessa. I costi legati a un ordine e
@@ -352,6 +360,7 @@ export function TabCommesse({ anno }: Props) {
                 </p>
               </div>
               </Link>
+              {canViewOrders && orderAccess.read && <div className="px-3 pb-1">{rapportini(r.id)}</div>}
             </li>
           ))}
         </ul>
@@ -441,6 +450,7 @@ export function TabCommesse({ anno }: Props) {
                               </Badge>
                             )}
                         </div>
+                        {rapportini(r.id)}
                       </td>
                       <td className="max-w-[220px] truncate px-2 py-2 text-muted-foreground" title={r.cliente ?? undefined}>{r.cliente ?? "—"}</td>
                       <td className="px-2 py-2 tabular-nums text-muted-foreground">{r.work_start ? dataCorta(r.work_start) : "—"}</td>

@@ -60,11 +60,22 @@ export default function WhatsAppHubPage() {
     </header>
   );
   if (isMobile) {
+    const regia = !isAdminContext && access.read && tab === "regia";
     return (
       <div className="eic-workspace space-y-3">
         {testata}
-        {!isAdminContext && <CareInbox />}
-        <AvvisoSoloDaComputer titolo={t("Numeri, regia AI, modelli e invii WhatsApp si impostano da computer o tablet")} />
+        {!isAdminContext && access.read ? (
+          <Tabs value={regia ? "regia" : "assistenza"} onValueChange={onChangeTab}>
+            <WorkspaceTabs label="WhatsApp" selected={regia ? "regia" : "assistenza"} onCambia={onChangeTab}
+              items={[
+                { id: "assistenza", label: t("Assistenza"), icon: Headset },
+                { id: "regia", label: t("Regia"), icon: Activity },
+              ]} />
+            <TabsContent value="assistenza"><CareInbox /></TabsContent>
+            <TabsContent value="regia"><OperationalControlPage /></TabsContent>
+          </Tabs>
+        ) : !isAdminContext && <CareInbox />}
+        {!regia && <AvvisoSoloDaComputer titolo={t("Numeri, modelli e invii WhatsApp si impostano da computer o tablet")} />}
       </div>
     );
   }
@@ -73,7 +84,7 @@ export default function WhatsAppHubPage() {
   // «Broadcast». Gli indirizzi (?tab=template, ?tab=broadcast) non cambiano.
   const voci = [
     { id: "numeri", label: t("Numeri"), icon: Smartphone },
-    { id: "assistenza", label: "Assistenza clienti", icon: Headset },
+    { id: "assistenza", label: t("Assistenza clienti"), icon: Headset },
     { id: "regia", label: t("Regia"), title: t("Regia operativa dei cantieri"), icon: Activity },
     { id: "automazioni", label: t("Automazioni"), icon: Bot },
     { id: "attivita", label: t("Attività AI"), icon: Sparkles },

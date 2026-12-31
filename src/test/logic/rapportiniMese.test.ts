@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   andamentoMese, cantiereSuDueRighe, codiceAccanto, codiceParlante, feriali, filtraRapportini, giorniDelMese, intensita, mappaMese, meseValido, nomeCantiere, oreDi,
-  perCantiere, perGiorno, perPersona, personeDi, righeCsv, spostaMese, totaliRapportini, type RapportinoRiga,
+  perCantiere, perGiorno, perPersona, personeDi, righeCsv, spostaMese, totaliRapportini, orePerEsito, type RapportinoRiga,
 } from "@/lib/orders/rapportiniMese";
 
 const riga = (r: Partial<RapportinoRiga> & { id: string }): RapportinoRiga => ({
@@ -187,4 +187,16 @@ describe("il nome del cantiere scritto nel codice commessa", () => {
     expect(cantiereSuDueRighe({ order_code: "O-12", description: "Tetto" })).toEqual({ titolo: "O-12", dettaglio: "Tetto" });
     expect(cantiereSuDueRighe(null)).toEqual({ titolo: "Commessa non disponibile", dettaglio: "" });
   });
+});
+
+it("separa ore approvate e in verifica, escludendo ditte, bozze e rifiuti", () => {
+  const righe = [
+    riga({ id: "1", presenze: squadra }),
+    riga({ id: "2", stato: "inviato", ore_lavorate: 6, ore_straordinario: 0.5 }),
+    riga({ id: "3", stato: "bozza", ore_lavorate: 5 }),
+    riga({ id: "4", stato: "rifiutato", ore_lavorate: 9 }),
+  ];
+  expect(orePerEsito(righe)).toEqual({ approvate: 14, attesa: 6.5 });
+  righe[1].stato = "approvato";
+  expect(orePerEsito(righe)).toEqual({ approvate: 20.5, attesa: 0 });
 });

@@ -196,6 +196,17 @@ export interface TotaliRapportini {
   conCosto: number;
 }
 
+/** Le correzioni in attesa di verifica escono dal gruppo delle ore confermate. */
+export function orePerEsito(righe: readonly RapportinoRiga[]) {
+  let approvate = 0, attesa = 0;
+  for (const r of righe) {
+    if (!contaNeiNumeri(r)) continue;
+    if (daControllare(r)) attesa += oreDi(r);
+    else approvate += oreDi(r);
+  }
+  return { approvate: tondo(approvate), attesa: tondo(attesa) };
+}
+
 export function totaliRapportini(righe: readonly RapportinoRiga[]): TotaliRapportini {
   const buoni = righe.filter(contaNeiNumeri);
   const persone = new Set<string>();
