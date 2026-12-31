@@ -104,10 +104,11 @@ function basiCucina(l: number, p: number, h: number, attrezzata = true, gola = f
       const larg = passo - Math.min(.005, passo * .09), fronte = p / 2 - sp * .52;
       const presa = Math.min(.012, p / 8, h * .12);
       if (i === indiceForno) return [
-        b(mobile, x, fronte, zoccolo + .004, larg, sp, corpo - .009, .003),
-        b("induzione", x, p / 2 - .008, zoccolo + corpo * .16, larg * .91, .015, corpo * .67, .006),
-        b("schermo", x, p / 2 - .004, zoccolo + corpo * .26, larg * .77, .007, corpo * .41, .003),
-        b("inox", x, p / 2 - .007, zoccolo + corpo * .735, larg * .80, .013, .011, .004),
+        // Tre piani distinti entro la sagoma, per evitare sfarfallio durante le panoramiche.
+        b(mobile, x, fronte - .008, zoccolo + .004, larg, sp, corpo - .009, .003),
+        b("induzione", x, p / 2 - .013, zoccolo + corpo * .16, larg * .91, .015, corpo * .67, .006),
+        b("schermo", x, p / 2 - .006, zoccolo + corpo * .26, larg * .77, .007, corpo * .41, .003),
+        b("inox", x, p / 2 - .005, zoccolo + corpo * .735, larg * .80, .010, .015, .004),
       ];
       const cassetti = i === 0 && n >= 3 ? 3 : 1;
       const altezzaAnta = corpo / cassetti;

@@ -40,6 +40,7 @@ import { INQUADRATURE_ESTERNE, inquadraturaEsterna, limitiCasa, orbita, vistaEsp
 import { vistaDettaglioInterno } from "@/lib/planimetrie/tred/inquadraturaArredi";
 import type { StratoEsploso3D } from "@/lib/planimetrie/tred/tipi";
 import { adattaAmbiente, aggiornaGruppo, applicaTelecamera, creaGruppo, liberaGruppo, preparaAmbiente } from "./tred/scenaThree";
+import { caricaPrato } from "./tred/paesaggio";
 import { creaAspetto, finestraPerLuce, FACCIATE, ID_FACCIATE, ID_INFISSI, INFISSI, type Aspetto, type OpzioniAspetto } from "./tred/aspetto";
 import { coloreDellaFacciata, ID_STILI_CASA, ID_ZOCCOLI, leggiAspetto, salvaAspetto, STILI_CASA, stileCasa, ZOCCOLI, type IdStileCasa, type IdZoccolo } from "@/lib/planimetrie/tred/aspettoOpzioni";
 import { fotorealisticoDisponibile } from "@/lib/planimetrie/renderFotorealisticoLocale";
@@ -209,6 +210,13 @@ const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piant
   const [asp, setAsp] = useState<OpzioniAspetto>(() => ({ ...leggiAspetto(), ...aspettoIniziale,
     ...(compatta ? { realistico: true, alberi: false, effetti: false } : {}),
     ...(schemaCanali ? { realistico: false, alberi: false, effetti: false } : {}) }));
+  const [foto, setFoto] = useState<HTMLImageElement>();
+  useEffect(() => {
+    if (!asp.realistico || !asp.alberi || foto) return;
+    let attivo = true;
+    void caricaPrato().then(img => { if (attivo && img) setFoto(img); });
+    return () => { attivo = false; };
+  }, [asp.realistico, asp.alberi, foto]);
   const cambiaAsp = (campi: Partial<OpzioniAspetto>) => setAsp((a) => { const n = { ...a, ...campi }; salvaAspetto(n); return n; });
   const [occupato, setOccupato] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
@@ -385,10 +393,13 @@ const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piant
     const finestra = modo === "dentro" ? finestraPerLuce(pianta, localeId, vista)
       : dentro && luogo?.localeId && pianoInVisita ? finestraPerLuce(pianoInVisita.pianta, luogo.localeId, vistaVisita, pianoInVisita.quota) : undefined;
     m.aspetto.applica(m.gruppo, scena, { ...asp, dentro, sfondoNeutro: (compatta || inStudio) && !inVisita,
-      ...(strutturaStrati ? { realistico: false, effetti: false } : {}) }, m.ambiente, finestra);
+      ...(strutturaStrati ? { realistico: false, effetti: false } : {}) }, m.ambiente, finestra, {
+        foto, pianta: arredi ? (inVisita ? pianoInVisita?.pianta : pianta) : undefined,
+        quota: inVisita ? pianoInVisita?.quota : 0,
+      });
     if (strutturaStrati) m.ambiente.terreno.visible = false;
     m.disegna();
-  }, [scena, asp, modo, inVisita, strutturaStrati, luogo, pianoInVisita, pianta, localeId, vista, vistaVisita, inStudio, compatta]);
+  }, [scena, asp, foto, arredi, modo, inVisita, strutturaStrati, luogo, pianoInVisita, pianta, localeId, vista, vistaVisita, inStudio, compatta]);
 
   // Con tutto l'edificio non si entra nelle stanze (sono del piano scelto): si gira intorno.
   useEffect(() => {
