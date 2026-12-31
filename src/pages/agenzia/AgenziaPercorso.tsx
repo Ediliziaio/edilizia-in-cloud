@@ -158,10 +158,10 @@ export default function AgenziaPercorso() {
           <Riquadro titolo="Dove si perde" destra={righe.length > 0 && <button type="button" className={LINK} onClick={() => setSpiega({ riga: rigaTotale, titolo: `${nomeCliente ?? "Cliente"}, tutte le campagne`, totale: true })}>Come si arriva</button>} nota="Ogni passo è sui lead del passo prima: una persona conta una volta, anche con più appuntamenti o revisioni dello stesso preventivo.">
             <ol className="divide-y">{passi(totale).map((p) => {
               const q = p.sulPrima?.valore ?? null;
-              return <li key={p.nome} className="flex items-center gap-3 px-3 py-2 text-[13px] sm:px-4">
-                <span className="min-w-0 flex-1">{p.nome}</span>
+              return <li key={p.nome} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 text-[13px] min-[420px]:flex sm:px-4">
+                <span className="min-w-0 flex-1 break-words">{p.nome}</span>
                 <span className="w-16 text-right font-semibold tabular-nums">{p.n === null ? "n.d." : formatCount(p.n)}</span>
-                <span className={cn("w-32 text-right text-xs tabular-nums", q !== null && q < 0.3 ? "font-medium text-red-700 dark:text-red-300" : "text-muted-foreground")}>{p.sulPrima ? testoPercentuale(p.sulPrima) : ""}</span>
+                <span className={cn("col-span-2 text-right text-xs tabular-nums min-[420px]:w-32 max-[419px]:empty:hidden", q !== null && q < 0.3 ? "font-medium text-red-700 dark:text-red-300" : "text-muted-foreground")}>{p.sulPrima ? testoPercentuale(p.sulPrima) : ""}</span>
               </li>;
             })}</ol>
           </Riquadro>
