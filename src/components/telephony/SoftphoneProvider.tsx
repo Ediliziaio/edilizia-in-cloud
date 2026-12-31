@@ -544,7 +544,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
                       key={d}
                       disabled={held}
                       onClick={() => callRef.current?.dtmf(d)}
-                      className="h-11 w-16 rounded-full bg-white/10 text-lg font-medium outline-none transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40 dark:bg-zinc-950/10 dark:hover:bg-zinc-950/20"
+                      className="h-11 w-16 rounded-full bg-card text-lg font-medium outline-none ring-1 ring-primary/20 transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40"
                     >
                       {d}
                     </button>

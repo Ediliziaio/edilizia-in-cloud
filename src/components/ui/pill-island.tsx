@@ -196,15 +196,13 @@ function useProgress(
   return value;
 }
 
-// Vetri degli avatar: base, luce, ombra, nucleo. Niente viola: non è un colore dell'app.
+// Vetri degli avatar: base, luce, ombra, nucleo. Solo i blu e gli azzurri dell'app.
 const GLASS = [
-  ["#f0ab00", "#fff3a0", "#f4600f", "#ffffff"],
-  ["#10b3d4", "#c9fff4", "#2466ff", "#ffffff"],
-  ["#0cab76", "#c8f76a", "#0a6f86", "#ffffff"],
-  ["#0f7c8c", "#9df2d2", "#143f9c", "#ffffff"],
-  ["#86c916", "#f4ffb0", "#0b9a6a", "#ffffff"],
-  ["#2478ff", "#8fe0ff", "#1440b8", "#ffffff"],
-  ["#f96a1c", "#ffdc5e", "#d9252b", "#fff6dc"],
+  ["#1a6de0", "#a9d2ff", "#1f3d61", "#ffffff"],
+  ["#2f8bf0", "#d3e9ff", "#134a9c", "#ffffff"],
+  ["#1a86c9", "#bfeaff", "#15457a", "#ffffff"],
+  ["#4a7fc4", "#dcebff", "#1f3d61", "#ffffff"],
+  ["#1258b8", "#8fc6ff", "#0f2f5c", "#ffffff"],
 ];
 
 function seedOf(name: string) {
@@ -288,8 +286,8 @@ function RollingTime({ text, still }: { text: string; still: boolean }) {
   );
 }
 
-const BODY = "absolute inset-0 bg-zinc-950 dark:bg-zinc-50";
-const INK = "text-white dark:text-zinc-950";
+const BODY = "absolute inset-0 bg-accent";
+const INK = "text-accent-foreground";
 const PRESS =
   "pointer-events-auto absolute cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none";
 
@@ -320,8 +318,8 @@ function DropAction({
         INK,
         "flex items-center justify-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium transition-colors [&_svg]:size-4 [&_svg]:shrink-0",
         action.on
-          ? "bg-white/25 dark:bg-zinc-950/20"
-          : "hover:bg-white/15 dark:hover:bg-zinc-950/10",
+          ? "bg-primary text-primary-foreground"
+          : "hover:bg-primary/10",
       )}
       style={{
         left: DROPS[index].l,
@@ -483,7 +481,11 @@ function Island({
       >
         <div
           className="absolute inset-0"
-          style={{ filter: "drop-shadow(0 12px 14px rgb(0 0 0 / 0.24))" }}
+          // Il bordo è un'ombra senza sfocatura: segue la sagoma anche mentre si divide.
+          style={{
+            filter:
+              "drop-shadow(0 0 0.75px hsl(var(--primary) / 0.7)) drop-shadow(0 8px 12px rgb(15 40 80 / 0.16))",
+          }}
         >
           <motion.div className="absolute inset-0" style={{ filter }}>
             <motion.div className={BODY} style={{ clipPath: timeClip }} />
@@ -501,7 +503,7 @@ function Island({
         <div className={cn("absolute inset-0", INK)}>
           <motion.div
             aria-hidden="true"
-            className="absolute left-0 top-[14px] grid size-[52px] place-items-center rounded-full bg-white/15 dark:bg-zinc-950/10 [&_svg]:size-6"
+            className="absolute left-0 top-[14px] grid size-[52px] place-items-center rounded-full bg-primary text-primary-foreground [&_svg]:size-6"
             style={{
               x: avatarX,
               scale: avatarScale,
@@ -511,10 +513,7 @@ function Island({
           >
             {avatar}
             <motion.span
-              className={cn(
-                "absolute -inset-[5px] rounded-full border-2",
-                recording ? "border-red-500" : "border-emerald-500",
-              )}
+              className="absolute -inset-[5px] rounded-full border-2 border-primary"
               style={{ opacity: haloO, scale: halo }}
             />
           </motion.div>
@@ -528,7 +527,7 @@ function Island({
             >
               {call.name}
             </span>
-            <span className="flex h-4 items-center gap-1 text-[13px] leading-none opacity-75">
+            <span className="flex h-4 items-center gap-1 text-[13px] leading-none opacity-80">
               {call.time ? (
                 <>
                   <RollingTime text={call.time} still={still} />
@@ -587,10 +586,10 @@ function Island({
           onClick={onHangup}
           className={cn(
             PRESS,
-            "left-0 top-[17px] grid place-items-center rounded-full text-white",
+            "left-0 top-[17px] grid place-items-center rounded-full",
             recording
-              ? "bg-white/15 dark:bg-zinc-950/10 dark:text-zinc-950"
-              : "bg-red-600",
+              ? "bg-card text-accent-foreground ring-1 ring-primary/30"
+              : "bg-red-600 text-white",
           )}
           style={{
             x: declineX,
@@ -654,7 +653,7 @@ function Island({
           {panel && active && !compact && (
             <motion.div
               className={cn(
-                "pointer-events-auto absolute inset-x-0 mx-auto w-fit origin-top rounded-3xl bg-zinc-950 p-3 shadow-2xl dark:bg-zinc-50",
+                "pointer-events-auto absolute inset-x-0 mx-auto w-fit origin-top rounded-3xl border border-primary/30 bg-accent p-3 shadow-xl",
                 INK,
               )}
               style={{ top: H + 10 }}

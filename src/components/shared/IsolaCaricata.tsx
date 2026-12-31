@@ -16,7 +16,7 @@ function PannelloEssenziale({
   const arrivo = call.phase === "incoming";
   const registra = call.phase === "recording";
   return (
-    <div className="pointer-events-auto flex w-72 items-center gap-2 rounded-2xl bg-zinc-950 p-3 text-white shadow-xl">
+    <div className="pointer-events-auto flex w-72 items-center gap-2 rounded-2xl border border-primary/30 bg-accent p-3 text-accent-foreground shadow-lg">
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{call.name}</p>
         <p className="text-xs">{call.time ?? call.note}</p>
