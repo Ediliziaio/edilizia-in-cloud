@@ -32,13 +32,22 @@ export function schedaStanza(s: ScenaCasa, w: number, h: number) {
   let nome = s.nome;
   ctx.font = "600 15px system-ui";
   if (ctx.measureText(nome).width > 147) ctx.font = "600 13px system-ui";
-  if (ctx.measureText(nome).width > 147) {
-    while (nome.length > 1 && ctx.measureText(nome + "…").width > 147) nome = nome.slice(0, -1);
+  const lunga = ctx.measureText(nome).width > 147;
+  if (lunga) {
+    const parole = nome.split(/\s+/);
+    let prima = parole.shift() ?? "";
+    while (parole.length && ctx.measureText(prima + " " + parole[0]).width <= 147) prima += " " + parole.shift();
+    ctx.fillText(prima, 26, 28, 147);
+    nome = parole.join(" ");
+    if (ctx.measureText(nome).width > 147) {
+      while (nome.length > 1 && ctx.measureText(nome + "…").width > 147) nome = nome.slice(0, -1);
+      nome = nome.trimEnd() + "…";
+    }
   }
-  ctx.fillText(nome === s.nome ? nome : nome.trimEnd() + "…", 26, 37);
+  ctx.fillText(nome, 26, lunga ? 43 : 37);
   ctx.fillStyle = "#276043";
   ctx.font = "bold 22px system-ui";
-  ctx.fillText(mq.toLocaleString("it-IT", { maximumFractionDigits: 2 }) + " m²", 26, 64);
+  ctx.fillText(mq.toLocaleString("it-IT", { maximumFractionDigits: 2 }) + " m²", 26, lunga ? 69 : 64);
   const punti = s.pianta.locali.flatMap(l => l.contorno);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of punti) {

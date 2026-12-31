@@ -95,7 +95,6 @@ export async function filmatoCasa(
           );
           if (ctx) {
             ctx.drawImage(origine, 0, 0);
-            if (scheda) ctx.drawImage(scheda, 0, Math.round(altezza * .035));
             if (precedente && i > 0 && j < fps * .4) {
               const u = (j + 1) / (Math.ceil(fps * .4) + 1);
               ctx.globalAlpha = 1 - u * u * (3 - 2 * u);
@@ -103,6 +102,16 @@ export async function filmatoCasa(
               ctx.globalAlpha = 1;
             }
             if (precedente && j === quanti - 1) precedente.drawImage(ctx.canvas, 0, 0);
+            if (scheda) {
+              // Non sovrapporre le scritte di due ambienti durante il cambio di scena.
+              if (precedente) {
+                const ingresso = i === 0 ? 1 : (j - fps * .16) / (fps * .25);
+                const uscita = i === scene.length - 1 ? 1 : (quanti - 1 - j) / (fps * .2);
+                ctx.globalAlpha = Math.max(0, Math.min(1, ingresso, uscita));
+              }
+              ctx.drawImage(scheda, 0, Math.round(altezza * .035));
+              ctx.globalAlpha = 1;
+            }
           }
           const uscita = ctx?.canvas ?? origine;
           const webp = await new Promise<Blob>((ok, ko) =>
@@ -156,6 +165,7 @@ function ripresa(
     vista,
     aspetto: larghezza / altezza,
     verticale: altezza > larghezza,
+    fov: altezza > larghezza && !s.arredoId && !s.tratto && !disegno ? 82 : undefined,
     panoramica: !s.tratto && !disegno,
     arredoId: s.arredoId,
   });

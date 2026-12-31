@@ -220,6 +220,15 @@ export function vistaInternaArredata(pianta: PiantaPer3D, localeId: string, opzi
       s -= visibili.filter((e) => e.peso < 3).reduce((n, e) => n + e.areaNelFotogramma * 8, 0);
       s += aperture.filter((a) => { const q = proietta(t, aspetto, a.angoli[0].map((v, k) => (v + a.angoli[2][k]) / 2) as V3); return q.profondita > .2 && Math.abs(q.x) < .9 && Math.abs(q.y) < .9; }).length * .2;
       if (ampia) {
+        if (aspetto < .8) {
+          for (const e of elementi) {
+            if (e.tipo !== "divano" && e.tipo !== "letto" && e.tipo !== "armadio") continue;
+            const q = proietta(t, aspetto, [e.centro.x, e.h * .65, e.centro.y]);
+            if (q.profondita <= .2) continue;
+            const centrale = Math.max(0, 1 - Math.abs(q.x));
+            s += centrale * (e.tipo === "armadio" ? -8 : 9);
+          }
+        }
         // Conserva contesto ai lati del soggetto anche durante la panoramica.
         s += Math.min(4, distanza) * 1.35;
         for (const e of visibili) if (e.peso >= 3) s -= 18 * Math.max(0, e.areaNelFotogramma - .29);
