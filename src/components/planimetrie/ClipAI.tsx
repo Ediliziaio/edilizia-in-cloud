@@ -44,6 +44,7 @@ export function Risultato({
   const lock = useRef(false),
     tentativi = useRef(0);
   const [tariffa, prezzo] = useState<{ crediti: number; prova: boolean }>();
+  const { pianta, versione } = piano;
   const fotografica = modello === "seedance-2.6-foto";
   const pronto = fotografica ? !!foto : viste.length === 2;
   const nome = modello.endsWith("flash") ? "Seedance 2.6 Flash" : "Seedance 2.6";
@@ -51,14 +52,16 @@ export function Risultato({
   useEffect(() => {
     let annullato = false;
     void supabase.functions
-      .invoke("planimetria-video", { body: { ...piano, studio: true, azione: "tariffa", modello, formato } })
+      .invoke("planimetria-video", {
+        body: { pianta, versione, studio: true, azione: "tariffa", modello, formato },
+      })
       .then(({ data }) => {
         if (!annullato && Number.isInteger(data?.crediti)) prezzo(data);
       });
     return () => {
       annullato = true;
     };
-  }, [piano, modello, formato]);
+  }, [pianta, versione, modello, formato]);
   async function esegui(azione: "crea" | "stato" | "scarica") {
     if (lock.current || (azione === "crea" && (!ok || !tariffa || !pronto))) return;
     lock.current = true;
@@ -67,7 +70,8 @@ export function Risultato({
     try {
       const { data, error } = await supabase.functions.invoke("planimetria-video", {
         body: {
-          ...piano,
+          pianta,
+          versione,
           studio: true,
           modello,
           azione,

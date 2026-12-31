@@ -1,3 +1,4 @@
+import { leggiDirezione, regiaVisiva } from "../../../shared/planimetrie/direzioneTour.ts";
 import {regionPrompt} from "../../../shared/render-quality/regions.ts";
 import {renderEvidence} from "../../../shared/render-quality/verdict.ts";
 // 23/11/2026: ripubblicata per i nuovi campioni di finitura in shared/planimetrie/finiture.ts.
@@ -540,6 +541,8 @@ Deno.serve(async (req: Request) => {
       // prospettiva cambiata. Check ~€0.002, 1 retry correttivo budget-gated.
       // Le foto restano compatibili; i render vincolati alla pianta richiedono un QA positivo.
       let renderNonConforme = false;
+      const tour = pianta?.partenza === "vista_3d" && cfg.regia_tour === true;
+      let shot: ReturnType<typeof leggiDirezione>;
       let qaAudit: { checks?:import("../../../shared/render-quality/criteria.ts").Checks; checked: boolean; pass: boolean; model: string; issues: Array<{ category: string; detail: string }> } | null = null;
       const contestoQa = { daPianta: !!pianta, materiali: !!materialBoards, da3D: pianta?.partenza === "vista_3d" };
       const riferimentiQa = [...campioniMateriali, ...(pianta?.immagine ? [pianta.immagine] : [])];
@@ -555,6 +558,7 @@ Deno.serve(async (req: Request) => {
           "Marble and marble-effect porcelain can have delicate, low-contrast grey veins. PASS when that material identity is present; do not demand the same vein intensity, vein placement or warm/cool lighting as the sample. The exact selected colour overrides the sample background colour.",
           ...(ceilingColourLock ? [ceilingColourLock] : []),
           'Answer STRICT JSON only: {"pass": boolean, "issues": [{"category": string, "detail": string}]}.',
+          ...(tour ? [regiaVisiva] : []),
           "Fail ONLY on clear, unambiguous violations:",
           ...(campioniMateriali.length ? [`Images 3 through ${2 + campioniMateriali.length} are the selected-material boards. Compare the CANDIDATE with each panel only on its named target.`, "- selected_material_mismatch: an explicitly selected wallpaper motif, floor/wood grain, cladding, furniture material, curtain, ceiling or fixture is clearly missing or substituted by a different one. Respect explicit colour overrides and dimensions; do not fail for minor lighting differences."] : []),
           ...(pianta?.immagine ? [`Image ${3 + campioniMateriali.length} is the saved floor plan, viewed from above. Use it to verify the wall arrangement and openings together with the SOURCE viewpoint. Do not expect hidden doors or windows to appear in the candidate view.`] : []),
@@ -600,6 +604,7 @@ Deno.serve(async (req: Request) => {
         });
 
         renderNonConforme = rifiutaRenderStanza({ ...qaResult, issues: qaIssues }, contestoQa);
+        if (tour) shot = leggiDirezione(qaResult.rawResponse?.content);
         qaAudit = { checks:qaResult.checks, checked: qaResult.checked, pass: qaResult.pass, model: qaResult.modelUsed, issues: qaIssues };
         if (qaResult.checked && !qaResult.pass && qaIssues.length > 0 && jobElapsed() < (qualitaAlta ? 40_000 : 95_000)) {
           console.log(JSON.stringify({
@@ -686,6 +691,7 @@ Regenerate applying the FULL brief. ABSOLUTE rules: never duplicate furniture (o
         if (checkRetry) {
           qaAudit = null;
           const verifica = await callVisionQa({ requireExplicitPass: true, sourceImageDataUrl: sourceDataUrl, candidateImageDataUrl: providerResult.imageDataUrl, qaPrompt, referenceImages: riferimentiQa.length ? riferimentiQa : undefined, timeoutMs: Math.max(1_000, Math.min(18_000, STANZA_BUDGET_MS - jobElapsed() - 8_000)), metadata: { task_kind: "render_image_qa", company_id: companyId as string, session_id } });
+          if (tour) shot = leggiDirezione(verifica.rawResponse?.content);
           qaAudit = { checks:verifica.checks, checked: verifica.checked, pass: verifica.pass, model: verifica.modelUsed, issues: verifica.issues.map((issue) => typeof issue === "string" ? { category: "unspecified", detail: issue } : issue) };
           renderNonConforme = rifiutaRenderStanza(qaAudit, contestoQa, true);
         }
@@ -778,6 +784,7 @@ Regenerate applying the FULL brief. ABSOLUTE rules: never duplicate furniture (o
           ...normalizedConfig,
           prompt_validation: validation,
           input_image_meta: prepared.meta,
+          ...(shot && qaAudit?.pass ? { movimento_tour: shot } : {}),
           provider_model_used: modelUsed,
           render_evidence:renderEvidence(requestStartedAt,catalogReferences), qa_audit: qaAudit,
           provider_attempts: providerResult.attempts,
