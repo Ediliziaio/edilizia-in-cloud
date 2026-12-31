@@ -89,8 +89,16 @@ export function periodoPrecedente({ da, a }: Periodo): Periodo {
   return { da: format(addDays(inizio, -giorni), "yyyy-MM-dd"), a: format(addDays(inizio, -1), "yyyy-MM-dd") };
 }
 
+/** Fonte CRM e clic concordano, ma manca il codice della campagna Google. */
+export function clicGoogleSenzaCodice(c: ContattoInserzione): boolean {
+  return !uguale(c.google_campaign_id) && /^(google[ _-]?ads|adwords)$/.test(uguale(c.source))
+    && [c.gclid, c.gbraid, c.wbraid].some(v => uguale(v) !== "");
+}
+
 /** La campagna di un contatto: prima il codice, poi il nome identico. Mai «il nome contiene». */
 export function campagnaDelContatto(c: ContattoInserzione, campagne: readonly CampagnaDaContare[]): string | null {
+  if (clicGoogleSenzaCodice(c) && (c.meta_campaign_id || c.meta_ad_id || c.meta_adset_id
+    || /meta|facebook|instagram/.test(uguale(c.attr_source)) || /paid[_ ]social/.test(uguale(c.attr_medium)))) return null;
   const esplicito = uguale(c.google_campaign_id || c.meta_campaign_id);
   if (c.google_campaign_id && c.meta_campaign_id) return null;
   const piattaforma = c.google_campaign_id ? "google" : c.meta_campaign_id ? "meta"
@@ -168,9 +176,10 @@ export function calcolaNumeri({ campagne, spese, contatti, periodo }: {
   spese: readonly RigaSpesa[] | null;
   contatti: readonly ContattoInserzione[] | null;
   periodo: Periodo;
-}): { perCampagna: Map<string, NumeriCampagna>; totale: NumeriInserzione; senzaSpesa: string[]; contattiNonAbbinati: number } {
+}): { perCampagna: Map<string, NumeriCampagna>; totale: NumeriInserzione; senzaSpesa: string[]; contattiNonAbbinati: number; googleSenzaCampagna: number } {
   const prima = periodoPrecedente(periodo);
   const conta = new Map<string, { ora: number; prima: number }>();
+  let googleSenzaCampagna = 0, googlePrima = 0;
   let contattiNonAbbinati = 0;
   const visti = new Set<string>();
   for (const c of contatti ?? []) {
@@ -180,7 +189,12 @@ export function calcolaNumeri({ campagne, spese, contatti, periodo }: {
     const ora = dentro(g, periodo);
     if (!ora && !dentro(g, prima)) continue;
     const id = campagnaDelContatto(c, campagne);
-    if (!id) { if (ora) contattiNonAbbinati += 1; continue; }
+    if (!id) {
+      if (clicGoogleSenzaCodice(c)) {
+        if (ora) googleSenzaCampagna++; else googlePrima++;
+      } else if (ora) contattiNonAbbinati++;
+      continue;
+    }
     const n = conta.get(id) ?? { ora: 0, prima: 0 };
     if (ora) n.ora += 1; else n.prima += 1;
     conta.set(id, n);
@@ -220,14 +234,17 @@ export function calcolaNumeri({ campagne, spese, contatti, periodo }: {
     return note.length ? note.reduce((s, v) => s + v, 0) : null;
   };
   // Manca la spesa di una campagna in corso: una somma parziale sembrerebbe quella vera.
-  if (senzaSpesa.length) totaleMicros = null;
+  const coperto = (p: Periodo) => spese?.some(r => r.piattaforma === "google" && r.copertura
+    && r.copertura.da <= p.da && r.copertura.a >= p.a);
+  if (senzaSpesa.length || (googleSenzaCampagna && !coperto(periodo))) totaleMicros = null;
+  if (googlePrima && !coperto(prima)) primaMicros = null;
   if (totaleMicros === null || voci.some(n => n.spesaCent !== null && n.spesaPrimaCent === null)) primaMicros = null;
   const spesaCent = centesimi(totaleMicros);
   const spesaPrimaCent = centesimi(primaMicros);
-  const contattiOra = contatti ? somma((n) => n.contatti) : null;
-  const contattiPrima = contatti ? somma((n) => n.contattiPrima) : null;
+  const contattiOra = googleSenzaCampagna ? googleSenzaCampagna + (somma(n => n.contatti) ?? 0) : somma(n => n.contatti);
+  const contattiPrima = googlePrima ? googlePrima + (somma(n => n.contattiPrima) ?? 0) : somma(n => n.contattiPrima);
   return {
-    perCampagna, senzaSpesa, contattiNonAbbinati,
+    perCampagna, senzaSpesa, contattiNonAbbinati, googleSenzaCampagna,
     totale: {
       spesaCent, contatti: contattiOra, costoCent: costoIncompleto ? null : costo(totaleMicros, contattiOra),
       spesaPrimaCent, contattiPrima, costoPrimaCent: costoPrimaIncompleto ? null : costo(primaMicros, contattiPrima),
