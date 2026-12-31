@@ -139,7 +139,7 @@ export async function filmatoCasa(
           ...richiesta,
           scena: edificio,
           portaLibera: ingresso?.porta,
-          animaInterni,
+          animaInterni: animaInterni && !live?.riferimentoAI,
           cinema: !!cinema,
           urbano: cinema?.urbano,
           decora: cinema?.decora,
@@ -154,7 +154,7 @@ export async function filmatoCasa(
             const { telecamera } = i === inizio ? richiesta : ripresa(t, vista, larghezza, altezza);
             const delta =
               ingresso?.delta ??
-              (cinema && !edificio && !confronto ? carrello(t, fase, telecamera) : undefined);
+              (cinema && !live?.riferimentoAI && !edificio && !confronto ? carrello(t, fase, telecamera) : undefined);
             const frame = (j: number) => {
               signal.throwIfAborted();
               const u = j / (quanti - 1),
@@ -174,7 +174,7 @@ export async function filmatoCasa(
                   telecamera.posizione[1],
                   telecamera.posizione[2] + k * delta[2],
                 ];
-              disegna(camera, u);
+              disegna(camera, live?.riferimentoAI ? 1 : u);
               if (ctx) {
                 ctx.drawImage(origine, 0, 0);
                 if (precedente && i > 0 && j < fps * 0.4) {
