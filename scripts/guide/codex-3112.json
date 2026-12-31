@@ -1,0 +1,2407 @@
+{
+ "1205": {
+  "cerca": "Come confronto scontrini e chiusure dello stesso periodo?",
+  "titolo": "Come confronto scontrini e chiusure da Fatturazione?"
+ },
+ "1749": {
+  "campi": {
+   "errori": [
+    [
+     "La spesa non compare in Prima Nota.",
+     "Controlla che la data del pagamento sia compresa fra le due date in alto. Scegli «Tutti i conti» e «Tutti i tipi», poi cerca la riga per descrizione e importo."
+    ]
+   ]
+  }
+ },
+ "1750": {
+  "campi": {
+   "errori": [
+    [
+     "Il numero dei movimenti cambia anche quando tolgo il filtro «Auto».",
+     "Seleziona «Tutti i tipi» e annota il totale. Durante il confronto cambia solo il tipo, lasciando invariati conto, date ed entrate o uscite."
+    ]
+   ]
+  }
+ },
+ "1751": {
+  "campi": {
+   "errori": [
+    [
+     "Vedo il conto giusto ma mancano gli incassi.",
+     "Scegli «Entrate e uscite», cancella il testo della ricerca e controlla le date. Mantieni selezionato il conto che vuoi verificare."
+    ]
+   ]
+  }
+ },
+ "1752": {
+  "campi": {
+   "errori": [
+    [
+     "Le segnalazioni sembrano riferirsi all’anno scorso.",
+     "Leggi l’anno in «Esercizio». Scegli quello che vuoi controllare e riapri «Situazione» prima di intervenire sulle scritture."
+    ]
+   ]
+  }
+ },
+ "1753": {
+  "campi": {
+   "errori": [
+    [
+     "Nel Libro giornale non ritrovo la riga vista in Elenco.",
+     "Torna in «Elenco» e annota data e numero della scrittura. In «Libro giornale» verifica il mese, svuota la ricerca e confronta entrambi i dati."
+    ]
+   ]
+  }
+ },
+ "1754": {
+  "campi": {
+   "errori": [
+    [
+     "Il numero che ho aperto rimanda a un altro documento.",
+     "Chiudi la finestra e ricontrolla data e documento sulla stessa riga di «N. scrittura». Se il riferimento resta diverso, segnala i due numeri a chi segue la contabilità prima di modificare la registrazione."
+    ]
+   ]
+  }
+ },
+ "1755": {
+  "campi": {
+   "errori": [
+    [
+     "Nel mastrino non trovo il bonifico con la descrizione completa.",
+     "Cancella la ricerca. Verifica l’esercizio e il conto della banca da cui è partito il pagamento, poi cerca solo una parte del riferimento."
+    ]
+   ]
+  }
+ },
+ "1756": {
+  "campi": {
+   "errori": [
+    [
+     "In Bilancio e in IVA vedo due anni diversi.",
+     "Prendi nota dell’anno da verificare. In «Esercizio» scegli lo stesso anno e controllalo di nuovo quando cambi scheda."
+    ]
+   ]
+  }
+ },
+ "1757": {
+  "campi": {
+   "errori": [
+    [
+     "Non trovo la quota che il cliente ha trattenuto alla mia impresa.",
+     "Apri «Trattenute a te». «Ai subappaltatori» riguarda le quote che trattieni tu. Se la commessa manca ancora, azzera i filtri e cancella la ricerca."
+    ]
+   ]
+  }
+ },
+ "1758": {
+  "campi": {
+   "errori": [
+    [
+     "Con «Entro 30 giorni» non vedo una garanzia ancora aperta.",
+     "Seleziona «Aperte» e scegli «Senza data valida» nel menu delle scadenze. Un trattino sotto «Svincolo previsto» indica che devi cercare la data nei documenti della commessa."
+    ]
+   ]
+  }
+ },
+ "1759": {
+  "campi": {
+   "errori": [
+    [
+     "Non ricordo in quale anno è stata svincolata la garanzia.",
+     "Scegli «Svincolate · tutti gli anni». Trova la commessa, confronta l’importo e apri «Dettagli e storico» per leggere la data in «Svincolo documentato»."
+    ]
+   ]
+  }
+ },
+ "1760": {
+  "campi": {
+   "errori": [
+    [
+     "Dalla fatturazione arrivo ai registri IVA ma non vedo gli F24.",
+     "In «IVA» apri «Liquidazione periodica, LIPE e F24» e cerca «Registro F24». Se non riesci ad accedere alla contabilità generale, chiedi all’amministratore di controllare il tuo accesso."
+    ]
+   ]
+  }
+ },
+ "1761": {
+  "campi": {
+   "errori": [
+    [
+     "Il filtro «Scadute» non mostra l’F24 che cerco.",
+     "Passa a «Tutte le registrazioni» e controlla il mese di riferimento in alto a destra. Cerca il codice tributo e confronta l’importo prima di riapplicare «Scadute»."
+    ]
+   ]
+  }
+ },
+ "1762": {
+  "campi": {
+   "errori": [
+    [
+     "La ritenuta sul bonifico non compare nel mese della fattura.",
+     "In «Ritenute bancarie» seleziona il mese in cui la banca ha accreditato il bonifico. Cerca la banca o la fattura e confronta il netto con il movimento sul conto."
+    ]
+   ]
+  }
+ },
+ "1763": {
+  "campi": {
+   "errori": [
+    [
+     "Ho cambiato anno ma il totale sembra troppo basso.",
+     "Controlla l’anno accanto ad «Archivio fiscale». Premi «Documenti presenti», cancella il testo nella ricerca e attendi che i totali si aggiornino."
+    ]
+   ]
+  }
+ },
+ "1764": {
+  "campi": {
+   "errori": [
+    [
+     "Una fattura ricevuta sparisce quando scelgo «Riferimento da verificare».",
+     "Mantieni «Fatture ricevute» e torna a «Tutti i riferimenti XML». Cerca numero e data per leggere il riferimento anche se la fattura è esclusa dal filtro precedente."
+    ]
+   ]
+  }
+ },
+ "1765": {
+  "campi": {
+   "errori": [
+    [
+     "Sotto gli allegati non trovo le istruzioni per le prove di conservazione.",
+     "Controlla l’anno della ricevuta e scegli «Allegati manuali». Scorri fino alla fine della tabella e apri «Verifica delle prove di conservazione»."
+    ]
+   ]
+  }
+ },
+ "1766": {
+  "campi": {
+   "errori": [
+    [
+     "Nell’archivio vedo solo gli allegati aggiunti a mano.",
+     "Premi «Documenti presenti». Controlla che compaiano «Tutte le fatture» e «Tutti i riferimenti XML», poi cancella eventuali parole rimaste nella ricerca."
+    ]
+   ]
+  }
+ },
+ "1767": {
+  "campi": {
+   "errori": [
+    [
+     "Sono dentro un prospetto e non trovo più le tre domande iniziali.",
+     "Premi «Riepilogo» in «Controllo di Gestione». Verifica l’anno in alto a destra e scegli il riquadro che riguarda la tua domanda."
+    ]
+   ]
+  }
+ },
+ "1768": {
+  "campi": {
+   "errori": [
+    [
+     "L’utile è positivo ma sul conto vedo pochi soldi.",
+     "Da «Ho soldi?» apri «Vedi entrate e uscite». Controlla la data del saldo e i movimenti di cassa. L’utile e il denaro disponibile misurano due cose diverse."
+    ]
+   ]
+  }
+ },
+ "1769": {
+  "campi": {
+   "errori": [
+    [
+     "In cima all’elenco vedo i lavori più grandi anziché quelli a rischio.",
+     "Controlla l’anno, seleziona «Tutte» e premi «Stimate in perdita». Se scegli «Valore» cambi l’ordine in base all’importo del lavoro."
+    ]
+   ]
+  }
+ },
+ "1770": {
+  "campi": {
+   "errori": [
+    [
+     "Invece dell’utile dell’anno vedo tante colonne con i mesi.",
+     "Premi «Anno», annota l’utile e il periodo indicato sopra i valori. Cambia l’anno in alto a destra e rileggi lo stesso periodo prima di confrontare le cifre."
+    ]
+   ]
+  }
+ },
+ "1771": {
+  "campi": {
+   "errori": [
+    [
+     "Vedo il margine annuale ma non capisco da quale mese è negativo.",
+     "Premi «Mese per mese». Segui la riga D «Primo margine» da sinistra a destra fino al primo importo con il segno meno e leggi il mese in cima alla colonna."
+    ]
+   ]
+  }
+ },
+ "1772": {
+  "campi": {
+   "errori": [
+    [
+     "Il pannello dei costi mostra un mese diverso da quello che cercavo.",
+     "Chiudilo con la X. Segui la riga «05 Costi produttivi» fino alla colonna del mese desiderato e premi la cifra. Verifica il mese scritto per esteso nel pannello."
+    ]
+   ]
+  }
+ },
+ "1773": {
+  "campi": {
+   "errori": [
+    [
+     "Nel confronto delle vendite manca l’ultimo anno che mi interessa.",
+     "Scegli in alto l’anno con cui vuoi chiudere il confronto. Apri «Anni a confronto» e verifica i tre anni sopra la riga «01 Ricavi delle vendite»."
+    ]
+   ]
+  }
+ },
+ "1774": {
+  "campi": {
+   "errori": [
+    [
+     "Al posto della data di pareggio leggo «Non raggiunto».",
+     "Verifica l’anno e confronta «Ricavi» con «Fatturato per andare in pari». Se i ricavi sono sotto la soglia, per quell’anno non c’è una data di pareggio da leggere."
+    ]
+   ]
+  }
+ },
+ "1775": {
+  "campi": {
+   "errori": [
+    [
+     "Nel confronto della manodopera compaiono anche cantieri ancora aperti.",
+     "In «Cantieri» apri «Commesse», seleziona «Completate» e premi «Incidenza manodopera». Verifica l’avanzamento al 100% sulla riga prima di confrontare il margine."
+    ]
+   ]
+  }
+ },
+ "1776": {
+  "campi": {
+   "errori": [
+    [
+     "Il margine dei materiali non coincide con il risultato dell’intero lavoro.",
+     "In «Materiali» verifica venduto e costo per lo stesso anno. Per il risultato complessivo torna a «Commesse», dove puoi esaminare il lavoro nel suo insieme."
+    ]
+   ]
+  }
+ },
+ "1777": {
+  "campi": {
+   "errori": [
+    [
+     "Sto confrontando il costo reale con il listino ma alcune righe sembrano mancare.",
+     "Apri «Costo di listino contro costo reale» e leggi «Righe con costo di listino». Verifica nella nota sotto i riquadri quali righe rientrano nel confronto."
+    ]
+   ]
+  }
+ },
+ "1778": {
+  "campi": {
+   "errori": [
+    [
+     "Voglio confrontare i fornitori ma leggo ancora i nomi dei prodotti.",
+     "Apri «Margine sui materiali» e premi «Per fornitore». Prima di confrontare i margini, verifica che la prima colonna elenchi i fornitori."
+    ]
+   ]
+  }
+ },
+ "1779": {
+  "campi": {
+   "errori": [
+    [
+     "In Cassa vedo solo i grafici e non trovo le uscite per i materiali.",
+     "Premi «Per categorie» e scorri sotto i grafici. Nella sezione «Operativa» segui la riga «04 Materiali e merci» fino alla colonna del mese da controllare."
+    ]
+   ]
+  }
+ },
+ "1780": {
+  "campi": {
+   "errori": [
+    [
+     "Il saldo disponibile della banca non coincide con quello usato per la PFN.",
+     "Controlla la data e apri «Da quali conti viene (saldo contabile e disponibile)». Per la posizione finanziaria netta leggi «Saldo contabile (PFN)» sulla riga del conto interessato."
+    ]
+   ]
+  }
+ },
+ "1781": {
+  "campi": {
+   "errori": [
+    [
+     "Cerco le somme che devo pagare ma leggo «Incassi aperti».",
+     "Scegli «Debiti» in «Scadenze aperte per anzianità». Leggi «Scaduto» per le somme già in ritardo. «Totale aperto» comprende anche le altre scadenze."
+    ]
+   ]
+  }
+ },
+ "1782": {
+  "campi": {
+   "errori": [
+    [
+     "I totali degli impieghi e delle fonti non coincidono.",
+     "Apri «Patrimonio» e «Bilancio anno». Controlla la data sotto i riquadri e annota entrambi i totali e la differenza per chi verifica i dati contabili."
+    ]
+   ]
+  }
+ },
+ "1783": {
+  "campi": {
+   "errori": [
+    [
+     "Nel confronto su tre anni non trovo «Da incassare dai clienti».",
+     "In «Confronto multi-anno» cerca «Crediti clienti» nella sezione «ATTIVO». Controlla gli anni nel titolo e confronta i valori sulla stessa riga."
+    ]
+   ]
+  }
+ },
+ "1784": {
+  "campi": {
+   "errori": [
+    [
+     "Ho selezionato l’anno precedente ma vedo ancora tre colonne.",
+     "Premi «Bilancio anno». Rileggi la data sotto i valori prima di annotare il saldo di chiusura e di tornare all’anno corrente."
+    ]
+   ]
+  }
+ },
+ "1785": {
+  "campi": {
+   "errori": [
+    [
+     "Non capisco quali ricavi sono già registrati e quali sono stime.",
+     "In «Prossimi anni» controlla lo scenario e l’anno di partenza. Con «Parti dall’ultimo anno chiuso» individua la colonna del consuntivo. Le colonne successive riportano previsioni."
+    ]
+   ]
+  }
+ },
+ "1786": {
+  "campi": {
+   "errori": [
+    [
+     "Nella riga «Ricavi» non distinguo l’obiettivo dalla previsione.",
+     "Apri «Budget» e verifica l’anno. L’importo preceduto da «budget» è l’obiettivo. Confrontalo con la cifra prevista e controlla il segno della percentuale."
+    ]
+   ]
+  }
+ },
+ "1787": {
+  "campi": {
+   "errori": [
+    [
+     "Una gara presente in Elenco sembra sparita dalla vista Fasi.",
+     "Torna a «Elenco», svuota «Cerca gare» e verifica «Fase della gara» e «Luogo». Leggi «A che punto è» sulla riga della gara e cerca la colonna corrispondente in «Fasi»."
+    ]
+   ]
+  }
+ },
+ "1788": {
+  "campi": {
+   "errori": [
+    [
+     "Il punteggio bancario compare ma leggo «Non validato».",
+     "Controlla l’anno in «Rating bancario» e leggi il motivo sotto il punteggio. Comunica l’avviso a chi segue la contabilità prima di usare quel valore come definitivo."
+    ]
+   ]
+  }
+ },
+ "1789": {
+  "campi": {
+   "errori": [
+    [
+     "Ho confuso i giorni delle rimanenze con i tempi di pagamento.",
+     "In «Indici» cerca «Quanto restano fermi i soldi». Rileggi le intestazioni delle prime due colonne e confronta incasso e pagamento per lo stesso periodo."
+    ]
+   ]
+  }
+ },
+ "1790": {
+  "campi": {
+   "errori": [
+    [
+     "Vedo le gare già salvate ma non trovo i portali da consultare.",
+     "Da «Mie gare» passa a «Cerca», poi apri «Portali dove cercare». Per tornare ai risultati premi «Gare trovate» e controlla il filtro «Da valutare»."
+    ]
+   ]
+  }
+ },
+ "1791": {
+  "campi": {
+   "errori": [
+    [
+     "Il conto economico sembra riferirsi a un anno diverso dal pacchetto banca.",
+     "Annota l’anno accanto a «Pacchetto banca». Apri «Conto economico» e confronta il periodo. Se è diverso, correggi l’anno nel selettore prima di generare il documento."
+    ]
+   ]
+  }
+ },
+ "1792": {
+  "campi": {
+   "errori": [
+    [
+     "Il pacchetto banca risulta in bozza ma non trovo il motivo.",
+     "Premi «Sistema i dati» sotto «Uscirà come BOZZA». Se il collegamento manca, apri «Dati e impostazioni» e «Controllo dei dati» per leggere le anomalie da verificare."
+    ]
+   ]
+  }
+ },
+ "1793": {
+  "campi": {
+   "errori": [
+    [
+     "In Classificazione vedo i flussi di cassa ma cerco gli stipendi nel conto economico.",
+     "Scegli «Voci del conto economico». Trova la categoria degli stipendi nella prima colonna e leggi la voce assegnata sulla stessa riga, senza cambiare gli interruttori."
+    ]
+   ]
+  }
+ },
+ "1794": {
+  "campi": {
+   "errori": [
+    [
+     "Vedo gli esiti delle gare ma non il confronto dei ribassi.",
+     "Scorri sotto l’elenco in «Esiti» e premi «Con che ribassi vincono gli altri». Cerca il riquadro «Esiti e confronti di mercato»."
+    ]
+   ]
+  }
+ },
+ "1795": {
+  "campi": {
+   "errori": [
+    [
+     "Nel Fascicolo vedo solo le prove in scadenza.",
+     "In «Qualificazioni ed evidenze» scegli «Tutte», cancella la ricerca e ripristina «Tutte le tipologie». Controlla il conteggio prima di scegliere un altro stato."
+    ]
+   ]
+  }
+ },
+ "1796": {
+  "campi": {
+   "errori": [
+    [
+     "Cerco SOA ma non trovo l’attestazione.",
+     "In «Qualificazioni ed evidenze» seleziona «Tutte» e «Tutte le tipologie». Svuota il campo con la lente e scrivi solo SOA per includere anche le attestazioni con un titolo più lungo."
+    ]
+   ]
+  }
+ },
+ "1797": {
+  "campi": {
+   "errori": [
+    [
+     "Una scadenza attesa non compare nei prossimi sette giorni.",
+     "Controlla il fuso orario accanto ad «Agenda gare» e apri «Date trascorse». Se la voce manca, torna a «Tutte» e controlla i filtri per tipo e responsabile."
+    ]
+   ]
+  }
+ },
+ "1798": {
+  "campi": {
+   "errori": [
+    [
+     "Dopo aver scelto il responsabile e il tipo non vedo più la scadenza.",
+     "Ripristina «Tutti i responsabili» lasciando invariato il tipo. Se ricompare la gara, leggi il responsabile sulla sua riga prima di applicare di nuovo il filtro."
+    ]
+   ]
+  }
+ },
+ "1799": {
+  "campi": {
+   "errori": [
+    [
+     "Ho scritto il luogo dei lavori nel campo dell’ente.",
+     "In «Dati della procedura» seleziona il testo errato. Riscrivi il nome dell’ente a sinistra e il luogo dei lavori a destra. Confrontali con il bando prima di premere «Crea gara»."
+    ]
+   ]
+  }
+ },
+ "1800": {
+  "campi": {
+   "errori": [
+    [
+     "Il codice identificativo della gara risulta già presente.",
+     "Confronta il CIG con il bando. Se è corretto, torna in «Mie gare» e cerca la procedura esistente prima di crearne un’altra."
+    ]
+   ]
+  }
+ },
+ "1809": {
+  "campi": {
+   "errori": [
+    [
+     "Ho premuto la freccia ma non capisco se la fase è salita.",
+     "Attendi prima di premere di nuovo. Ricarica la pagina, torna in «Pipeline» e riapri «Le fasi della tua selezione» dai tre puntini. Confronta l’ordine delle due fasi interessate."
+    ]
+   ]
+  }
+ },
+ "251": {
+  "avviso": "Il video si ferma alla scelta della destinazione. Per importare il documento, prosegui con la guida scritta.",
+  "cerca": "Dove finiscono le voci di un listino fornitore in PDF?",
+  "titolo": "Come importo gli articoli o le tariffe da un listino PDF?",
+  "video": "guide/392-listino-destinazioni-pdf.mp4"
+ },
+ "285": {
+  "avviso": "Nel video puoi vedere i comandi e uscire senza modificare le trattative. Prima di confermare, ricontrolla il nome della pipeline selezionata.",
+  "video": "guide/422-pipeline-menu-rinomina.mp4"
+ },
+ "286": {
+  "avviso": "Nel video puoi vedere i comandi e uscire senza modificare le trattative. Prima di confermare, ricontrolla il nome della pipeline selezionata.",
+  "video": "guide/422-pipeline-menu-rinomina.mp4"
+ },
+ "288": {
+  "avviso": "Nel video puoi vedere i comandi e uscire senza modificare le trattative. Prima di confermare, ricontrolla il nome della pipeline selezionata.",
+  "video": "guide/422-pipeline-menu-rinomina.mp4"
+ },
+ "387": {
+  "avviso": "La dimostrazione ripristina il bonifico. Se vuoi impostare un altro metodo per le nuove fatture, segui la procedura scritta fino al salvataggio.",
+  "video": "guide/454-metodo-pagamento-bozza-nitido.mp4"
+ },
+ "389": {
+  "avviso": "Nel video le modifiche ai conti restano in bozza. Prima di confermare controlla quale conto è principale e confronta l’IBAN con quello dell’impresa.",
+  "video": "guide/453-conto-alternativo-bozza-nitido.mp4"
+ },
+ "390": {
+  "avviso": "Nel video le modifiche ai conti restano in bozza. Prima di confermare controlla quale conto è principale e confronta l’IBAN con quello dell’impresa.",
+  "video": "guide/453-conto-alternativo-bozza-nitido.mp4"
+ },
+ "391": {
+  "avviso": "La sigla di prova viene scartata. Per verificare quella in uso, riapri la serie del documento che ti interessa.",
+  "video": "guide/455-prefisso-fattura-prova.mp4"
+ },
+ "392": {
+  "avviso": "Qui controlli il numero proposto. Il video non emette una fattura e non cambia la numerazione.",
+  "video": "guide/456-progressivo-fattura-prova.mp4"
+ },
+ "393": {
+  "avviso": "La dimostrazione cambia solo l’anteprima. Per mantenere il formato scelto, segui la guida fino al salvataggio.",
+  "video": "guide/457-numerazione-formato-prova.mp4"
+ },
+ "394": {
+  "avviso": "La prova serve a confrontare due serie. Controlla separatamente fatture e note di credito anche se mostrano lo stesso numero.",
+  "video": "guide/458-serie-unica-anteprima.mp4"
+ },
+ "395": {
+  "avviso": "Nel video puoi leggere l’avviso senza attivare l’opzione. Prima di cambiare la configurazione, chiedi conferma a chi segue la contabilità.",
+  "video": "guide/461-iva-cassa-avviso.mp4"
+ },
+ "396": {
+  "avviso": "Il video mostra come riconoscere l’interruttore. Nella prova si esce senza salvare il cambiamento.",
+  "video": "guide/463-unico-socio-prova.mp4"
+ },
+ "397": {
+  "avviso": "Il filmato serve a leggere la posizione dell’interruttore. Dopo la prova rimane l’impostazione iniziale.",
+  "video": "guide/462-split-payment-prova.mp4"
+ },
+ "398": {
+  "avviso": "Nel video il bollo viene ripristinato. La guida scritta spiega anche come confermare la modifica.",
+  "cerca": "Come verifico se il bollo automatico è attivo?",
+  "titolo": "Come attivo o disattivo il bollo automatico e salvo la modifica?",
+  "video": "guide/464-bollo-automatico-prova.mp4"
+ },
+ "413": {
+  "cerca": "Come collego la partita IVA al recupero fatture con ITALA?",
+  "titolo": "Come verifico la partita IVA prima di collegare ITALA?"
+ },
+ "469": {
+  "avviso": "Il filmato mostra le soglie e si chiude senza modificarle. Prima di cambiare i valori confronta unità e tipo di documento.",
+  "video": "guide/171-lettura-soglie.mp4"
+ },
+ "470": {
+  "avviso": "Il filmato mostra le soglie e si chiude senza modificarle. Prima di cambiare i valori confronta unità e tipo di documento.",
+  "video": "guide/171-lettura-soglie.mp4"
+ },
+ "476": {
+  "avviso": "Il filmato mostra le soglie e si chiude senza modificarle. Prima di cambiare i valori confronta unità e tipo di documento.",
+  "video": "guide/171-lettura-soglie.mp4"
+ },
+ "477": {
+  "avviso": "Il filmato mostra le soglie e si chiude senza modificarle. Prima di cambiare i valori confronta unità e tipo di documento.",
+  "video": "guide/171-lettura-soglie.mp4"
+ },
+ "478": {
+  "avviso": "Il filmato mostra le soglie e si chiude senza modificarle. Prima di cambiare i valori confronta unità e tipo di documento.",
+  "video": "guide/171-lettura-soglie.mp4"
+ },
+ "479": {
+  "avviso": "Il filmato mostra le soglie e si chiude senza modificarle. Prima di cambiare i valori confronta unità e tipo di documento.",
+  "video": "guide/171-lettura-soglie.mp4"
+ },
+ "554": {
+  "cerca": "Come attivo il recupero delle fatture con ITALA?",
+  "titolo": "Come attivo ITALA e controllo se le fatture sono arrivate?"
+ },
+ "56": {
+  "campi": {
+   "errori": [
+    [
+     "Il nuovo utente può ancora vedere gli importi delle commesse nella configurazione.",
+     "In «Personalizza» apri «Importi», scegli «Operativo» e controlla che il segno di selezione si sia spostato su questa voce."
+    ]
+   ]
+  }
+ },
+ "567": {
+  "avviso": "La prova salva i dati in bozza. I documenti non sono caricati e la richiesta non viene inviata.",
+  "video": "guide/IMP-567.mp4"
+ },
+ "568": {
+  "avviso": "La prova salva i dati in bozza. I documenti non sono caricati e la richiesta non viene inviata.",
+  "video": "guide/IMP-567.mp4"
+ },
+ "57": {
+  "campi": {
+   "errori": [
+    [
+     "Ho attivato il calendario ma il nuovo utente deve vedere anche le attività dei colleghi.",
+     "In «Personalizza» apri «Avanzate» e controlla «Attività del team», sopra «Calendario del team». Se è disattivata, premi una volta sul suo interruttore."
+    ]
+   ]
+  }
+ },
+ "58": {
+  "campi": {
+   "errori": [
+    [
+     "Ho abilitato le attività dei colleghi ma mancano gli appuntamenti.",
+     "In «Personalizza» apri «Avanzate» e cerca «Calendario del team» sotto «Attività del team». Se è spento, premi una volta per attivarlo."
+    ]
+   ]
+  }
+ },
+ "59": {
+  "campi": {
+   "errori": [
+    [
+     "Ho premuto la X per tornare ai dati e mi viene chiesto se voglio annullare.",
+     "Premi «Continua creazione» per conservare i campi compilati. Dalla schermata dei permessi usa «Indietro» per tornare ai dati."
+    ]
+   ]
+  }
+ },
+ "61": {
+  "campi": {
+   "errori": [
+    [
+     "Dopo aver ripristinato il ruolo sono sparite le limitazioni che avevo scelto.",
+     "Riapri «Personalizza» e imposta di nuovo i limiti necessari. Ricontrolla «Importi» e le aree in «Avanzate» prima di creare l’utente."
+    ]
+   ]
+  }
+ },
+ "64": {
+  "campi": {
+   "errori": [
+    [
+     "Non riesco a togliere la spunta all’ultima area visibile.",
+     "Seleziona prima l’area che vuoi rendere visibile. Togli poi la spunta dalla precedente e ricontrolla tutte le caselle dopo ogni cambio di ruolo."
+    ]
+   ]
+  }
+ },
+ "683": {
+  "avviso": "Il filmato mostra le soglie e si chiude senza modificarle. Prima di cambiare i valori confronta unità e tipo di documento.",
+  "video": "guide/171-lettura-soglie.mp4"
+ },
+ "696": {
+  "cerca": "Come confronto scontrini e chiusure dello stesso periodo?",
+  "titolo": "Come confronto scontrini e chiusure da Cassa in Cloud?"
+ },
+ "726": {
+  "avviso": "Nel filmato si controlla l’indirizzo della ditta e si esce senza invito. Prima di invitare una persona, verifica con il responsabile quale accesso le serve.",
+  "video": "guide/291-subappaltatore-collegamento-nitido.mp4"
+ },
+ "733": {
+  "avviso": "Il filmato mostra dove va ogni immagine. Prima di caricare il file controlla se la riga richiede il logo per fondo chiaro o per fondo scuro.",
+  "video": "guide/298-marchio-formati-immagini.mp4"
+ },
+ "79": {
+  "avviso": "Nel filmato si controlla l’indirizzo della ditta e si esce senza invito. Prima di invitare una persona, verifica con il responsabile quale accesso le serve.",
+  "video": "guide/291-subappaltatore-collegamento-nitido.mp4"
+ },
+ "806": {
+  "avviso": "Il video si ferma alla scelta della destinazione. Per importare il documento, prosegui con la guida scritta.",
+  "cerca": "Dove finiscono le voci di un listino fornitore in PDF?",
+  "titolo": "Prima di caricare il PDF, dove scelgo tra articoli e tariffe orarie?",
+  "video": "guide/392-listino-destinazioni-pdf.mp4"
+ },
+ "827": {
+  "avviso": "Nel video puoi vedere i comandi e uscire senza modificare le trattative. Prima di confermare, ricontrolla il nome della pipeline selezionata.",
+  "video": "guide/422-pipeline-menu-rinomina.mp4"
+ },
+ "851": {
+  "avviso": "Nel video le modifiche ai conti restano in bozza. Prima di confermare controlla quale conto è principale e confronta l’IBAN con quello dell’impresa.",
+  "video": "guide/453-conto-alternativo-bozza-nitido.mp4"
+ },
+ "852": {
+  "avviso": "La dimostrazione ripristina il bonifico. Se vuoi impostare un altro metodo per le nuove fatture, segui la procedura scritta fino al salvataggio.",
+  "video": "guide/454-metodo-pagamento-bozza-nitido.mp4"
+ },
+ "853": {
+  "avviso": "La sigla di prova viene scartata. Per verificare quella in uso, riapri la serie del documento che ti interessa.",
+  "video": "guide/455-prefisso-fattura-prova.mp4"
+ },
+ "854": {
+  "avviso": "Qui controlli il numero proposto. Il video non emette una fattura e non cambia la numerazione.",
+  "video": "guide/456-progressivo-fattura-prova.mp4"
+ },
+ "855": {
+  "avviso": "La dimostrazione cambia solo l’anteprima. Per mantenere il formato scelto, segui la guida fino al salvataggio.",
+  "video": "guide/457-numerazione-formato-prova.mp4"
+ },
+ "856": {
+  "avviso": "La prova serve a confrontare due serie. Controlla separatamente fatture e note di credito anche se mostrano lo stesso numero.",
+  "video": "guide/458-serie-unica-anteprima.mp4"
+ },
+ "859": {
+  "avviso": "Nel video puoi leggere l’avviso senza attivare l’opzione. Prima di cambiare la configurazione, chiedi conferma a chi segue la contabilità.",
+  "video": "guide/461-iva-cassa-avviso.mp4"
+ },
+ "860": {
+  "avviso": "Il filmato serve a leggere la posizione dell’interruttore. Dopo la prova rimane l’impostazione iniziale.",
+  "video": "guide/462-split-payment-prova.mp4"
+ },
+ "861": {
+  "avviso": "Il video mostra come riconoscere l’interruttore. Nella prova si esce senza salvare il cambiamento.",
+  "video": "guide/463-unico-socio-prova.mp4"
+ },
+ "862": {
+  "avviso": "Nel video il bollo viene ripristinato. La guida scritta spiega anche come confermare la modifica.",
+  "cerca": "Come verifico se il bollo automatico è attivo?",
+  "titolo": "Dove vedo se il bollo automatico è attivo senza cambiare le impostazioni?",
+  "video": "guide/464-bollo-automatico-prova.mp4"
+ },
+ "97": {
+  "avviso": "Il filmato mostra dove va ogni immagine. Prima di caricare il file controlla se la riga richiede il logo per fondo chiaro o per fondo scuro.",
+  "video": "guide/298-marchio-formati-immagini.mp4"
+ },
+ "98": {
+  "avviso": "Il filmato mostra dove va ogni immagine. Prima di caricare il file controlla se la riga richiede il logo per fondo chiaro o per fondo scuro.",
+  "video": "guide/298-marchio-formati-immagini.mp4"
+ },
+ "99": {
+  "avviso": "Il filmato mostra dove va ogni immagine. Prima di caricare il file controlla se la riga richiede il logo per fondo chiaro o per fondo scuro.",
+  "video": "guide/298-marchio-formati-immagini.mp4"
+ },
+ "VEN-1835": {
+  "campi": {
+   "correlate": [
+    "VEN-1833",
+    "VEN-1834",
+    "VEN-1828"
+   ]
+  }
+ },
+ "VEN-1837": {
+  "campi": {
+   "correlate": [
+    "VEN-1829",
+    "VEN-1840"
+   ]
+  }
+ },
+ "VEN-1838": {
+  "campi": {
+   "correlate": [
+    "VEN-1834",
+    "1411"
+   ]
+  }
+ },
+ "VEN-1839": {
+  "campi": {
+   "correlate": [
+    "CAN-1831",
+    "1411"
+   ]
+  }
+ },
+ "VEN-1840": {
+  "campi": {
+   "correlate": [
+    "VEN-versione-accettata",
+    "VEN-1837"
+   ]
+  }
+ },
+ "VEN-1841": {
+  "campi": {
+   "correlate": [
+    "VEN-1846",
+    "prev-guadagno-prima-di-mandarlo"
+   ]
+  }
+ },
+ "VEN-1842": {
+  "campi": {
+   "correlate": [
+    "292",
+    "295"
+   ]
+  }
+ },
+ "VEN-1843": {
+  "campi": {
+   "correlate": [
+    "VEN-computo-tecnico-importare-csv",
+    "prev-guadagno-prima-di-mandarlo"
+   ]
+  }
+ },
+ "VEN-1844": {
+  "campi": {
+   "correlate": [
+    "VEN-1836",
+    "VEN-1829"
+   ]
+  }
+ },
+ "VEN-1845": {
+  "campi": {
+   "correlate": [
+    "VEN-1836",
+    "VEN-versione-accettata"
+   ]
+  }
+ },
+ "VEN-1846": {
+  "campi": {
+   "correlate": [
+    "VEN-1841",
+    "prev-guadagno-prima-di-mandarlo"
+   ]
+  }
+ },
+ "VEN-computo-voce-libera": {
+  "campi": {
+   "correlate": [
+    "VEN-computo-recuperare-prezzo",
+    "VEN-1843"
+   ]
+  }
+ },
+ "VEN-contatto-in-cliente": {
+  "campi": {
+   "faq": [
+    [
+     "Creando un cliente dal contatto parte un messaggio?",
+     "Se il portale clienti è attivo, il cliente riceve un’email. Controlla l’indirizzo prima di confermare."
+    ]
+   ]
+  }
+ },
+ "VEN-listino-nuovo-preventivi-vecchi": {
+  "campi": {
+   "faq": [
+    [
+     "Come aggiorno solo alcune voci di un’offerta ancora aperta?",
+     "Nel computo premi «Verifica prezzi e fonti», seleziona le proposte che vuoi usare e premi «Applica»."
+    ]
+   ]
+  }
+ },
+ "VEN-versione-accettata": {
+  "campi": {
+   "faq": [
+    [
+     "La scritta «Questa» indica la versione accettata?",
+     "Indica quella che stai guardando. Controlla la versione vinta e la data di firma. Se l’hai segnata vinta a mano, la data può mancare."
+    ]
+   ]
+  }
+ },
+ "acc-aiuto-persona": {
+  "campi": {
+   "faq": [
+    [
+     "Devo allegare tutta la conversazione con Silvio?",
+     "Gli allegati sono facoltativi. Seleziona solo i messaggi utili e verifica che l’anteprima non contenga password, codici o dati personali superflui."
+    ]
+   ]
+  }
+ },
+ "acc-codice-telefono-nuovo": {
+  "campi": {
+   "faq": [
+    [
+     "Vedo «Verifica 2FA» e non ho più l’app dei codici. Dove inserisco il codice di riserva?",
+     "Premi «Usa codice di backup» e inserisci uno dei codici che hai salvato all’attivazione. Tienilo privato anche se chiedi aiuto all’assistenza."
+    ]
+   ]
+  }
+ },
+ "acc-decidere-permessi": {
+  "campi": {
+   "correlate": [
+    "acc-nuovo-utente",
+    "1036"
+   ]
+  }
+ },
+ "acc-ditta-non-riconosciuta": {
+  "campi": {
+   "faq": [
+    [
+     "Ho selezionato la mia azienda ma vedo ancora dati di un’altra ditta. Posso continuare?",
+     "Fermati senza aprire o modificare altri dati. Annota pagina e ora e avvisa subito l’assistenza."
+    ]
+   ]
+  }
+ },
+ "acc-nuovo-utente": {
+  "campi": {
+   "correlate": [
+    "acc-decidere-permessi",
+    "acc-prima-volta"
+   ]
+  }
+ },
+ "acc-password-dimenticata": {
+  "campi": {
+   "correlate": [
+    "acc-codice-telefono-nuovo",
+    "acc-prima-volta"
+   ]
+  }
+ },
+ "acc-prima-volta": {
+  "campi": {
+   "correlate": [
+    "acc-password-dimenticata",
+    "acc-ditta-non-riconosciuta"
+   ]
+  }
+ },
+ "acc-togliere-accesso": {
+  "campi": {
+   "correlate": [
+    "pers-operaio-se-ne-va",
+    "acc-decidere-permessi"
+   ]
+  }
+ },
+ "acq-addebito-automatico": {
+  "campi": {
+   "correlate": [
+    "1223",
+    "banca-abbina-fattura"
+   ]
+  }
+ },
+ "acq-annulla-ordine": {
+  "campi": {
+   "correlate": [
+    "acq-chiudere-ordine-parziale",
+    "acq-sposta-consegna"
+   ]
+  }
+ },
+ "acq-arrivo-parziale": {
+  "campi": {
+   "correlate": [
+    "acq-chiudere-ordine-parziale",
+    "acq-sposta-consegna"
+   ]
+  }
+ },
+ "acq-bolla-doppia": {
+  "campi": {
+   "faq": [
+    [
+     "Dove metto il PDF se ho già scritto la bolla a mano?",
+     "Quando compare l’avviso della bolla già presente, premi «Aprila» e allega lì il PDF. Evita di confermare una seconda consegna."
+    ]
+   ]
+  }
+ },
+ "acq-bolla-noleggio": {
+  "campi": {
+   "correlate": [
+    "acq-bolla-ricevuta",
+    "cant-rapportino-materiali-noli"
+   ]
+  }
+ },
+ "acq-bolla-piu-cantieri": {
+  "campi": {
+   "faq": [
+    [
+     "Posso cambiare il cantiere della riga dopo la conferma?",
+     "La commessa della riga confermata non si cambia. Prima di confermare ogni parte, ricontrolla insieme commessa, riga d’ordine e quantità."
+    ]
+   ]
+  }
+ },
+ "acq-bolla-ricevuta": {
+  "campi": {
+   "correlate": [
+    "acq-arrivo-parziale",
+    "acq-bolla-doppia"
+   ]
+  }
+ },
+ "acq-chiedere-prezzi": {
+  "campi": {
+   "correlate": [
+    "acq-richiesta-non-ordine",
+    "acq-ordine-fornitore"
+   ]
+  }
+ },
+ "acq-chiudere-ordine-parziale": {
+  "campi": {
+   "faq": [
+    [
+     "Perché devo cambiare la quantità prima di chiudere l’ordine?",
+     "Se lasci 40 e premi «Segna ordine come ricevuto», il programma conta anche i 15 pannelli mancanti e ne attribuisce il costo alla commessa."
+    ]
+   ]
+  }
+ },
+ "acq-fattura-confronto-ordine": {
+  "campi": {
+   "correlate": [
+    "1233",
+    "1232"
+   ]
+  }
+ },
+ "acq-fattura-doppia": {
+  "campi": {
+   "correlate": [
+    "1237",
+    "1226"
+   ]
+  }
+ },
+ "acq-fornitore-nuovo": {
+  "campi": {
+   "correlate": [
+    "1240",
+    "acq-ordine-fornitore"
+   ]
+  }
+ },
+ "acq-manca-materiale": {
+  "campi": {
+   "faq": [
+    [
+     "Come capisco se l’ufficio ha ordinato la colla?",
+     "Apri «Le mie segnalazioni» e cerca la richiesta. Lì puoi vedere se il materiale è stato ordinato o è già arrivato."
+    ]
+   ]
+  }
+ },
+ "acq-merce-diretta-cantiere": {
+  "campi": {
+   "faq": [
+    [
+     "Ho registrato la bolla. Perché le finestre risultano ancora in arrivo?",
+     "Apri «Consegne e materiali» nella bolla. Verifica le quantità e la destinazione, spunta la conferma dei controlli e premi «Conferma 1 consegna» se hai una consegna da confermare."
+    ]
+   ]
+  }
+ },
+ "acq-nota-credito-fornitore": {
+  "campi": {
+   "correlate": [
+    "1224",
+    "acq-reso-gia-pagato"
+   ]
+  }
+ },
+ "acq-ordine-due-cantieri": {
+  "campi": {
+   "faq": [
+    [
+     "Perché la prima destinazione ha già 60 sacchi?",
+     "La prima riga prende tutta la quantità. Riducila a 40 prima di aggiungere la seconda destinazione."
+    ]
+   ]
+  }
+ },
+ "acq-ordine-fornitore": {
+  "campi": {
+   "correlate": [
+    "acq-ordine-su-commessa",
+    "acq-bolla-ricevuta"
+   ]
+  }
+ },
+ "acq-ordine-su-commessa": {
+  "campi": {
+   "correlate": [
+    "1232",
+    "comm-piano-acquisti"
+   ]
+  }
+ },
+ "acq-prezzi-aumentati": {
+  "campi": {
+   "correlate": [
+    "acq-quanto-comprato",
+    "acq-chiedere-prezzi"
+   ]
+  }
+ },
+ "acq-quanto-comprato": {
+  "campi": {
+   "correlate": [
+    "1213",
+    "acq-prezzi-aumentati"
+   ]
+  }
+ },
+ "acq-reso-gia-pagato": {
+  "campi": {
+   "faq": [
+    [
+     "E se il fornitore mi scala i 90 euro dal prossimo acquisto?",
+     "Lascia la nota disponibile fino alla nuova fattura. In Prima nota usa «Divido su più fatture, commesse o voci» e abbina la nuova fattura e la nota insieme."
+    ]
+   ]
+  }
+ },
+ "acq-richiesta-non-ordine": {
+  "campi": {
+   "faq": [
+    [
+     "Ho già confermato l’ordine per telefono. Come evito di inviarlo due volte?",
+     "Apri «Altre azioni» e scegli «Già ordinato a voce». Il programma registra l’ordine senza spedire un’email."
+    ]
+   ]
+  }
+ },
+ "acq-spesa-ricevuta": {
+  "campi": {
+   "correlate": [
+    "note-spese-rimborso",
+    "1227"
+   ]
+  }
+ },
+ "acq-sposta-consegna": {
+  "campi": {
+   "correlate": [
+    "acq-arrivo-parziale",
+    "acq-annulla-ordine"
+   ]
+  }
+ },
+ "acq-sub-affidare": {
+  "campi": {
+   "faq": [
+    [
+     "Il prezzo scontato vale solo per questo cantiere. Come evito di usarlo in futuro?",
+     "Togli la spunta a «Ricorda i prezzi nel listino della ditta» e verifica il prezzo concordato prima di procedere alla firma."
+    ]
+   ]
+  }
+ },
+ "acq-sub-quanto-devo": {
+  "campi": {
+   "faq": [
+    [
+     "Dove verifico se la ditta ha fatturato più del lavoro riconosciuto?",
+     "In «Costi e Fatture Fornitori» apri «Subappaltatori», poi «Confronta». Metti a confronto il contratto, gli stati di avanzamento approvati e il fatturato."
+    ]
+   ]
+  }
+ },
+ "ass-dopo-lavori": {
+  "campi": {
+   "correlate": [
+    "1331",
+    "ass-seconda-uscita"
+   ]
+  }
+ },
+ "ass-seconda-uscita": {
+  "campi": {
+   "faq": [
+    [
+     "Devo sostituire il rapportino della prima visita?",
+     "Conserva il primo e aggiungine un altro da «Rapportini», «Nuovo». Alla fine vedrai le due uscite nello stesso intervento."
+    ]
+   ]
+  }
+ },
+ "att-cosa-da-fare": {
+  "campi": {
+   "correlate": [
+    "1273",
+    "1275"
+   ]
+  }
+ },
+ "banca-abbina-fattura": {
+  "campi": {
+   "correlate": [
+    "463",
+    "881"
+   ]
+  }
+ },
+ "banca-distinta-riba": {
+  "campi": {
+   "correlate": [
+    "banca-abbina-fattura",
+    "fatt-pagare-fornitore"
+   ]
+  }
+ },
+ "banca-importa-estratto": {
+  "campi": {
+   "correlate": [
+    "banca-abbina-fattura",
+    "cassa-saldo-diverso-banca"
+   ]
+  }
+ },
+ "cant-controllare-rapportini-mese": {
+  "campi": {
+   "faq": [
+    [
+     "«Da controllare» è vuoto. Ho finito?",
+     "Controlla anche gli arretrati, «Da ricontrollare» per le modifiche successive all’approvazione e «Rapportini attesi» per gli invii mancanti."
+    ]
+   ]
+  }
+ },
+ "cant-foto-telefono": {
+  "campi": {
+   "correlate": [
+    "cant-telefono-foto-notifiche",
+    "comm-foto-documenti"
+   ]
+  }
+ },
+ "cant-ore-giorno-sbagliato": {
+  "campi": {
+   "faq": [
+    [
+     "Ho già inviato il rapportino con la data del 13. Ne creo un altro?",
+     "Avvisa l’ufficio e chiedi di rifiutare il rapportino indicando l’errore. Aprilo in «Da controllare», correggi la data e invialo di nuovo."
+    ]
+   ]
+  }
+ },
+ "cant-rapportino": {
+  "campi": {
+   "correlate": [
+    "cant-telefono-bozze-invii",
+    "cant-rapportino-ore-quantita"
+   ]
+  }
+ },
+ "cant-rapportino-ufficio": {
+  "campi": {
+   "correlate": [
+    "cant-controllare-rapportini-mese",
+    "cant-ore-giorno-sbagliato"
+   ]
+  }
+ },
+ "cant-rendiconti-da-confermare": {
+  "campi": {
+   "correlate": [
+    "cant-rendiconto-senza-costi",
+    "cant-controllare-rapportini-mese"
+   ]
+  }
+ },
+ "cant-rendiconto-senza-costi": {
+  "campi": {
+   "faq": [
+    [
+     "Posso controllare cosa leggerà il cliente prima di mandargli il rendiconto?",
+     "Sì. Dopo la conferma premi «PDF», poi «Scarica PDF». Apri il file e controlla che ci siano i prezzi concordati col cliente."
+    ]
+   ]
+  }
+ },
+ "cant-segnalare-problema": {
+  "campi": {
+   "faq": [
+    [
+     "Devo riscrivere la segnalazione se manca il segnale?",
+     "Attendi che torni la rete. L’invio riparte da solo. Apri «Le mie segnalazioni» per controllare."
+    ]
+   ]
+  }
+ },
+ "cant-telefono-bozze-invii": {
+  "campi": {
+   "faq": [
+    [
+     "Posso finire sul telefono nuovo una bozza rimasta sul vecchio?",
+     "La bozza e le foto sono sul vecchio telefono. Apri «Bozze» su quel dispositivo, completa il rapportino e verifica l’invio prima di disinstallare l’app."
+    ]
+   ]
+  }
+ },
+ "cant-telefono-domani": {
+  "campi": {
+   "faq": [
+    [
+     "Dove trovo il disegno da usare domani?",
+     "Apri il cantiere indicato per domani e scorri fino a «Documenti del cantiere». Leggi anche le istruzioni dell’ufficio in alto."
+    ]
+   ]
+  }
+ },
+ "cant-telefono-foto-notifiche": {
+  "campi": {
+   "faq": [
+    [
+     "Sul nuovo telefono devo attivare di nuovo gli avvisi?",
+     "Controlla le notifiche nell’app sul nuovo telefono e attiva «Su questo dispositivo». Su iPhone aggiungi prima l’app alla schermata Home e aprila da lì."
+    ]
+   ]
+  }
+ },
+ "cant-tempo-viaggio": {
+  "campi": {
+   "faq": [
+    [
+     "Ho scritto i chilometri dell’andata. Dove controllo il tempo?",
+     "Controlla le ore della giornata e la descrizione del rapportino. Se il viaggio viene registrato dall’ufficio, verifica anche «Ore uomo» nel «Rapportino trasporti»."
+    ]
+   ]
+  }
+ },
+ "cant-timbrare": {
+  "campi": {
+   "correlate": [
+    "cant-timbrare-ufficio",
+    "cant-rapportino"
+   ]
+  }
+ },
+ "cant-timbrare-ufficio": {
+  "campi": {
+   "correlate": [
+    "cant-timbrare",
+    "pers-chi-lavora-oggi"
+   ]
+  }
+ },
+ "cassa-commesse-non-tornano": {
+  "campi": {
+   "faq": [
+    [
+     "Posso confrontare tutti i mesi senza cambiare il filtro dodici volte?",
+     "Sì. Premi «Verifica i 12 mesi» e controlla se restano fatture ricevute da registrare."
+    ]
+   ]
+  }
+ },
+ "cassa-contanti": {
+  "campi": {
+   "correlate": [
+    "acq-spesa-ricevuta",
+    "note-spese-rimborso"
+   ]
+  }
+ },
+ "cassa-numeri-iva": {
+  "campi": {
+   "faq": [
+    [
+     "Dove posso confrontare i due importi dello stesso lavoro?",
+     "Apri la commessa e passa da «Con IVA» a «Senza IVA». Leggi quale delle due opzioni è attiva prima di confrontare le cifre."
+    ]
+   ]
+  }
+ },
+ "cassa-previsione": {
+  "campi": {
+   "correlate": [
+    "1244",
+    "costi-fissi-ricorrenti"
+   ]
+  }
+ },
+ "cassa-saldo-diverso-banca": {
+  "campi": {
+   "faq": [
+    [
+     "La banca è già collegata. Per aggiornare il saldo devo importare anche il file?",
+     "Usa «Aggiorna movimenti» e controlla l’ultima importazione. Caricare anche il file su un conto manuale può far contare due volte gli stessi movimenti."
+    ]
+   ]
+  }
+ },
+ "cli-doppio-con-fatture": {
+  "campi": {
+   "faq": [
+    [
+     "Spostando la commessa trasferisco anche le vecchie fatture?",
+     "Le vecchie fatture restano leggibili sulla scheda di origine. Conservala anche se ora non ha più commesse."
+    ]
+   ]
+  }
+ },
+ "cli-importa-excel": {
+  "campi": {
+   "correlate": [
+    "cli-correggere-righe-importazione",
+    "cli-doppio-con-fatture"
+   ]
+  }
+ },
+ "cli-nuovo": {
+  "campi": {
+   "correlate": [
+    "cli-importa-excel",
+    "VEN-contatto-in-cliente"
+   ]
+  }
+ },
+ "cli-tutto-cliente": {
+  "campi": {
+   "correlate": [
+    "1410",
+    "1178"
+   ]
+  }
+ },
+ "com-dati-commercialista": {
+  "campi": {
+   "correlate": [
+    "1200",
+    "iva-quanto-versare"
+   ]
+  }
+ },
+ "comm-azzerare-filtri-ricerca": {
+  "campi": {
+   "correlate": [
+    "comm-nuova",
+    "comm-cambiare-nome"
+   ]
+  }
+ },
+ "comm-chiusa-saldo-aperto": {
+  "campi": {
+   "faq": [
+    [
+     "È arrivata una fattura del fornitore dopo la chiusura. Dove la metto?",
+     "Apri «Costi e Fatture Fornitori», poi «Fornitori». Usa «Collega fattura» se è già tra le ricevute, altrimenti «Carica fattura». Ricontrolla il margine."
+    ]
+   ]
+  }
+ },
+ "comm-cliente-indirizzo-sbagliato": {
+  "campi": {
+   "faq": [
+    [
+     "Se cambio il cliente della commessa, si corregge anche una fattura già emessa?",
+     "No. Controlla prima «Fatture e Incassi». Se trovi una fattura intestata male, verifica con il commercialista come procedere prima di intervenire sul documento."
+    ]
+   ]
+  }
+ },
+ "comm-consegna-firmata": {
+  "campi": {
+   "faq": [
+    [
+     "Scrivere il nome del manuale nel verbale basta per farlo scaricare al cliente?",
+     "Carica il manuale in «Allegati commessa» e scegli «Mostra al cliente». Per vederlo il cliente deve avere accesso al portale."
+    ]
+   ]
+  }
+ },
+ "comm-creata-due-volte": {
+  "campi": {
+   "faq": [
+    [
+     "Vedo «Scollega e sposta nel cestino». Posso tornare indietro se sbaglio?",
+     "Fermati. Ci sono documenti collegati e lo scollegamento non si annulla. Controlla quali documenti appartengono alla commessa prima di procedere."
+    ]
+   ]
+  }
+ },
+ "comm-documenti-obbligatori": {
+  "campi": {
+   "correlate": [
+    "comm-foto-documenti",
+    "comm-controlli-prima-chiusura"
+   ]
+  }
+ },
+ "comm-fasi": {
+  "campi": {
+   "correlate": [
+    "comm-rinviare-lavoro-fase",
+    "comm-squadra-settimana"
+   ]
+  }
+ },
+ "comm-foto-documenti": {
+  "campi": {
+   "correlate": [
+    "cant-foto-telefono",
+    "doc-cosa-vede-squadra"
+   ]
+  }
+ },
+ "comm-guadagno": {
+  "campi": {
+   "correlate": [
+    "comm-quanto-costera",
+    "costi-scoprire-differenza-categoria"
+   ]
+  }
+ },
+ "comm-istruzioni-squadra": {
+  "campi": {
+   "faq": [
+    [
+     "Posso dare un’istruzione soltanto al caposquadra?",
+     "Sì. In «Nota per gli operai» scegli come destinatario la singola persona assegnata alla commessa e poi premi «Invia la nota»."
+    ]
+   ]
+  }
+ },
+ "comm-lavori-gia-avviati": {
+  "campi": {
+   "faq": [
+    [
+     "Perché nell’anteprima manca uno dei lavori del file?",
+     "Confronta l’email della riga con quella nella scheda cliente. Se l’indirizzo non corrisponde a un cliente, la riga viene scartata."
+    ]
+   ]
+  }
+ },
+ "comm-nuova": {
+  "campi": {
+   "correlate": [
+    "VEN-1830",
+    "comm-fasi"
+   ]
+  }
+ },
+ "comm-quanto-costera": {
+  "campi": {
+   "faq": [
+    [
+     "Devo includere di nuovo in «Ancora da spendere» una fornitura già ordinata?",
+     "Verifica prima «Coperto da ordini e contratti». Inserisci in «Ancora da spendere» solo la parte che resta da ordinare. Scarica l’Excel prima di modificare la stima."
+    ]
+   ]
+  }
+ },
+ "comm-riduzione-lavori": {
+  "campi": {
+   "faq": [
+    [
+     "Le quantità da eseguire diminuiscono da sole?",
+     "Apri «Cantiere», poi «Lavorazioni». Adegua a mano quantità e costi delle fasi interessate dalla riduzione."
+    ]
+   ]
+  }
+ },
+ "comm-rinviare-lavoro-fase": {
+  "campi": {
+   "faq": [
+    [
+     "Ho cambiato le date della fase. La squadra vede già i nuovi turni?",
+     "Le date della fase e i turni si gestiscono separatamente. Apri la Programmazione, aggiorna i giorni interessati e ripubblica."
+    ]
+   ]
+  }
+ },
+ "comm-sal": {
+  "campi": {
+   "correlate": [
+    "comm-sal-quantita-eseguite",
+    "comm-sal-emetti"
+   ]
+  }
+ },
+ "comm-sal-emetti": {
+  "campi": {
+   "correlate": [
+    "comm-sal",
+    "comm-sal-gia-fatturato"
+   ],
+   "faq": [
+    [
+     "Quando emetto il SAL parte anche la fattura?",
+     "No. Dopo l’emissione del SAL, usa «Crea fattura» e verifica che nel campo «SAL» sia selezionato il verbale giusto. La fattura nasce come bozza."
+    ]
+   ]
+  }
+ },
+ "comm-sal-gia-fatturato": {
+  "campi": {
+   "faq": [
+    [
+     "La fattura già emessa si riduce da sola?",
+     "Il nuovo verbale corregge l’avanzamento. Se hai fatturato troppo, verifica con il commercialista la nota di credito per la differenza."
+    ]
+   ]
+  }
+ },
+ "comm-squadra-pubblica": {
+  "campi": {
+   "correlate": [
+    "comm-istruzioni-squadra",
+    "cant-telefono-domani"
+   ]
+  }
+ },
+ "comm-squadra-settimana": {
+  "campi": {
+   "correlate": [
+    "cant-stimare-ore-squadra",
+    "comm-squadra-pubblica"
+   ]
+  }
+ },
+ "comm-variante": {
+  "campi": {
+   "correlate": [
+    "comm-variante-firma",
+    "comm-riduzione-lavori"
+   ]
+  }
+ },
+ "comm-variante-firma": {
+  "campi": {
+   "correlate": [
+    "comm-variante",
+    "comm-riduzione-lavori"
+   ]
+  }
+ },
+ "costi-fissi-ricorrenti": {
+  "campi": {
+   "correlate": [
+    "scad-senza-fattura",
+    "acq-addebito-automatico"
+   ]
+  }
+ },
+ "costi-listino-codice-tipologia": {
+  "campi": {
+   "correlate": [
+    "iva-prodotto-unita-vendita",
+    "VEN-listino-nuovo-preventivi-vecchi"
+   ]
+  }
+ },
+ "doc-cartella-gara": {
+  "campi": {
+   "correlate": [
+    "doc-durc-scadenza",
+    "112"
+   ]
+  },
+  "cerca": "Mi chiedono DURC, visura e polizza per una gara: come li mando tutti insieme?",
+  "titolo": "Come preparo un unico file ZIP con i documenti per una gara?"
+ },
+ "doc-cosa-vede-squadra": {
+  "campi": {
+   "faq": [
+    [
+     "La squadra vede ancora due piante. Cosa controllo?",
+     "Confronta il «Codice elaborato» dei due file e lo stato della revisione nuova. Controlla anche «Riservatezza del documento…» per verificare chi può leggerlo."
+    ]
+   ]
+  }
+ },
+ "doc-durc-scadenza": {
+  "campi": {
+   "correlate": [
+    "113",
+    "114"
+   ]
+  }
+ },
+ "fatt-beni-significativi": {
+  "campi": {
+   "correlate": [
+    "fatt-cambiare-iva-riga",
+    "1167"
+   ]
+  }
+ },
+ "fatt-bonifico-parlante": {
+  "campi": {
+   "correlate": [
+    "1184",
+    "banca-abbina-fattura"
+   ]
+  }
+ },
+ "fatt-bozza-correggi-elimina": {
+  "campi": {
+   "correlate": [
+    "1170",
+    "fatt-crea-invia"
+   ]
+  }
+ },
+ "fatt-cambiare-iva-riga": {
+  "campi": {
+   "correlate": [
+    "fatt-righe-a-mano",
+    "fatt-beni-significativi"
+   ]
+  }
+ },
+ "fatt-chi-deve-pagare": {
+  "campi": {
+   "correlate": [
+    "fatt-sollecito-cliente",
+    "fatt-registra-incasso"
+   ]
+  }
+ },
+ "fatt-cliente-non-ricevuta": {
+  "campi": {
+   "correlate": [
+    "1187",
+    "fatt-email-pdf-cliente"
+   ]
+  }
+ },
+ "fatt-cliente-nuovo": {
+  "campi": {
+   "correlate": [
+    "1176",
+    "1161"
+   ]
+  }
+ },
+ "fatt-commessa-acconto-sal-saldo": {
+  "campi": {
+   "correlate": [
+    "comm-sal-emetti",
+    "fatt-quanto-resta-da-fatturare"
+   ]
+  }
+ },
+ "fatt-crea-invia": {
+  "campi": {
+   "correlate": [
+    "fatt-scartata-sdi",
+    "fatt-invio-bloccato"
+   ]
+  }
+ },
+ "fatt-creare-stampare-ddt": {
+  "campi": {
+   "correlate": [
+    "fatt-ddt-corriere",
+    "fatt-da-piu-ddt"
+   ]
+  }
+ },
+ "fatt-da-piu-ddt": {
+  "campi": {
+   "correlate": [
+    "fatt-creare-stampare-ddt",
+    "fatt-crea-invia"
+   ]
+  }
+ },
+ "fatt-ddt-corriere": {
+  "campi": {
+   "correlate": [
+    "1209",
+    "1210"
+   ]
+  }
+ },
+ "fatt-dividere-rate": {
+  "campi": {
+   "correlate": [
+    "1163",
+    "fatt-registra-incasso"
+   ]
+  }
+ },
+ "fatt-due-commesse": {
+  "campi": {
+   "correlate": [
+    "1160",
+    "1173"
+   ]
+  }
+ },
+ "fatt-email-pdf-cliente": {
+  "campi": {
+   "correlate": [
+    "1202",
+    "fatt-cliente-non-ricevuta"
+   ]
+  }
+ },
+ "fatt-ente-pubblico": {
+  "campi": {
+   "correlate": [
+    "397",
+    "1161"
+   ]
+  }
+ },
+ "fatt-fare-sconto": {
+  "campi": {
+   "correlate": [
+    "1164",
+    "fatt-prezzo-iva-compresa"
+   ]
+  }
+ },
+ "fatt-fornitore-estero": {
+  "campi": {
+   "correlate": [
+    "fatt-importare-fattura-fornitore",
+    "1194"
+   ]
+  }
+ },
+ "fatt-fornitore-su-commessa": {
+  "campi": {
+   "correlate": [
+    "1232",
+    "acq-fattura-confronto-ordine"
+   ]
+  }
+ },
+ "fatt-iban-in-fattura": {
+  "campi": {
+   "correlate": [
+    "388",
+    "389"
+   ]
+  }
+ },
+ "fatt-importare-fattura-fornitore": {
+  "campi": {
+   "correlate": [
+    "acq-fattura-doppia",
+    "fatt-fornitore-su-commessa"
+   ]
+  }
+ },
+ "fatt-incasso-sbagliato": {
+  "campi": {
+   "correlate": [
+    "1185",
+    "fatt-registra-incasso"
+   ]
+  }
+ },
+ "fatt-invio-bloccato": {
+  "campi": {
+   "faq": [
+    [
+     "Devo rifare la fattura se non compare subito la conferma?",
+     "No. Controlla il documento esistente. Se lo stato resta fermo, comunica all’assistenza numero della fattura e ora del tentativo."
+    ]
+   ]
+  }
+ },
+ "fatt-marca-da-bollo": {
+  "campi": {
+   "correlate": [
+    "1164",
+    "398"
+   ]
+  }
+ },
+ "fatt-nota-credito": {
+  "campi": {
+   "correlate": [
+    "1181",
+    "1180"
+   ]
+  }
+ },
+ "fatt-nota-e-allegato": {
+  "campi": {
+   "correlate": [
+    "1165",
+    "1175"
+   ]
+  }
+ },
+ "fatt-numero-di-partenza": {
+  "campi": {
+   "correlate": [
+    "392",
+    "391"
+   ]
+  }
+ },
+ "fatt-pagare-fornitore": {
+  "campi": {
+   "correlate": [
+    "1216",
+    "fatt-pagata-prima-nota"
+   ]
+  }
+ },
+ "fatt-pagata-prima-nota": {
+  "campi": {
+   "faq": [
+    [
+     "Dalla commessa ho scelto «Incassata». Dove completo la registrazione?",
+     "Controlla prima se l’incasso è già in Prima nota. Se manca, nella commessa apri «Fatture e Incassi», poi «Gestisci» e usa «Registra in Prima Nota»."
+    ]
+   ]
+  }
+ },
+ "fatt-parcella-professionista": {
+  "campi": {
+   "correlate": [
+    "fatt-pagare-fornitore",
+    "scad-senza-fattura"
+   ]
+  }
+ },
+ "fatt-preventivo-in-fattura": {
+  "campi": {
+   "correlate": [
+    "VEN-1830",
+    "fatt-commessa-acconto-sal-saldo"
+   ]
+  }
+ },
+ "fatt-prezzo-iva-compresa": {
+  "campi": {
+   "correlate": [
+    "fatt-cambiare-iva-riga",
+    "1167"
+   ]
+  }
+ },
+ "fatt-proforma-in-fattura": {
+  "campi": {
+   "correlate": [
+    "fatt-bozza-correggi-elimina",
+    "fatt-crea-invia"
+   ]
+  }
+ },
+ "fatt-quanto-ho-fatturato": {
+  "campi": {
+   "correlate": [
+    "1199",
+    "1173"
+   ]
+  }
+ },
+ "fatt-quanto-resta-da-fatturare": {
+  "campi": {
+   "correlate": [
+    "fatt-commessa-acconto-sal-saldo",
+    "comm-sal-emetti"
+   ]
+  }
+ },
+ "fatt-registra-incasso": {
+  "campi": {
+   "correlate": [
+    "fatt-incasso-sbagliato",
+    "banca-abbina-fattura"
+   ]
+  }
+ },
+ "fatt-rifare-uguale": {
+  "campi": {
+   "correlate": [
+    "fatt-bozza-correggi-elimina",
+    "fatt-crea-invia"
+   ]
+  }
+ },
+ "fatt-righe-a-mano": {
+  "campi": {
+   "correlate": [
+    "fatt-cambiare-iva-riga",
+    "fatt-prezzo-iva-compresa"
+   ]
+  }
+ },
+ "fatt-ritenuta-acconto": {
+  "campi": {
+   "correlate": [
+    "1162",
+    "fatt-registra-incasso"
+   ]
+  }
+ },
+ "fatt-ritenuta-garanzia": {
+  "campi": {
+   "correlate": [
+    "1190",
+    "1191"
+   ]
+  }
+ },
+ "fatt-scartata-sdi": {
+  "campi": {
+   "correlate": [
+    "1187",
+    "fatt-crea-invia"
+   ]
+  }
+ },
+ "fatt-sollecito-cliente": {
+  "campi": {
+   "correlate": [
+    "fatt-chi-deve-pagare",
+    "scad-spostare-data"
+   ]
+  }
+ },
+ "finanz-carica-tabella": {
+  "campi": {
+   "correlate": [
+    "831",
+    "298"
+   ]
+  }
+ },
+ "fornitore-quanto-devo": {
+  "campi": {
+   "correlate": [
+    "1216",
+    "fatt-pagare-fornitore"
+   ]
+  }
+ },
+ "iva-quanto-versare": {
+  "campi": {
+   "correlate": [
+    "1194",
+    "scad-senza-fattura"
+   ]
+  }
+ },
+ "mag-articolo-nuovo": {
+  "campi": {
+   "correlate": [
+    "mag-carico",
+    "mag-scorta-minima"
+   ]
+  }
+ },
+ "mag-carico": {
+  "campi": {
+   "correlate": [
+    "acq-bolla-ricevuta",
+    "acq-merce-diretta-cantiere"
+   ]
+  }
+ },
+ "mag-chi-ha-preso": {
+  "campi": {
+   "correlate": [
+    "1320",
+    "mag-giacenza-sbagliata"
+   ]
+  }
+ },
+ "mag-giacenza-sbagliata": {
+  "campi": {
+   "faq": [
+    [
+     "Se la giacenza è giusta ma non ho abbastanza pezzi liberi, cosa guardo?",
+     "Apri «Dettaglio e storico» e verifica «Impegnato per commessa». Una parte dei pezzi potrebbe essere già riservata."
+    ]
+   ]
+  }
+ },
+ "mag-inventario": {
+  "campi": {
+   "correlate": [
+    "mag-giacenza-sbagliata",
+    "mag-valore-totale"
+   ]
+  }
+ },
+ "mag-prenotare-cantiere": {
+  "campi": {
+   "faq": [
+    [
+     "Il cliente ha cambiato piastrella. Come libero le 7 scatole?",
+     "Apri di nuovo «Prenota per commessa» per lo stesso articolo e la stessa commessa. Imposta la quantità a zero e conferma."
+    ]
+   ]
+  }
+ },
+ "mag-reso-cantiere": {
+  "campi": {
+   "correlate": [
+    "mag-spostare-altro-cantiere",
+    "mag-chi-ha-preso"
+   ]
+  }
+ },
+ "mag-reso-fornitore": {
+  "campi": {
+   "correlate": [
+    "acq-reso-gia-pagato",
+    "acq-nota-credito-fornitore"
+   ]
+  }
+ },
+ "mag-scarico-commessa": {
+  "campi": {
+   "correlate": [
+    "mag-prenotare-cantiere",
+    "mag-reso-cantiere"
+   ]
+  }
+ },
+ "mag-scorta-minima": {
+  "campi": {
+   "correlate": [
+    "1317",
+    "acq-ordine-fornitore"
+   ]
+  }
+ },
+ "mag-spostare-altro-cantiere": {
+  "campi": {
+   "faq": [
+    [
+     "E se i sacchi erano arrivati direttamente sul posto?",
+     "Apri «Articoli e misure» della prima commessa e fai rientrare i sacchi dalla riga del materiale. Poi esegui il prelievo per la seconda commessa."
+    ]
+   ]
+  }
+ },
+ "mag-trasferimento": {
+  "campi": {
+   "correlate": [
+    "1314",
+    "1320"
+   ]
+  }
+ },
+ "mag-valore-totale": {
+  "campi": {
+   "correlate": [
+    "mag-inventario",
+    "1320"
+   ]
+  }
+ },
+ "mezzi-attrezzo-a-operaio": {
+  "campi": {
+   "correlate": [
+    "mezzi-nuovo-attrezzo",
+    "1324"
+   ]
+  }
+ },
+ "mezzi-chi-lo-guida": {
+  "campi": {
+   "correlate": [
+    "1323",
+    "1322"
+   ]
+  }
+ },
+ "mezzi-guasto-riparazione": {
+  "campi": {
+   "correlate": [
+    "mezzi-tagliando",
+    "mezzi-attrezzo-a-operaio"
+   ]
+  }
+ },
+ "mezzi-scadenze": {
+  "campi": {
+   "correlate": [
+    "mezzi-tagliando",
+    "mezzi-nuovo-mezzo"
+   ]
+  }
+ },
+ "mezzi-tagliando": {
+  "campi": {
+   "correlate": [
+    "mezzi-scadenze",
+    "mezzi-guasto-riparazione"
+   ]
+  }
+ },
+ "mezzi-viaggio-gasolio": {
+  "campi": {
+   "correlate": [
+    "cant-tempo-viaggio",
+    "1326"
+   ]
+  }
+ },
+ "mkt-automazione-pausa": {
+  "campi": {
+   "faq": [
+    [
+     "Come sospendo una sola persona lasciando le altre nel percorso?",
+     "In «Cronologia» seleziona quella persona e premi «Metti in pausa». Controlla che la pausa compaia sul suo nome."
+    ]
+   ]
+  }
+ },
+ "mkt-escludere-clienti": {
+  "campi": {
+   "faq": [
+    [
+     "Posso basarmi soltanto sul numero dei destinatari?",
+     "Controlla anche i nomi. Il filtro «Cliente» potrebbe non riconoscere tutte le persone che hanno già comprato."
+    ]
+   ]
+  }
+ },
+ "mkt-post-da-fermare": {
+  "campi": {
+   "faq": [
+    [
+     "Se la foto è già su Instagram, basta toglierla dal calendario?",
+     "No. Per rimuoverla da Instagram devi intervenire direttamente su Instagram."
+    ]
+   ]
+  }
+ },
+ "mkt-promemoria-doppio": {
+  "campi": {
+   "faq": [
+    [
+     "Un avviso il giorno prima e uno un’ora prima sono un doppione?",
+     "Possono essere due avvisi voluti. Controlla gli orari impostati nel calendario e confrontali con l’ora di ciascun messaggio."
+    ]
+   ]
+  }
+ },
+ "note-spese-rimborso": {
+  "campi": {
+   "correlate": [
+    "acq-spesa-ricevuta",
+    "cassa-contanti"
+   ]
+  }
+ },
+ "ordini-aspetto-pdf": {
+  "campi": {
+   "correlate": [
+    "277",
+    "acq-ordine-fornitore"
+   ]
+  }
+ },
+ "pers-aumento-costo-data": {
+  "campi": {
+   "faq": [
+    [
+     "Avevo già inserito un altro costo per luglio. Cosa succede?",
+     "Il nuovo inserimento sostituisce anche i costi successivi alla data scelta. Prima di salvare verifica le variazioni già previste."
+    ]
+   ]
+  }
+ },
+ "pers-chi-lavora-oggi": {
+  "campi": {
+   "correlate": [
+    "cant-timbrare-ufficio",
+    "comm-squadra-settimana"
+   ]
+  }
+ },
+ "pers-corsi-scadenza": {
+  "campi": {
+   "correlate": [
+    "pers-nuovo-operaio",
+    "doc-durc-scadenza"
+   ]
+  }
+ },
+ "pers-ferie-malattia": {
+  "campi": {
+   "correlate": [
+    "pers-ferie-operaio",
+    "pers-ferie-telefono"
+   ]
+  }
+ },
+ "pers-ferie-operaio": {
+  "campi": {
+   "correlate": [
+    "pers-ferie-malattia",
+    "pers-ferie-telefono"
+   ]
+  }
+ },
+ "pers-ferie-telefono": {
+  "campi": {
+   "correlate": [
+    "pers-ferie-malattia",
+    "pers-ferie-operaio"
+   ]
+  }
+ },
+ "pers-nuovo-operaio": {
+  "campi": {
+   "correlate": [
+    "acc-nuovo-utente",
+    "pers-corsi-scadenza"
+   ]
+  }
+ },
+ "pers-operaio-se-ne-va": {
+  "campi": {
+   "correlate": [
+    "acc-togliere-accesso",
+    "mezzi-attrezzo-a-operaio"
+   ]
+  }
+ },
+ "prev-guadagno-prima-di-mandarlo": {
+  "campi": {
+   "correlate": [
+    "VEN-1841",
+    "VEN-1846"
+   ]
+  },
+  "cerca": "Quanto ci guadagno su questo preventivo, prima di mandarlo?",
+  "titolo": "Come controllo il margine del preventivo prima di inviarlo?"
+ },
+ "scad-da-pagare": {
+  "campi": {
+   "correlate": [
+    "1247",
+    "fatt-pagare-fornitore"
+   ]
+  }
+ },
+ "scad-senza-fattura": {
+  "campi": {
+   "correlate": [
+    "1197",
+    "scad-da-pagare"
+   ]
+  }
+ },
+ "scad-spostare-data": {
+  "campi": {
+   "correlate": [
+    "fatt-chi-deve-pagare",
+    "fatt-sollecito-cliente"
+   ]
+  }
+ },
+ "sede-aggiungi-seconda": {
+  "campi": {
+   "correlate": [
+    "11",
+    "1314"
+   ]
+  }
+ }
+}
