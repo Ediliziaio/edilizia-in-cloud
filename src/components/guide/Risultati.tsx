@@ -36,7 +36,7 @@ export function usePassaggi(archivio: Archivio | null | undefined, guide: VoceAr
 
 function Evidenziato({ testo, domanda, massimo }: { testo: string; domanda: string; massimo?: number }) {
   return <>{evidenzia(testo, domanda, massimo).map((p, i) => p.trovata
-    ? <mark key={i} className="rounded-sm bg-orange-100 font-semibold text-inherit dark:bg-orange-500/30">{p.testo}</mark> : <span key={i}>{p.testo}</span>)}</>;
+    ? <mark key={i} className="rounded-sm bg-orange-100 font-semibold text-foreground dark:bg-orange-500/30">{p.testo}</mark> : <span key={i}>{p.testo}</span>)}</>;
 }
 
 /** Le guide trovate: titolo, di cosa parla, a quale corso appartiene. */
@@ -51,12 +51,12 @@ export function RisultatiGuide({ titolo, guide, domanda, apri }: { titolo: strin
           const { tinta, icona: Icona } = copertina(corso?.id ?? "impostazioni", 4);
           return (
             <li key={g.id}>
-              <button type="button" onClick={() => apri(g)} className={cn("flex w-full items-start gap-3 px-3 py-3 text-left hover:bg-muted", i === 0 && "bg-primary/5")}>
+              <button type="button" onClick={() => apri(g)} className={cn("flex w-full items-start gap-3 px-3 py-3 text-left hover:bg-muted", i === 0 && "bg-orange-50/60 dark:bg-stone-800/40")}>
                 <span aria-hidden className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white", tinta)}><Icona className="h-4 w-4" /></span>
                 <span className="min-w-0 flex-1 space-y-0.5">
                   <span className="block text-sm font-semibold">{g.titolo}</span>
-                  {g.testo && <span className="line-clamp-2 block text-sm text-muted-foreground"><Evidenziato testo={g.testo.startsWith(g.titolo) ? g.testo.slice(g.titolo.length).replace(/^[. ·–-]+/, "") : g.testo} domanda={domanda} massimo={170} /></span>}
-                  {corso && <span className="block text-xs text-muted-foreground">{corso.titolo}</span>}
+                  {g.testo && <span className="line-clamp-2 block text-sm text-foreground/75"><Evidenziato testo={g.testo.startsWith(g.titolo) ? g.testo.slice(g.titolo.length).replace(/^[. ·–-]+/, "") : g.testo} domanda={domanda} massimo={170} /></span>}
+                  {corso && <span className="block text-xs text-foreground/70">{corso.titolo}</span>}
                 </span>
                 {g.video ? <PlayCircle aria-label="Con video" className="mt-2 h-5 w-5 shrink-0 text-primary" /> : <ChevronRight aria-hidden className="mt-2 h-4 w-4 shrink-0" />}
               </button>

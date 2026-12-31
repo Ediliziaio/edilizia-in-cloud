@@ -76,7 +76,7 @@ export default function GuideContenuto() {
   const posto = corso && aperta ? corso.lezioni.findIndex(g => g.id === aperta.id) : -1;
   const dopo = posto >= 0 ? corso?.lezioni[posto + 1] : undefined;
   const indietro = (testo: string, fai: () => void) => (
-    <button type="button" className="inline-flex items-center gap-1 text-sm underline" onClick={fai}><ArrowLeft aria-hidden className="h-4 w-4" />{testo}</button>
+    <button type="button" className="inline-flex min-h-8 items-center gap-1 text-sm underline" onClick={fai}><ArrowLeft aria-hidden className="h-4 w-4" />{testo}</button>
   );
 
   const scheda = (c: Corso, n: number) => {
