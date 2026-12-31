@@ -85027,5 +85027,14 @@ const dizionario: Dizionario = {
   "Riproviamo da soli.": "كنعاودو نجربو بوحدنا.",
   "Riprova adesso": "عاود جرب دابا",
   "Scarica una copia": "هبط نسخة",
+  "Continua in sottofondo": "كمّل فالخلفية",
+  "Tieni entrambi": "خلّي بجوج",
+  "Esiste già un file con questo nome": "كاين ديجا ملف بهاد السمية",
+  "{n} file in caricamento": "{n} ملفات كيتصيفطو",
+  "File in caricamento": "ملفات كيتصيفطو",
+  "Proposta dal nome del file": "مقترح من سمية الملف",
+  "il vecchio si elimina a caricamento riuscito": "القديم غادي يتمسح ملي يكمل",
+  "il vecchio va nel cestino a caricamento riuscito": "القديم غادي يمشي للسلة ملي يكمل",
+  "Il file vecchio non è stato tolto: ora ci sono entrambi": "الملف القديم ما تحيدش: دابا كاينين بجوج",
 };
 export default dizionario;

@@ -85027,5 +85027,14 @@ const dizionario: Dizionario = {
   "Riproviamo da soli.": "Lo reintentamos automáticamente.",
   "Riprova adesso": "Reintentar ahora",
   "Scarica una copia": "Descargar una copia",
+  "Continua in sottofondo": "Continuar en segundo plano",
+  "Tieni entrambi": "Conservar ambos",
+  "Esiste già un file con questo nome": "Ya existe un archivo con este nombre",
+  "{n} file in caricamento": "{n} archivos subiendo",
+  "File in caricamento": "Archivos subiendo",
+  "Proposta dal nome del file": "Propuesta según el nombre del archivo",
+  "il vecchio si elimina a caricamento riuscito": "el anterior se elimina al terminar la subida",
+  "il vecchio va nel cestino a caricamento riuscito": "el anterior va a la papelera al terminar la subida",
+  "Il file vecchio non è stato tolto: ora ci sono entrambi": "El archivo anterior no se ha quitado: ahora están los dos",
 };
 export default dizionario;

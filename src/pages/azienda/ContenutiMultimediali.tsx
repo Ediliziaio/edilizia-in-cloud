@@ -2621,8 +2621,9 @@ function DriveAzienda() {
       {caricamento && companyId && user && puoScrivere && <CaricaFileDriveDialog key={`${companyId}:${user.id}`}
         open={!showSmartImport} companyId={companyId} userId={user.id} iniziali={caricamento.file} cartellaIniziale={caricamento.cartellaId}
         cartelle={cartelleManualiConPercorso} analizzati={analizzati} onClose={chiudiCaricamento}
-        onArchiviati={folderId => {
+        onArchiviati={(folderId, inSottofondo) => {
           void sincronizzaArchivio();
+          if (inSottofondo) return;
           setQuery("");
           if (folderId) selectCustomFolder(folderId);
           else selectSystemFolder("tutti");

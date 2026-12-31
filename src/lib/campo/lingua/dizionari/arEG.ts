@@ -85027,5 +85027,14 @@ const dizionario: Dizionario = {
   "Riproviamo da soli.": "بنحاول تاني لوحدنا.",
   "Riprova adesso": "حاول تاني دلوقتي",
   "Scarica una copia": "نزّل نسخة",
+  "Continua in sottofondo": "كمّل في الخلفية",
+  "Tieni entrambi": "خلّي الاتنين",
+  "Esiste già un file con questo nome": "فيه ملف بنفس الاسم",
+  "{n} file in caricamento": "{n} ملفات بتترفع",
+  "File in caricamento": "ملفات بتترفع",
+  "Proposta dal nome del file": "مقترح من اسم الملف",
+  "il vecchio si elimina a caricamento riuscito": "القديم هيتمسح بعد ما الرفع ينجح",
+  "il vecchio va nel cestino a caricamento riuscito": "القديم هيروح سلة المهملات بعد ما الرفع ينجح",
+  "Il file vecchio non è stato tolto: ora ci sono entrambi": "الملف القديم ما اتشالش: دلوقتي الاتنين موجودين",
 };
 export default dizionario;

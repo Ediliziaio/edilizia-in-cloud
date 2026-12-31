@@ -85309,5 +85309,14 @@ const dizionario: Dizionario = {
   "Riproviamo da soli.": "Reîncercăm automat.",
   "Riprova adesso": "Încearcă din nou acum",
   "Scarica una copia": "Descarcă o copie",
+  "Continua in sottofondo": "Continuă în fundal",
+  "Tieni entrambi": "Păstrează ambele",
+  "Esiste già un file con questo nome": "Există deja un fișier cu acest nume",
+  "{n} file in caricamento": "{n} fișiere se încarcă",
+  "File in caricamento": "Fișiere în curs de încărcare",
+  "Proposta dal nome del file": "Propus după numele fișierului",
+  "il vecchio si elimina a caricamento riuscito": "cel vechi se șterge după încărcare",
+  "il vecchio va nel cestino a caricamento riuscito": "cel vechi merge în coș după încărcare",
+  "Il file vecchio non è stato tolto: ora ci sono entrambi": "Fișierul vechi nu a fost eliminat: acum sunt ambele",
 };
 export default dizionario;

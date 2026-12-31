@@ -1,6 +1,8 @@
 import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { avanzamentoFile } from "@/components/shared/caricamento/tipoFile";
+import { AvvisoDoppione } from "@/components/shared/caricamento/AvvisoDoppione";
+import { useSottofondo } from "@/lib/caricamenti/useSottofondo";
 import { RigaFile } from "@/components/shared/caricamento/FileCaricamento";
 import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { UniformSelect } from "@/components/ui/uniform-select";
@@ -15,7 +17,7 @@ import { Progress } from "@/components/ui/progress";
 import { oggettoGiaCaricato } from "@/lib/commesse/caricaAllegatoConProgresso";
 import { caricaConRipresa } from "@/lib/commesse/caricaConRipresa";
 import { TIPI_DOCUMENTO_CANTIERE, tipoDocumentoCantiere, type TipoDocumentoCantiere } from "@/lib/commesse/documentiCantiere";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { invalidaChecklistCollegate } from "@/hooks/useGeneraleDocumenti";
 import { Checkbox } from "@/components/ui/checkbox";
 import { byteLiberi, chiaveSpazio, useSpazioArchiviazione } from "@/hooks/useSpazioArchiviazione";
@@ -39,7 +41,7 @@ import {
   problemaFile,
   type CartellaDocumenti,
 } from "@/lib/commesse/documentiCommessa";
-import { ATTACHMENTS_BUCKET, fmtBytes } from "./filePreviewUtils";
+import { ATTACHMENTS_BUCKET, fmtBytes, toStoragePath } from "./filePreviewUtils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const IN_PARALLELO = 3;
@@ -62,6 +64,8 @@ interface Voce {
   /** Peso originale se la foto è stata ridotta. */
   byteOriginali?: number;
   byteRidotti?: number;
+  /** C'è già un documento con questo nome: a caricamento riuscito quello vecchio si elimina. */
+  sostituisci?: boolean;
 }
 
 interface Caricamento {
@@ -72,6 +76,11 @@ interface Caricamento {
   inviato: boolean;
   invioIncerto: boolean;
 }
+
+interface Esistente { id: string; file_name: string; file_url: string; thumb_path: string | null }
+
+/** Le foto ridotte si salvano in .jpg: il confronto vale anche per loro. */
+const nomeBase = (nome: string) => nome.toLowerCase().replace(/\.(jpe?g|webp|png|heic|heif)$/, ".jpg");
 
 let contatore = 0;
 
@@ -150,6 +159,20 @@ export function CaricaDocumentiDialog({
   const avviato = useRef(false);
   const daRegistrare = useRef(new Map<string, Caricamento>());
   const interruttori = useRef(new Map<string, AbortController>());
+  const sottofondo = useSottofondo();
+  const tolti = useRef(new Set<string>());
+  const { data: esistenti } = useQuery({
+    queryKey: ["order-attachments-nomi", orderId],
+    staleTime: 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("order_attachments").select("id, file_name, file_url, thumb_path").eq("order_id", orderId).order("created_at", { ascending: false }).limit(1000);
+      if (error) throw error;
+      return data as Esistente[];
+    },
+  });
+  /** Gli originali di una variante non si toccano: per quelli si tengono sempre entrambi. */
+  const doppioneDi = (v: Voce) => v.stato === "fatto" ? undefined
+    : esistenti?.find((e) => nomeBase(e.file_name) === nomeBase(v.file.name) && !e.file_url.startsWith("order-variation-documents/"));
   const [trascina, setTrascina] = useState(false);
   const permissions = usePermissions();
   const [accessScope,setAccessScope] = useState("operativo");
@@ -157,8 +180,33 @@ export function CaricaDocumentiDialog({
   const { data: spazio } = useSpazioArchiviazione();
   const liberi = byteLiberi(spazio);
 
-  const aggiorna = (chiave: string, patch: Partial<Voce>) =>
+  const aggiorna = (chiave: string, patch: Partial<Voce>) => {
     setVoci((prev) => prev.map((v) => (v.chiave === chiave ? { ...v, ...patch } : v)));
+    // Gli stessi passi per l'indicatore, che li mostra quando il pop-up è chiuso.
+    if (patch.stato === "fatto" || patch.stato === "errore") sottofondo.segna(chiave, { stato: patch.stato, errore: patch.errore, annulla: undefined });
+    else if (patch.progresso !== undefined || patch.senzaRete !== undefined) sottofondo.segna(chiave, { stato: patch.senzaRete ? "rete" : "invio", ...(patch.progresso !== undefined ? { percentuale: patch.progresso } : {}), ...(patch.progresso === 100 ? { annulla: undefined } : {}) });
+  };
+
+  const inCoda = (v: Voce) => {
+    const interruttore = new AbortController();
+    interruttori.current.set(v.chiave, interruttore);
+    sottofondo.segna(v.chiave, {
+      nome: v.file.name, byte: v.file.size, percentuale: null, stato: "invio", errore: undefined,
+      annulla: () => interruttore.abort(),
+      riprova: () => { inCoda(v); void caricaUno(v).then(aggiornaElenchi); },
+    });
+  };
+
+  const togliVecchio = async (vecchio: Esistente) => {
+    if (tolti.current.has(vecchio.id)) return;
+    tolti.current.add(vecchio.id);
+    const { data, error } = await supabase.from("order_attachments").delete().eq("id", vecchio.id).eq("order_id", orderId).select("id");
+    if (error || !data?.length) {
+      toast.error(t("Il file vecchio non è stato tolto: ora ci sono entrambi"), { description: vecchio.file_name });
+      return;
+    }
+    await supabase.storage.from(ATTACHMENTS_BUCKET).remove([toStoragePath(vecchio.file_url), ...(vecchio.thumb_path ? [vecchio.thumb_path] : [])]);
+  };
 
   const aggiungiFile = (file: File[]) => {
     if (avviato.current) return;
@@ -173,8 +221,11 @@ export function CaricaDocumentiDialog({
   const cartellaDi = (id: string | null) => cartelle.find((c) => c.id === id) ?? null;
 
   const caricaUno = async (v: Voce): Promise<boolean> => {
+    const interruttore = interruttori.current.get(v.chiave) ?? new AbortController();
     aggiorna(v.chiave, { stato: "caricamento", progresso: undefined, errore: undefined });
     try {
+      // Fermato dall'indicatore mentre aspettava il suo turno.
+      if (interruttore.signal.aborted) throw new Error(t("Caricamento interrotto"));
       if (!user) throw new Error(t("Accedi di nuovo per caricare i documenti"));
       let caricamento = daRegistrare.current.get(v.chiave);
       if (!caricamento) {
@@ -188,8 +239,6 @@ export function CaricaDocumentiDialog({
       if (!caricamento.inviato) {
         const { file, percorso } = caricamento;
         aggiorna(v.chiave, { progresso: 0 });
-        const interruttore = new AbortController();
-        interruttori.current.set(v.chiave, interruttore);
         try {
           if(!effectiveCompany?.id)throw new Error("Modifica non consentita");
           await stageCommercialUpload({companyId:effectiveCompany.id,bucket:ATTACHMENTS_BUCKET,path:percorso,sourceType:"order",sourceId:orderId});
@@ -266,6 +315,9 @@ export function CaricaDocumentiDialog({
           actor_name: autore,
         } as never);
       }
+      const vecchio = v.sostituisci ? doppioneDi(v) : undefined;
+      // Dopo un salvataggio incerto il «già presente» può essere il file appena caricato: quello non si tocca.
+      if (vecchio && vecchio.id !== id) await togliVecchio(vecchio);
       aggiorna(v.chiave, { stato: "fatto", registrazioneIncerta: false });
       return true;
     } catch (e) {
@@ -280,8 +332,25 @@ export function CaricaDocumentiDialog({
               ? t("Connessione interrotta: premi Riprova")
               : err?.message || t("Caricamento non riuscito");
       aggiorna(v.chiave, { stato: "errore", errore: msg, registrazioneIncerta: daRegistrare.current.get(v.chiave)?.inviato });
+      // A pop-up chiuso, chi ha fermato il file sa già com'è andata.
+      if (interruttore.signal.aborted && !sottofondo.aperto()) sottofondo.togli(v.chiave);
       return false;
     }
+  };
+
+  const aggiornaElenchi = () => {
+    queryClient.invalidateQueries({ queryKey: ["order-attachments", orderId] });
+    void invalidaChecklistCollegate(queryClient, orderId);
+    queryClient.invalidateQueries({ queryKey: ["campo-scheda-cantiere", orderId] });
+    queryClient.invalidateQueries({ queryKey: ["order-documents-summary", orderId] });
+    queryClient.invalidateQueries({ queryKey: ["order_attachments", orderId] });
+    queryClient.invalidateQueries({ queryKey: ["customer-order-attachments", orderId] });
+    queryClient.invalidateQueries({ queryKey: ["cartelle-documenti-uso"] });
+    queryClient.invalidateQueries({ queryKey: ["order-events", orderId] });
+    queryClient.invalidateQueries({ queryKey: ["order-diary-audit", orderId] });
+    queryClient.invalidateQueries({ queryKey: chiaveSpazio(effectiveCompany?.id) });
+    queryClient.invalidateQueries({ queryKey: ["spazio-archiviazione"] });
+    queryClient.invalidateQueries({ queryKey: ["order-attachments-nomi", orderId] });
   };
 
   const caricaTutti = async () => {
@@ -303,6 +372,7 @@ export function CaricaDocumentiDialog({
     setInCorso(true);
     let ok = 0;
     const coda = [...daFare];
+    coda.forEach(inCoda);
     await Promise.all(
       Array.from({ length: Math.min(IN_PARALLELO, coda.length) }, async () => {
         while (coda.length) {
@@ -313,17 +383,7 @@ export function CaricaDocumentiDialog({
     );
     avviato.current = false;
     setInCorso(false);
-    queryClient.invalidateQueries({ queryKey: ["order-attachments", orderId] });
-    void invalidaChecklistCollegate(queryClient, orderId);
-    queryClient.invalidateQueries({ queryKey: ["campo-scheda-cantiere", orderId] });
-    queryClient.invalidateQueries({ queryKey: ["order-documents-summary", orderId] });
-    queryClient.invalidateQueries({ queryKey: ["order_attachments", orderId] });
-    queryClient.invalidateQueries({ queryKey: ["customer-order-attachments", orderId] });
-    queryClient.invalidateQueries({ queryKey: ["cartelle-documenti-uso"] });
-    queryClient.invalidateQueries({ queryKey: ["order-events", orderId] });
-    queryClient.invalidateQueries({ queryKey: ["order-diary-audit", orderId] });
-    queryClient.invalidateQueries({ queryKey: chiaveSpazio(effectiveCompany?.id) });
-    queryClient.invalidateQueries({ queryKey: ["spazio-archiviazione"] });
+    aggiornaElenchi();
 
     const falliti = daFare.length - ok;
     if (falliti === 0) {
@@ -347,7 +407,7 @@ export function CaricaDocumentiDialog({
   })();
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!inCorso) onOpenChange(o); }}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>{t("Carica documenti")}</DialogTitle>
@@ -419,7 +479,8 @@ export function CaricaDocumentiDialog({
         </div>}
         <div className="min-h-16 flex-1 overflow-y-auto max-sm:flex-none max-sm:overflow-visible divide-y rounded-xl border empty:hidden">
           {voci.map((v) => (
-              <div key={v.chiave} className="flex flex-col sm:flex-row sm:items-center gap-2 p-2.5">
+              <div key={v.chiave} className="space-y-2 p-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                 <RigaFile nome={v.file.name} file={v.file} stato={v.stato} percentuale={v.progresso == null ? null : Math.min(v.progresso, 99)}
                   etichettaBarra={t("Caricamento {nome}", { nome: v.file.name })}
                   dettaglio={v.stato === "errore" ? v.errore
@@ -451,13 +512,17 @@ export function CaricaDocumentiDialog({
                   </Button>
                 </div>
               </div>
+              {doppioneDi(v) && v.stato !== "caricamento" && <AvvisoDoppione nome={v.file.name} sostituisci={!!v.sostituisci} disabled={inCorso}
+                conseguenza={t("il vecchio si elimina a caricamento riuscito")}
+                onScegli={(sostituisci) => aggiorna(v.chiave, { sostituisci })} onSalta={() => setVoci((prev) => prev.filter((x) => x.chiave !== v.chiave))} />}
+              </div>
             ))}
         </div>
 
         <div className="rounded-xl border p-3"><label htmlFor="document-access" className="text-sm font-medium">{t("Chi può leggere questi file")}</label><UniformSelect id="document-access" className="mt-2 block w-full rounded-md border p-2 text-sm" value={accessScope} disabled={inCorso || registrazioneIncerta} onChange={e=>setAccessScope(e.target.value)}><option value="operativo">{t("Uffici con accesso alla commessa")}</option>{permissions.canViewOrderAmounts && <option value="vendita">{t("Solo chi vede gli importi di vendita")}</option>}{permissions.canViewCosts && <option value="costi">{t("Solo chi vede i costi")}</option>}{permissions.canViewCosts && (permissions.canViewEmployees || permissions.canViewPersone) && <option value="personale">{t("Solo personale autorizzato ai dati HR")}</option>}{permissions.isAdmin && <option value="riservato">{t("Solo amministratori")}</option>}</UniformSelect><p className="mt-1 text-xs text-muted-foreground">{t("Contratti, fatture e documenti del personale devono avere il livello di riservatezza adatto al contenuto. La cartella non cambia i permessi.")}</p>{!inCorso && registrazioneIncerta && <p className="mt-1 text-xs text-muted-foreground">{t("Riprova il salvataggio per confermare le impostazioni del primo invio.")}</p>}</div>
         <DialogFooter>
-            <Button type="button" variant={daCaricare || !completati ? "outline" : "default"} disabled={inCorso} onClick={() => onOpenChange(false)}>
-              {completati === voci.length && completati > 0 ? t("Fine") : completati ? t("Chiudi") : t("Annulla")}
+            <Button type="button" variant={daCaricare || !completati ? "outline" : "default"} onClick={() => onOpenChange(false)}>
+              {inCorso ? t("Continua in sottofondo") : completati === voci.length && completati > 0 ? t("Fine") : completati ? t("Chiudi") : t("Annulla")}
             </Button>
             {daCaricare > 0 && <Button type="button" disabled={inCorso || daCaricare === 0} onClick={() => void caricaTutti()} className="max-sm:flex-1">
               {inCorso ? (

@@ -85027,5 +85027,14 @@ const dizionario: Dizionario = {
   "Riproviamo da soli.": "Nous réessayons automatiquement.",
   "Riprova adesso": "Réessayer maintenant",
   "Scarica una copia": "Télécharger une copie",
+  "Continua in sottofondo": "Continuer en arrière-plan",
+  "Tieni entrambi": "Garder les deux",
+  "Esiste già un file con questo nome": "Un fichier porte déjà ce nom",
+  "{n} file in caricamento": "{n} fichiers en cours d'envoi",
+  "File in caricamento": "Fichiers en cours d'envoi",
+  "Proposta dal nome del file": "Proposé d'après le nom du fichier",
+  "il vecchio si elimina a caricamento riuscito": "l'ancien est supprimé une fois l'envoi réussi",
+  "il vecchio va nel cestino a caricamento riuscito": "l'ancien va à la corbeille une fois l'envoi réussi",
+  "Il file vecchio non è stato tolto: ora ci sono entrambi": "L'ancien fichier n'a pas été retiré : les deux sont présents",
 };
 export default dizionario;

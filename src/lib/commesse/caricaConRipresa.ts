@@ -1,39 +1,39 @@
+import { supabase } from "@/integrations/supabase/client";
+import { caricaAPezzi, PEZZO, PezziRifiutati } from "@/lib/caricamenti/aPezzi";
+import { tornaLaRete } from "@/lib/caricamenti/rete";
 import { caricaAllegatoConProgresso, oggettoGiaCaricato } from "@/lib/commesse/caricaAllegatoConProgresso";
 
 const TENTATIVI = 3;
-const ATTESA_RETE_MS = 120_000;
 
-function tornaLaRete(segnale?: AbortSignal) {
-  return new Promise<boolean>((resolve) => {
-    const fine = (tornata: boolean) => {
-      clearTimeout(limite);
-      window.removeEventListener("online", online);
-      segnale?.removeEventListener("abort", ferma);
-      resolve(tornata);
-    };
-    const online = () => fine(true);
-    const ferma = () => fine(false);
-    const limite = setTimeout(ferma, ATTESA_RETE_MS);
-    window.addEventListener("online", online);
-    segnale?.addEventListener("abort", ferma);
-    if (segnale?.aborted) ferma();
-    else if (navigator.onLine) online();
-  });
+async function intestazioni() {
+  const { data: { session }, error } = await supabase.auth.getSession();
+  if (error || !session) throw new PezziRifiutati("Sessione assente");
+  return { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, authorization: `Bearer ${session.access_token}` };
 }
 
 /**
- * Se il dispositivo perde la rete a metà, aspetta che torni e rifà da solo l'invio, sullo stesso percorso.
- * Ogni altro errore (permessi, server, rete instabile ma presente) passa subito a chi chiama, che offre «Riprova».
+ * Se il dispositivo perde la rete a metà, aspetta che torni e riprende da solo, sullo stesso percorso: sopra i 6 MB dal
+ * punto in cui era arrivato, sotto da capo. Ogni altro errore (permessi, server) passa a chi chiama, che offre «Riprova».
  */
 export async function caricaConRipresa(bucket: string, percorso: string, file: File, opzioni: {
   progresso: (percentuale: number) => void; inAttesaDiRete?: () => void; segnale?: AbortSignal;
 }) {
+  let forseArrivato = false;
+  if (file.size > PEZZO) {
+    try {
+      return await caricaAPezzi({ base: import.meta.env.VITE_SUPABASE_URL.replace(/\/$/, ""), bucket, percorso, file, intestazioni, ...opzioni });
+    } catch (errore) {
+      // Rifiutato a pezzi (file già presente, permessi, servizio spento): decide l'invio normale.
+      if (!(errore instanceof PezziRifiutati)) throw errore;
+      forseArrivato = errore.forseArrivato;
+    }
+  }
   for (let tentativo = 1; ; tentativo++) {
     try {
       return await caricaAllegatoConProgresso(bucket, percorso, file, opzioni.progresso, opzioni.segnale);
     } catch (errore) {
       // Il giro prima può essere arrivato in fondo senza che ne tornasse la risposta.
-      if (tentativo > 1 && oggettoGiaCaricato(errore)) return;
+      if ((tentativo > 1 || forseArrivato) && oggettoGiaCaricato(errore)) return;
       if (opzioni.segnale?.aborted || navigator.onLine || tentativo >= TENTATIVI) throw errore;
       opzioni.inAttesaDiRete?.();
       if (!(await tornaLaRete(opzioni.segnale))) throw errore;
