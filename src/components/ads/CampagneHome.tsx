@@ -176,7 +176,7 @@ export function CampagneHome({ campagne, numeri, elencoInAttesa, elencoNonLetto,
     });
     if (!inAttesa) for (const c of campagne.filter((x) => x.stato === "active")) {
       const n = perCampagna.get(c.id);
-      if (!n) continue;
+      if (!n || (c.piattaforma === "google" && numeri.googleSenzaCampagna > 0)) continue;
       if (spendeSenzaContatti(n, c.obiettivoCostoCent)) v.push({
         id: `vuota-${c.id}`, urgente: true, titolo: t("«{nome}» spende e non porta contatti", { nome: c.nome }),
         motivo: t("{speso} spesi nel periodo, nessun contatto arrivato. Controlla il modulo o mettila in pausa.", { speso: euroCent(n.spesaCent) }),
@@ -195,13 +195,14 @@ export function CampagneHome({ campagne, numeri, elencoInAttesa, elencoNonLetto,
     // Prima ciò che fa perdere soldi o blocca, poi il resto nell'ordine in cui è nato.
     return v.sort((x, y) => Number(!!y.urgente) - Number(!!x.urgente));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- le azioni usano gli stessi dati elencati qui.
-  }, [campagne, perCampagna, inAttesa, collegamento, limiteMeseCent, spesaDelMeseCent, puoDecidere, t]);
+  }, [campagne, perCampagna, numeri.googleSenzaCampagna, inAttesa, collegamento, limiteMeseCent, spesaDelMeseCent, puoDecidere, t]);
 
   const filtrate = campagne.filter((c) => c.nome.toLowerCase().includes(cerca.trim().toLowerCase())
     && (stato === "tutte" || c.stato === stato) && (dove === "ovunque" || c.piattaforma === dove));
 
   const motivoParziale = t("Alcune campagne non si sono caricate: il totale non si può fare.");
   const motivoSpesa = elencoNonLetto ? motivoParziale : speseNonLette ? t("La spesa non si è caricata: riprova.")
+    : numeri.googleSenzaCampagna > 0 && !numeri.clienteGoogle ? t("Manca la spesa di: {nomi}. Un totale parziale sembrerebbe quello vero.", { nomi: t("Google Ads") })
     : senzaSpesa.length ? t("Manca la spesa di: {nomi}. Un totale parziale sembrerebbe quello vero.", { nomi: senzaSpesa.map(nomeDi).join(", ") })
       : t("In questo periodo non c'è ancora nessuna spesa registrata.");
   const motivoContatti = elencoNonLetto ? motivoParziale : contattiNonLetti ? t("I contatti non si sono caricati: riprova.") : t("Nessuna campagna è ancora partita.");
@@ -317,6 +318,10 @@ export function CampagneHome({ campagne, numeri, elencoInAttesa, elencoNonLetto,
           extra={spesaDelMeseCent === null ? undefined : t("{speso} su {limite}", { speso: euroCent(spesaDelMeseCent, false), limite: euroCent(limiteMeseCent, false) })}
           info={spesaDelMeseCent === null ? motivoSpesa : undefined} to="?tab=impostazioni" />}
       </FasciaNumeri>
+      {numeri.googleSenzaCampagna > 0 && (
+        <p className="text-sm text-muted-foreground">{t("Google Ads")} · {t("Contatti arrivati")} · {numeri.googleSenzaCampagna === 1
+          ? t("1 contatto senza campagna") : t("{n} contatti senza campagna", { n: numeri.googleSenzaCampagna })}</p>
+      )}
       {numeri.clienteGoogle && (
         <section aria-label={t("Google Ads")} className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border bg-card px-4 py-3 text-sm">
           <div>

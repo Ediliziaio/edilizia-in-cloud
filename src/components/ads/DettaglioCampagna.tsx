@@ -48,7 +48,7 @@ function Riga({ nome, children }: { nome: string; children: ReactNode }) {
 export function DettaglioCampagna({ companyId, companyName, campagna: c, campagne, numeri, mancanze, puoDecidere, conto, limiteMeseCent, onIndietro, onModifica, onDuplica, onElimina, onStato, onCrea, onChiediOk, onApprova, onCollega, onAggiorna, aggiornamento, onConsiglio }: {
   companyId?: string; companyName: string;
   campagna: CampagnaAperta;
-  campagne: CampagnaDaContare[];
+  campagne: readonly CampagnaDaContare[];
   numeri: ReturnType<typeof useNumeriInserzioni>;
   mancanze: Mancanza[];
   puoDecidere: boolean;

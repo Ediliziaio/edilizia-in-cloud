@@ -1,4 +1,9 @@
-import { OpenapiSandbox } from "./OpenapiSandbox";
+import { Margini } from "./Margini";
+import { Wallet } from "lucide-react";
+import { Risultati } from "./Crescita";
+import { ChartNoAxesCombined } from "lucide-react";
+import { RegolePulsanti } from "./RegolePulsanti";
+import { etichetta } from "./presentazione";
 import {
   ConfiguraPartner,
   CodicePartner,
@@ -10,8 +15,8 @@ import { useState } from "react";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import {
-  Plug,
   Package,
+  MousePointerClick,
   Pencil,
   ClipboardList,
   Handshake,
@@ -52,11 +57,18 @@ export function Pannello({
   salva: Salva;
   scarica: Scarica;
 }) {
-  const [tab, cambia] = useState(() =>
-    location.hash === "#openapi" ? "Openapi" : "Richieste",
+  const [tab, cambia] = useState(
+    location.hash === "#margini"
+      ? "Margini"
+      : location.hash === "#risultati"
+        ? "Risultati"
+        : location.hash === "#pulsanti"
+          ? "Pulsanti"
+          : "Richieste",
   );
   const [statoCatalogo, filtraStato] = useState("");
   const [query, cerca] = useState("");
+  const [apriPopup, popup] = useState(false);
   const [scheda, modifica] = useState<Scheda>();
   const [preview, vedi] = useState<Scheda>();
   const [codice, mostra] = useState<Credenziali>();
@@ -65,6 +77,7 @@ export function Pannello({
   const [errore, avvisa] = useState("");
   const [busy, attendi] = useState(false);
   const chiudi = () => {
+    popup(false);
     modifica(undefined);
     assegna(undefined);
     categ(undefined);
@@ -119,30 +132,48 @@ export function Pannello({
               scelta: tab,
               onCambia: (v) => {
                 cambia(v);
-                if (v === "Openapi" || location.hash === "#openapi")
-                  history.replaceState(
-                    history.state,
-                    "",
-                    location.pathname +
-                      location.search +
-                      (v === "Openapi" ? "#openapi" : ""),
-                  );
+                const hash = ["Risultati", "Pulsanti", "Margini"].includes(v)
+                  ? "#" + v.toLowerCase()
+                  : "";
+                history.replaceState(
+                  history.state,
+                  "",
+                  location.pathname + location.search + hash,
+                );
                 cerca("");
               },
               voci: [
                 { id: "Richieste", label: "Richieste", icon: ClipboardList },
                 { id: "Servizi", label: "Servizi", icon: Package },
+                { id: "Pulsanti", label: "Pulsanti", icon: MousePointerClick },
+                {
+                  id: "Risultati",
+                  label: "Risultati",
+                  icon: ChartNoAxesCombined,
+                },
+                { id: "Margini", label: "Margini", icon: Wallet },
                 { id: "Categorie", label: "Categorie", icon: Layers },
                 { id: "Partner", label: "Partner", icon: Handshake },
-                { id: "Openapi", label: "Openapi", icon: Plug },
               ],
             }
       }
     >
       {scheda ? (
-        <Editor iniziale={scheda} dati={dati} salva={salva} chiudi={chiudi} />
+        <Editor
+          apriPopup={apriPopup}
+          iniziale={scheda}
+          dati={dati}
+          salva={salva}
+          chiudi={chiudi}
+        />
       ) : preview ? (
         <Dettaglio s={preview} dati={dati} indietro={() => vedi(undefined)} />
+      ) : tab === "Margini" ? (
+        <Margini dati={dati} />
+      ) : tab === "Risultati" ? (
+        <Risultati schede={schede} />
+      ) : tab === "Pulsanti" ? (
+        <RegolePulsanti schede={schede} />
       ) : (
         <>
           <NumeriPagina
@@ -164,9 +195,7 @@ export function Pannello({
               },
             ]}
           />
-          {tab === "Openapi" ? (
-            <OpenapiSandbox />
-          ) : tab === "Richieste" ? (
+          {tab === "Richieste" ? (
             <Richieste admin dati={dati} salva={salva} scarica={scarica} />
           ) : (
             <>
@@ -212,7 +241,7 @@ export function Pannello({
                           [
                             s.titolo,
                             s.area,
-                            s.fornitore,
+                            etichetta(s.fornitore || ""),
                             nomePartner(dati, s),
                           ].join(" "),
                         ),
@@ -227,7 +256,7 @@ export function Pannello({
                             <p className="text-xs text-muted-foreground">
                               {s.area} ·{" "}
                               {s.modalita === "API"
-                                ? "API · " + (s.fornitore || "Da configurare")
+                                ? etichetta(s.fornitore || "Da configurare")
                                 : nomePartner(dati, s) || "Gestione interna"}
                             </p>
                           </div>
@@ -272,6 +301,17 @@ export function Pannello({
                           <Button
                             size="sm"
                             variant="outline"
+                            aria-label={"Popup " + s.titolo}
+                            onClick={() => {
+                              popup(true);
+                              modifica(s);
+                            }}
+                          >
+                            Popup
+                          </Button>{" "}
+                          <Button
+                            size="sm"
+                            variant="outline"
                             aria-label={"Modifica " + s.titolo}
                             onClick={() => modifica(s)}
                           >
@@ -302,7 +342,11 @@ export function Pannello({
                               <img
                                 src={p.logo}
                                 alt=""
-                                className="h-10 w-10 object-contain"
+                                className={
+                                  p.logo === "/servizi/pratica-rapida.png"
+                                    ? "w-32 rounded-md bg-white p-2"
+                                    : "h-10 w-10 object-contain"
+                                }
                               />
                             )}
                             <div className="flex-1">
@@ -343,7 +387,7 @@ export function Pannello({
               }}
             />
           )}
-          {tab === "Partner" && (
+          {import.meta.env.DEV && tab === "Partner" && (
             <a
               href={portaleLocale}
               className="text-sm underline"

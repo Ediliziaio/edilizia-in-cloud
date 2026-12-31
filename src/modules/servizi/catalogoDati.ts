@@ -18,7 +18,7 @@ import {
   HandCoins,
   GraduationCap,
   HousePlug,
-  FileSignature,
+  Mail,
   type LucideIcon,
 } from "lucide-react";
 
@@ -59,7 +59,7 @@ export const servizi = [
     "Tecnica",
     HousePlug,
     "Pratiche ENEA",
-    "Organizza i dati dell’intervento da affidare al tecnico.",
+    "Affida a Pratica Rapida la gestione della comunicazione ENEA per il tuo intervento.",
     [
       "Serramenti e infissi",
       "Isolamento termico",
@@ -68,7 +68,7 @@ export const servizi = [
       "Altro intervento",
     ],
     "Prepara la data di fine lavori e le schede tecniche. Il tecnico verificherà la pratica.",
-    "Tecnico ENEA",
+    "Pratica Rapida",
   ),
   servizio(
     "rischio",
@@ -81,6 +81,7 @@ export const servizi = [
       "Analisi bilanci",
       "Monitoraggio variazioni",
       "Rischio commerciale",
+      "Verifica IBAN e intestatario",
     ],
     "Prepara la partita IVA della società da verificare.",
   ),
@@ -212,16 +213,10 @@ export const servizi = [
   servizio(
     "invii",
     "Documenti",
-    FileSignature,
-    "Firme e comunicazioni",
-    "Organizza firme, PEC e spedizioni di documenti.",
-    [
-      "Firma elettronica avanzata",
-      "Raccomandata cartacea",
-      "Invio PEC",
-      "Attivazione PEC",
-      "Verifica formale IBAN",
-    ],
+    Mail,
+    "PEC e raccomandate",
+    "Invia una raccomandata o gestisci la PEC della tua impresa.",
+    ["Raccomandata cartacea", "Invio PEC", "Attivazione PEC"],
     "Verifica i riferimenti del destinatario e i documenti necessari.",
   ),
   servizio(

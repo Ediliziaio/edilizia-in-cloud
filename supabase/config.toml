@@ -1307,3 +1307,6 @@ verify_jwt = false
 
 [functions.video-guida]
 verify_jwt = false
+
+[functions.guida-scelta]
+verify_jwt = false

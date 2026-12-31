@@ -114,3 +114,10 @@ describe("Precisione del costo per contatto", () => {
     expect(n.totale.costoCent).toBeNull();
   });
 });
+
+it("non divide la sola spesa Meta per contatti di entrambe le piattaforme", () => {
+  const contatti = [contatto("1", "fb-a"), { ...contatto("2", ""), source: "Google Ads", gclid: "clic" }];
+  const n = calcolaNumeri({ campagne: [c("a")], spese: spesa("a", [-1]), contatti, periodo });
+  expect(n.totale).toMatchObject({ contatti: 2, spesaCent: null, costoCent: null });
+  expect(n.perCampagna.get("a")?.costoCent).toBe(1000);
+});
