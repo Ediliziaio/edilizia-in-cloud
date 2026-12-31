@@ -85,12 +85,41 @@ do $$declare es jsonb;begin
  if es->>'esito' is distinct from 'proposta' or not exists(select from jsonb_array_elements(es->'candidati') c where c#>>'{righe,0,id}'='af310000-0000-4000-a000-000000000030')
  then raise exception 'La fattura nominata deve restare una proposta, esito %',es->>'esito';end if;
 end$$;
+-- Percorsi di ricerca con provenienze diverse e lo stesso documento raggiungibile più volte.
+set local session_replication_role=replica;
+insert into public.quotes(id,company_id,quote_number,created_by)
+values ('af310000-0000-4000-a000-000000000091','af310000-0000-4000-a000-000000000001','PREV-X317',
+        'af310000-0000-4000-a000-000000000010');
+update public.orders set work_address='Via Sintetica 871' where id='af310000-0000-4000-a000-000000000081';
+update public.invoices set order_id='af310000-0000-4000-a000-000000000081',
+ quote_id='af310000-0000-4000-a000-000000000091'
+ where id='af310000-0000-4000-a000-000000000030';
+update public.invoices set order_id='af310000-0000-4000-a000-000000000081'
+ where company_id='af310000-0000-4000-a000-000000000001' and invoice_number='LAB-1';
+update public.invoices set quote_id='af310000-0000-4000-a000-000000000091'
+ where company_id='af310000-0000-4000-a000-000000000001' and invoice_number='LAB-2';
+set local session_replication_role=origin;
 set local request.headers='{"x-azienda-scheda":"af310000-0000-4000-a000-000000000001"}';
 set local request.jwt.claim.role='authenticated';
 set local request.jwt.claim.sub='af310000-0000-4000-a000-000000000010';
 set local request.jwt.claims='{"sub":"af310000-0000-4000-a000-000000000010","role":"authenticated"}';
 set local role authenticated;
 select public.tes_precedenti('af310000-0000-4000-a000-000000000001','af310000-0000-4000-a000-000000000044','af310000-0000-4000-a000-000000000030');
+do $$declare c uuid:='af310000-0000-4000-a000-000000000001';a jsonb;b jsonb;
+begin
+ a:=public.tes_ricerca_commessa(c,'  sintetica 871 ');
+ b:=public.tes_ricerca_commessa(c,'prev-x317');
+ if jsonb_array_length(a)<>2 or a#>>'{0,titolo}' is distinct from 'LAB-1'
+ or a#>>'{1,titolo}' is distinct from 'PAYMENTS-XML'
+ or jsonb_array_length(b)<>2 or b#>>'{0,titolo}' is distinct from 'LAB-2'
+ or b#>>'{1,titolo}' is distinct from 'PAYMENTS-XML'
+ or public.tes_ricerca_commessa(c,'inesistente-99') is distinct from '[]'::jsonb
+ then raise exception 'Risultati di commessa o preventivo errati';end if;
+ begin
+  perform public.tes_ricerca_commessa('af310000-0000-4000-a000-000000000002','Z89');
+  raise exception 'Ricerca consentita su altra azienda';
+ exception when insufficient_privilege then null;end;
+end $$;
 rollback to con_nome;
 set local request.headers='{"x-azienda-scheda":"af310000-0000-4000-a000-000000000001"}';
 set local request.jwt.claim.role='authenticated';
@@ -102,6 +131,10 @@ begin
  begin
  perform public.tes_quadro('af310000-0000-4000-a000-000000000001',true);
  raise exception 'Cruscotto accessibile allo staff';
+ exception when insufficient_privilege then null;end;
+ begin
+ perform public.tes_ricerca_commessa('af310000-0000-4000-a000-000000000001','Z89');
+ raise exception 'Ricerca consentita allo staff';
  exception when insufficient_privilege then null;end;
  begin
  perform public.tes_conferma_verificata('af310000-0000-4000-a000-000000000001','af310000-0000-4000-a000-000000000044',

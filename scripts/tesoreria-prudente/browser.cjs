@@ -7,6 +7,8 @@ const { chromium, webkit } = require("playwright"),
   { execFileSync } = require("node:child_process");
 const path = require("path");
 let ai = 0, refund = 0, mode = "ocr", image, pdf, last;
+const indisponibile = process.argv[2] === "--ia-indisponibile";
+let letturaVerificata = false;
 const tools = {
   requireAuth: async () => ({ userId: "test", supabaseAdmin: {} }),
   requireCompanyAccess: async (_, u, c) => assert.equal(c, "lab"),
@@ -41,6 +43,12 @@ const tools = {
     }
     const text = execFileSync("tesseract", ["stdin", "stdout", "--psm", "6"], { input: img, encoding: "utf8" });
     console.log("OCR", text);
+    if (indisponibile) {
+      assert.deepEqual(text.trim().split(/\n/).map(x => x.trim().replace(/\s+/g," ")),
+        ["123", "456", "789"].map(n => n+" Impresa Alfa 100,00"));
+      letturaVerificata = true;
+      throw new Error("Modello di laboratorio non disponibile");
+    }
     const raw = execFileSync(process.argv[2], [], {
       input: x.messages[0].content + "\nDOCUMENTO\n" + text,
       encoding: "utf8",
@@ -188,9 +196,19 @@ createRoot(document.getElementById("root")).render(<QueryClientProvider client={
         assert(await prepare.isDisabled());
         mode = "ocr";
         await upload("prova.png", "image/png", image);
-        assert.equal(last.via, "visione");
-        assert(await prepare.isDisabled());
-        await page.getByLabel(/Ho confrontato numeri/).check();
+        if (indisponibile) {
+          assert(letturaVerificata);
+          assert(last.error);
+          assert.equal(await prepare.count(), 0);
+          assert(!await page.evaluate(() => window.confirmed));
+          await upload("prova.csv", "text/csv", csv);
+          await prepare.waitFor();
+          console.log("OCR verificato, errore IA simulato, ripresa CSV");
+        } else {
+          assert.equal(last.via, "visione");
+          assert(await prepare.isDisabled());
+          await page.getByLabel(/Ho confrontato numeri/).check();
+        }
         assert(await prepare.isEnabled());
       }
       await prepare.click();

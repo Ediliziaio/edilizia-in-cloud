@@ -67,3 +67,18 @@ node scripts/tesoreria-prudente/browser.cjs "$lab/modello"
 ```
 
 La prova monta il componente di ripartizione con dati sintetici e blocca la rete dei browser. Usa il lettore PDF del progetto e passa la trascrizione OCR al modello locale con le istruzioni della funzione. Il provider remoto, l’autenticazione, il registro degli addebiti e il rimborso sono sostituiti da adattatori di prova. Per Silvio controlla il contenuto dell’evento prima dell’invio. Il modello locale può dare risposte diverse fra versioni.
+
+## Tempi della prima ondata
+
+Eseguire solo sul container di replay vuoto, con rete assente, cron disattivato e le proposte del laboratorio applicate. Avviare i test dopo il replay integrale, senza sovrapporre compilazione o altre suite. Tutti gli importi sono sintetici.
+
+1. Prima del test concorrente, eseguire `python3 -B scripts/tesoreria-prudente/piani.py "$DB"`. Il processo inserisce nella transazione il campione sintetico, usa auto_explain sulla sola sessione, registra anche i piani interni alle funzioni e annulla la transazione. Leggere i blocchi di buffer del nodo superiore di ciascuna query. I valori dei figli sono già inclusi.
+2. Eseguire `python3 -Bu scripts/tesoreria-prudente/carico.py "$DB" --confronta` per confrontare la revisione 516821382 e quella in esame. Il comando usa Git solo in locale e verifica l'impronta del file di partenza. Prima di ogni misura ripristina le condizioni delle bozze e dell'analisi di prova, rimuove l'indice sperimentale per la versione iniziale e riavvia esclusivamente il container temporaneo. Le quattro misure seguono l'ordine iniziale, nuova, nuova, iniziale. Il riavvio azzera i buffer condivisi di PostgreSQL, senza svuotare la cache del sistema operativo. Non si può desumere il tempo a disco completamente freddo.
+3. Il comando ripristina la nuova proposta, esegue tre ondate, una gara tra conferme e la classificazione in concorrenza. Senza l'opzione di confronto si eseguono soltanto queste prove, senza riavvii. Il carico richiede un seed confermato per permettere la visibilità tra sessioni. Per ripartire dopo un'interruzione usare un laboratorio nuovo.
+4. Eseguire `python3 -B scripts/chiusura-mese/simultanee.py "$DB"` prima di eliminare il laboratorio.
+
+Le sessioni annunciano la disponibilità prima della partenza comune. Il tempo di avvio di Docker e psql è misurato separatamente dal lavoro SQL. I tempi SQL comprendono le attese sui blocchi e non comprendono il commit finale. La sovrapposizione è misurata dagli orologi del server. I numeri da 0 a 3 nel campionamento delle attese indicano rispettivamente riepilogo aggiornato, ricerca per commessa, bozza e dettaglio. I campioni, a intervalli nominali di 50 ms, non sono durate esatte. La voce esecuzione significa che PostgreSQL non ha segnalato un evento di attesa in quel campione. Una query veloce può non comparire.
+
+Per controllare il recupero se manca il servizio IA usare `node scripts/tesoreria-prudente/browser.cjs --ia-indisponibile`. Tesseract legge la distinta sintetica. La prova simula un errore del modello e verifica il blocco della conferma e la ripresa da CSV. Il test con il modello Apple resta separato.
+
+Dopo che la gara fra conferme ha registrato un solo pagamento, usare `python3 -Bu scripts/tesoreria-prudente/carico.py "$DB" --ripeti-confronto` per ogni ulteriore ciclo di quattro riavvii. Il test riusa il campione, controlla che la fattura saldata sia esclusa e usa un altro movimento aperto. Non mescolare le misure precedenti e successive al pagamento. In ogni ondata controllare quante richieste di analisi sono state accorpate. Queste richieste leggono l'ultimo risultato disponibile mentre una sola analisi procede.

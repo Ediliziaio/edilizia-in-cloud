@@ -42,6 +42,10 @@ begin
  return b.scelte;
 end $$;
 
+-- Solo i movimenti chiusi con documento partecipano al controllo delle quote mancanti.
+create index if not exists tes_chiusi_con_documento_v1 on public.bank_transactions(company_id,id)
+ where reconciliation_status='reconciled' and chiuso_senza_documento is null;
+
 -- Aggregati e segnalazioni riservati al titolare. Mai rettificare movimenti o fatture.
 create or replace function private.tes_esamina(az uuid) returns integer
 language plpgsql security definer set search_path='' as $$
@@ -104,13 +108,21 @@ end $$;
 
 create or replace function public.tes_quadro(p_company uuid,p_aggiorna boolean default false) returns jsonb
 language plpgsql security definer set search_path='' as $$
-declare risultato jsonb;
+declare risultato jsonb; in_corso boolean:=false;
 begin
  perform private.bank_operativa_access(p_company,false);
  if not exists(select from public.companies where id=p_company and titolare_user_id=auth.uid()) then
   raise exception 'Riepilogo riservato al titolare' using errcode='42501';end if;
- if p_aggiorna then perform private.tes_esamina(p_company);end if;
- select jsonb_build_object('totale',count(*),'chiusi',count(*) filter(where reconciliation_status='reconciled'),
+ -- Un solo calcolo in corso per azienda. Chi arriva durante il calcolo vede
+ -- l'ultima analisi confermata con un avviso esplicito, mai una versione parziale.
+ if p_aggiorna then
+   if pg_try_advisory_xact_lock(hashtextextended(p_company::text,61701)) then
+     perform private.tes_esamina(p_company);
+   else
+     in_corso:=true;
+   end if;
+ end if;
+ select jsonb_build_object('analisi_in_corso',in_corso,'totale',count(*),'chiusi',count(*) filter(where reconciliation_status='reconciled'),
   'aperti',count(*) filter(where reconciliation_status in ('pending','suggestion','parziale')),
   'ultimo',(select eseguita from private.tes_ultima_analisi where azienda=p_company),
   'senza_prova',coalesce((select jsonb_agg(to_jsonb(x)) from (
@@ -142,20 +154,33 @@ begin
  if not exists(select from public.companies where id=p_company and titolare_user_id=auth.uid()) then
    raise exception 'Ricerca riservata al titolare' using errcode='42501';end if;
  if coalesce(length(q),0) not between 2 and 120 then return '[]';end if;
- with ordini as (
+ -- Individuare prima gli ID evita di calcolare storni e residui su tutte le fatture.
+ with ordini as materialized (
   select o.id from public.orders o left join public.quotes p on p.company_id=o.company_id and p.id=o.quote_id
   where o.company_id=p_company and o.deleted_at is null and strpos(lower(concat_ws(' ',o.description,o.order_code,o.quote_number,
-   o.work_description,to_jsonb(o)->>'work_address',p.quote_number,p.description)),q)>0
+   o.work_description,o.work_address,p.quote_number,p.description)),q)>0
+ ), legami as (
+  select f.fattura_id id,null::text origine from public.fattura_ordine f join ordini o on o.id=f.ordine_id
+   where f.company_id=p_company
+  union all
+  select i.id,null::text from public.invoices i join public.quotes p on p.company_id=i.company_id and p.id=i.quote_id
+   where i.company_id=p_company and strpos(lower(concat_ws(' ',p.quote_number,p.description)),q)>0
+  union all
+  select d.id,'nativa' from public.documenti_fiscali d join ordini o on o.id=d.ordine_id where d.company_id=p_company
+  union all
+  select i.id,'importata' from public.invoices i join ordini o on o.id=i.order_id where i.company_id=p_company
+ ), candidati as materialized (
+  select id,bool_or(origine is null) comune,array_agg(distinct origine) origini from legami
+   where id is not null group by id
  ), docs as (
-  select d.id,d.numero,d.origine,d.cliente_snapshot,d.totale_da_pagare-coalesce(d.importo_pagato,0)-coalesce(d.stornato,0) residuo
-  from public.documenti_fiscali_elenco_operativo d
-  where d.company_id=p_company and d.deleted_at is null
-  and d.stato in ('emessa','inviata_sdi','consegnata','accettata','scaduta','parzialmente_pagata')
-  and d.tipo in ('fattura','fattura_pa','parcella','fattura_accompagnatoria','fattura_riepilogativa','nota_debito')
-  and (d.ordine_id in (select id from ordini)
-   or exists(select from public.fattura_ordine f join ordini o on o.id=f.ordine_id where f.company_id=p_company and f.fattura_id=d.id)
-   or exists(select from public.invoices i join public.quotes p on p.company_id=i.company_id and p.id=i.quote_id
-    where i.company_id=p_company and i.id=d.id and strpos(lower(concat_ws(' ',p.quote_number,p.description)),q)>0))
+  select d.* from candidati c cross join lateral (
+   select e.id,e.numero,e.origine,e.cliente_snapshot,e.totale_da_pagare-coalesce(e.importo_pagato,0)-coalesce(e.stornato,0) residuo
+   from public.documenti_fiscali_elenco_operativo e
+   where e.id=c.id and e.company_id=p_company and e.deleted_at is null and (c.comune or e.origine=any(c.origini))
+   and e.stato in ('emessa','inviata_sdi','consegnata','accettata','scaduta','parzialmente_pagata')
+   and e.tipo in ('fattura','fattura_pa','parcella','fattura_accompagnatoria','fattura_riepilogativa','nota_debito')
+   offset 0
+  ) d
  )
  select coalesce(jsonb_agg(to_jsonb(x)),'[]') into risultato from (
   select id,case when origine='nativa' then 'documento' else 'invoice' end tipo,numero titolo,

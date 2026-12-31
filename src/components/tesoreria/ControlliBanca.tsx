@@ -24,6 +24,7 @@ const motivi: Record<string, string> = {
   commessa: "Quote di commessa oltre il totale del documento",
 };
 type Quadro = {
+  analisi_in_corso?: boolean;
   totale: number;
   chiusi: number;
   aperti: number;
@@ -94,10 +95,15 @@ export function QualitaBanca(
           {errore && <p role="alert">{errore}</p>}
           {quadro && (
             <>
+              {quadro.analisi_in_corso && (
+                <p role="status" className="rounded border p-2">
+                  {t("Un altro controllo è in corso. Le segnalazioni aggiornate saranno disponibili al termine.")}
+                </p>
+              )}
               <p>
                 {quadro.ultimo
                   ? t("Ultima analisi") + " · " + new Date(quadro.ultimo).toLocaleString("it-IT")
-                  : t("Nessuna analisi eseguita. Avvia i controlli per vedere le segnalazioni.")}
+                  : quadro.analisi_in_corso ? t("Prima analisi in corso.") : t("Nessuna analisi eseguita. Avvia i controlli per vedere le segnalazioni.")}
               </p>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 {[[t("Contabilizzati"), quadro.totale], [t("Riconciliati"), quadro.chiusi], [
@@ -115,6 +121,11 @@ export function QualitaBanca(
                   "Le segnalazioni richiedono un controllo e non modificano i pagamenti. Sono mostrate le prime 100.",
                 )}
               </p>
+              {quadro.analisi_in_corso && (
+                <Button size="sm" variant="outline" disabled={attesa} onClick={() => void carica(false)}>
+                  {t("Rileggi ultimo risultato disponibile")}
+                </Button>
+              )}
               <Button size="sm" disabled={attesa} onClick={() => void carica(true)}>
                 {t("Esegui controlli ora")}
               </Button>
