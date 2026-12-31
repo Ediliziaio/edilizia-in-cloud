@@ -85039,5 +85039,14 @@ const dizionario: Dizionario = {
   "il vecchio si elimina a caricamento riuscito": "القديم هيتمسح بعد ما الرفع ينجح",
   "il vecchio va nel cestino a caricamento riuscito": "القديم هيروح سلة المهملات بعد ما الرفع ينجح",
   "Il file vecchio non è stato tolto: ora ci sono entrambi": "الملف القديم ما اتشالش: دلوقتي الاتنين موجودين",
+  "Annulla l'uscita {numero}": "إلغاء خروج البضاعة {numero}",
+  "Annulla uscita": "إلغاء الخروج",
+  "Uscita {numero} annullata": "تم إلغاء الخروج {numero}",
+  "{n} erano già rientrati con un reso.": "{n} كانت رجعت بالفعل بمرتجع.",
+  "{n} non sono tornati prenotati per la commessa: controlla la prenotazione.": "{n} لم ترجع محجوزة للمشروع: راجع الحجز.",
+  "La merce è rientrata in magazzino.": "البضاعة رجعت للمخزن.",
+  "Questa uscita ha una bolla. Elimina prima la bolla, poi torna qui per annullare l'uscita.": "هذا الخروج له إذن تسليم. احذف إذن التسليم أولاً، ثم ارجع هنا لإلغاء الخروج.",
+  "La merce rientra in magazzino al costo di quando è uscita. L'uscita resta in elenco come annullata, col motivo.": "البضاعة ترجع للمخزن بتكلفتها وقت الخروج. يبقى الخروج في القائمة كملغى مع السبب.",
+  "Es. quantità sbagliata, commessa sbagliata…": "مثلاً: كمية خطأ، مشروع خطأ…",
 };
 export default dizionario;

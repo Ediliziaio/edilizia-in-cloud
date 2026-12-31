@@ -85039,5 +85039,14 @@ const dizionario: Dizionario = {
   "il vecchio si elimina a caricamento riuscito": "the old one is deleted once the upload succeeds",
   "il vecchio va nel cestino a caricamento riuscito": "the old one goes to the bin once the upload succeeds",
   "Il file vecchio non è stato tolto: ora ci sono entrambi": "The old file was not removed: both are there now",
+  "Annulla l'uscita {numero}": "Cancel goods issue {numero}",
+  "Annulla uscita": "Cancel goods issue",
+  "Uscita {numero} annullata": "Goods issue {numero} cancelled",
+  "{n} erano già rientrati con un reso.": "{n} had already come back with a return.",
+  "{n} non sono tornati prenotati per la commessa: controlla la prenotazione.": "{n} are no longer reserved for the job: check the reservation.",
+  "La merce è rientrata in magazzino.": "The goods are back in stock.",
+  "Questa uscita ha una bolla. Elimina prima la bolla, poi torna qui per annullare l'uscita.": "This goods issue has a delivery note. Delete the delivery note first, then come back here to cancel it.",
+  "La merce rientra in magazzino al costo di quando è uscita. L'uscita resta in elenco come annullata, col motivo.": "The goods go back into stock at the cost they left at. The goods issue stays in the list as cancelled, with the reason.",
+  "Es. quantità sbagliata, commessa sbagliata…": "E.g. wrong quantity, wrong job…",
 };
 export default dizionario;

@@ -85321,5 +85321,14 @@ const dizionario: Dizionario = {
   "il vecchio si elimina a caricamento riuscito": "cel vechi se șterge după încărcare",
   "il vecchio va nel cestino a caricamento riuscito": "cel vechi merge în coș după încărcare",
   "Il file vecchio non è stato tolto: ora ci sono entrambi": "Fișierul vechi nu a fost eliminat: acum sunt ambele",
+  "Annulla l'uscita {numero}": "Anulează ieșirea {numero}",
+  "Annulla uscita": "Anulează ieșirea",
+  "Uscita {numero} annullata": "Ieșirea {numero} a fost anulată",
+  "{n} erano già rientrati con un reso.": "{n} reveniseră deja printr-un retur.",
+  "{n} non sono tornati prenotati per la commessa: controlla la prenotazione.": "{n} nu au mai rămas rezervate pentru lucrare: verifică rezervarea.",
+  "La merce è rientrata in magazzino.": "Marfa a revenit în depozit.",
+  "Questa uscita ha una bolla. Elimina prima la bolla, poi torna qui per annullare l'uscita.": "Această ieșire are un aviz. Șterge întâi avizul, apoi revino aici pentru a anula ieșirea.",
+  "La merce rientra in magazzino al costo di quando è uscita. L'uscita resta in elenco come annullata, col motivo.": "Marfa revine în depozit la costul de la ieșire. Ieșirea rămâne în listă ca anulată, cu motivul.",
+  "Es. quantità sbagliata, commessa sbagliata…": "Ex. cantitate greșită, lucrare greșită…",
 };
 export default dizionario;

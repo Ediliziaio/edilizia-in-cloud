@@ -85039,5 +85039,14 @@ const dizionario: Dizionario = {
   "il vecchio si elimina a caricamento riuscito": "l'ancien est supprimé une fois l'envoi réussi",
   "il vecchio va nel cestino a caricamento riuscito": "l'ancien va à la corbeille une fois l'envoi réussi",
   "Il file vecchio non è stato tolto: ora ci sono entrambi": "L'ancien fichier n'a pas été retiré : les deux sont présents",
+  "Annulla l'uscita {numero}": "Annuler la sortie {numero}",
+  "Annulla uscita": "Annuler la sortie",
+  "Uscita {numero} annullata": "Sortie {numero} annulée",
+  "{n} erano già rientrati con un reso.": "{n} étaient déjà revenus par un retour.",
+  "{n} non sono tornati prenotati per la commessa: controlla la prenotazione.": "{n} ne sont plus réservés pour le chantier : vérifiez la réservation.",
+  "La merce è rientrata in magazzino.": "La marchandise est revenue au dépôt.",
+  "Questa uscita ha una bolla. Elimina prima la bolla, poi torna qui per annullare l'uscita.": "Cette sortie a un bon de livraison. Supprimez d'abord le bon, puis revenez ici pour annuler la sortie.",
+  "La merce rientra in magazzino al costo di quando è uscita. L'uscita resta in elenco come annullata, col motivo.": "La marchandise revient au dépôt au coût de sa sortie. La sortie reste dans la liste comme annulée, avec le motif.",
+  "Es. quantità sbagliata, commessa sbagliata…": "Ex. mauvaise quantité, mauvais chantier…",
 };
 export default dizionario;

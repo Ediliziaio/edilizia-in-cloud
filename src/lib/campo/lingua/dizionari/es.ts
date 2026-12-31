@@ -85039,5 +85039,14 @@ const dizionario: Dizionario = {
   "il vecchio si elimina a caricamento riuscito": "el anterior se elimina al terminar la subida",
   "il vecchio va nel cestino a caricamento riuscito": "el anterior va a la papelera al terminar la subida",
   "Il file vecchio non è stato tolto: ora ci sono entrambi": "El archivo anterior no se ha quitado: ahora están los dos",
+  "Annulla l'uscita {numero}": "Anular la salida {numero}",
+  "Annulla uscita": "Anular salida",
+  "Uscita {numero} annullata": "Salida {numero} anulada",
+  "{n} erano già rientrati con un reso.": "{n} ya habían vuelto con una devolución.",
+  "{n} non sono tornati prenotati per la commessa: controlla la prenotazione.": "{n} no han vuelto a quedar reservados para la obra: revisa la reserva.",
+  "La merce è rientrata in magazzino.": "La mercancía ha vuelto al almacén.",
+  "Questa uscita ha una bolla. Elimina prima la bolla, poi torna qui per annullare l'uscita.": "Esta salida tiene un albarán. Elimina primero el albarán y vuelve aquí para anular la salida.",
+  "La merce rientra in magazzino al costo di quando è uscita. L'uscita resta in elenco come annullata, col motivo.": "La mercancía vuelve al almacén al coste que tenía al salir. La salida queda en la lista como anulada, con el motivo.",
+  "Es. quantità sbagliata, commessa sbagliata…": "Ej. cantidad equivocada, obra equivocada…",
 };
 export default dizionario;

@@ -85301,5 +85301,14 @@ const dizionario: Dizionario = {
   "il vecchio si elimina a caricamento riuscito": "i vjetri fshihet pasi të ngarkohet",
   "il vecchio va nel cestino a caricamento riuscito": "i vjetri shkon në kosh pasi të ngarkohet",
   "Il file vecchio non è stato tolto: ora ci sono entrambi": "Skedari i vjetër nuk u hoq: tani janë të dy",
+  "Annulla l'uscita {numero}": "Anulo daljen {numero}",
+  "Annulla uscita": "Anulo daljen",
+  "Uscita {numero} annullata": "Dalja {numero} u anulua",
+  "{n} erano già rientrati con un reso.": "{n} ishin kthyer tashmë me një kthim.",
+  "{n} non sono tornati prenotati per la commessa: controlla la prenotazione.": "{n} nuk u rikthyen të rezervuara për punën: kontrollo rezervimin.",
+  "La merce è rientrata in magazzino.": "Malli u kthye në magazinë.",
+  "Questa uscita ha una bolla. Elimina prima la bolla, poi torna qui per annullare l'uscita.": "Kjo dalje ka një fletëdorëzim. Fshi më parë fletëdorëzimin, pastaj kthehu këtu për të anuluar daljen.",
+  "La merce rientra in magazzino al costo di quando è uscita. L'uscita resta in elenco come annullata, col motivo.": "Malli kthehet në magazinë me koston e daljes. Dalja mbetet në listë si e anuluar, me arsyen.",
+  "Es. quantità sbagliata, commessa sbagliata…": "P.sh. sasi e gabuar, punë e gabuar…",
 };
 export default dizionario;

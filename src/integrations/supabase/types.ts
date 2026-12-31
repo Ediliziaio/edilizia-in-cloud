@@ -145105,6 +145105,8 @@ export type Database = {
       warehouse_uscite: {
         Row: {
           anno: number
+          annullata_at: string | null
+          annullata_da: string | null
           cliente_snapshot: Json | null
           company_id: string
           created_at: string
@@ -145115,10 +145117,12 @@ export type Database = {
           destinatario_tipo: string
           documento_id: string | null
           id: string
+          motivo_annullo: string | null
           note: string | null
           numero: string
           numero_seq: number
           order_id: string | null
+          prenotazioni_consumate: Json | null
           righe: Json
           stato: string
           updated_at: string
@@ -145127,6 +145131,8 @@ export type Database = {
         }
         Insert: {
           anno: number
+          annullata_at?: string | null
+          annullata_da?: string | null
           cliente_snapshot?: Json | null
           company_id: string
           created_at?: string
@@ -145137,10 +145143,12 @@ export type Database = {
           destinatario_tipo: string
           documento_id?: string | null
           id?: string
+          motivo_annullo?: string | null
           note?: string | null
           numero: string
           numero_seq: number
           order_id?: string | null
+          prenotazioni_consumate?: Json | null
           righe?: Json
           stato?: string
           updated_at?: string
@@ -145149,6 +145157,8 @@ export type Database = {
         }
         Update: {
           anno?: number
+          annullata_at?: string | null
+          annullata_da?: string | null
           cliente_snapshot?: Json | null
           company_id?: string
           created_at?: string
@@ -145159,10 +145169,12 @@ export type Database = {
           destinatario_tipo?: string
           documento_id?: string | null
           id?: string
+          motivo_annullo?: string | null
           note?: string | null
           numero?: string
           numero_seq?: number
           order_id?: string | null
+          prenotazioni_consumate?: Json | null
           righe?: Json
           stato?: string
           updated_at?: string
@@ -177577,6 +177589,10 @@ export type Database = {
           p_to_warehouse_id: string
           p_transfer_date: string
         }
+        Returns: Json
+      }
+      warehouse_uscita_annulla: {
+        Args: { p_motivo: string; p_request_id: string; p_uscita_id: string }
         Returns: Json
       }
       warmup_postgres_pool: { Args: never; Returns: undefined }

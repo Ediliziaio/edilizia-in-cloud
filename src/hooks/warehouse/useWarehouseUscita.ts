@@ -68,6 +68,7 @@ export interface UscitaRow {
   stato: "registrata" | "ddt_creato" | "annullata";
   documento_id: string | null;
   note: string | null;
+  motivo_annullo?: string | null;
   warehouse_id: string | null;
   created_at: string;
 }
@@ -164,6 +165,30 @@ export function useCreateDdtFromUscita() {
   });
 }
 
+export interface EsitoAnnullo { numero: string; movimenti: number; matricole: number; gia_rientrata: number; prenotazione_non_ripristinata: number }
+
+/** Annulla un'uscita. La stessa richiesta ripetuta (rete caduta) ridà lo stesso esito: la merce non rientra due volte. */
+export function useAnnullaUscita() {
+  const qc = useQueryClient();
+  const companyId = useEffectiveCompanyId();
+  const richieste = useRef(new Map<string, string>());
+  return useMutation({
+    mutationFn: async ({ uscitaId, motivo }: { uscitaId: string; motivo: string }) => {
+      const chiave = `${uscitaId}:${motivo}`;
+      if (!richieste.current.has(chiave)) richieste.current.set(chiave, crypto.randomUUID());
+      const { data, error } = await supabase.rpc("warehouse_uscita_annulla", { p_uscita_id: uscitaId, p_motivo: motivo, p_request_id: richieste.current.get(chiave)! });
+      if (error) throw error;
+      const esito = data as unknown as EsitoAnnullo & { stato?: string } | null;
+      if (esito?.stato !== "annullata") throw new Error("Esito dell’annullamento non disponibile. Riprova: la merce non rientra due volte.");
+      return esito;
+    },
+    onSuccess: () => {
+      if (companyId) aggiornaSaldi(qc, companyId);
+      for (const chiave of ["warehouse-uscite", "warehouse-uscite-order", "order-material-usage"]) void qc.invalidateQueries({ queryKey: [chiave] });
+    },
+  });
+}
+
 /** Elenco uscite (per la sezione "Uscite"). */
 export function useWarehouseUscite(warehouseFilter: string | null) {
   const companyId = useEffectiveCompanyId();
@@ -173,7 +198,7 @@ export function useWarehouseUscite(warehouseFilter: string | null) {
     queryFn: async () => {
       let q = sb
         .from("warehouse_uscite")
-        .select("id,numero,data,destinatario_tipo,customer_id,order_id,destinatario_libero,cliente_snapshot,vettore,righe,stato,documento_id,note,warehouse_id,created_at")
+        .select("id,numero,data,destinatario_tipo,customer_id,order_id,destinatario_libero,cliente_snapshot,vettore,righe,stato,documento_id,note,motivo_annullo,warehouse_id,created_at")
         // Solo QUESTA azienda: senza, il super admin (e chi ha più aziende)
         // vedeva le uscite di tutte insieme.
         .eq("company_id", companyId)
@@ -196,7 +221,7 @@ export function useUsciteByOrder(orderId: string | undefined) {
     queryFn: async () => {
       const { data, error } = await sb
         .from("warehouse_uscite")
-        .select("id,numero,data,destinatario_tipo,customer_id,order_id,destinatario_libero,cliente_snapshot,vettore,righe,stato,documento_id,note,warehouse_id,created_at")
+        .select("id,numero,data,destinatario_tipo,customer_id,order_id,destinatario_libero,cliente_snapshot,vettore,righe,stato,documento_id,note,motivo_annullo,warehouse_id,created_at")
         .eq("order_id", orderId)
         .eq("company_id", companyId)
         .order("created_at", { ascending: false });
