@@ -50,7 +50,10 @@ test("rifiuta allegati assenti o falsi", async () => {
   );
 });
 test("nessun fallback o invio senza token", async () => {
-  await assert.rejects(esegui(job, "test", "", simula({})), /Token/);
+  await assert.rejects(
+    esegui(job, "test", "", simula({})),
+    /Sandbox non disponibile/,
+  );
   await assert.rejects(
     esegui(
       job,
@@ -77,4 +80,82 @@ test("il controllo in background termina alla consegna e limita i tentativi", as
     },
   );
   assert.equal(tentativi, 24);
+});
+
+test("lo stato non legge file né espone segreti o usa il token di produzione", async (t) => {
+  const { handler } = require("./visura.cjs");
+  const env = process.env;
+  t.after(() => {
+    process.env = env;
+  });
+  process.env = { OPENAPI_IT_TOKEN: "produzione" };
+  const req = { method: "GET", headers: { origin: "http://127.0.0.1:58986" } };
+  for (const sandbox of [false, true]) {
+    if (sandbox) process.env.OPENAPI_IT_TOKEN_SANDBOX = "privato";
+    let result;
+    await handler(
+      req,
+      {
+        writeHead(code) {
+          assert.equal(code, 200);
+        },
+        end(body) {
+          result = JSON.parse(body);
+        },
+      },
+      () => assert.fail("lettura file"),
+    );
+    assert.deepEqual(result, { sandbox });
+  }
+});
+test("IBAN sandbox: solo dati di esempio, attesa, risultato e PDF", async () => {
+  const voce = "Verifica IBAN e intestatario";
+  const verifica = async (state, vopResult) =>
+    esegui({ ...job, voce }, "test", "TEST", async (url, opts) => {
+      assert.equal(url, "https://test.trust.openapi.com/iban-vop/esempio");
+      assert.equal(opts.redirect, "error");
+      return Response.json({
+        success: true,
+        data: { id: "esempio", state, vopResult },
+      });
+    });
+  assert.deepEqual(await verifica("WAIT"), ["attendi", {}]);
+  const [fase, dati] = await verifica("DONE", "NO_MATCH");
+  assert.equal(fase, "pronta");
+  assert.equal(dati.esito, "Nessuna corrispondenza");
+  assert.equal(
+    Buffer.from(dati.pdf, "base64").subarray(0, 5).toString(),
+    "%PDF-",
+  );
+  await assert.rejects(verifica("DONE", "ERROR"), /non disponibile/);
+  await esegui(
+    { ambiente: "sandbox", voce, iban: "valore arbitrario" },
+    "test",
+    "TEST",
+    async (url, opts) => {
+      assert.equal(url, "https://test.trust.openapi.com/iban-vop");
+      assert.equal(JSON.parse(opts.body).iban, "IT60X0542811101000000123456");
+      return Response.json({ success: true, data: { id: "abc" } });
+    },
+  );
+});
+test("Ispezione: stato ed allegato sul solo dominio di prova", async () => {
+  const voce = "Ispezione ipotecaria",
+    pdf = await facsimile("test", voce);
+  const check = (file) =>
+    esegui({ ...job, voce }, "test", "TEST", async (url) => {
+      const path = "https://test.catasto.openapi.it/ipotecarie/esempio";
+      if (url === path)
+        return Response.json({
+          success: true,
+          data: { id: "esempio", stato: "evasa", documento: "doc.pdf" },
+        });
+      assert.equal(url, path + "/documento");
+      return new Response(file);
+    });
+  assert.deepEqual(await check(pdf), [
+    "pronta",
+    { pdf: pdf.toString("base64") },
+  ]);
+  await assert.rejects(check("errore"), /non valido/);
 });

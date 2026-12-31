@@ -5,7 +5,7 @@ const profili = [
   ["Edil Aurora", 58984],
   ["Super Admin", 58985],
   ["Cantieri Verdi", 58986],
-  ["Tecnico ENEA", 58988],
+  ["Pratica Rapida", 58988],
   ["Edilizia Legale", 58989],
 ] as const;
 

@@ -32,11 +32,13 @@ export function leggiRegia(v: unknown): Regia | undefined {
     typeof v !== "object" ||
     !("taglio" in v) ||
     typeof v.taglio !== "boolean"
-  )
+  ) {
     throw Error("Regia");
+  }
   if (!("fasi" in v) || v.fasi === undefined) return { taglio: v.taglio };
-  if (v.taglio || !Array.isArray(v.fasi) || v.fasi.length !== 2)
+  if (v.taglio || !Array.isArray(v.fasi) || v.fasi.length !== 2) {
     throw Error("Fasi");
+  }
   return {
     taglio: false,
     fasi: v.fasi.map((f) => {
@@ -46,8 +48,9 @@ export function leggiRegia(v: unknown): Regia | undefined {
         typeof f.y !== "string" ||
         !Object.hasOwn(orizzontali, f.x) ||
         !Object.hasOwn(inclinazioni, f.y)
-      )
+      ) {
         throw Error("Movimento");
+      }
       return { x: f.x, y: f.y };
     }),
   };
@@ -90,4 +93,13 @@ export function promptPilota(m: keyof typeof azioni, regia?: Regia) {
 // Il filmato approvato rappresenta soltanto questa specifica revisione.
 export function haFilmatoDemo(pianta: string, versione: number) {
   return pianta === "b8b0e9d7-8c52-4895-ba6d-c6e94ee5e88d" && versione === 16;
+}
+
+export function promptCinema(m: keyof typeof azioni, regia?: Regia) {
+  return [
+    "Real estate cinematography, filmed on location in a finished home. Use the two CG frames as spatial guides. Replace synthetic shading from the first instant. No visible transition from CG to live action.",
+    promptPilota(m, regia),
+    "Prioritize architectural fidelity over decoration. Resolve the visible materials only: shallow seams and compressions in upholstery, small variations in wood pores following the boards, a fine matte wall finish, realistic bevels catching grazing light. Keep surfaces anchored while reflections shift with the lens.",
+    "Expose for the interior with a gentle highlight rolloff at the windows, soft penumbra beneath objects, indirect daylight colored by the floor. Keep verticals upright and focus deep. No zoom pulses, lens breathing, fisheye, flare, drifting furniture, moving doors or new light sources. Silent footage.",
+  ].join("\n");
 }

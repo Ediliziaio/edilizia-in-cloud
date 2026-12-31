@@ -1,3 +1,4 @@
+import { dettagliCinema } from "./dettagliCinema";
 import * as T from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import type { PiantaPer3D } from "@/lib/planimetrie/tred";
@@ -93,6 +94,11 @@ export function preparaSet(
   decora: boolean,
 ) {
   const set = new T.Group();
+  dettagliCinema(set,pianta,locale,decora);
+  if(vano && sole.intensity>1){
+    const luce=new T.HemisphereLight(0xfff5e5,0xd7b999, Math.min(.34,vano.larghezza*vano.altezza*.12));
+    set.add(luce);
+  }
   let specchio: Reflector | undefined;
   for (const e of pianta.elementi) {
     if (e.localeId !== locale || (e.tipo !== "specchio_parete" && e.tipo !== "tavolino")) continue;
@@ -206,7 +212,7 @@ export function erbaAlVento(scena: T.Scene, limiti: { min: number[]; max: number
     fasi: number[] = [];
   let seme = 317;
   const caso = () => (seme = (seme * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 620; i++) {
+  for (let i = 0; i < 1050; i++) {
     const d = 0.95 + caso() * 2.2;
     const x = i % 2 ? min[0] + caso() * lato : i % 4 === 0 ? min[0] - d : max[0] + d;
     const z = i % 2 ? (i % 4 === 1 ? min[2] - d : max[2] + d) : min[2] + caso() * fondo;

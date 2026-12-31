@@ -1,7 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, origineAmmessa } from "../_shared/headers.ts";
 import { checkRateLimit } from "../_shared/rateLimit.ts";
-import { haFilmatoDemo } from "../../../shared/planimetrie/regiaSeedance.ts";
+import {
+  haFilmatoDemo,
+  leggiRegia,
+  promptCinema,
+} from "../../../shared/planimetrie/regiaSeedance.ts";
 import { api, collegamento, pilota, richiesta } from "./protocollo.ts";
 
 Deno.serve(async (req) => {
@@ -71,7 +75,7 @@ Deno.serve(async (req) => {
     if (
       !input || typeof input.pianta !== "string" ||
       !Number.isSafeInteger(input.versione) ||
-      !["crea", "stato", "scarica", "demo"].includes(input.azione)
+      !["crea", "stato", "scarica", "demo", "tariffa"].includes(input.azione)
     ) return esito("formato", 400);
     const plan = await client.from("planimetrie").select("id").eq(
       "company_id",
@@ -106,18 +110,34 @@ Deno.serve(async (req) => {
     }
     const key = Deno.env.get("OPENROUTER_API_KEY");
     if (!key) return esito("configurazione");
-    const tabella = () => servizio.from("planimetria_video_pilota");
+    const cinema = input.studio === true;
+    const modello = input.modello;
+    if (cinema && !["seedance-2.6", "seedance-2.6-flash"].includes(modello)) {
+      return esito("formato", 400);
+    }
+    const tabella = () =>
+      servizio.from(
+        cinema ? "planimetria_clip_cinema" : "planimetria_video_pilota",
+      );
     const filtro = {
       company_id: pilota,
       autore: user.id,
       pianta: plan.data.id,
       versione: input.versione,
+      ...(cinema ? { modello } : {}),
     };
+    let id = "";
     const salva = async (stato: string, polling?: string) => {
+      if (cinema && stato === "fallito") {
+        const rimborso = await servizio.rpc("annulla_clip_cinema", {
+          clip: id,
+        });
+        return esito(rimborso.error ? "incerto" : "fallito");
+      }
       const r = await tabella().update({
         stato,
         ...(polling ? { polling } : {}),
-      }).match(filtro).select("stato").single();
+      }).match(cinema ? { ...filtro, id } : filtro).select("stato").single();
       return r.data ? esito(stato) : esito("incerto");
     };
     const contatta = (link: string, body?: string) =>
@@ -131,6 +151,23 @@ Deno.serve(async (req) => {
         },
         body,
       });
+    const prova = cinema &&
+      plan.data.id === "569bf876-4c71-44d1-bc69-e4a6db283159" &&
+      input.versione === 7 && input.formato === "16:9" &&
+      Date.now() < Date.parse("2027-01-02T00:00:00Z");
+    const prezzo = prova ? 0 : Number(
+      Deno.env.get(
+        "EIC_VIDEO_CREDITI_" +
+          (modello?.endsWith("flash") ? "FLASH" : "PRO"),
+      ),
+    );
+    if (input.azione === "tariffa") {
+      if (
+        !cinema || !Number.isInteger(prezzo) || prezzo < Number(!prova) ||
+        prezzo > 100
+      ) return esito("configurazione");
+      return Response.json({ crediti: prezzo, prova }, { headers });
+    }
     if (input.azione === "crea") {
       let payload;
       try {
@@ -138,13 +175,35 @@ Deno.serve(async (req) => {
       } catch {
         return esito("formato", 400);
       }
-      // La chiave unica per azienda impedisce un secondo addebito anche da due sessioni.
-      const inserita = await tabella().insert(filtro);
-      if (inserita.error) {
+      // Le vecchie versioni possono scaricare la clip pilota ma non prenotarne altre.
+      if (!cinema) return esito("configurazione");
+      if (
+        !Number.isInteger(prezzo) || prezzo < Number(!prova) || prezzo > 100 ||
+        input.prova !== prova || input.crediti !== prezzo ||
+        typeof input.richiesta !== "string"
+      ) return esito("configurazione");
+      payload.model = "bytedance/" + modello;
+      payload.prompt = promptCinema(input.movimento, leggiRegia(input.regia));
+      payload.resolution = prova ? "720p" : "1080p";
+      const inserita = await servizio.rpc("prenota_clip_cinema", {
+        azienda: pilota,
+        utente: user.id,
+        documento: plan.data.id,
+        revisione: input.versione,
+        motore: modello,
+        prezzo,
+        richiesta: input.richiesta,
+      });
+      if (inserita.error || !inserita.data) {
         return esito(
-          inserita.error.code === "23505" ? "prenotato" : "configurazione",
+          inserita.error?.code === "23505"
+            ? "prenotato"
+            : inserita.error?.message === "saldo"
+            ? "saldo"
+            : "configurazione",
         );
       }
+      id = inserita.data;
       try {
         const invio = await contatta(api, JSON.stringify(payload));
         if (!invio.ok) {
@@ -158,10 +217,13 @@ Deno.serve(async (req) => {
         return await salva("incerto");
       }
     }
-    const r = await tabella().select("polling,stato").match(filtro)
-      .maybeSingle();
+    const r = await tabella().select("*").match(filtro).order("creato", {
+      ascending: false,
+    }).limit(1).maybeSingle();
     if (r.error) return esito("configurazione");
     if (!r.data) return esito("assente");
+    if (cinema) id = r.data.id;
+    if (r.data.stato === "fallito") return esito("fallito");
     if (!r.data.polling) {
       return esito(r.data.stato === "invio" ? "incerto" : r.data.stato);
     }

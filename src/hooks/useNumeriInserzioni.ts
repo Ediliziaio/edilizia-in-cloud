@@ -98,9 +98,9 @@ export function useNumeriInserzioni(companyId: string | undefined, locali: reado
       r.giorno >= periodo.da && r.giorno <= periodo.a ? somma + r.micros : somma, 0);
     const spesaCent = Math.round(micros / 10_000);
     const contatti = contattiLetti ? campagne.reduce((somma, c) => c.piattaforma === "google"
-      ? somma + (numeri.perCampagna.get(c.id)?.contatti ?? 0) : somma, 0) : null;
+      ? somma + (numeri.perCampagna.get(c.id)?.contatti ?? 0) : somma, numeri.googleSenzaCampagna) : null;
     return { spesaCent, contatti, costoCent: contatti ? Math.round(micros / (10_000 * contatti)) : null };
-  }, [campagne, contattiLetti, diretta, google.data, numeri.perCampagna, periodo]);
+  }, [campagne, contattiLetti, diretta, google.data, numeri.perCampagna, numeri.googleSenzaCampagna, periodo]);
   const mancaGoogle = erroreGoogle || conto.inAttesa || google.isLoading;
   const totale = mancaGoogle ? { ...numeri.totale, spesaCent: null, costoCent: null, spesaPrimaCent: null, costoPrimaCent: null } : numeri.totale;
   return {
