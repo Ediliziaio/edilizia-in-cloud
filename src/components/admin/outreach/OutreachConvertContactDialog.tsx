@@ -78,7 +78,7 @@ export function OutreachConvertContactDialog({ companyId, onCreated, trigger, in
     setBusy(true);
     try {
       const { error } = await supabase.from("marketing_opportunities").insert({
-        company_id: companyId, contact_id: contactId, name: finalName,
+        company_id: companyId, contact_id: contactId, source: "outreach_email", name: finalName,
         pipeline_id: pipeline.data.pipelineId, stage_id: pipeline.data.stageId,
         value: Number(value) || 0, status: "open",
       } as never);
