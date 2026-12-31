@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const appUrl = Deno.env.get("APP_URL") || "https://app.ediliziacloud.it";
+    const appUrl = Deno.env.get("APP_URL") || "https://app.ediliziaincloud.com";
     const now = new Date();
     const cooldownDate = new Date(now.getTime() - SURVEY_COOLDOWN_DAYS * 86400 * 1000);
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 86400 * 1000);

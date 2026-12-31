@@ -549,7 +549,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       type: "function",
       function: {
         name: "get_serie_grafico",
-        description: "Ritorna una SERIE di dati REALI dell'azienda già pronta per essere disegnata come grafico. Metriche: 'fatturato_mensile' (€/mese, SOLO fatture emesse in EiC), 'venduto_mensile' (€/mese di commesse firmate — usa questa per il VENDUTO), 'incassi_mensili' (€/mese MULTI-FONTE: incassi fatture + rate commesse pagate, con breakdown 'fonti'), 'cantieri_per_stato', 'documenti_per_tipo', 'preventivi_per_stato', 'lead_per_fonte', 'scadenze_incassi' (€ attesi: residuo fatture + rate commesse future). Ritorna {titolo, unita, x_label, data:[{label,value}], fonti?, nota?}. Leggi sempre 'fonti' e 'nota': spiegano da dove vengono i numeri. IMPORTANTE: dopo aver ricevuto i dati, DISEGNA il grafico emettendo un blocco ```chart``` usando esattamente i data ricevuti + titolo/unita.",
+        description: "Ritorna una SERIE di dati REALI dell'azienda già pronta per essere disegnata come grafico. Metriche: 'fatturato_mensile' (€/mese, SOLO fatture emesse in EiC), 'venduto_mensile' (€/mese di commesse firmate — usa questa per il VENDUTO), 'incassi_mensili' (€/mese MULTI-FONTE: incassi fatture + rate commesse pagate, con breakdown 'fonti'), 'cantieri_per_stato', 'documenti_per_tipo', 'preventivi_per_stato', 'lead_per_fonte', 'scadenze_incassi' (€ attesi: residuo fatture + rate commesse future). Ritorna {titolo, unita, x_label, data:[{label,value}], fonti?, nota?}. Leggi sempre 'fonti' e 'nota': spiegano da dove vengono i numeri.",
         parameters: {
           type: "object",
           properties: {
@@ -748,7 +748,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       type: "function",
       function: {
         name: "calculate_revenue_needed_next_month",
-        description: "Calcola il target operativo del prossimo mese distinguendo fatturato, incasso reale e cassa libera dopo costi variabili. Usa SEMPRE per domande tipo 'quanto dovrei fatturare il mese prossimo per pagare i costi fissi', 'quanto devo vendere per coprire stipendi e fornitori', 'punto di pareggio cassa prossimo mese'. La risposta NON deve essere un numero secco: spiega che fatturato non significa incasso, considera materiali/manodopera/subappaltatori/IVA delle nuove commesse e presenta scenari (recupero crediti, nuove commesse con acconto protetto, mix prudente). Se il risultato contiene data_quality.warnings, dichiara quali dati aziendali mancano e non trattare un gap a 0 come certezza.",
+        description: "Calcola il target operativo del prossimo mese distinguendo fatturato, incasso reale e cassa libera dopo costi variabili. Usa SEMPRE per domande tipo 'quanto dovrei fatturare il mese prossimo per pagare i costi fissi', 'quanto devo vendere per coprire stipendi e fornitori', 'punto di pareggio cassa prossimo mese'. La risposta NON deve essere un numero secco: spiega che fatturato non significa incasso, considera materiali/manodopera/subappaltatori/IVA delle nuove commesse e presenta scenari. Se il risultato contiene data_quality.warnings, dichiara quali dati aziendali mancano e non trattare un gap a 0 come certezza.",
         parameters: {
           type: "object",
           properties: {
@@ -976,7 +976,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       type: "function",
       function: {
         name: "get_monthly_performance",
-        description: "Performance aziendale di UN MESE SPECIFICO (year + month). Ritorna: fatturato emesso, incassi reali, spese, margine cash, ordini creati, top 5 clienti del mese, confronto vs mese precedente. USA SEMPRE per domande tipo 'com'è andato il mese scorso', 'fatturato di aprile', 'incassi di marzo', 'come è stato marzo vs aprile', 'andamento ultimo mese'. Per il mese CORRENTE usa get_executive_snapshot. Per YTD usa get_company_kpi.",
+        description: "Performance aziendale di UN MESE SPECIFICO (year + month). Ritorna: fatturato emesso, incassi reali, spese, margine cash, ordini creati, top 5 clienti del mese, confronto vs mese precedente. USA SEMPRE per domande tipo 'com'è andato il mese scorso', 'fatturato di aprile', 'incassi di marzo', 'andamento ultimo mese'. Per il mese CORRENTE usa get_executive_snapshot. Per YTD usa get_company_kpi.",
         parameters: {
           type: "object",
           properties: {

@@ -143,20 +143,33 @@ Deno.serve(async (req) => {
       const { data: aut } = await userClient.rpc("silvio_puo_eseguire", { p_chiave: chiave });
       if ((aut as string) === "vietata") return json({ error: "non_autorizzato" }, 403, cors);
       const rev = catalogoRev.get(chiave) ?? false;
-      const res = await esegui(supa, catalogo.get(chiave) || "", chiave, params, companyId, userId, token);
-      if (res.coda) return json({ ok: false, motivo: "azione_non_eseguibile_in_automatico" }, 200, cors);
-      const esito = res.ok ? "eseguita" : "errore";
-      await supa.from("silvio_coda_conferme").update({
+      const target = catalogo.get(chiave) || "";
+      // Prima di prendere in carico: ciò che non sappiamo eseguire resta in attesa.
+      if (!eseguibile(target, params)) return json({ ok: false, motivo: "azione_non_eseguibile_in_automatico" }, 200, cors);
+      // Presa in carico atomica: solo la richiesta che trova la voce ancora in attesa la esegue.
+      // Leggere, eseguire e poi aggiornare faceva partire due volte l'azione con un doppio clic.
+      const { data: presa, error: errorePresa } = await supa.from("silvio_coda_conferme").update({
         stato: "approvata", risolto_da: userId, risolto_at: new Date().toISOString(),
-        note: res.ok ? null : (res.errore || "errore esecuzione"),
-      }).eq("id", body.coda_id);
+      }).eq("id", body.coda_id).eq("company_id", companyId).eq("stato", "in_attesa").select("id").maybeSingle();
+      if (errorePresa) return json({ error: "presa_in_carico_non_riuscita" }, 500, cors);
+      if (!presa) return json({ error: "voce_gia_gestita" }, 409, cors);
+      const res = await esegui(supa, target, chiave, params, companyId, userId, token);
+      const esito = res.ok ? "eseguita" : "errore";
+      if (!res.ok) {
+        const note = res.errore || "errore esecuzione";
+        const { error: erroreStato } = await supa.from("silvio_coda_conferme").update({ stato: "errore", note }).eq("id", body.coda_id);
+        // Stato «errore» non ancora ammesso dal database: almeno il motivo resta scritto.
+        if (erroreStato) await supa.from("silvio_coda_conferme").update({ note }).eq("id", body.coda_id);
+      }
       await supa.from("silvio_audit").insert({
         company_id: companyId, azione_chiave: chiave, esito, autonomia: "confermata",
         motivo: "approvata dall'utente", origine: v.origine || "richiesta",
         per_conto_di: userId, approvata_da: userId, reversibile: rev, parametri: params,
         oggetto_tipo: res.oggetto_tipo ?? null, oggetto_id: res.oggetto_id ?? null,
       }).then(() => {}, () => {});
-      return json({ ok: res.ok, eseguita: res.ok, azione: chiave, errore: res.errore }, 200, cors);
+      // Sempre un booleano: con `ok` assente l'app mostrava «Eseguito» anche per un'azione fallita.
+      const riuscita = res.ok === true;
+      return json({ ok: riuscita, eseguita: riuscita, azione: chiave, errore: res.errore }, 200, cors);
     }
 
     // ── Costruzione piano ─────────────────────────────────────────────────────
@@ -320,8 +333,16 @@ async function callAnthropic(model: string, system: string, richiesta: string, c
 // Esito esecuzione: oggetto_tipo/oggetto_id catturati abilitano l'undo (MP-06).
 type EsitoEsec = { ok?: boolean; coda?: boolean; errore?: string; oggetto_tipo?: string | null; oggetto_id?: string | null };
 
+/** Le azioni che `esegui` sa portare a termine; il resto va in coda per una persona. */
+function eseguibile(target: string, parametri: any): boolean {
+  return EDGE_TARGETS.has(target) || target === "digest_log" ||
+    (target === "email_collegamenti" && !!parametri?.email_id && !!parametri?.oggetto_id);
+}
+
 // Dispatcher: esegue le autonome SOLO se sa farlo in sicurezza, altrimenti coda.
 async function esegui(supa: any, target: string, chiave: string, parametri: any, companyId: string, userId: string | null, token: string): Promise<EsitoEsec> {
+  // non sappiamo eseguirla in sicurezza → coda (conferma umana)
+  if (!eseguibile(target, parametri)) return { coda: true };
   try {
     if (EDGE_TARGETS.has(target)) {
       const res = await fetch(`${SUPABASE_URL}/functions/v1/${target}`, {
@@ -341,7 +362,7 @@ async function esegui(supa: any, target: string, chiave: string, parametri: any,
       await supa.from("digest_log").insert({ company_id: companyId, utente_id: userId, contenuto: { titolo: "Silvio", righe: [String(parametri?.testo || "Aggiornamento")] } });
       return { ok: true };
     }
-    if (target === "email_collegamenti" && parametri?.email_id && parametri?.oggetto_id) {
+    if (target === "email_collegamenti") {
       const oggettoTipo = parametri.oggetto_tipo || "cantiere";
       const { data: ins, error } = await supa.from("email_collegamenti").insert({
         email_id: parametri.email_id, oggetto_tipo: oggettoTipo,
@@ -353,7 +374,6 @@ async function esegui(supa: any, target: string, chiave: string, parametri: any,
       if (error) return { errore: error.message };
       return { ok: true };
     }
-    // non sappiamo eseguirla in sicurezza → coda (conferma umana)
     return { coda: true };
   } catch (e) {
     return { errore: e instanceof Error ? e.message : "errore" };

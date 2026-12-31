@@ -26,6 +26,7 @@ import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { controllaLimiti } from "../_shared/limiteRichieste.ts";
 // 🛡️ Anti chain-of-thought leak — coerente con altre edge AI-facing.
 import { sanitizeAnswer } from "../_shared/structuredOutput.ts";
 
@@ -105,6 +106,25 @@ Per suggerire escalation di' chiaro: "Posso aprirti un ticket al supporto? Puoi 
 - Se step-by-step: numerali (1. 2. 3.)
 - Se serve link interno: usa formato \`/azienda/...\` (es. /azienda/integrazioni)
 `;
+
+// Un messaggio più lungo di così non è una domanda; una conversazione oltre i tetti si rifiuta,
+// sotto si manda al modello solo la parte recente.
+const MAX_CARATTERI_MESSAGGIO = 8_000;
+const MAX_MESSAGGI = 400;
+const MESSAGGI_AL_MODELLO = 30;
+
+/** Solo utente e assistente: il ruolo «system» dal browser riscriverebbe le istruzioni. */
+function conversazioneValida(input: unknown): Message[] | null {
+  if (!Array.isArray(input) || input.length === 0 || input.length > MAX_MESSAGGI) return null;
+  const messaggi: Message[] = [];
+  for (const m of input) {
+    if (!m || typeof m !== "object" || (m.role !== "user" && m.role !== "assistant") ||
+        typeof m.content !== "string" || !m.content.trim() || m.content.length > MAX_CARATTERI_MESSAGGIO) return null;
+    messaggi.push({ role: m.role, content: m.content });
+  }
+  if (messaggi[messaggi.length - 1].role !== "user") return null;
+  return messaggi.slice(-MESSAGGI_AL_MODELLO);
+}
 
 async function handleChat(conversation: Message[]): Promise<{
   reply: string;
@@ -300,6 +320,19 @@ serve(async (req) => {
     });
   }
 
+  const troppeRichieste = (attesaSecondi: number) => new Response(JSON.stringify({ error: "too_many_requests" }), {
+    status: 429,
+    headers: { ...cors, "Content-Type": "application/json", "Retry-After": String(attesaSecondi) },
+  });
+  // Chat e bozze spendono AI: nessuno ne fa trenta al minuto a mano.
+  if (body?.action === "chat" || body?.action === "admin_draft") {
+    const limite = await controllaLimiti(createClient(SUPABASE_URL, SERVICE_ROLE_KEY), [
+      { finestra: "support-ai-chat:1m", chi: `user:${userId}`, massimo: 30, secondi: 60 },
+      { finestra: "support-ai-chat:1h", chi: `user:${userId}`, massimo: 300, secondi: 3600 },
+    ]);
+    if (!limite.consentita) return troppeRichieste(limite.attesaSecondi);
+  }
+
   // L'operatore può non avere una propria azienda. La bozza usa solo
   // il testo rivisto esplicitamente, senza recuperare note o storico.
   if (body?.action === "admin_draft") {
@@ -367,13 +400,14 @@ serve(async (req) => {
 
   try {
     if (body?.action === "chat") {
-      if (!Array.isArray(body.conversation) || body.conversation.length === 0) {
-        return new Response(JSON.stringify({ error: "conversation_required" }), {
+      const conversazione = conversazioneValida(body.conversation);
+      if (!conversazione) {
+        return new Response(JSON.stringify({ error: "invalid_conversation" }), {
           status: 400,
           headers: { ...cors, "Content-Type": "application/json" },
         });
       }
-      const result = await handleChat(body.conversation);
+      const result = await handleChat(conversazione);
       return new Response(JSON.stringify(result), {
         headers: { ...cors, "Content-Type": "application/json" },
       });
@@ -414,6 +448,10 @@ serve(async (req) => {
           status: 403, headers: { ...cors, "Content-Type": "application/json" },
         });
       }
+      const limite = await controllaLimiti(adminClient, [
+        { finestra: "support-ai-chat:ticket", chi: `user:${userId}`, massimo: 10, secondi: 600 },
+      ]);
+      if (!limite.consentita) return troppeRichieste(limite.attesaSecondi);
       const result = await handleEscalate({
         action: "escalate", titolo: body.titolo.trim(), descrizione: body.descrizione.trim(),
         priorita: body.priorita, conversation,

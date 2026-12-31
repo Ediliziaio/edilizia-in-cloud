@@ -35,6 +35,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EMAIL_ASSISTENZA } from "@/lib/impostazioni/contattiEdiliziaInCloud";
 import { Input } from "@/components/ui/input";
 import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Label } from "@/components/ui/label";
@@ -257,7 +258,7 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
   // ─── CALLBACK (legacy invariato) ──────────────────────────────────────────
   const handleEmail = () => {
     const subject = encodeURIComponent(`Richiesta assistenza - ${effectiveCompany?.name || ""}`);
-    window.open(`mailto:supporto@ediliziacloud.it?subject=${subject}`, "_blank");
+    window.open(`mailto:${EMAIL_ASSISTENZA}?subject=${subject}`, "_blank");
     handleOpenChange(false);
   };
 
@@ -381,7 +382,7 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-sm">{t("Email")}</p>
-                    <p className="text-xs text-muted-foreground truncate">supporto@ediliziacloud.it</p>
+                    <p className="text-xs text-muted-foreground truncate">{EMAIL_ASSISTENZA}</p>
                   </div>
                 </button>
 

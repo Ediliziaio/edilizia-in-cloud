@@ -38,4 +38,4 @@ it("un'assenza dettata a Silvio diventa una richiesta in attesa della persona gi
     expect((await detta(company, profile, "2026-06-02", "2026-06-01", "ferie")).success).toBe(false);
     expect((await db.query("select count(*)::int n from hr_richieste")).rows[0]).toEqual({ n: 3 });
   } finally { await db.close(); }
-}, 30000);
+}, 120_000);

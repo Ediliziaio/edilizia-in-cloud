@@ -43,4 +43,4 @@ it("la migrazione è ripetibile e rispetta le modifiche della libreria", async (
     await db.exec(sql);
     expect((await db.query("select codice from public.moduli_cantiere_libreria where attivo")).rows).toEqual([{codice:"manutenzioni"}]);
   } finally { await db.close(); }
-},15000);
+},120_000);

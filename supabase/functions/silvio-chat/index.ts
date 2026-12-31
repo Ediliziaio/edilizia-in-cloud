@@ -1,4 +1,5 @@
 // 17/11/2026: ripubblicata per shared/piano-cantiere (rese di partenza e rese dell'azienda per lavorazione).
+import { controllaLimiti } from "../_shared/limiteRichieste.ts";
 import { correzioni, selezionaRicordi } from "../_shared/memorySelection.ts";
 import { publicSilvioReply } from "../_shared/silvioPublicReply.ts";
 import { silvioQuestionPermissionIssue } from "../_shared/silvioDataPermission.ts";
@@ -476,6 +477,17 @@ serve(async (req: Request) => {
       if (a.storage_path.length > 600) {
         return errorResponse("attachment storage_path troppo lungo", 400, corsHeaders);
       }
+    }
+
+    // Il credito ferma chi l'ha finito, non una raffica: fino ad allora la spesa corre.
+    const limite = await controllaLimiti(supabaseAdmin, [
+      { finestra: "silvio-chat:1m", chi: `user:${userId}`, massimo: 30, secondi: 60 },
+      { finestra: "silvio-chat:1h", chi: `user:${userId}`, massimo: 300, secondi: 3600 },
+    ]);
+    if (!limite.consentita) {
+      return errorResponse("Troppe richieste ravvicinate. Attendi un minuto e riprova.", 429, {
+        ...corsHeaders, "Retry-After": String(limite.attesaSecondi),
+      });
     }
 
     // ── 1) Verifica channel + membership ────────────────────────────────
