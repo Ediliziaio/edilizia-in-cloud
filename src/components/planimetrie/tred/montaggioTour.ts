@@ -1,8 +1,9 @@
 import { BlobSource, Input, MP4, CanvasSink } from "mediabunny";
 import { dimensioniCinema, type Taglio } from "@/lib/planimetrie/cinemaCasa";
 import { mp4Casa } from "./mp4Casa";
-import type { raccordoTour } from "./raccordoTour";
+import type { raccordoTour, ripresaLocale } from "./raccordoTour";
 export type Spezzone = {
+  locale?: ReturnType<typeof ripresaLocale>;
   ingresso?: ReturnType<typeof raccordoTour>;
   clip?: Blob;
   foto?: Blob;
@@ -95,7 +96,22 @@ export async function montaTour(
           if (!s.foto) throw Error("Manca il render della stanza.");
           const foto = dopo ?? (await createImageBitmap(s.foto));
           try {
-            for (let j = 0; j < fps * 5; j++) {
+            let inizio = 0;
+            if (s.locale) {
+              await s.locale(signal, async (frame, j) => {
+                disegna(frame);
+                if (j >= 64) {
+                  const t = (j - 64) / 22;
+                  ctx.globalAlpha = t * t * (3 - 2 * t);
+                  disegna(foto);
+                  ctx.globalAlpha = 1;
+                }
+                await scrivi(j, false);
+                inizio = j + 1;
+                if (j % 6 === 0) progresso(Math.round(((i + inizio / (fps * 5)) * 100) / lista.length));
+              });
+            }
+            for (let j = inizio; j < fps * 5; j++) {
               disegna(foto);
               await scrivi(prima ? j + 48 : j, j === fps * 5 - 1);
             }

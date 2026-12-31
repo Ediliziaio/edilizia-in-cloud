@@ -10,6 +10,7 @@ import type { Planimetria } from "../../../shared/planimetrie/modello";
 import { movimentoValido } from "../../../shared/planimetrie/direzioneTour";
 import {
   RenderRespinto,
+  scegliVista,
   ClipRespinta,
   anima,
   fotografa,
@@ -21,7 +22,7 @@ import {
   type Profilo,
   type Tariffa,
 } from "./regiaAutomatica";
-import { raccordoTour } from "./tred/raccordoTour";
+import { raccordoTour, ripresaLocale } from "./tred/raccordoTour";
 import { montaTour } from "./tred/montaggioTour";
 
 function Foto({ file, nome }: { file: Blob; nome: string }) {
@@ -215,14 +216,19 @@ export default function RegistaTour({
         )
       : undefined;
   const soglie = pronte.filter((_, i) => passaggio(pronte, i)).length;
-  async function monta(lista: PianoScena[], signal: AbortSignal) {
+  async function monta(lista: PianoScena[], signal: AbortSignal, locale = false) {
+    const vista = piano.ambito === "fatto" ? "fatto" : "progetto";
     risultato(undefined);
     const filmato = await montaTour(
       lista.map((r, i) => ({
+        locale:
+          locale && !r.clip
+            ? ripresaLocale(r.s, scegliVista(r.s, vista, profilo.ora, r.panoramica), vista, vita)
+            : undefined,
         ingresso: passaggi ? passaggio(lista, i) : undefined,
         clip: r.clip,
         foto: r.foto,
-        ...(confronto ? { prima: r.vista.png, dopo: r.foto } : {}),
+        ...(confronto && (!locale || r.clip) ? { prima: r.vista.png, dopo: r.foto } : {}),
       })),
       formato,
       qualita,
@@ -479,6 +485,17 @@ export default function RegistaTour({
             <Button variant="outline" disabled={busy} onClick={() => void esegui((s) => monta(pronte, s))}>
               Monta senza crediti · {finite.length} clip e {pronte.length - finite.length} foto fisse
             </Button>
+          )}
+          {pronte.length > finite.length && (
+            <div className="space-y-1">
+              <Button disabled={busy} onClick={() => void esegui((s) => monta(pronte, s, true))}>
+                Completa in 3D senza crediti
+              </Button>
+              <p className="text-xs">
+                Mantiene le clip caricate. Per ogni clip mancante crea una ripresa 3D di 5 secondi che termina
+                sul render. Elaborazione sul dispositivo.
+              </p>
+            </div>
           )}
           {!!finite.length && (
             <Button disabled={busy} onClick={() => void esegui((s) => monta(finite, s))}>
