@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({ update: vi.fn(), edita: true, righe: [] as unknown
 vi.mock("@/integrations/supabase/client", () => {
   const catena: Record<string, unknown> = {};
   for (const m of ["eq", "select", "delete", "insert"]) catena[m] = () => catena;
-  catena.single = async () => ({ data: { id: "x" }, error: null });
+  catena.single = async () => ({ data: { id: "x" }, error: undefined as unknown });
   catena.update = (v: unknown) => { h.update(v); return catena; };
   return { supabase: { from: () => catena } };
 });
@@ -17,7 +17,7 @@ vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ solaLettura:
 vi.mock("@/hooks/useMagazzinoAuthorization", () => ({ useMagazzinoAuthorization: () => ({ read: true, catalogo: h.edita }) }));
 vi.mock("@/hooks/useArticoliMagazzinoAuthorization", () => ({ useArticoliMagazzinoAuthorization: () => ({ read: true, crea: h.edita }) }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => async () => true }));
-vi.mock("@/components/orders/SupplierSelect", () => ({ SupplierSelect: () => null }));
+vi.mock("@/components/orders/SupplierSelect", () => ({ SupplierSelect: (): null => null }));
 afterEach(() => { cleanup(); h.update.mockClear(); });
 
 const mostra = () => render(<QueryClientProvider client={new QueryClient()}>
