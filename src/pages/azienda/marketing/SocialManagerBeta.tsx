@@ -5,6 +5,8 @@
  * Le connessioni OAuth sono gestite in Impostazioni → Integrazioni → Piattaforme Social.
  */
 
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useState, useCallback, useRef, useEffect, useMemo, useId } from "react";
@@ -2989,11 +2991,9 @@ function GalleriaTab({
           {/* Upload CTA card */}
           <button type="button"
             onClick={onUploadRequested}
-            className="flex min-h-[180px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 transition hover:border-orange-300 hover:bg-orange-50/40 dark:border-white/15">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-100">
-              <ImagePlus className="h-6 w-6 text-orange-500" />
-            </div>
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr("Aggiungi contenuto")}</p>
+            className={casellaCaricamento("flex min-h-[180px] flex-col items-center justify-center gap-2 rounded-2xl")}>
+            <FogliCaricamento />
+            <p className="text-xs font-semibold">{tr("Aggiungi contenuto")}</p>
             <p className="text-[10px] text-slate-400">{tr("Caricalo o crealo con l'AI")}</p>
           </button>
         </div>

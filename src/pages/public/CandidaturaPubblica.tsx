@@ -1,3 +1,4 @@
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * /candidatura/:token — il modulo di candidatura pubblico.
@@ -223,14 +224,14 @@ export default function CandidaturaPubblica() {
               <input type="text" value={form.sito_web} onChange={(e) => setForm({ ...form, sito_web: e.target.value })} className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
 
               {visibile("cv") && (
-              <div className="rounded-lg border border-dashed p-3">
+              <div className={cv ? "rounded-xl border bg-white p-3" : undefined}>
                 {cv ? (
                   <div className="flex items-center justify-between gap-2 text-sm">
                     <span className="truncate text-slate-700">{cv.name}</span>
                     <button type="button" className="text-xs text-slate-500 underline" onClick={() => scegliCv(null)}>Rimuovi</button>
                   </div>
                 ) : (
-                  <button type="button" className="flex w-full items-center justify-center gap-2 text-sm text-slate-600" onClick={() => fileRef.current?.click()}>
+                  <button type="button" className={casellaCaricamento("flex w-full items-center justify-center gap-2 p-3 text-sm")} onClick={() => fileRef.current?.click()}>
                     <Upload className="h-4 w-4" /> Allega il curriculum{ast("cv")} (PDF o foto, max 6 MB)
                   </button>
                 )}

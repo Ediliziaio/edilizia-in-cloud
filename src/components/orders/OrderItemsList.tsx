@@ -1,3 +1,4 @@
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { useState, useMemo, useRef, useEffect, type ReactNode } from "react";
 import { Plus, Trash2, Pencil, Package, Warehouse, CheckCircle, Clock, Copy, Link2, Paperclip, Upload, FileText, X, ChevronRight, ExternalLink, AlertTriangle, ChevronUp, ChevronDown, MoreHorizontal,
@@ -1545,7 +1546,7 @@ export function OrderItemsList({
               </Button>
             </div>
           ) : (
-            <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed bg-background px-3 py-2 text-sm text-muted-foreground hover:bg-muted/30">
+            <label className={casellaCaricamento("flex items-center gap-2 px-3 py-2 text-sm")}>
               <Upload className="h-4 w-4" />
               <span>{tr("Clicca per scegliere file (PDF/JPG/PNG, max 10MB)")}</span>
               <input

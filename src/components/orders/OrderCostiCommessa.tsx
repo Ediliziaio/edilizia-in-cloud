@@ -1,3 +1,5 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { stageCommercialUpload } from "@/lib/commercial/storage";
 /**
  * Fatture e costi → «Altri costi».
@@ -15,7 +17,7 @@ import { VoceCantiereDelConto } from "@/components/costi/VoceCantiereDelCosto";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ChevronDown, Paperclip, Pencil, Plus, Loader2, Sparkles, Upload, Wallet, Trash2 } from "lucide-react";
+import { ChevronDown, Paperclip, Pencil, Plus, Loader2, Sparkles, Wallet, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { pretendiRigheToccate } from "@/lib/impostazioni/erroriPerUtente";
 import { useAuth } from "@/contexts/AuthContext";
@@ -601,16 +603,15 @@ export function NuovoCostoDialog({ orderId, companyId, fasi, iniziale, costo, on
             role="button"
             tabIndex={0}
             aria-disabled={lettura === "in_corso"}
-            className={`flex w-full cursor-pointer items-center gap-2.5 rounded-md border border-dashed px-3 py-1.5 text-left transition-colors ${trascina ? "border-primary bg-primary/5" : "hover:border-primary/60 hover:bg-muted/40"}`}
+            className={areaCaricamento(trascina, "flex w-full items-center gap-2.5 px-3 py-1.5 text-left")}
             onClick={() => { if (lettura !== "in_corso") inputFile.current?.click(); }}
             onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && lettura !== "in_corso") { e.preventDefault(); inputFile.current?.click(); } }}
             onDragOver={(e) => { e.preventDefault(); setTrascina(true); }}
             onDragLeave={() => setTrascina(false)}
             onDrop={(e) => { e.preventDefault(); setTrascina(false); if (lettura !== "in_corso") void scegliFile(e.dataTransfer.files?.[0] ?? null); }}
           >
-            {lettura === "in_corso" ? <Loader2 className="h-5 w-5 shrink-0 animate-spin text-primary" aria-hidden="true" />
-              : lettura === "fatta" ? <Sparkles className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-              : <Upload className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+            {lettura === "fatta" ? <Sparkles className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+              : <FogliCaricamento piccoli occupato={lettura === "in_corso"} />}
             <span className="min-w-0 flex-1 truncate">
               <span className="font-medium">
                 {lettura === "in_corso" ? tr("Leggo la ricevuta…")

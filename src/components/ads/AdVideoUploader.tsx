@@ -15,6 +15,8 @@
  * grandi >50MB consigliamo a future iteration la modalità chunked.
  */
 
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Upload, Video, X, Loader2, AlertTriangle } from "lucide-react";
@@ -25,7 +27,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
@@ -227,16 +228,11 @@ export function AdVideoUploader({ companyId, onUploaded }: Props) {
               const f = e.dataTransfer.files?.[0];
               if (f) void handleFile(f);
             }}
-            className={cn(
-              "flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed p-6 text-center transition",
-              dragOver
-                ? "border-rose-400 bg-rose-50"
-                : "border-slate-300 bg-slate-50 hover:border-slate-400",
-            )}
+            className={areaCaricamento(dragOver, "flex w-full flex-col items-center gap-2 p-6")}
           >
-            <Upload className={cn("h-6 w-6", dragOver ? "text-rose-600" : "text-slate-400")} />
+            <FogliCaricamento />
             <p className="text-sm font-medium text-slate-700">
-              {t("Trascina qui un video o")} <span className="text-rose-600 underline">{t("scegli file")}</span>
+              {t("Trascina qui un video o")} <span className="text-primary underline">{t("scegli file")}</span>
             </p>
             <p className="text-[10px] text-slate-500">.mp4 · .mov · .webm · .avi</p>
           </button>

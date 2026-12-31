@@ -1,3 +1,5 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Fonti del popup «Crea con Silvio»: file da trascinare, preventivo o computo da scegliere,
@@ -16,11 +18,10 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { useId, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  AlertTriangle, CheckCircle2, FileText, Loader2, Plus, RotateCcw, Search, Upload, X, Calculator, Link2,
+  AlertTriangle, CheckCircle2, FileText, Loader2, Plus, RotateCcw, Search, X, Calculator, Link2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/formatters";
 import { QUOTE_STATUS_CONFIG, type QuoteStatus } from "@/lib/quoteStatus";
 import { riconosciDocumento } from "../../../shared/silvio-commessa/riconoscitore.ts";
@@ -319,10 +320,10 @@ export function ColonnaFonti({
         onDragOver={(e) => { e.preventDefault(); setSopra(true); }}
         onDragLeave={() => setSopra(false)}
         onDrop={lascia}
-        className={cn("rounded-xl border-2 border-dashed p-3 text-center transition-colors",
-          sopra ? "border-orange-400 bg-orange-50" : "border-slate-300 bg-white")}
+        className={areaCaricamento(sopra, "cursor-default p-3")}
       >
-        <p className="flex items-center justify-center gap-1.5 text-sm lg:text-[13px] font-medium text-slate-900"><Upload className="h-4 w-4 shrink-0 text-orange-600" aria-hidden /><span className="sm:hidden">{t("Carica i documenti")}</span><span className="max-sm:hidden">{t("Trascina qui i documenti")}</span></p>
+        <FogliCaricamento piccoli className="mx-auto mb-1.5" />
+        <p className="flex items-center justify-center gap-1.5 text-sm lg:text-[13px] font-medium text-slate-900"><span className="sm:hidden">{t("Carica i documenti")}</span><span className="max-sm:hidden">{t("Trascina qui i documenti")}</span></p>
         <p className="text-xs lg:text-[11px] text-slate-500">{t("Contratti, capitolati, PDF, foto, Excel: un PDF circa 0,01 €, un computo in Excel gratis.")}</p>
         <Button type="button" variant="outline" size="sm" className="mt-2 h-11 gap-1 lg:h-9" onClick={() => inputFile.current?.click()}>
           <Plus className="h-4 w-4" aria-hidden />{t("Scegli i file")}

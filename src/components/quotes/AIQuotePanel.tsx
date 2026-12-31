@@ -1,3 +1,6 @@
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useState, useRef, useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { alleggerisciFoto } from "@/lib/commesse/riduciFoto";
 import { supabase } from "@/integrations/supabase/client";
@@ -611,10 +614,10 @@ function AIQuotePanelSession({
                   <button
                     type="button"
                     onClick={() => fotoInputRef.current?.click()}
-                    className="w-full border-2 border-dashed border-violet-300 rounded-lg p-6 text-center hover:bg-violet-50 transition-colors"
+                    className={areaCaricamento(false, "w-full p-6")}
                   >
-                    <Camera className="h-10 w-10 mx-auto mb-2 text-violet-400" />
-                    <p className="text-sm font-medium text-violet-700">{tr("Scatta o carica foto")}</p>
+                    <FogliCaricamento className="mx-auto mb-2" />
+                    <p className="text-sm font-medium">{tr("Scatta o carica foto")}</p>
                     <p className="text-xs text-muted-foreground mt-1">{tr("Max {n} foto · max {mb}MB ciascuna", { n: MAX_FOTO_COUNT, mb: MAX_FOTO_MB })}</p>
                   </button>
                 ) : (
@@ -640,9 +643,9 @@ function AIQuotePanelSession({
                         <button
                           type="button"
                           onClick={() => fotoInputRef.current?.click()}
-                          className="aspect-square rounded-md border-2 border-dashed border-violet-300 flex items-center justify-center hover:bg-violet-50"
+                          className={casellaCaricamento("flex aspect-square items-center justify-center")}
                         >
-                          <Plus className="h-5 w-5 text-violet-400" />
+                          <Plus className="h-5 w-5" />
                         </button>
                       )}
                     </div>

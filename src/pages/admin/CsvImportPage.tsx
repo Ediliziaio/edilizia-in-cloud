@@ -1,3 +1,5 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useState, useRef, type ReactNode } from "react";
 import { AvvisoArancio } from "@/components/admin/settings/AvvisoArancio";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
@@ -11,7 +13,7 @@ import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, Download, Loader2, Upload } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, Download, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   parseCsv,
@@ -138,8 +140,7 @@ function Step1Upload({ onAvanti }: Step1Props) {
       {/* Anche trascinando il file, non solo col clic */}
       <button
         type="button"
-        className={cn("flex w-full flex-col items-center gap-1 rounded-lg border-2 border-dashed px-4 py-6 text-center transition-colors",
-          isDragOver ? "border-primary bg-primary/5" : "hover:border-primary/50")}
+        className={areaCaricamento(isDragOver, "flex w-full flex-col items-center gap-1.5 px-4 py-6")}
         onDragOver={(e) => {
           e.preventDefault();
           setIsDragOver(true);
@@ -148,7 +149,7 @@ function Step1Upload({ onAvanti }: Step1Props) {
         onDrop={handleDrop}
         onClick={() => inputRef.current?.click()}
       >
-        <Upload aria-hidden="true" className="h-6 w-6 text-muted-foreground" />
+        <FogliCaricamento />
         <span className="text-sm font-medium">Trascina qui il tuo CSV o clicca per selezionare</span>
         <span className="text-xs text-muted-foreground">Solo file .csv, max 10 MB</span>
       </button>

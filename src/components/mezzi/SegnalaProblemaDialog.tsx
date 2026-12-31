@@ -4,6 +4,7 @@
  * mandare chi ha il mezzo in carico, e chi ne ha appena letto il QR (anche se
  * l'attrezzo è di un altro: migrazione 20281005180000).
  */
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { useEffect, useMemo, useState } from "react";
 import { Camera, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -124,7 +125,7 @@ export function SegnalaProblemaDialog({ mezzoId, companyId, nome, targa, onClose
             {foto.length < MAX_FOTO && (
               <label
                 htmlFor="campo-segnala-foto"
-                className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed text-sm font-medium text-foreground hover:bg-muted"
+                className={casellaCaricamento("flex h-12 items-center justify-center gap-2 text-sm font-medium")}
               >
                 <Camera className="h-4 w-4" aria-hidden="true" />{tr("Scatta o scegli foto")}
               </label>

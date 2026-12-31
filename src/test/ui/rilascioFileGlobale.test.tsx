@@ -326,3 +326,38 @@ describe("finestre e aree già esistenti", () => {
     expect(toasts.info).toHaveBeenCalledWith("Qui non si possono caricare file", { description: undefined });
   });
 });
+
+describe("incolla", () => {
+  const incolla = (bersaglio: Element, files: File[], types = ["Files"]) => {
+    const e = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(e, "clipboardData", { value: { files, types } });
+    act(() => { bersaglio.dispatchEvent(e); });
+    return e;
+  };
+  const schermata = () => file("image.png", "image/png");
+
+  it("nella finestra aperta l'immagine finisce nel suo unico caricamento", () => {
+    const preso = vi.fn();
+    render(<><div role="dialog"><button>Altro</button><input type="file" accept="image/*" onChange={(e) => preso(e.target.files?.[0].name)} /></div><RilascioFileGlobale /></>);
+    expect(incolla(document.body, [schermata()]).defaultPrevented).toBe(true);
+    expect(preso).toHaveBeenCalledWith("image.png");
+  });
+
+  it("su una pagina non fa niente, finché non si sta lavorando in quell'area", () => {
+    const preso = vi.fn();
+    render(<><button>Fuori</button><section><button>Logo</button><input type="file" onChange={() => preso()} /></section><RilascioFileGlobale /></>);
+    incolla(document.body, [schermata()]);
+    expect(preso).not.toHaveBeenCalled();
+    act(() => screen.getByText("Logo").focus());
+    incolla(screen.getByText("Logo"), [schermata()]);
+    expect(preso).toHaveBeenCalledTimes(1);
+  });
+
+  it("celle copiate da Excel dentro un campo restano testo, e chi incolla da sé non viene doppiato", () => {
+    const preso = vi.fn();
+    render(<><div role="dialog"><input aria-label="Nome" /><textarea aria-label="Chat" onPaste={(e) => e.preventDefault()} /><input type="file" onChange={() => preso()} /></div><RilascioFileGlobale /></>);
+    incolla(screen.getByLabelText("Nome"), [schermata()], ["text/plain", "Files"]);
+    incolla(screen.getByLabelText("Chat"), [schermata()]);
+    expect(preso).not.toHaveBeenCalled();
+  });
+});

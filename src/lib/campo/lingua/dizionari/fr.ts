@@ -51165,6 +51165,7 @@ const dizionario: Dizionario = {
   "💡 Tocca per scattare con la fotocamera o scegliere dalla galleria": "💡 Touche pour prendre une photo ou choisir dans la galerie",
   "Aggiungi una descrizione...": "Ajoute une description...",
   "Caricamento interrotto": "Chargement interrompu",
+  "Rete assente: riprendo da solo appena torna": "Pas de réseau : je reprends tout seul dès son retour",
   "Foto da completare": "Photos à terminer",
   "Le foto già caricate o in attesa di rete sono conservate. Se chiudi, dovrai riselezionare quelle mancanti.": "Les photos déjà chargées ou en attente de réseau sont conservées. Si tu fermes, tu devras resélectionner celles qui manquent.",
   "Le coordinate GPS verranno acquisite automaticamente se disponibili": "Les coordonnées GPS seront récupérées automatiquement si elles sont disponibles",

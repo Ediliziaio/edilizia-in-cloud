@@ -1,3 +1,5 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { readAllPages } from "@/lib/personale/readAllPages";
 import { nomeEstraneo, sceltaCoerente, separaPdfDuplicati } from "@/lib/paghe/identitaDocumento";
 /**
@@ -11,7 +13,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Eye, FileUp, Loader2, Send, Save } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Eye, Loader2, Send, Save } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/utils/logger";
 import { cn } from "@/lib/utils";
@@ -354,18 +356,15 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
           </DialogDescription>
         </DialogHeader>
 
-        <div {...getRootProps()} className={cn(
-          "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 text-center transition",
-          righe.length ? "py-3" : "py-10", isDragActive ? "border-primary bg-primary/5" : "border-muted-foreground/25 hover:bg-muted/40",
-        )}>
+        <div {...getRootProps()} className={areaCaricamento(isDragActive, cn("flex flex-col items-center justify-center gap-1.5 px-4", righe.length ? "py-3" : "py-10"))}>
           <input {...getInputProps()} />
           {erroreProfili ? (
             <p className="text-sm text-destructive">{tTesto("Non riesco a leggere l'elenco dei dipendenti. Chiudi e riapri la finestra.")}</p>
           ) : lettura || caricoProfili ? (
-            <><Loader2 className="h-6 w-6 animate-spin text-primary" /><p className="text-sm">{lettura ?? tTesto("Preparo l'elenco dei dipendenti…")}</p></>
+            <><FogliCaricamento occupato /><p className="text-sm">{lettura ?? tTesto("Preparo l'elenco dei dipendenti…")}</p></>
           ) : (
             <>
-              <FileUp className="h-6 w-6 text-primary" aria-hidden="true" />
+              <FogliCaricamento piccoli={righe.length > 0} />
               <p className="text-sm font-medium">{righe.length ? tTesto("Aggiungi altri file") : tTesto("Trascina qui i file del consulente, o clicca per sceglierli")}</p>
               {!righe.length && <p className="text-xs text-muted-foreground">{tTesto("PDF o ZIP · buste paga, foglio presenze, riepilogo, F24, Cassa Edile, CU")}</p>}
             </>

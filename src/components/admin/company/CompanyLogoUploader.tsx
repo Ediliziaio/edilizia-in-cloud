@@ -4,10 +4,10 @@
  * Path storage: logos/{companyId}/{timestamp}.webp
  * URL: signed URL 1 anno di scadenza.
  */
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { useState, useRef, useCallback } from "react";
 import { Upload, Trash2, ImageIcon, Loader2 } from "lucide-react";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
-import { cn } from "@/lib/utils";
 import { Riquadro } from "./Riquadro";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -246,10 +246,7 @@ export function CompanyLogoUploader({ company, onLogoUpdated }: CompanyLogoUploa
           onDragLeave={() => setIsDragOver(false)}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
-          className={cn(
-            "cursor-pointer rounded-lg border border-dashed p-2 text-center text-xs text-muted-foreground transition-colors",
-            isDragOver ? "border-orange-400 bg-orange-50 dark:bg-orange-950/40" : "hover:border-orange-300",
-          )}
+          className={areaCaricamento(isDragOver, "rounded-xl p-2 text-xs text-muted-foreground")}
         >
           <p className="font-medium">Trascina qui o clicca per selezionare</p>
           <p>PNG · JPG · WEBP · GIF — max 10 MB, ridimensionato automaticamente a 400×400 WebP</p>

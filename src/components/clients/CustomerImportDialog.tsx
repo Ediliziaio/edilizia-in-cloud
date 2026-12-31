@@ -1,7 +1,8 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useState, useCallback, useMemo } from "react";
 import {
-  Upload, FileSpreadsheet, AlertCircle, CheckCircle2, Loader2,
-  Sparkles, File as FileIcon, Info, ArrowRight, ArrowLeft,
+  Upload, FileSpreadsheet, AlertCircle, CheckCircle2, Loader2, Sparkles, Info, ArrowRight, ArrowLeft,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -521,11 +522,9 @@ export function CustomerImportDialog({
         onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
         onDragLeave={() => setDragOver(false)}
         onDrop={handleDrop}
-        className={`rounded-lg border-2 border-dashed p-8 text-center transition-colors ${
-          dragOver ? "border-primary bg-primary/5" : "border-muted-foreground/30"
-        }`}
+        className={areaCaricamento(dragOver, "cursor-default p-8")}
       >
-        <FileIcon className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+        <FogliCaricamento className="mx-auto mb-3" />
         <p className="text-sm font-medium mb-2">{t("Trascina il file qui")}</p>
         <p className="text-xs text-muted-foreground mb-4">{t("oppure")}</p>
         <label className="inline-flex">

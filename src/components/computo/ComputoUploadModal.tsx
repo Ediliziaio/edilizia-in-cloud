@@ -5,6 +5,9 @@
  * Step 3: Processing AI (progress bar)
  * Step 4: Preview & Review (ComputoPreviewEditor)
  */
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
+import { FileScelto } from "@/components/shared/caricamento/FileCaricamento";
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -47,7 +50,6 @@ import {
   ArrowRight,
   ArrowLeft,
   Sparkles,
-  Upload,
   Image as ImageIcon,
   AlertTriangle,
 } from "lucide-react";
@@ -485,9 +487,7 @@ export function ComputoUploadModal({ open, onOpenChange, onComplete, initialComp
         {step === 1 && (
           <div className="space-y-4">
             <div
-              className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer ${
-                dragOver ? "border-orange-400 bg-orange-50" : "border-slate-200 hover:border-slate-300"
-              }`}
+              className={areaCaricamento(dragOver, "p-8")}
               onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
               onDragLeave={() => setDragOver(false)}
               onDrop={handleDrop}
@@ -504,12 +504,7 @@ export function ComputoUploadModal({ open, onOpenChange, onComplete, initialComp
                 }}
               />
               {file ? (
-                <div className="flex items-center gap-3 justify-center">
-                  {getFileIcon(file.name)}
-                  <div className="text-left">
-                    <p className="font-medium text-sm">{file.name}</p>
-                    <p className="text-xs text-muted-foreground">{formatBytes(file.size)}</p>
-                  </div>
+                <FileScelto nome={file.name} file={file} dettaglio={formatBytes(file.size)}>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -517,10 +512,10 @@ export function ComputoUploadModal({ open, onOpenChange, onComplete, initialComp
                   >
                     <XCircle className="h-4 w-4" />
                   </Button>
-                </div>
+                </FileScelto>
               ) : (
                 <>
-                  <Upload className="h-10 w-10 mx-auto text-slate-300 mb-3" />
+                  <FogliCaricamento className="mx-auto mb-3" />
                   <p className="text-sm font-medium">{tr("Trascina qui il computo metrico")}</p>
                   <p className="text-xs text-muted-foreground mt-1">
                     {tr("PDF, Excel (.xlsx), XPWE, DCF — Max 50MB")}

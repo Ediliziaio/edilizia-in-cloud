@@ -1,3 +1,5 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { readAllPages } from "@/lib/personale/readAllPages";
 import { sceltaCoerente } from "@/lib/paghe/identitaDocumento";
@@ -11,7 +13,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, FileUp, Loader2, Paperclip } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Loader2, Paperclip } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/utils/logger";
 import { cn } from "@/lib/utils";
@@ -206,14 +208,11 @@ export function ImportaContrattiDialog({ companyId, open, onOpenChange }: { comp
           </DialogDescription>
         </DialogHeader>
 
-        <div {...getRootProps()} className={cn(
-          "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 text-center transition",
-          vuoto ? "py-10" : "py-3", isDragActive ? "border-primary bg-primary/5" : "border-muted-foreground/25 hover:bg-muted/40",
-        )}>
+        <div {...getRootProps()} className={areaCaricamento(isDragActive, cn("flex flex-col items-center justify-center gap-1.5 px-4", vuoto ? "py-10" : "py-3"))}>
           <input {...getInputProps()} />
           {erroreProfili || erroreUnilav ? <p className="text-sm text-destructive">Non riesco a leggere l'elenco dei dipendenti. Chiudi e riapri la finestra.</p>
-            : lettura || caricoProfili || caricoUnilav ? <><Loader2 className="h-6 w-6 animate-spin text-primary" /><p className="text-sm">{lettura ?? "Preparo l'elenco dei dipendenti…"}</p></>
-            : <><FileUp className="h-6 w-6 text-primary" aria-hidden="true" /><p className="text-sm font-medium">{vuoto ? "Trascina qui i file del consulente, o clicca per sceglierli" : "Aggiungi altri file"}</p>
+            : lettura || caricoProfili || caricoUnilav ? <><FogliCaricamento occupato /><p className="text-sm">{lettura ?? "Preparo l'elenco dei dipendenti…"}</p></>
+            : <><FogliCaricamento piccoli={!vuoto} /><p className="text-sm font-medium">{vuoto ? "Trascina qui i file del consulente, o clicca per sceglierli" : "Aggiungi altri file"}</p>
               {vuoto && <p className="text-xs text-muted-foreground">Ricevute UniLav (PDF/ZIP) · ELENCO DIPENDENTI (.xlsx)</p>}</>}
         </div>
 
