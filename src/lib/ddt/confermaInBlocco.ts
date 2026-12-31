@@ -49,6 +49,8 @@ export interface RigaInvio {
   stock_item_id: string | null;
   conferma_unita: false;
   accetta_eccedenza: false;
+  /** Se la merce risulta già entrata ci si ferma: «è un'altra consegna» si dichiara nella pagina della bolla. */
+  arrivo_distinto: false;
 }
 
 export interface PianoBolla {
@@ -162,6 +164,7 @@ export function pianoBolla(p: {
       stock_item_id: dest === "magazzino" && !servizio ? articolo : null,
       conferma_unita: false,
       accetta_eccedenza: false,
+      arrivo_distinto: false,
     });
   }
   return { bolla, invio, saltate, ...(invio.length ? {} : { ferma: saltate.length ? "nessuna riga confermabile senza scegliere" : "niente da confermare" }), conteggi };

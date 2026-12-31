@@ -95,7 +95,7 @@ describe("caricare la merce con la bolla", () => {
     expect(f.stato.rpc).toEqual([expect.objectContaining({ nome: "ddt_conferma_consegna", p_id: t.operazioneId, p_ddt: t.ddtId, p_righe: [expect.objectContaining({
       riga_id: t.righeId[0], quantita: 10, residuo_atteso: 10, stock_item_id: "tubo", tipo: "ingresso", crea_articolo: false, conferma_unita: false,
     })] })]);
-    expect((f.stato.rpc[0].p_righe as Riga[])[0]).not.toHaveProperty("arrivo_distinto");
+    expect((f.stato.rpc[0].p_righe as Riga[])[0]).toMatchObject({ arrivo_distinto: false });
   });
 
   it("si ferma prima di scrivere se la bolla c'è già", async () => {

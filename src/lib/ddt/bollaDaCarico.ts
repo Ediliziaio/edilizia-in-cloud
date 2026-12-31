@@ -159,7 +159,7 @@ export async function caricaConBolla(p: CaricoConBolla, tentativo: TentativoBoll
       warehouse_id: p.warehouseId, tipo: "ingresso", crea_articolo: false, stock_item_id: e.stockItemId,
       conferma_unita: righe[i].unitaDaScrivere, accetta_eccedenza: false,
       ...(e.trackingMode === "serialized" ? { serial_numbers: e.serialNumbers } : {}),
-      ...(p.altraConsegna ? { arrivo_distinto: true } : {}),
+      arrivo_distinto: p.altraConsegna,
     })),
   });
   if (error) throw new ErroreBolla("conferma", testo(error));

@@ -137,8 +137,11 @@ language plpgsql security definer set search_path = '' as $$
 declare forn uuid; giorno date; quando timestamptz; articolo text;
 begin
   if new.tipo <> 'ingresso' or new.destinazione <> 'magazzino' or new.stock_item_id is null then return null; end if;
-  if exists (select 1 from public.ddt_operazioni_consegna o, lateral jsonb_array_elements(o.payload) x
-              where o.id = new.operazione_id and x->>'riga_id' = new.riga_id::text and x->>'arrivo_distinto' = 'true') then
+  -- Si controlla solo chi manda la dichiarazione: assente = app non aggiornata o scheda rimasta aperta, che non
+  -- avrebbe modo di darla e resterebbe ferma; true = la persona ha detto che è un'altra consegna.
+  if not exists (select 1 from public.ddt_operazioni_consegna o, lateral jsonb_array_elements(o.payload) x
+                  where o.id = new.operazione_id and x->>'riga_id' = new.riga_id::text
+                    and x ? 'arrivo_distinto' and x->>'arrivo_distinto' is distinct from 'true') then
     return null;
   end if;
   select d.supplier_id, coalesce(d.data_ricezione, (now() at time zone 'Europe/Rome')::date) into forn, giorno

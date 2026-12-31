@@ -106,7 +106,7 @@ const strade = {
   "ordine senza bolla": async (o: Opz = {}) => db.query("select private.commercial_raw_rpc_1467517($1,$2,$3::jsonb,(now() at time zone 'Europe/Rome')::date,$4,null)",
     [oda, magazzino, JSON.stringify([{ ...scan(o), oda_item_id: rigaOda, expected_received: o.gia ?? await ricevuto() }]), o.chiave ?? id(n++)]),
   bolla: async (o: Opz = {}) => db.query("select ddt_conferma_consegna($1,$2,$3::jsonb)",
-    [o.chiave ?? id(n++), bolla, JSON.stringify([{ riga_id: riga, quantita: 4, residuo_atteso: 4, destinazione: "magazzino", warehouse_id: magazzino, stock_item_id: articolo, ...(o.distinto ? { arrivo_distinto: true } : {}) }])]),
+    [o.chiave ?? id(n++), bolla, JSON.stringify([{ riga_id: riga, quantita: 4, residuo_atteso: 4, destinazione: "magazzino", warehouse_id: magazzino, stock_item_id: articolo, ...(o.vecchio ? {} : { arrivo_distinto: !!o.distinto }) }])]),
 };
 type Strada = keyof typeof strade;
 const nomi = Object.keys(strade) as Strada[];
@@ -140,6 +140,20 @@ describe.each(["raw", "rls"] as const)("copia %s delle funzioni", (copia) => {
     await strade["carico rapido"]();
     await strade.bolla({ distinto: true });
     expect(await giacenza()).toBe(8);
+  });
+
+  it("dopo un carico rapido la bolla si ferma se la dichiarazione è no; da un'app vecchia, che non la manda, passa", async () => {
+    await strade["carico rapido"]();
+    await expect(strade.bolla({ distinto: false })).rejects.toThrow(/Merce già caricata/);
+    expect(await giacenza()).toBe(4);
+    await strade.bolla({ vecchio: true });
+    expect(await giacenza()).toBe(8);
+  });
+
+  it("l'app vecchia non salta il collegamento alle ricezioni dell'ordine: quella strada la conosce già", async () => {
+    await strade["scanner ordine"]();
+    await expect(strade.bolla({ vecchio: true })).rejects.toThrow(/ricezioni precedenti da collegare/);
+    expect(await giacenza()).toBe(4);
   });
 
   it.each(["scanner ordine", "ordine senza bolla"] as const)("%s: due consegne parziali passano senza domande, la terza oltre il residuo no", async (s) => {

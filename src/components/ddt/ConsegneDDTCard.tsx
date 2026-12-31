@@ -375,7 +375,8 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
         consegna_origine_id: s.origine ?? null,
         conferma_unita: !!s.unita && serveUnita(r, s),
         accetta_eccedenza: !!s.eccedenza && superaOrdine(r, s),
-        ...(s.altraConsegna ? { arrivo_distinto: true } : {}),
+        // Sempre presente: se manca, il database crede a un'app non aggiornata e non controlla i doppioni.
+        arrivo_distinto: !!s.altraConsegna,
         ...(aMatricola(r, s) ? { serial_numbers: leggiMatricole(s.matricole) } : {}),
       };
     });
