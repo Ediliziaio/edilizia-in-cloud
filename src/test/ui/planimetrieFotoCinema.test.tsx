@@ -9,7 +9,7 @@ const filmato = vi.hoisted(() => vi.fn());
 vi.mock("@/components/planimetrie/tred/filmatoCasa", () => ({ filmatoCasa: filmato }));
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke } } }));
-vi.mock("@/lib/planimetrie/render/renderDallaPianta", () => ({ useRenderDellaPianta: () => ({ data: [] }) }));
+vi.mock("@/lib/planimetrie/render/renderDallaPianta", () => ({ useRenderDellaPianta: () => ({ data: [] as never[] }) }));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
