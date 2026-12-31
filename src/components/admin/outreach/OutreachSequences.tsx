@@ -137,12 +137,12 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
   };
 
   const brands = useQuery({
-    queryKey: ["outreach-brands", companyId],
+    queryKey: ["outreach-brands", companyId, "sequenze"],
     retry: false,
     queryFn: async () => {
-      const { data, error } = await db.from("outreach_brands").select("id,name").eq("company_id", companyId).order("name");
+      const { data, error } = await db.from("outreach_brands").select("id,name,stile_umano").eq("company_id", companyId).order("name");
       if (error) throw error;
-      return (data ?? []) as { id: string; name: string }[];
+      return (data ?? []) as { id: string; name: string; stile_umano: boolean | null }[];
     },
   });
 
@@ -524,6 +524,7 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
         </AlertDialogContent>
       </AlertDialog>
       {launchSeq && <OutreachLaunchPreview
+        nodi={stepsBySeq.get(launchSeq.id) ?? []} tracking={!!launchSeq.track_opens && !launchSeq.plain_text_only && brands.data?.find(b => b.id === launchSeq.brand_id)?.stile_umano === false}
         companyId={companyId} sequenceId={launchSeq.id} sequenceName={launchSeq.name} resume={launchSeq.status === "paused"}
         onClose={() => setLaunchSeq(null)} onLaunched={() => {
           setLaunchSeq(null);
@@ -1022,7 +1023,7 @@ function StepEditor({
   /** Numero dell'email nella sequenza: il linter del motore lo usa per i link. */
   touch?: number; precedente?: Step; inCoda?: number;
 }) {
-  const [channel, setChannel] = useState(initial.channel);
+  const channel = initial.channel;
   const [delayDays, setDelayDays] = useState(initial.delay_days);
   const [delayHours, setDelayHours] = useState(initial.delay_hours);
   const [subject, setSubject] = useState(initial.subject);

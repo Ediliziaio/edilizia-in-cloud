@@ -12,6 +12,7 @@
  * Richiede google_ads_developer_token approvato Google.
  */
 
+import { leggiSpesaGoogle, periodoGoogleValido } from "../_shared/googleAdsSpesa.ts";
 import { rigaCampagnaGoogle, type CampagnaGoogle, type RisultatiCampagna } from "../_shared/googleAdsCampagne.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getPlatformSetting } from "../_shared/getPlatformSetting.ts";
@@ -152,12 +153,16 @@ Deno.serve(async (req) => {
       }
     }
 
-    const { data: conn } = await db
+    const { data: conn, error: erroreConto } = await db
       .from("google_ads_connections")
-      .select("id, customer_id, manager_customer_id")
+      .select("id, customer_id, manager_customer_id, status, customer_currency_code")
       .eq("company_id", companyId)
       .maybeSingle();
-    if (!conn || !conn.customer_id) {
+    if (erroreConto) throw erroreConto;
+    if (body.action === "spesa" && !periodoGoogleValido(body.date_start, body.date_end)) {
+      return new Response(JSON.stringify({ error: "Periodo non valido" }), { status: 400, headers: getCorsHeaders(req) });
+    }
+    if (!conn || !conn.customer_id || (body.action === "spesa" && conn.status !== "connected")) {
       return new Response(JSON.stringify({ error: "Google Ads non collegato o customer non selezionato" }), {
         status: 400, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
       });
@@ -171,6 +176,15 @@ Deno.serve(async (req) => {
     }
 
     const accessToken = await getFreshAccessToken(conn.id);
+
+    if (body.action === "spesa") {
+      const cliente = conn.customer_id;
+      const dati = await leggiSpesaGoogle(cliente, body.date_start!, body.date_end!, conn.customer_currency_code,
+        query => searchStream(cliente, query, accessToken, developerToken, conn.manager_customer_id));
+      return new Response(JSON.stringify(dati), {
+        headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
+      });
+    }
 
     if (body.action === "report") {
       if (!body.date_start || !body.date_end) {
@@ -366,7 +380,7 @@ async function costruisciReport(a: ReportArgs) {
     q(`SELECT campaign.id, campaign.name, campaign.status, campaign.primary_status, campaign.advertising_channel_type,
          campaign.bidding_strategy_type, campaign_budget.amount_micros, ${M},
          metrics.search_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share
-       FROM campaign WHERE ${periodo(a.ds, a.de)} AND campaign.status != 'REMOVED'`),
+       FROM campaign WHERE ${periodo(a.ds, a.de)} AND campaign.status IN ('ENABLED','PAUSED','REMOVED')`),
     contorno("gruppi di annunci", q(`SELECT campaign.id, campaign.name, ad_group.id, ad_group.name, ad_group.status, ad_group.type,
          ${M}, metrics.search_impression_share
        FROM ad_group WHERE ${periodo(a.ds, a.de)} AND ad_group.status != 'REMOVED'`)),

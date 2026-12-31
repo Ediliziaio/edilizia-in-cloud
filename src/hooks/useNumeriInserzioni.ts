@@ -1,28 +1,27 @@
 /** Spesa e contatti delle campagne nel periodo scelto e in quello prima. Le regole stanno in `lib/ads/numeriInserzioni`. */
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { format, parseISO, startOfMonth } from "date-fns";
+import { integraContoGoogle } from "@/lib/ads/spesaGoogle";
+import type { SpesaGoogle } from "../../supabase/functions/_shared/googleAdsSpesa";
+import { format, startOfMonth } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
-import { isAdsAttributedContact, type MetaAttributedContactLike } from "@/lib/ads/crmAttribution";
+import { leggiContatti } from "@/lib/ads/contattiInserzioni";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import {
   calcolaNumeri, periodoPrecedente,
-  type CampagnaDaContare, type ContattoInserzione, type Periodo, type RigaSpesa,
+  type CampagnaDaContare, type Periodo, type RigaSpesa,
 } from "@/lib/ads/numeriInserzioni";
 
-const COLONNE_CONTATTO =
-  "id, created_at, first_name, last_name, email, phone, source, source_campaign_id, attr_source, attr_medium, attr_campaign, meta_campaign_id, meta_adset_id, meta_ad_id, google_campaign_id, google_ad_group_id, google_ad_id, gclid, wbraid, gbraid";
-
-async function leggiSpese(companyId: string, dal: string, al: string): Promise<RigaSpesa[]> {
+async function leggiSpese(companyId: string, dal: string, al: string, usaArchivioGoogle: boolean): Promise<RigaSpesa[]> {
   const [meta, google, aMano] = await Promise.all([
     leggiTutteLeRighe<{ campaign_id: string | null; date_start: string; spend_cents: number | null }>((da, a) => supabase
       .from("meta_insights_cache").select("campaign_id, date_start, spend_cents")
       // Solo le righe per campagna: nella stessa tabella ci sono anche i totali del conto.
       .eq("company_id", companyId).eq("level", "campaign").gte("date_start", dal).lte("date_start", al)
       .order("date_start").order("id").range(da, a)),
-    leggiTutteLeRighe<{ campaign_id: string | null; campaign_name: string | null; date: string; spend: number | null }>((da, a) => supabase
+    usaArchivioGoogle ? leggiTutteLeRighe<{ campaign_id: string | null; campaign_name: string | null; date: string; spend: number | null }>((da, a) => supabase
       .from("google_ads_stats").select("campaign_id, campaign_name, date, spend")
-      .eq("company_id", companyId).gte("date", dal).lte("date", al).order("date").order("id").range(da, a)),
+      .eq("company_id", companyId).gte("date", dal).lte("date", al).order("date").order("id").range(da, a)) : [],
     leggiTutteLeRighe<{ campaign_name: string | null; source: string | null; date: string; spend_amount: number | null }>((da, a) => supabase
       .from("campaign_costs").select("campaign_name, source, date, spend_amount")
       .eq("company_id", companyId).gte("date", dal).lte("date", al).order("date").order("id").range(da, a)),
@@ -36,15 +35,14 @@ async function leggiSpese(companyId: string, dal: string, al: string): Promise<R
   ];
 }
 
-async function leggiContatti(companyId: string, dal: string, al: string): Promise<ContattoInserzione[]> {
-  const righe = await leggiTutteLeRighe<ContattoInserzione & MetaAttributedContactLike>((da, a) => supabase
-    .from("marketing_contacts").select(COLONNE_CONTATTO).eq("company_id", companyId).is("deleted_at", null)
-    .gte("created_at", parseISO(dal).toISOString()).lte("created_at", new Date(`${al}T23:59:59.999`).toISOString())
-    .order("created_at").order("id").range(da, a));
-  return righe.filter((r) => isAdsAttributedContact(r));
+interface CollegamentoGoogle {
+  cliente: string | null;
+  inAttesa: boolean;
+  errore: boolean;
+  riprova: () => void;
 }
 
-export function useNumeriInserzioni(companyId: string | undefined, campagne: readonly CampagnaDaContare[], da: Date, a: Date) {
+export function useNumeriInserzioni(companyId: string | undefined, locali: readonly CampagnaDaContare[], da: Date, a: Date, conto: CollegamentoGoogle) {
   const periodo = useMemo<Periodo>(() => ({ da: format(da, "yyyy-MM-dd"), a: format(a, "yyyy-MM-dd") }), [da, a]);
   const oggi = format(new Date(), "yyyy-MM-dd");
   const inizioMese = format(startOfMonth(new Date()), "yyyy-MM-dd");
@@ -52,27 +50,69 @@ export function useNumeriInserzioni(companyId: string | undefined, campagne: rea
   // Il mese in corso serve sempre, per il limite di spesa.
   const dal = prima < inizioMese ? prima : inizioMese;
   const al = periodo.a > oggi ? periodo.a : oggi;
-  const attivo = !!companyId && campagne.length > 0;
+  const attivo = !!companyId && (locali.length > 0 || !!conto.cliente);
+  const archivio = !conto.cliente && !conto.errore && !conto.inAttesa;
+  const google = useQuery({
+    queryKey: ["numeri-inserzioni", "google", companyId, conto.cliente, dal, al],
+    enabled: attivo && !!conto.cliente && !conto.errore,
+    staleTime: 5 * 60_000, retry: false,
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke<SpesaGoogle>("google-ads-sync-campaigns", {
+        body: { action: "spesa", company_id: companyId, date_start: dal, date_end: al },
+      });
+      if (error) throw error;
+      if (!data || data.cliente !== conto.cliente || data.da !== dal || data.a !== al
+        || !Array.isArray(data.campagne) || !Array.isArray(data.giorni)) throw new Error("Risposta Google Ads non valida");
+      return data;
+    },
+  });
+  const valutaNonEuro = google.data?.valuta && google.data.valuta !== "EUR" ? google.data.valuta : null;
+  const erroreGoogle = conto.errore || google.isError || !!valutaNonEuro;
+  const diretta = useMemo(() => google.data && !erroreGoogle
+    ? integraContoGoogle(locali, google.data) : null, [locali, google.data, erroreGoogle]);
+  const campagne = diretta?.campagne ?? locali;
 
   const spese = useQuery({
-    queryKey: ["numeri-inserzioni", "spese", companyId, dal, al], enabled: attivo, staleTime: 60_000,
-    queryFn: () => leggiSpese(companyId!, dal, al),
+    queryKey: ["numeri-inserzioni", "spese", companyId, dal, al, archivio], enabled: attivo && !conto.inAttesa, staleTime: 60_000,
+    queryFn: () => leggiSpese(companyId!, dal, al, archivio),
   });
   const contatti = useQuery({
     queryKey: ["numeri-inserzioni", "contatti", companyId, dal, al], enabled: attivo, staleTime: 60_000,
     queryFn: () => leggiContatti(companyId!, dal, al),
   });
 
-  const speseLette = spese.data ?? null, contattiLetti = contatti.data ?? null;
+  const speseLette = useMemo(() => {
+    if (!spese.data || spese.isError) return null;
+    if (archivio) return spese.data;
+    return [...spese.data.filter(r => r.piattaforma !== "google"), ...(diretta?.righe ?? [])];
+  }, [spese.data, spese.isError, archivio, diretta]);
+  const contattiLetti = contatti.isError ? null : contatti.data ?? null;
   const numeri = useMemo(() => calcolaNumeri({ campagne, spese: speseLette, contatti: contattiLetti, periodo }), [campagne, speseLette, contattiLetti, periodo]);
   const spesaDelMeseCent = useMemo(
     () => calcolaNumeri({ campagne, spese: speseLette, contatti: null, periodo: { da: inizioMese, a: oggi } }).totale.spesaCent,
     [campagne, speseLette, inizioMese, oggi],
   );
+  const riepilogoGoogle = useMemo(() => {
+    if (!diretta || !google.data) return null;
+    const micros = google.data.giorni.reduce((somma, r) =>
+      r.giorno >= periodo.da && r.giorno <= periodo.a ? somma + r.micros : somma, 0);
+    const spesaCent = Math.round(micros / 10_000);
+    const contatti = contattiLetti ? campagne.reduce((somma, c) => c.piattaforma === "google"
+      ? somma + (numeri.perCampagna.get(c.id)?.contatti ?? 0) : somma, 0) : null;
+    return { spesaCent, contatti, costoCent: contatti ? Math.round(micros / (10_000 * contatti)) : null };
+  }, [campagne, contattiLetti, diretta, google.data, numeri.perCampagna, periodo]);
+  const mancaGoogle = erroreGoogle || conto.inAttesa || google.isLoading;
+  const totale = mancaGoogle ? { ...numeri.totale, spesaCent: null, costoCent: null, spesaPrimaCent: null, costoPrimaCent: null } : numeri.totale;
   return {
-    ...numeri, spesaDelMeseCent, periodo, spese: speseLette, contattiLetti,
-    inAttesa: attivo && (spese.isLoading || contatti.isLoading),
-    speseNonLette: spese.isError, contattiNonLetti: contatti.isError,
-    riprova: () => { void spese.refetch(); void contatti.refetch(); },
+    ...numeri, totale, campagne, spesaDelMeseCent: mancaGoogle ? null : spesaDelMeseCent,
+    periodo, spese: speseLette, contattiLetti,
+    riepilogoGoogle, clienteGoogle: conto.cliente, valutaNonEuro, erroreGoogle, aggiornamentoGoogle: google.isFetching,
+    inAttesa: conto.inAttesa || (attivo && (spese.isLoading || contatti.isLoading || google.isLoading)),
+    speseNonLette: spese.isError || erroreGoogle, contattiNonLetti: contatti.isError,
+    riprova: () => {
+      if (conto.errore) conto.riprova();
+      else if (conto.cliente) void google.refetch();
+      if (attivo) { void spese.refetch(); void contatti.refetch(); }
+    },
   };
 }

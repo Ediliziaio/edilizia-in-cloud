@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 
 import {
   parseSocialBulkCsv,
+  preparaRigaSocial,
   SOCIAL_LIVE_PUBLISHING_ENABLED,
   validateSocialDraft,
   type SocialPlatformRule,
@@ -142,5 +143,28 @@ describe("social publishing safety", () => {
     expect(source).toContain("Griglia dimostrativa");
     expect(source).toContain("/azienda/marketing/pubblicita?tab=creativita");
     expect(source).not.toContain("Visibile sulle tue pagine.");
+  });
+});
+
+describe("Programmazione CSV", () => {
+  const now = new Date("2026-01-01T10:00:00Z");
+  const fb = { platform_id: "facebook", page_id: "a" };
+  const ig = { platform_id: "instagram", page_id: "b" };
+  const riga = (social: string, quando = "2026-01-02T10:00:00Z", url = "") =>
+    parseSocialBulkCsv("piattaforme,testo,hashtag,data_ora,immagine_url\n" + social + ",Cantiere,, " + quando + "," + url, rules, now)[0];
+  it("non elimina in silenzio le destinazioni sconosciute o scollegate", () => {
+    expect(riga("facebook;ignoto").status).toBe("error");
+    expect(preparaRigaSocial(riga("facebook;instagram"), rules, [fb], now).status).toBe("error");
+  });
+  it("non programma nel passato, su pagine ambigue o con media non validi", () => {
+    expect(preparaRigaSocial(riga("facebook", "2025-12-01T11:00"), rules, [fb], now).status).toBe("error");
+    expect(preparaRigaSocial(riga("facebook"), rules, [fb, { ...fb, page_id: "c" }], now).status).toBe("error");
+    expect(preparaRigaSocial(riga("instagram"), rules, [ig], now).status).toBe("error");
+    expect(preparaRigaSocial(riga("instagram", undefined, "http://example.org/a.jpg"), rules, [ig], now).status).toBe("error");
+  });
+  it("fissa entrambe le destinazioni e rimuove i doppioni", () => {
+    const post = preparaRigaSocial(riga("facebook;instagram;facebook", undefined, "https://example.org/a.jpg"), rules, [fb, ig], now);
+    expect(post.platforms).toEqual(["facebook", "instagram"]);
+    expect(post.targetPageIds).toEqual({ facebook: "a", instagram: "b" });
   });
 });

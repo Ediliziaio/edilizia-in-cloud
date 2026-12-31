@@ -177,8 +177,8 @@ describe("la pagina Social", () => {
   });
 
   it("il composer si svuota solo se il post è salvato davvero", () => {
-    expect(pagina).toContain("onPostScheduled: (post: ScheduledPost, modificaId?: string) => Promise<boolean>;");
-    expect(pagina).toContain("if (!(await onPostScheduled(newPost, inModifica?.id))) return;");
+    expect(pagina).toContain("onPostScheduled: (post: ScheduledPost, modificaId?: string, subito?: boolean) => Promise<boolean>;");
+    expect(pagina).toContain("if (!(await onPostScheduled(newPost, inModifica?.id, publishNow))) return;");
     expect(pagina).toContain("if (!(await onPostScheduled(bozza, inModifica?.id))) return;");
   });
 
@@ -207,7 +207,7 @@ describe("i dati social non ripiegano più in silenzio sul browser", () => {
 
   it("il post non si scrive nel browser prima del database", () => {
     expect(hook).not.toMatch(/persistLocalPost\(post\);\n\n\s+try/);
-    expect(hook).toContain("if (isSchemaUnavailable(err)) return persistLocalPost(post);");
+    expect(hook).toContain("if (isSchemaUnavailable(err) && postsQuery.data === null) return persistLocalPost(post);");
     expect(hook).toContain("if (isSchemaUnavailable(err)) return persistLocalMedia(item);");
   });
 });

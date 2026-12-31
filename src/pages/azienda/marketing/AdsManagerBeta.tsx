@@ -97,7 +97,7 @@ import { OfferBuilderPanel } from "@/components/ads/OfferBuilderPanel";
 import { VideoAIStudio } from "@/components/ads/VideoAIStudio";
 import type { Integration, MetaAsset } from "@/types/integrations";
 import type { MetaConversionPixelRow } from "@/types/metaAds";
-import type { GoogleAdsAccountRow, GoogleAdsCampaignRow } from "@/types/googleAds";
+import type { GoogleAdsCampaignRow } from "@/types/googleAds";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { testoGrezzoErrore } from "@/lib/messaggioErrore";
 
@@ -793,59 +793,26 @@ function useMetaConnection(companyId: string | undefined, enabled: boolean) {
   };
 }
 
-function useGoogleAdsConnection(companyId: string | undefined, enabled: boolean) {
-  const { data: integration, isLoading: integrationLoading } = useQuery({
-    queryKey: ["ads-manager-beta", "google-ads-integration", companyId],
+function useGoogleAdsConnection(companyId: string) {
+  return useQuery({
+    queryKey: ["google-ads-connection", companyId, "pubblicita"],
     queryFn: async () => {
-      if (!companyId) return null;
+      // Stessa connessione usata da OAuth e dalla sincronizzazione delle campagne.
       const { data, error } = await supabase
-        .from("integrations")
-        .select("*")
+        .from("google_ads_connections")
+        .select("status,customer_id")
         .eq("company_id", companyId)
-        .eq("provider", "google_ads")
         .maybeSingle();
       if (error) throw error;
-      return data as Integration | null;
+      return {
+        collegato: data?.status === "connected" || data?.status === "needs_customer_selection",
+        numeroCliente: data?.status === "connected" ? data.customer_id : null,
+        daRicollegare: !!data && data.status !== "connected" && data.status !== "needs_customer_selection",
+      };
     },
-    enabled: enabled && !!companyId,
-    staleTime: 60_000,
+    staleTime: 0,
+    refetchOnWindowFocus: "always",
   });
-
-  const { data: accounts = [], isLoading: accountsLoading } = useQuery({
-    queryKey: ["ads-manager-beta", "google-ads-accounts", companyId, integration?.id],
-    queryFn: async () => {
-      if (!companyId) return [];
-      try {
-        const { data, error } = await (supabase as any)
-          .from("google_ads_accounts")
-          .select("*")
-          .eq("company_id", companyId)
-          .order("selected", { ascending: false })
-          .order("customer_name", { ascending: true });
-        if (error) {
-          const msg = String(error.message ?? error);
-          if (msg.includes("does not exist") || msg.includes("schema cache") || msg.includes("relation")) {
-            return [];
-          }
-          throw error;
-        }
-        return (data ?? []) as GoogleAdsAccountRow[];
-      } catch {
-        return [];
-      }
-    },
-    enabled: enabled && !!companyId,
-    staleTime: 60_000,
-  });
-
-  const selectedAccount = accounts.find((account) => account.selected) ?? accounts[0] ?? null;
-
-  return {
-    integration,
-    accounts,
-    selectedAccount,
-    isLoading: integrationLoading || accountsLoading,
-  };
 }
 
 function toLocalCampaignDraft(
@@ -920,8 +887,18 @@ function normalizeGoogleChannel(channel: string): BuilderState["googleChannel"] 
 
 export default function AdsManagerBeta() {
   const t = useT();
-  const { effectiveCompany, role } = useAuth();
+  const { effectiveCompany, role, isLoading } = useAuth();
   const companyId = effectiveCompany?.id;
+  if (!companyId) return isLoading ? <CaricoCampagna /> : <p role="status" className="p-6">{t("Nessuna azienda selezionata.")}</p>;
+  return <GestionePubblicita key={companyId} companyId={companyId} effectiveCompany={effectiveCompany} role={role} />;
+}
+
+function GestionePubblicita({ companyId, effectiveCompany, role }: {
+  companyId: string;
+  effectiveCompany: NonNullable<ReturnType<typeof useAuth>["effectiveCompany"]>;
+  role: ReturnType<typeof useAuth>["role"];
+}) {
+  const t = useT();
   const companyName = effectiveCompany?.name ?? "La tua azienda";
   const isAdmin = role === "company_admin" || role === "super_admin";
   // Picker account pubblicitario: serve quando l'utente Meta (agenzia) ha più
@@ -944,7 +921,7 @@ export default function AdsManagerBeta() {
   // giravano SOLO per la Demo Azienda, quindi ogni azienda REALE vedeva
   // "non collegato" anche con Meta/Google Ads attivi. Devono girare sempre.
   const meta = useMetaConnection(companyId, true);
-  const google = useGoogleAdsConnection(companyId, true);
+  const google = useGoogleAdsConnection(companyId);
   const pixel = useMetaPixelConfig(companyId);
 
   // Realtime: ascolta autopause + status changes campaign → toast
@@ -1230,7 +1207,10 @@ export default function AdsManagerBeta() {
     [drafts, dbCampaigns],
   );
   const { da, a } = usePeriodoCruscotti();
-  const numeri = useNumeriInserzioni(companyId, campagneDaContare, da, a);
+  const numeri = useNumeriInserzioni(companyId, campagneDaContare, da, a, {
+    cliente: google.data?.numeroCliente ?? null, inAttesa: google.isLoading, errore: google.isError || !!google.data?.daRicollegare,
+    riprova: () => { void google.refetch(); },
+  });
   const { syncNow, isSyncing } = useMetaInsights({ companyId });
   const elenco = useMemo<CampagnaElenco[]>(
     () => drafts.map((d) => ({
@@ -1267,10 +1247,30 @@ export default function AdsManagerBeta() {
   // canViewMarketingDashboard. Ogni azienda collega i propri account
   // Meta e Google e vede soltanto i propri dati.
 
+  const campagnaNonDisponibile = () => {
+    if (campaignsLoading || googleCampaignsLoading) return <CaricoCampagna />;
+    const nonLetta = campaignsError || googleCampaignsError;
+    return (
+      <PaginaAzienda titolo={t("Pubblicità")} icona={Megaphone}>
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-4 text-sm">
+          <p className="min-w-0 flex-1 font-semibold">{nonLetta ? t("La campagna non si è caricata.") : t("Questa campagna non c'è più.")}</p>
+          {nonLetta && <Button size="sm" variant="outline" onClick={() => { void refetchCampaigns(); void refetchGoogleCampaigns(); }}>{t("Riprova")}</Button>}
+          <Button size="sm" variant="outline" onClick={() => backToList()}>{t("Tutte le campagne")}</Button>
+        </div>
+      </PaginaAzienda>
+    );
+  };
+
+  // Il modulo inizializza i campi al montaggio. Un link di modifica
+  // non deve mai aprire un modulo vuoto, neanche durante il caricamento.
+  const editingDraft = editId ? findDraft(editId) : null;
+  if ((view === "guidata" || view === "wizard") && editId && !editingDraft) {
+    return campagnaNonDisponibile();
+  }
+
   // ---- CREAZIONE GUIDATA ----
   if (view === "guidata") {
-    const inModifica = editId ? findDraft(editId) : null;
-    if (editId && !inModifica && campaignsLoading) return <CaricoCampagna />;
+    const inModifica = editingDraft;
     return (
       <PaginaAzienda titolo={inModifica ? t("Modifica campagna") : t("Nuova campagna")} icona={Megaphone}
         azioni={!isMobile && !inModifica ? <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setProviderDialogOpen(true)}>{t("Tutte le opzioni")}</Button> : undefined}>
@@ -1368,7 +1368,6 @@ export default function AdsManagerBeta() {
 
   // ---- WIZARD (create / edit) ----
   if (view === "wizard") {
-    const editingDraft = editId ? findDraft(editId) : null;
     const initialState = editingDraft?.builderState ?? null;
 
     return (
@@ -1379,6 +1378,7 @@ export default function AdsManagerBeta() {
         </>}>
           {sceltaConto}
             <CampaignBuilderTab
+              key={editingDraft?.id ?? "nuova"}
               companyName={companyName}
               companyId={companyId}
               metaPages={meta.pages}
@@ -1430,17 +1430,7 @@ export default function AdsManagerBeta() {
     const draft = findDraft(detailId);
     const riga = elenco.find((c) => c.id === detailId);
     if (!draft || !riga) {
-      if (campaignsLoading || googleCampaignsLoading) return <CaricoCampagna />;
-      const nonLetta = campaignsError || googleCampaignsError;
-      return (
-        <PaginaAzienda titolo={t("Pubblicità")} icona={Megaphone}>
-          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-4 text-sm">
-            <p className="min-w-0 flex-1 font-semibold">{nonLetta ? t("La campagna non si è caricata.") : t("Questa campagna non c'è più.")}</p>
-            {nonLetta && <Button size="sm" variant="outline" onClick={() => { void refetchCampaigns(); void refetchGoogleCampaigns(); }}>{t("Riprova")}</Button>}
-            <Button size="sm" variant="outline" onClick={() => backToList()}>{t("Tutte le campagne")}</Button>
-          </div>
-        </PaginaAzienda>
-      );
+      return campagnaNonDisponibile();
     }
     const stato = draft.builderState, google = riga.piattaforma === "google";
     return <>
@@ -1460,7 +1450,7 @@ export default function AdsManagerBeta() {
           fotoIds: stato?.selectedMediaIds ?? [],
           pubblici: (stato?.adSets ?? []).map((p) => ({ id: p.id, nome: p.name, budgetCent: p.dailyBudget * 100 })),
         }}
-        campagne={campagneDaContare}
+        campagne={numeri.campagne}
         numeri={numeri}
         mancanze={google ? [] : getPublishQa(draft, meta, pixel.config, spendGuardConfig.campaign_approval_threshold_cents).blockers.map((m) => ({ ...m, testo: t(m.testo) }))}
         puoDecidere={isAdmin}
@@ -1529,7 +1519,10 @@ export default function AdsManagerBeta() {
         <TabsContent value="impostazioni" className="mt-0"><ImpostazioniPubblicita companyId={companyId} puoCambiare={isAdmin} onScegliConto={isAdmin ? apriScelta : undefined}
             collegamenti={{
               facebook: !meta.integration ? "no" : scaduto ? "scaduto" : "si", conto: contoScelto, contiTrovati: meta.adAccounts.length, pagine: meta.pages.map((p) => p.asset_name ?? p.asset_id),
-              google: { collegato: google.integration?.status === "connected", numeroCliente: google.selectedAccount?.customer_id ?? null },
+              google: {
+                collegato: google.data?.collegato ?? false, numeroCliente: google.data?.numeroCliente ?? null,
+                daRicollegare: google.data?.daRicollegare, inAttesa: google.isLoading, nonLetto: google.isError, riprova: () => { void google.refetch(); },
+              },
               integrationId: meta.integration?.id, inAttesa: meta.isLoading, nonLetto: meta.isError, riprova: meta.riprova,
             }} /></TabsContent>
       </PaginaAzienda>
