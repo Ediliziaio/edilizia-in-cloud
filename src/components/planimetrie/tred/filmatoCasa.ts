@@ -27,6 +27,7 @@ export async function filmatoCasa(
   schede = false,
   luce?: LuceRenderLocale,
   dissolvenza = false,
+  animaInterni = false,
 ) {
   const prompt = istruzioniVideo(scene, formato);
   const [lato, corto] = video && !hd ? [640, 360] : [1280, 720];
@@ -72,7 +73,7 @@ export async function filmatoCasa(
       avanza(i + 1, 100);
       continue;
     }
-    await riprendiStanza(richiesta, async (origine, disegna) => {
+    await riprendiStanza({ ...richiesta, animaInterni }, async (origine, disegna) => {
       // Per le riprese consecutive dello stesso ambiente cambiano solo camera e movimento.
       const inizio = i;
       do {
@@ -90,6 +91,7 @@ export async function filmatoCasa(
               t.tratto,
               larghezza / altezza,
             ),
+            j / (quanti - 1),
           );
           if (ctx) {
             ctx.drawImage(origine, 0, 0);

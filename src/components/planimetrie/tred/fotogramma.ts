@@ -6,6 +6,7 @@
  * Disegna in un canvas a parte, della misura chiesta, così il risultato non dipende
  * dalla finestra del browser. Importa three.js: caricarlo con `caricaFotogramma()`.
  */
+import { movimentoInterni } from "./movimentoInterni";
 import * as THREE from "three";
 import { costruisciScena, scenaEdificio, metadatiFotogramma, type PianoPer3D, type MetadatiFotogramma, type PiantaPer3D, type Scena3D, type Telecamera3D, type Vista3D } from "@/lib/planimetrie/tred";
 import { applicaTelecamera, adattaAmbiente, attendiTexture, cameraPerFotogramma, creaGruppo, liberaGruppo, preparaAmbiente } from "./scenaThree";
@@ -34,6 +35,7 @@ export interface RichiestaFotogramma {
   /** Geometria già costruita, da usare anche nel confronto con un altro motore. */
   scena?: Scena3D;
   quotaPiano?: number;
+  animaInterni?: boolean;
 }
 
 export interface Fotogramma {
@@ -67,7 +69,7 @@ export function catturaVistaProgetto(r: RichiestaVistaProgetto & { localeId?: st
   return disegnaFotogramma(r);
 }
 
-type Ripresa = (canvas: HTMLCanvasElement, disegna: (vista: Telecamera3D) => void) => Promise<void>;
+type Ripresa = (canvas: HTMLCanvasElement, disegna: (vista: Telecamera3D, tempo?: number) => void) => Promise<void>;
 export async function riprendiStanza(r: RichiestaFotogramma, ripresa: Ripresa) {
   return disegnaFotogramma(r, ripresa);
 }
@@ -104,8 +106,13 @@ async function disegnaFotogramma(r: RichiestaVistaProgetto & { localeId?: string
     } else {
       renderer.render(scene, camera);
     }
-    if (ripresa) await ripresa(canvas, vista => {
+    const anima = ripresa && r.animaInterni && r.localeId ? movimentoInterni(gruppo, r.pianta, r.localeId, vista) : undefined;
+    if (ripresa) await ripresa(canvas, (vista, tempo = 0) => {
       if (renderer.getContext().isContextLost()) throw Error("Memoria grafica insufficiente. Prova con meno scene.");
+      if (anima) {
+        anima(tempo);
+        renderer.shadowMap.needsUpdate = ambiente.sole.shadow.needsUpdate = true;
+      }
       applicaTelecamera(camera, vista);
       if (aspetto) aspetto.disegna(); else renderer.render(scene, camera);
     });

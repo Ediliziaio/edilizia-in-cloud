@@ -40,7 +40,7 @@ export function daStatoPianta(s: StatoPianta): PiantaPer3D {
       altezza: a.altezza,
       davanzale: a.davanzale,
       stato: stato(a.stato),
-      ...(a.verso ? { cardineP2: a.verso.cardine === "p2" } : {}),
+      ...(a.verso ? { cardineP2: a.verso.cardine === "p2", latoApertura: a.verso.lato } : {}),
       ...(a.sistema === "fisso" ? { fisso: true } : {}),
       ...(a.tipo === "finestra" || a.tipo === "portafinestra" || a.ante !== undefined || a.sistema !== undefined
         ? { ante: anteDi(a), scorrevole: eScorrevole(sistemaDi(a)) }

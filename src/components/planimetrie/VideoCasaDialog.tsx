@@ -110,6 +110,7 @@ export default function VideoCasaDialog({
   );
   const [luce, impostaLuce] = useState<LuceRenderLocale>(() => leggiAspetto().luce ?? "giorno");
   const [stile, impostaStile] = useState<StileVideo>("originale");
+  const [animaInterni, anima] = useState(false);
   const [dissolvenza, sfuma] = useState(true);
   async function sceneLocali() {
     if (stile === "originale") return scene;
@@ -233,6 +234,7 @@ export default function VideoCasaDialog({
         schede,
         luce,
         dissolvenza,
+        animaInterni,
       );
       if (c.signal.aborted) return;
       if (film) salva(risultato);
@@ -437,6 +439,10 @@ export default function VideoCasaDialog({
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={dissolvenza} onChange={e => { sfuma(e.target.checked); salva(undefined); }} />
               Dissolvenza tra le scene
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={animaInterni} onChange={e => { anima(e.target.checked); salva(undefined); }} />
+              Anima le tende e le porte a battente libere nel video
             </label>
             <label className="flex flex-wrap items-center justify-between gap-2 text-sm">
               Illuminazione video 3D

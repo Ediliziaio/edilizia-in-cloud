@@ -337,7 +337,7 @@ export interface Aspetto {
   libera(): void;
 }
 
-interface FinestraLuce { larghezza: number; altezza: number; centro: V3; fuori: [number, number] }
+interface FinestraLuce { davanzale: number; larghezza: number; altezza: number; centro: V3; fuori: [number, number] }
 
 /** La luce diurna entra dal vano più grande della stanza, dal lato opposto alla sua faccia interna. */
 export function finestraPerLuce(pianta: PiantaPer3D, localeId: string, vista: Vista3D, quotaPiano = 0): FinestraLuce | undefined {
@@ -355,7 +355,7 @@ export function finestraPerLuce(pianta: PiantaPer3D, localeId: string, vista: Vi
   const nx = -dz / lungo, nz = dx / lungo;
   const dentro = (centro[0] - muro.a.x / 100) * nx + (centro[2] - muro.a.y / 100) * nz;
   const segno = dentro >= 0 ? -1 : 1;
-  return { larghezza: vano.larghezza_cm / 100, altezza: vano.altezza_cm / 100, centro, fuori: [nx * segno, nz * segno] };
+  return { davanzale: vano.davanzale_cm / 100, larghezza: vano.larghezza_cm / 100, altezza: vano.altezza_cm / 100, centro, fuori: [nx * segno, nz * segno] };
 }
 
 let profiliLuminosiInizializzati = false;
@@ -412,6 +412,8 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
   let oraCielo: string | null = null;
   let scenaLed: Scena3D | null = null;
   let posizioniLed: ReturnType<typeof sorgentiLed> = [];
+  const riflesso = new THREE.RectAreaLight("#ffd6a5", 0);
+  riflesso.name = "Luce riflessa dal pavimento";
   const luceVano = new THREE.RectAreaLight();
   luceVano.name = "Luce diffusa dal vano";
   const bulbi = Array.from({ length: 2 }, () => new THREE.PointLight("#ffca87", 0, 2.6, 2));
@@ -612,7 +614,34 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
       foglie.setMatrixAt(posti.length * 52 + i, m4.compose(p, q, s));
       foglie.setColorAt(posti.length * 52 + i, colore.setHSL(.23 + rnd() * .08, .27, .23 + rnd() * .12));
     }
-    for (const o of [tronco, chiome, chiome2, foglie]) { o.castShadow = true; o.receiveShadow = true; o.instanceMatrix.needsUpdate = true; }
+    // Rami e ciuffi di foglie sui bordi, con due sole chiamate di disegno per tutta la scena.
+    const rami = new THREE.InstancedMesh(new THREE.CylinderGeometry(.026, .062, 1, 5),
+      new THREE.MeshStandardMaterial({ color: "#674e38" }), alberiVeri.length * 5);
+    const ciuffi = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1),
+      new THREE.MeshStandardMaterial({ roughness: .88 }), posti.length * 240);
+    const alto = new THREE.Vector3(0, 1, 0);
+    alberiVeri.forEach((a, i) => {
+      for (let j = 0; j < 5; j++) {
+        const az = j * 2.4 + a.tinta * 6;
+        const ramo = new THREE.Vector3(Math.cos(az)*.57, .81, Math.sin(az)*.57).multiplyScalar(a.raggioChioma);
+        p.set(a.x, a.altezzaTronco * (.65 + .06*j), a.z).addScaledVector(ramo, .5);
+        s.set(1, ramo.length(), 1);
+        rami.setMatrixAt(i*5+j, m4.compose(p, q.setFromUnitVectors(alto, ramo.normalize()), s));
+      }
+    });
+    posti.forEach((a,i) => {
+      for (let j = 0; j < 240; j++) {
+        const y = rnd()*2-1, az = 2.4*j, r = a.raggioChioma;
+        const d = Math.sqrt(1-y*y) * r * (.96 + .28*rnd());
+        p.set(a.x+d*Math.cos(az), a.altezzaTronco + r*(a.cespuglio ? .6+.84*y : .84+1.12*y), a.z+d*Math.sin(az));
+        s.set(.14*r, .035*r, .075*r);
+        q.setFromEuler(new THREE.Euler(rnd(), az, rnd()-.5));
+        ciuffi.setMatrixAt(i*240+j, m4.compose(p,q,s));
+        ciuffi.setColorAt(i*240+j, colore.setHSL(.19+.1*rnd(), .39, .22+.08*y+.18*rnd()));
+      }
+    });
+    g.add(rami, ciuffi);
+    for (const o of [tronco, chiome, chiome2, foglie, rami, ciuffi]) { o.castShadow = true; o.receiveShadow = true; o.instanceMatrix.needsUpdate = true; }
     if (chiome.instanceColor) chiome.instanceColor.needsUpdate = true;
     if (chiome2.instanceColor) chiome2.instanceColor.needsUpdate = true;
     g.add(tronco, chiome, chiome2, foglie);
@@ -729,7 +758,18 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
         luceVano.color.set(sera ? "#92b8ff" : diffusa ? "#e5eeff" : "#fff3de");
         luceVano.intensity = sera ? .65 : diffusa ? 3.2 : 4.5;
         if (!luceVano.parent) scene.add(luceVano);
-      } else luceVano.removeFromParent();
+        // Approssimazione del primo rimbalzo in tempo reale, confinata alla vista interna.
+        const quota = y - vano.altezza / 2 - vano.davanzale;
+        riflesso.position.set(x - nx * .88, quota + .045, z - nz * .88);
+        riflesso.lookAt(x - nx * 1.18, quota + 2.4, z - nz * 1.18);
+        riflesso.width = Math.min(2.5, vano.larghezza);
+        riflesso.height = 1.35;
+        riflesso.intensity = sera ? .025 : diffusa ? .36 : .82;
+        if (!riflesso.parent) scene.add(riflesso);
+      } else {
+        luceVano.removeFromParent();
+        riflesso.removeFromParent();
+      }
       // Solo i diffusori compatti emettono anche lateralmente. Le strisce restano direzionali.
       const puntuali = vicine.filter(v => v.lunghezza < .18);
       bulbi.forEach((bulbo, i) => {
@@ -884,6 +924,7 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
       tramaPrato?.dispose();
       materiali.forEach((m) => { if (!m.userData.mappeCondivise) m.map?.dispose(); m.dispose(); });
       luceVano.removeFromParent();
+      riflesso.removeFromParent();
       bulbi.forEach(b => b.removeFromParent());
       luciLed.forEach(luce => scene.remove(luce));
       if (cielo) { cielo.geometry.dispose(); (cielo.material as THREE.Material).dispose(); }
