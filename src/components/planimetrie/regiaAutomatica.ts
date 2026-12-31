@@ -52,6 +52,7 @@ export type PianoScena = {
   ai?: boolean;
   clip?: Blob;
   inviata?: boolean;
+  reinvio?: boolean;
 };
 export function firma(p: Profilo) {
   return [
@@ -305,6 +306,19 @@ export async function tariffa(c: Contesto, righe: PianoScena[]): Promise<Tariffa
     throw Error("Tariffa video non configurata per questa sequenza");
   return { crediti: t.crediti, prova: t.prova };
 }
+export class ClipRespinta extends Error {
+  constructor(
+    message: string,
+    readonly retry = false,
+  ) {
+    super(message);
+  }
+}
+export function azioneClip(stato: string, r: Pick<PianoScena, "inviata" | "reinvio">) {
+  if (stato === "rifiutato") return r.reinvio && !r.inviata ? "reinvio" : "conferma";
+  if (stato === "assente" && !r.inviata && !r.reinvio) return "crea";
+  return "recupera";
+}
 export async function anima(
   c: Contesto,
   r: PianoScena,
@@ -315,11 +329,23 @@ export async function anima(
 ): Promise<Blob> {
   if (!r.foto || !r.sid) throw Error("Render mancante");
   let stato = (await invoca(c, r, "stato")).stato;
-  if (stato === "assente" && !r.inviata) {
-    const foto = (await preparaFoto(r.foto)).src;
+  const azione = azioneClip(stato, r);
+  if (azione === "conferma")
+    throw new ClipRespinta("Invio respinto. Conferma di nuovo per riprovare una volta.", true);
+  if (azione === "crea" || azione === "reinvio") {
+    const foto = (await preparaFoto(r.foto, t.prova)).src;
     signal.throwIfAborted();
     inviata();
-    stato = (await invoca(c, r, "crea", { ...t, foto, conferma: true, ripresa: r.mossa, vita })).stato;
+    stato = (
+      await invoca(c, r, "crea", {
+        ...t,
+        foto,
+        reinvio: azione === "reinvio",
+        conferma: true,
+        ripresa: r.mossa,
+        vita,
+      })
+    ).stato;
   }
   for (let i = 0; i < 52; i++) {
     signal.throwIfAborted();
@@ -328,6 +354,7 @@ export async function anima(
       if (!(blob instanceof Blob) || !blob.size) throw Error("Clip non disponibile");
       return new Blob([blob], { type: "video/mp4" });
     }
+    if (stato === "fallito") throw new ClipRespinta("Clip fallita. Puoi montare le altre scene.");
     if (!["attesa", "prenotato", "riprova"].includes(stato))
       throw Error("Esito video: " + String(stato) + ". Controlla la richiesta prima di riprovare.");
     await pausa(12000, signal);

@@ -10,6 +10,7 @@ import type { Planimetria } from "../../../shared/planimetrie/modello";
 import { movimentoValido } from "../../../shared/planimetrie/direzioneTour";
 import {
   RenderRespinto,
+  ClipRespinta,
   anima,
   fotografa,
   inquadra,
@@ -205,19 +206,27 @@ export default function RegistaTour({
   async function genera(signal: AbortSignal) {
     if (!listino || (daAnimare.length && !videoOk)) return;
     const lista: PianoScena[] = [];
-    for (const r of pronte) {
+    const errori: string[] = [];
+    for (const [indice, r] of pronte.entries()) {
       signal.throwIfAborted();
       if (r.clip) {
         lista.push(r);
         continue;
       }
-      stato("Seedance · " + r.s.nome + " · " + (lista.length + 1) + "/" + pronte.length);
-      const clip = await anima(c, r, listino, vita, signal, () => aggiorna({ ...r, inviata: true }));
-      const pronta = { ...r, clip, inviata: true };
-      aggiorna(pronta);
-      lista.push(pronta);
+      stato("Seedance · " + r.s.nome + " · " + (indice + 1) + "/" + pronte.length);
+      try {
+        const clip = await anima(c, r, listino, vita, signal, () => aggiorna({ ...r, inviata: true }));
+        const pronta = { ...r, clip, inviata: true };
+        aggiorna(pronta);
+        lista.push(pronta);
+      } catch (e) {
+        if (!(e instanceof ClipRespinta)) throw e;
+        if (e.retry) aggiorna({ ...r, inviata: false, reinvio: true });
+        errori.push(r.s.nome + " · " + e.message);
+      }
     }
-    await monta(lista, signal);
+    if (lista.length) await monta(lista, signal);
+    if (errori.length) segnala(errori.join(" · "));
   }
   const videoCosto = listino?.prova
     ? "circa " + (daAnimare.length * 1.27).toFixed(2).replace(".", ",") + " USD su OpenRouter · HD"
@@ -312,6 +321,7 @@ export default function RegistaTour({
                     <option value="dettaglio">Dettaglio</option>
                   </select>
                 </label>
+                {r.reinvio && !r.inviata && <p>Nuova conferma richiesta per il secondo invio.</p>}
                 {r.clip && <Clip file={r.clip} nome={"Scena " + (i + 1)} />}
               </div>
             ))}

@@ -45,3 +45,11 @@ it("calcola tagli e risoluzioni senza stirare i fotogrammi", () => {
   expect(dimensioniTour("1:1", "hd").larghezza).toBe(720);
   expect(ritaglio(1280, 720, 720, 720)).toEqual([-280, 0, 1280, 720]);
 });
+it("il recupero non ripete mai un invio incerto o già preso in carico", async () => {
+  const { azioneClip } = await import("@/components/planimetrie/regiaAutomatica");
+  for (const stato of ["attesa", "incerto", "completato", "fallito", "prenotato", "assente"])
+    expect(azioneClip(stato, { reinvio: true })).toBe("recupera");
+  expect(azioneClip("rifiutato", { inviata: true })).toBe("conferma");
+  expect(azioneClip("rifiutato", { reinvio: true, inviata: false })).toBe("reinvio");
+  expect(azioneClip("assente", {})).toBe("crea");
+});
