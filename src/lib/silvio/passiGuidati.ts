@@ -54,10 +54,12 @@ export function passiGuidati(pagina: string, ricerca = ""): PassoGuidato[] | und
       return !scheda || scheda === "commesse" ? nuovaCommessa : undefined;
     case "/azienda/ordini/nuovo": return formCommessa;
     case "/azienda/documenti":
-      return !scheda && !parametri.get("tipo") ? nuovaFattura : undefined;
+      // La pagina mostra le fatture anche con una scheda che non riconosce (es. un vecchio «ricevute»).
+      return !/^(rubrica|incassi|sdi|fiscalita)$/.test(scheda ?? "") && /^(fattura)?$/.test(parametri.get("tipo") ?? "") ? nuovaFattura : undefined;
     case "/azienda/documenti/nuovo":
       return /^(fattura|fattura_pa)?$/.test(parametri.get("tipo") ?? "") ? formFattura : undefined;
     case "/azienda/attivita": return attivita;
-    default: return undefined;
+    // Scelto il tipo, il gestionale crea subito la bozza: l'editor sta all'indirizzo col suo codice.
+    default: return /^\/azienda\/documenti\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(pagina.replace(/\/$/, "")) ? formFattura : undefined;
   }
 }
