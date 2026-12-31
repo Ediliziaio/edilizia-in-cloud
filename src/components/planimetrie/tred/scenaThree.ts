@@ -217,7 +217,15 @@ export function preparaAmbiente(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   sole.shadow.needsUpdate = true;
   scene.add(sole, sole.target);
 
-  const terreno = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshStandardMaterial({ color: "#dfe3e6", roughness: 1 }));
+  // Una fascia esterna sfuma nel panorama senza coprire il prato vicino alla casa.
+  const disco = new THREE.RingGeometry(0, 1, 64, 20);
+  const pos = disco.getAttribute("position"), colori = [];
+  for (let i = 0; i < pos.count; i++) {
+    const d = Math.hypot(pos.getX(i), pos.getY(i));
+    colori.push(1, 1, 1, 1 - THREE.MathUtils.smoothstep(d, .45, 1));
+  }
+  disco.setAttribute("color", new THREE.Float32BufferAttribute(colori, 4));
+  const terreno = new THREE.Mesh(disco, new THREE.MeshStandardMaterial({ color: "#dfe3e6", roughness: 1 }));
   terreno.rotation.x = -Math.PI / 2;
   terreno.position.y = -0.005;
   terreno.receiveShadow = true;

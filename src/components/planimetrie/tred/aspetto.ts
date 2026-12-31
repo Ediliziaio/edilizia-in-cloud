@@ -771,6 +771,14 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
       const r = Math.max(4, Math.hypot(max[0] - min[0], max[2] - min[2]) / 2);
       const cx = (min[0] + max[0]) / 2, cz = (min[2] + max[2]) / 2;
       const mt = ambiente.terreno.material as THREE.MeshStandardMaterial;
+      const foto = attiva && (opz.dentro || !opz.sfondoNeutro) && opz.alberi &&
+        dettagli?.foto && ammetteAlberiDiContesto(scena) ? dettagli.foto : undefined;
+      if (mt.vertexColors !== !!foto) {
+        mt.vertexColors = mt.transparent = !!foto;
+        mt.depthWrite = !foto;
+        ambiente.terreno.renderOrder = foto ? -5 : 0;
+        mt.needsUpdate = true;
+      }
       if (scenaLed !== scena) {
         scenaLed = scena;
         posizioniLed = sorgentiLed(scena);
@@ -862,18 +870,18 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
         return;
       }
       // il prato
-      ambiente.terreno.scale.setScalar(r * 12);
+      const estensione = r * (foto ? 2.6 : 12);
+      ambiente.terreno.scale.setScalar(estensione);
       const prato = trama("prato");
       if (prato) {
         tramaPrato ??= prato.clone();
-        if (raggioPrato !== r) {
-          tramaPrato.repeat.set((r * 24) / 3, (r * 24) / 3);
+        if (raggioPrato !== estensione) {
+          tramaPrato.repeat.set((estensione * 2) / 3, (estensione * 2) / 3);
           tramaPrato.needsUpdate = true;
-          raggioPrato = r;
+          raggioPrato = estensione;
         }
-        mt.map = tramaPrato; mt.color.set("#c8e6a8"); mt.needsUpdate = true;
+        mt.map = tramaPrato; mt.color.set(foto ? "#c7cf91" : "#c8e6a8"); mt.needsUpdate = true;
       }
-      const foto = opz.alberi && dettagli?.foto && ammetteAlberiDiContesto(scena) ? dettagli.foto : undefined;
       if (opz.alberi && !foto && scenaAlberi !== scena) costruisciAlberi(scena);
       else if ((!opz.alberi || foto) && alberi) rimuoviAlberi();
       const chiave = [opz.ora, luce, scena.nord, !!foto, !!opz.dentro, r].join("/");
