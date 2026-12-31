@@ -39,9 +39,7 @@ describe("tour cinematografico", () => {
     expect(sequenzaCinema(scene, confronto).map((s) => s.fase)).toEqual(
       scene.flatMap(() => ["fatto", "progetto"]),
     );
-    expect(() => sequenzaCinema([{ ...scene[0], locale: "eliminato" }], confronto)).toThrow(
-      /identificativo/,
-    );
+    expect(() => sequenzaCinema([{ ...scene[0], locale: "eliminato" }], confronto)).toThrow(/identificativo/);
   });
   it("il movimento si arresta davanti a un arredo", () => {
     const stanza = {
@@ -110,4 +108,22 @@ it("attraversa soltanto l'apertura reale fra locali adiacenti e rinuncia davanti
     profondita: 50,
   });
   expect(ingressoCinema(da, a, "fatto", "16:9")).toBeUndefined();
+});
+
+it("mantiene la direzione e l'altezza durante il raccordo senza superare la soglia prevista", async () => {
+  const { posaSoglia, raccordoTour } = await import("@/components/planimetrie/tred/raccordoTour");
+  const pi = { ...pianta, elementi: [] };
+  const da = { ...scene[0], pianta: pi },
+    a = { ...scene[1], pianta: pi };
+  const r = ingressoCinema(da, a, "fatto", "16:9")!;
+  expect(raccordoTour(undefined, a, "fatto", "16:9", "giorno")).toBeUndefined();
+  expect(raccordoTour(da, a, "fatto", "9:16", "sera")).toBeTypeOf("function");
+  expect(posaSoglia(r, -1)).toEqual(r.camera);
+  for (const t of [0, 0.25, 0.5, 0.75, 1, 1.1]) {
+    const c = posaSoglia(r, t);
+    expect(c.posizione[1]).toBe(1.49);
+    for (const i of [0, 2])
+      expect(c.guarda[i] - c.posizione[i]).toBeCloseTo(r.camera.guarda[i] - r.camera.posizione[i]);
+  }
+  expect(posaSoglia(r, 1).posizione).toEqual(r.camera.posizione.map((v, i) => v + r.delta[i]));
 });

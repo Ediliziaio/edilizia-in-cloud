@@ -53,6 +53,7 @@ export type PianoScena = {
   clip?: Blob;
   inviata?: boolean;
   reinvio?: boolean;
+  panoramica?: boolean;
 };
 export function firma(p: Profilo) {
   return [
@@ -64,7 +65,12 @@ export function firma(p: Profilo) {
 // Il generatore fotografico lavora in 3:2. Ritagliamo a 16:9 solo dopo la verifica.
 const fotogramma = { larghezza: 1536, altezza: 1024 };
 export class RenderRespinto extends Error {}
-export function scegliVista(s: ScenaCasa, vista: "progetto" | "fatto", ora: Profilo["ora"]) {
+export function scegliVista(
+  s: ScenaCasa,
+  vista: "progetto" | "fatto",
+  ora: Profilo["ora"],
+  panoramica = true,
+) {
   const base = {
     pianta: s.pianta,
     localeId: s.locale,
@@ -85,6 +91,7 @@ export function scegliVista(s: ScenaCasa, vista: "progetto" | "fatto", ora: Prof
         vista,
         aspetto: fotogramma.larghezza / fotogramma.altezza,
         fov,
+        panoramica: panoramica && !s.arredoId,
         arredoId: s.arredoId,
       });
       const r = { ...base, telecamera };
@@ -104,15 +111,16 @@ export function scegliVista(s: ScenaCasa, vista: "progetto" | "fatto", ora: Prof
   if (!scelta) throw Error("Nessuna inquadratura libera per " + s.nome);
   return scelta.r;
 }
-export async function inquadra(s: ScenaCasa, c: Contesto, i: number): Promise<PianoScena> {
+export async function inquadra(s: ScenaCasa, c: Contesto, i: number, panoramica = true): Promise<PianoScena> {
   esigiVerificaDocumento(c.documento, "render");
   const vista = await catturaFotogramma(
-    scegliVista(s, c.piano.ambito === "fatto" ? "fatto" : "progetto", c.profilo.ora),
+    scegliVista(s, c.piano.ambito === "fatto" ? "fatto" : "progetto", c.profilo.ora, panoramica),
   );
   const m = vista.metadati;
   return {
     s,
     vista,
+    panoramica,
     mossa: m.locale.superficie_mq < 6 ? "dettaglio" : i === 0 ? "carrello" : i % 2 ? "sinistra" : "destra",
   };
 }
@@ -354,6 +362,10 @@ export async function anima(
       if (!(blob instanceof Blob) || !blob.size) throw Error("Clip non disponibile");
       return new Blob([blob], { type: "video/mp4" });
     }
+    if (stato === "saldo_provider")
+      throw Error(
+        "OpenRouter ha rifiutato il pagamento (402). Controlla saldo e limite della chiave. Le scene successive sono in pausa. Puoi montare le foto senza crediti.",
+      );
     if (stato === "fallito") throw new ClipRespinta("Clip fallita. Puoi montare le altre scene.");
     if (!["attesa", "prenotato", "riprova"].includes(stato))
       throw Error("Esito video: " + String(stato) + ". Controlla la richiesta prima di riprovare.");

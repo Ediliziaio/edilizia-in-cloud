@@ -32,10 +32,13 @@ function imbottitura(
       const nz = potenza(cosLat, 2 - eAlt) * potenza(sin, 2 - eLato) / p;
       const ny = potenza(sinLat, 2 - eAlt) / h;
       const norma = Math.hypot(nx, ny, nz) || 1;
+      // Leggera compressione del tessuto accanto al cordoncino. Non altera gli ingombri.
+      const piega = cucitura && !bordo ? .035 * Math.sin(2 * lat) ** 2 *
+        (.55 + .45 * Math.sin(9 * passo * i + 3 * lat + cx * 4)) : 0;
       return {
         p: punto(
           l * potenza(cosLat, eAlt) * potenza(cos, eLato) + bordo * nx / norma,
-          h * potenza(sinLat, eAlt) + bordo * ny / norma,
+          h * potenza(sinLat, eAlt) * (1 - piega) + bordo * ny / norma,
           p * potenza(cosLat, eAlt) * potenza(sin, eLato) + bordo * nz / norma,
         ),
         n: normale(nx, ny, nz),

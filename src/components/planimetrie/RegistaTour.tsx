@@ -21,6 +21,7 @@ import {
   type Profilo,
   type Tariffa,
 } from "./regiaAutomatica";
+import { raccordoTour } from "./tred/raccordoTour";
 import { montaTour } from "./tred/montaggioTour";
 
 function Foto({ file, nome }: { file: Blob; nome: string }) {
@@ -69,6 +70,7 @@ export default function RegistaTour({
   const [formato, orienta] = useState<Taglio>("16:9");
   const [qualita, risoluzione] = useState<"hd" | "full" | "uhd">("hd");
   const [confronto, confronta] = useState(false);
+  const [passaggi, attraversa] = useState(false);
   const [film, risultato] = useState<Blob>();
   const lock = useRef<AbortController | null>(null);
   useEffect(() => () => lock.current?.abort(), []);
@@ -100,7 +102,10 @@ export default function RegistaTour({
     mostra((lista) => lista.map((a) => (a.s === r.s ? r : a)));
     if (r.sid)
       try {
-        localStorage.setItem(chiave(r.s), JSON.stringify({ sid: r.sid, inviata: r.inviata }));
+        localStorage.setItem(
+          chiave(r.s),
+          JSON.stringify({ sid: r.sid, inviata: r.inviata, reinvio: r.reinvio, panoramica: r.panoramica }),
+        );
       } catch {
         segnala("Salvataggio locale non disponibile. Resta nella scheda.");
       }
@@ -136,16 +141,23 @@ export default function RegistaTour({
     for (const s of stanze) {
       signal.throwIfAborted();
       stato("Scelgo la vista · " + s.nome);
-      const r = await inquadra(s, c, lista.length);
+      let salvato: Pick<PianoScena, "sid" | "inviata" | "reinvio" | "panoramica"> | undefined;
       try {
         const x = JSON.parse(localStorage.getItem(chiave(s)) ?? "null");
         if (typeof x?.sid === "string") {
-          r.sid = x.sid;
-          r.inviata = x.inviata === true;
+          salvato = {
+            sid: x.sid,
+            inviata: x.inviata === true,
+            reinvio: x.reinvio === true,
+            panoramica: x.panoramica === true,
+          };
         }
       } catch {
         /* archivio non disponibile */
       }
+      // Le sessioni anteriori alla vista panoramica vanno confrontate con la loro camera originale.
+      const r = await inquadra(s, c, lista.length, salvato?.panoramica ?? true);
+      if (salvato) Object.assign(r, salvato);
       lista.push(r);
     }
     mostra(lista);
@@ -192,10 +204,26 @@ export default function RegistaTour({
     }
     if (problemi.length) throw Error(problemi.join(" · "));
   }
+  const passaggio = (lista: PianoScena[], i: number) =>
+    i > 0
+      ? raccordoTour(
+          lista[i - 1].s,
+          lista[i].s,
+          piano.ambito === "fatto" ? "fatto" : "progetto",
+          formato,
+          profilo.ora,
+        )
+      : undefined;
+  const soglie = pronte.filter((_, i) => passaggio(pronte, i)).length;
   async function monta(lista: PianoScena[], signal: AbortSignal) {
     risultato(undefined);
     const filmato = await montaTour(
-      lista.map((r) => ({ clip: r.clip!, ...(confronto ? { prima: r.vista.png, dopo: r.foto } : {}) })),
+      lista.map((r, i) => ({
+        ingresso: passaggi ? passaggio(lista, i) : undefined,
+        clip: r.clip,
+        foto: r.foto,
+        ...(confronto ? { prima: r.vista.png, dopo: r.foto } : {}),
+      })),
       formato,
       qualita,
       signal,
@@ -203,8 +231,8 @@ export default function RegistaTour({
     );
     risultato(filmato);
   }
-  async function genera(signal: AbortSignal) {
-    if (!listino || (daAnimare.length && !videoOk)) return;
+  async function genera(signal: AbortSignal, soloRecupero = false) {
+    if (!listino || (!soloRecupero && daAnimare.length && !videoOk)) return;
     const lista: PianoScena[] = [];
     const errori: string[] = [];
     for (const [indice, r] of pronte.entries()) {
@@ -213,6 +241,7 @@ export default function RegistaTour({
         lista.push(r);
         continue;
       }
+      if (soloRecupero && !r.inviata) continue;
       stato("Seedance · " + r.s.nome + " · " + (indice + 1) + "/" + pronte.length);
       try {
         const clip = await anima(c, r, listino, vita, signal, () => aggiorna({ ...r, inviata: true }));
@@ -406,6 +435,22 @@ export default function RegistaTour({
               Movimento lieve di foglie, tende, acqua e fiamme se presenti
             </label>
           </fieldset>
+          {pronte.length > 1 && (
+            <label className="block">
+              <input
+                type="checkbox"
+                disabled={busy || !soglie}
+                checked={passaggi && !!soglie}
+                onChange={(e) => {
+                  attraversa(e.target.checked);
+                  risultato(undefined);
+                }}
+              />{" "}
+              {soglie
+                ? `Passaggi 3D attraverso le porte · ${soglie} × 2 s in HD`
+                : "Nessuna porta libera tra le scene consecutive. Uso la dissolvenza."}
+            </label>
+          )}
           <p className="text-xs">
             Ritaglio centrale per verticale e quadrato. L’esportazione ingrandisce le clip fino alla
             dimensione scelta.
@@ -423,7 +468,17 @@ export default function RegistaTour({
               <Button disabled={!!daAnimare.length && !videoOk} onClick={() => void esegui(genera)}>
                 {daAnimare.length ? "Anima e monta il tour" : "Recupera clip e monta"}
               </Button>
+              {daAnimare.length > 0 && pronte.some((r) => r.inviata && !r.clip) && (
+                <Button variant="outline" onClick={() => void esegui((s) => genera(s, true))}>
+                  Recupera solo clip già inviate
+                </Button>
+              )}
             </fieldset>
+          )}
+          {pronte.length > finite.length && (
+            <Button variant="outline" disabled={busy} onClick={() => void esegui((s) => monta(pronte, s))}>
+              Monta senza crediti · {finite.length} clip e {pronte.length - finite.length} foto fisse
+            </Button>
           )}
           {!!finite.length && (
             <Button disabled={busy} onClick={() => void esegui((s) => monta(finite, s))}>
