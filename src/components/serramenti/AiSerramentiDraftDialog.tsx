@@ -52,7 +52,7 @@ type SpeechRecognitionCtor = new () => {
   stop: () => void;
 };
 
-const senzaAudio = () => null;
+const senzaAudio = (): null => null;
 
 function getSpeechRecognition(): SpeechRecognitionCtor | null {
   if (typeof window === "undefined") return null;
