@@ -20,7 +20,7 @@ import { giorniLavorativiDopo, interventoDaCommessa, nuovoId, orarioSbagliato, s
 import { MAX_NOTA } from "@/lib/programmazione/limitiTesto";
 import { etichettaProblema, fermaIlSalvataggio, motivoProblema } from "@/lib/programmazione/salvataggi";
 import { assenzeDalServer, giaInProgramma, unisciNote, impegniContemporanei, lavoroScelto, leggiScelta, mettiLavoro, orariPronti, PASSI, SCELTA_VUOTA, scriviScelta, testoOrario, type Passo, type Schermata as NomeSchermata, type SceltaLavoro } from "@/lib/programmazione/telefono";
-import { capisci, type Capito } from "@/lib/programmazione/voce";
+import { correggiPersone, capisci, type Capito } from "@/lib/programmazione/voce";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { cn } from "@/lib/utils";
@@ -126,11 +126,13 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
   const ritocca = (v: Capito, certo: boolean) => {
     const c = certo && v.cantieri.length === 1 && !v.dubbio ? v.cantieri[0] : null;
     setVoce({ ...v, giorni: v.giorni.length ? v.giorni : giorni });
+    // I nomi dentro una nota («avvisa Sara») non mandano nessuno in cantiere.
+    const senzaNota = v.nota ? v.testo.slice(0, v.testo.lastIndexOf(v.nota)) : v.testo;
     setScelta((s) => {
       const base = c && c.id !== s.lavoro?.orderId ? { ...interventoDaCommessa(c), note: s.lavoro?.note ?? null } : s.lavoro;
       return { ...s, lavoro: base && { ...base, note: v.nota ? unisciNote({ id: "prima", note: base.note }, { id: "dopo", note: v.nota }) : base.note }, commessa: c ?? s.commessa,
         giorni: v.giorni.length ? v.giorni : s.giorni, inizio: v.inizio ?? s.inizio, fine: v.inizio ? v.fine ?? (s.fine && s.fine > v.inizio ? s.fine : null) : s.fine,
-        persone: v.persone.length ? v.persone : s.persone, sposta: v.persone.length || v.giorni.length || v.inizio ? [] : s.sposta, mezzi: v.mezzi.length ? v.mezzi : s.mezzi };
+        persone: correggiPersone(s.persone, senzaNota, (pezzo) => leggi(pezzo, []).persone), sposta: v.persone.length || v.giorni.length || v.inizio ? [] : s.sposta, mezzi: v.mezzi.length ? v.mezzi : s.mezzi };
     });
     // «Le chiavi dal portiere» non è un cantiere: se non c'è niente da scegliere si resta qui, e lo si dice.
     const nonTrovato = !c && !v.cantieri.length && !v.codice && !!v.parola;

@@ -1,7 +1,7 @@
 /** Programmare a voce dal telefono: quello che si dice diventa un lavoro compilato, senza indovinare. */
 import { describe, expect, it } from "vitest";
 import type { PersonaGiorno } from "@/lib/programmazione/giornata";
-import { capisci } from "@/lib/programmazione/voce";
+import { correggiPersone, capisci } from "@/lib/programmazione/voce";
 
 const p = (id: string, nome: string, cognome: string): PersonaGiorno => ({ id, nome, cognome, colore: null, mansione: null, operaio: true, ruolo: "operaio" as const, squadraId: null, previstoOrderId: null, assenza: null });
 const c = (id: string, cliente: string, indirizzo = "", descrizione = "", chiusa = false) => ({ id, codice: null as string | null, cliente, descrizione, indirizzo, inizio: null as string | null, chiusa });
@@ -95,4 +95,17 @@ describe("cantiere giusto, o si chiede (31/12/2026)", () => {
     expect(v("domani Andrea da Roberto Rossi").dubbio).toBe(false);
     expect(v("domani Andrea da Rossi").dubbio).toBe(false);
   });
+});
+
+describe("correggere le persone a voce", () => {
+  const leggi = (p: string) => ["andrea", "sara", "luca"].filter((n) => p.toLowerCase().includes(n));
+  it.each([
+    ["Andrea e Sara", ["luca"], ["andrea", "sara"]],
+    ["aggiungi Sara", ["andrea"], ["andrea", "sara"]],
+    ["anche Sara", ["andrea"], ["andrea", "sara"]],
+    ["togli Andrea", ["andrea", "sara"], ["sara"]],
+    ["Togli Andrea e metti Luca", ["andrea", "sara"], ["sara", "luca"]],
+    ["Luca al posto di Andrea", ["andrea", "sara"], ["sara", "luca"]],
+    ["dalle 14 alle 17", ["andrea"], ["andrea"]],
+  ])("«%s»", (detto, prima, dopo) => expect(correggiPersone(prima, detto, leggi)).toEqual(dopo));
 });

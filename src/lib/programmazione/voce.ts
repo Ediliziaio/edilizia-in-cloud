@@ -215,3 +215,17 @@ export function capisci(testo: string, c: { persone: readonly PersonaGiorno[]; s
   const parola = codice ? codice.numero : (nelCliente.at(-1) ?? luogo.at(-1))?.p ?? "";
   return { testo: testo.trim(), giorni: g.giorni, inizio: o?.inizio ?? null, fine: o?.fine ?? null, cantieri: cantieri.length > 6 ? [] : cantieri, cerca: codice && !cantieri.length ? codice.numero : cerca, persone: [...persone], mezzi: [...mezzi], nota: (nota?.[1] ?? nota?.[2])?.trim().replace(/[.\s]+$/, "") || null, incerti: [...new Set(incerti)], dubbio, codice: codice ? codice.numero : null, parola };
 }
+
+const TOGLI = /^(?:togli|leva|senza|al posto|invece)/i;
+/**
+ * Le persone dopo una correzione a voce. «Andrea e Sara» sono quelle che ci vanno; «aggiungi Sara», «anche Sara» si sommano a
+ * chi c'è; «togli Andrea», «Sara al posto di Andrea» levano. `leggi` riconosce i nomi in un pezzo di frase.
+ */
+export function correggiPersone(prima: readonly string[], detto: string, leggi: (pezzo: string) => readonly string[]): string[] {
+  const pezzi = detto.split(/(?<![\p{L}\p{N}])(?=(?:togli\p{L}*|leva(?:re|te)?|senza|al posto d\p{L}*|invece d\p{L}*|aggiung\p{L}*|mett\p{L}*|anche|pure)(?![\p{L}\p{N}]))/iu)
+    .map((testo) => ({ togli: TOGLI.test(testo), aggiungi: /^(?:aggiung|mett|anche|pure)/i.test(testo), persone: leggi(testo) })).filter((p) => p.persone.length);
+  if (!pezzi.length) return [...prima];
+  const via = new Set(pezzi.filter((p) => p.togli).flatMap((p) => p.persone)), dentro = pezzi.filter((p) => !p.togli).flatMap((p) => p.persone);
+  const base = via.size || pezzi.some((p) => p.aggiungi) ? prima : [];
+  return [...new Set([...base, ...dentro])].filter((id) => !via.has(id) || dentro.includes(id));
+}
