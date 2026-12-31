@@ -3,8 +3,12 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+// Il caso riproduce le fatture di novembre 2026. Anche il clock di Postgres WASM
+// deve appartenere alla stessa serie, indipendentemente dal giorno di esecuzione.
+vi.useFakeTimers({ toFake: ["Date"] });
+vi.setSystemTime(new Date("2026-12-01T11:00:00Z"));
 const db = new PGlite();
 const company = "11111111-1111-4111-a111-111111111111";
 const user = "22222222-2222-4222-a222-222222222222";
@@ -58,7 +62,7 @@ beforeAll(async () => {
   await db.exec(migration);
   await db.exec(migrationData);
 }, 30000);
-afterAll(() => db.close());
+afterAll(async () => { try { await db.close(); } finally { vi.useRealTimers(); } });
 beforeEach(async () => {
   await db.exec(`reset role; truncate documenti_fiscali,anagrafica_azienda;
     set test.uid='${user}'; set test.company='${company}'; set test.billing='yes';
