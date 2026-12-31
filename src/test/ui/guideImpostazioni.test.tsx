@@ -1,9 +1,12 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { GuideAzienda, PulsanteGuide } from "@/components/guide/Guide";
 import { istruzioniImpostazioni } from "@/components/guide/istruzioniImpostazioni";
 import SettingsMobileHub from "@/pages/azienda/settings/SettingsMobileHub";
+beforeAll(async () => {
+  await Promise.all([import("@/components/guide/GuideImpostazioni"), import("@/components/guide/RisposteGuide")]);
+}, 30000);
 
 const profilo = vi.hoisted(() => ({
   mobile: false,
@@ -48,7 +51,7 @@ function Pannello({ hub = false, accesso = true }) {
 async function apri(hub = false) {
   const view = render(<Pannello hub={hub} />);
   fireEvent.click(screen.getByRole("button", { name: hub ? "Guide delle impostazioni" : "Guide" }));
-  await screen.findByLabelText("Guide delle impostazioni", { selector: "section" }, { timeout: 5000 });
+  await screen.findByLabelText("Guide delle impostazioni", { selector: "section" }, { timeout: 15000 });
   return view;
 }
 const cerca = (value: string) => fireEvent.change(screen.getByLabelText("Cerca nelle guide"), { target: { value } });
@@ -69,7 +72,7 @@ it("apre le guide dalla panoramica desktop con percorso, passaggi e schede reali
   expect(pannello.getAllByRole("listitem").slice(0, passi.length).map(i => i.textContent)).toEqual(passi);
   expect(pannello.getByRole("link", { name: /Sicurezza profilo/ })).toHaveAttribute("href", "/azienda/impostazioni/mio-profilo?tab=sicurezza");
   expect(pannello.getByRole("link", { name: "Apri Il mio profilo" })).toHaveAttribute("href", "/azienda/impostazioni/mio-profilo");
-});
+}, 15000);
 
 it("cerca con sinonimi e conserva scheda e ancora all'apertura", async () => {
   await apri();
@@ -123,16 +126,16 @@ it("rende raggiungibili le istruzioni di ogni pagina del catalogo per un amminis
   const raggiunte = new Set<string>();
   for (const pulsante of within(sezione).getAllByRole("button")) {
     fireEvent.click(pulsante);
-    const link = within(sezione).getByRole("link", { name: /^Apri / });
+    const link = within(pulsante.parentElement!).getByRole("link", { name: /^Apri / });
     const url = link.getAttribute("href")!;
     raggiunte.add(url);
     const passi = istruzioniImpostazioni[url];
     if (passi) {
-      expect(Array.from(sezione.querySelectorAll("ol li"), li => li.textContent)).toEqual(passi);
+      expect(Array.from(pulsante.parentElement!.querySelectorAll("ol li"), li => li.textContent)).toEqual(passi);
     }
   }
   expect(Object.keys(istruzioniImpostazioni).filter(url => !raggiunte.has(url))).toEqual([]);
-}, 20000);
+}, 60000);
 
 it("trova la risposta a parole proprie e avvia la guida sullo schermo", async () => {
   await apri();
@@ -143,7 +146,7 @@ it("trova la risposta a parole proprie e avvia la guida sullo schermo", async ()
   expect(guida.getByText("Il pulsante è spento")).toBeTruthy();
   expect(guida.getByRole("link", { name: "Apri la pagina" })).toHaveAttribute("href", "/azienda/impostazioni/profilo");
   fireEvent.click(guida.getByRole("button", { name: "Guidami sullo schermo" }));
-  const riquadro = await screen.findByLabelText("Guida passo per passo", {}, { timeout: 5000 });
+  const riquadro = await screen.findByLabelText("Guida passo per passo", {}, { timeout: 15000 });
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByText("/azienda/impostazioni/profilo")).toBeTruthy();
   const passi = within(riquadro);

@@ -11,7 +11,14 @@ import prove from "../fixtures/guideDomandeAssistenza.json";
 const { guide } = JSON.parse(readFileSync("public/guide/indice.json", "utf8")) as { guide: GuidaIndicizzata[] };
 const { cerca } = creaRicerca(guide);
 const mostrate = (e: EsitoRicerca) => (e.tipo === "trovata" ? [e.guida, ...e.altre] : e.tipo === "nessuna" ? [] : e.guide).map(g => g.id);
-const domande = prove.domande as [string, string[]][], campione = prove.campione as [string, string[]][];
+const dirette = (casi: [string, string[]][]) => casi.filter(([, ids]) => ids.length > 0);
+const domande = dirette(prove.domande as [string, string[]][]), campione = dirette(prove.campione as [string, string[]][]);
+
+it("sull’abbinamento bancario sbagliato avverte prima e propone solo la guida per staccarlo", () => {
+  const sospese = [...prove.domande, ...prove.campione].filter(([, ids]) => !ids.length);
+  expect(sospese).toHaveLength(4);
+  for (const [q] of sospese) expect(cerca(String(q))).toMatchObject({ tipo: "nessuna", vicine: [{ id: "guida-406" }], chiedi: expect.stringContaining("Fermati") });
+});
 
 // Centinaia di ricerche su 2.000 guide: su una macchina carica cinque secondi non bastano.
 describe("domande dell'assistenza", { timeout: 60_000 }, () => {

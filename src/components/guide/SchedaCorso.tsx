@@ -19,7 +19,7 @@ export function SchedaCorso({ titolo, testo, tinta, icona: Icona, dettagli, avan
         <span className="text-xs text-muted-foreground">{dettagli}</span>
         <span className="mt-auto flex items-center justify-end gap-2 pt-2">
           {avanzamento > 0 && <Progress value={avanzamento} className="h-1.5 flex-1" aria-label={`Avanzamento: ${titolo}`} />}
-          <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary">{invito}<ArrowRight aria-hidden className="h-4 w-4" /></span>
+          <span className="inline-flex items-center gap-1 text-sm font-semibold text-orange-700 dark:text-orange-300">{invito}<ArrowRight aria-hidden className="h-4 w-4" /></span>
         </span>
       </span>
     </button>
