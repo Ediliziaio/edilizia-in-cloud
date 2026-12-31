@@ -54,7 +54,8 @@ export function passiGuidati(pagina: string, ricerca = ""): PassoGuidato[] | und
       return !scheda || scheda === "commesse" ? nuovaCommessa : undefined;
     case "/azienda/ordini/nuovo": return formCommessa;
     case "/azienda/documenti":
-      return !scheda && !parametri.get("tipo") ? nuovaFattura : undefined;
+      // La pagina mostra le fatture anche con una scheda che non riconosce (es. un vecchio «ricevute»).
+      return !/^(rubrica|incassi|sdi|fiscalita)$/.test(scheda ?? "") && /^(fattura)?$/.test(parametri.get("tipo") ?? "") ? nuovaFattura : undefined;
     case "/azienda/documenti/nuovo":
       return /^(fattura|fattura_pa)?$/.test(parametri.get("tipo") ?? "") ? formFattura : undefined;
     case "/azienda/attivita": return attivita;

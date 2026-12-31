@@ -58,3 +58,8 @@ it("riparte nella pagina aperta dal pulsante", () => {
   render(<AssistenteVisivo pagina="/azienda/ordini/nuovo" disponibile />);
   expect(screen.getByRole("complementary")).toHaveTextContent("Scegli il cliente");
 });
+
+it("sulle fatture parte anche con una scheda che la pagina ignora, non nelle altre schede", () => {
+  for (const ricerca of ["", "?tab=ricevute", "?tipo=fattura"]) expect(passiGuidati("/azienda/documenti", ricerca)?.[0][0], ricerca).toBe("nuovo-documento");
+  for (const ricerca of ["?tab=sdi", "?tab=incassi", "?tipo=ddt"]) expect(passiGuidati("/azienda/documenti", ricerca), ricerca).toBeUndefined();
+});
