@@ -1,3 +1,4 @@
+import { costiRegistrati } from "@/lib/orders/baseMargine";
 import { expect, it, vi } from "vitest";
 import { leggiFotografia } from "@/hooks/useFotografiaConto";
 import { riconcilia, type Consegna, type Quota } from "@/lib/orders/consumoAcquisto";
@@ -5,7 +6,7 @@ import { riconcilia, type Consegna, type Quota } from "@/lib/orders/consumoAcqui
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
 const dati: Record<string, unknown> = {
-  istante: "2026-12-31T12:00:00Z", revisione: { snapshot: "s" }, ordine: "o", azienda: "a",
+  rientri: 0, istante: "2026-12-31T12:00:00Z", revisione: { snapshot: "s" }, ordine: "o", azienda: "a",
   economia: { consuntivo: 1000, preventivo_totale: 2000, costo_acquisti: 1000 }, quadro: { rate: [], uscite: [], sal_cliente: [] },
   merce: { importo: 10, bolle: 1, righe_senza_valore: 0, importo_fuori: 0, bolle_fuori: 0 },
   fasi: [{ status: "completata" }, { status: "in_corso", percentuale: 20 }],
@@ -19,7 +20,12 @@ it("esclude la quota di un altro cantiere senza duplicare la propria", () => {
   expect(d.acquisti).toMatchObject({ registrato: 500, impegno: 500 });
   expect(d.merce.importo).toBe(10);
 });
-it.each([{ ordine: "x" }, { azienda: "b" }, { revisione: {} }, { merce: {} }, { quote: null }, { quadro: null }, { economia: {} }])(
+it("confronta il reso con la vista senza sottrarlo due volte dai costi", () => {
+  const d = leggiFotografia({ ...dati, rientri: 100 }, "o", "a");
+  expect(costiRegistrati(1400, 900, d.acquisti)).toBe(900);
+  expect(costiRegistrati(1400, 900.01, d.acquisti)).toBeNull();
+});
+it.each([{ rientri: -1 }, { ordine: "x" }, { azienda: "b" }, { revisione: {} }, { merce: {} }, { quote: null }, { quadro: null }, { economia: {} }])(
   "rifiuta una lettura incoerente %j", patch => expect(() => leggiFotografia({ ...dati, ...patch }, "o", "a")).toThrow());
 
 const ordine = { id: "p", oda_number: "1", ordinato: 9000, registrato: 3200, fatture: [{ id: "f" }], costiDiretti: ["c"] };

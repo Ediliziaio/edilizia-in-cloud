@@ -14,6 +14,7 @@ type Risposta = FontiImpegni & {
   revisione: { snapshot: string; campo: string | null; finanza: string | null };
   economia: CanonicalEconomicsRow;
   quadro: unknown;
+  rientri: number;
   fasi: Parameters<typeof avanzamentoFasi>[0];
   avanzamento: number | null;
   merce: { importo: number; bolle: number; righe_senza_valore: number; importo_fuori: number; bolle_fuori: number };
@@ -24,7 +25,7 @@ export function leggiFotografia(data: unknown, ordine: string, azienda: string) 
   const quadro = normalizzaQuadro(d?.quadro);
   const m = d?.merce;
   if (!d || d.ordine !== ordine || d.azienda !== azienda || !d.revisione?.snapshot || !Number.isFinite(Date.parse(d.istante)) ||
-      !quadro || !m || ![m.importo, m.bolle, m.righe_senza_valore, m.importo_fuori, m.bolle_fuori,
+      !quadro || !m || d.rientri < 0 || ![d.rientri, m.importo, m.bolle, m.righe_senza_valore, m.importo_fuori, m.bolle_fuori,
         d.economia?.consuntivo, d.economia?.preventivo_totale, d.economia?.costo_acquisti].every(Number.isFinite) ||
       ![d.fasi, d.ordini, d.costi, d.quote, d.altre, d.documenti].every(Array.isArray)) {
     throw new Error("Conto incompleto");
@@ -32,7 +33,7 @@ export function leggiFotografia(data: unknown, ordine: string, azienda: string) 
   return {
     istante: Date.parse(d.istante), revisione: d.revisione, economia: d.economia, quadro,
     avanzamento: d.avanzamento ?? avanzamentoFasi(d.fasi).avgPct,
-    acquisti: impegniDaFotografia(d),
+    acquisti: { ...impegniDaFotografia(d), rientri: d.rientri },
     merce: { importo: m.importo, bolle: m.bolle, righeSenzaValore: m.righe_senza_valore,
       importoFuori: m.importo_fuori, bolleFuori: m.bolle_fuori },
   };

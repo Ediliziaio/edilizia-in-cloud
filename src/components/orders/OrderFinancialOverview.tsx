@@ -379,6 +379,9 @@ function Numeri(props: Props & {
       </div>
       </div>
       {(daVerificare || quality.status !== "ready") && <p role="status" className="mt-1 text-amber-800 dark:text-amber-300">{t("Dati parziali")} · {quality.issues[0]?.label ?? t("Verifica SAL e costi")}</p>}
+      {!!props.letturaConto?.foto?.acquisti.rientri && <p className="mt-1 text-xs text-muted-foreground">
+        {t("Rientro in magazzino")} · −{formatCurrency(props.letturaConto.foto.acquisti.rientri)} · {t("Senza IVA")}
+      </p>}
       {m && (m.bolle > 0 || m.bolleFuori > 0 || m.righeSenzaValore > 0) && <button type="button" className="block min-h-10 text-left underline" onClick={props.onOpenOrders}>
         {t("DDT da verificare · importi non sommati")} · {m.righeSenzaValore ? "≥ " : ""}{formatCurrency(m.importo + m.importoFuori)}
       </button>}
