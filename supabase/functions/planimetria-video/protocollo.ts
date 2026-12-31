@@ -1,4 +1,8 @@
 import {
+  movimentoValido,
+  promptTour,
+} from "../../../shared/planimetrie/direzioneTour.ts";
+import {
   leggiRegia,
   promptFotografia,
   promptPilota,
@@ -97,7 +101,9 @@ export async function daFotografia(
     resolution: prova ? "720p" : "1080p",
     aspect_ratio: input.formato,
     generate_audio: false,
-    prompt: promptFotografia,
+    prompt: !prova && movimentoValido(input.ripresa)
+      ? promptTour(input.ripresa, input.vita === true)
+      : promptFotografia,
     frame_images: [{
       type: "image_url",
       image_url: { url: s },

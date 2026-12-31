@@ -300,7 +300,7 @@ export default function VideoCasaDialog({
             Genera il tour con le stanze suggerite oppure personalizza il percorso sulla pianta.
           </DialogDescription>
         </DialogHeader>
-        <TourCinema pianoFoto={pianoFoto} key={ambito} piano={pilota} scene={scene.length?scene:tourAutomatico(stanze,[])} memoria={chiave} riordina={(da,a)=>{
+        <TourCinema pianoFoto={pianoFoto ? {...pianoFoto,documento} : undefined} key={ambito} piano={pilota} scene={scene.length?scene:tourAutomatico(stanze,[])} memoria={chiave} riordina={(da,a)=>{
             const lista=[...(scene.length ? scene : tourAutomatico(stanze, []))];
             lista.splice(a,0,...lista.splice(da,1));modifica(lista)
           }} riproduci={async (op,signal)=>{

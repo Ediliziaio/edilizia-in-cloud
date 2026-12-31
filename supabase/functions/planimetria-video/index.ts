@@ -123,9 +123,14 @@ Deno.serve(async (req) => {
     const key = Deno.env.get("OPENROUTER_API_KEY");
     if (!key) return esito("configurazione");
     const cinema = input.studio === true;
-    const modello = input.modello;
+    const demoTour = fotografica && input.tour === true && azienda === pilota &&
+      plan.data.id === "569bf876-4c71-44d1-bc69-e4a6db283159" &&
+      input.versione === 7 &&
+      typeof input.locale === "string" &&
+      ["l1", "l2", "l3"].includes(input.locale);
+    const modello = demoTour ? "seedance-2.6-" + input.locale : input.modello;
     if (
-      cinema &&
+      cinema && !demoTour &&
       !["seedance-2.6", "seedance-2.6-flash", "seedance-2.6-foto"].includes(
         modello,
       )
@@ -168,10 +173,16 @@ Deno.serve(async (req) => {
         },
         body,
       });
-    const prova = fotografica && azienda === pilota &&
-      plan.data.id === "569bf876-4c71-44d1-bc69-e4a6db283159" &&
-      input.versione === 7 && input.formato === "16:9" &&
+    const provaTour = demoTour && input.formato === "16:9" &&
       Date.now() < Date.parse("2027-01-02T00:00:00Z");
+    if (demoTour && !provaTour && ["crea", "tariffa"].includes(input.azione)) {
+      return esito("configurazione");
+    }
+    const prova = provaTour ||
+      input.tour !== true && fotografica && azienda === pilota &&
+        plan.data.id === "569bf876-4c71-44d1-bc69-e4a6db283159" &&
+        input.versione === 7 && input.formato === "16:9" &&
+        Date.now() < Date.parse("2027-01-02T00:00:00Z");
     const prezzo = prova ? 0 : Number(
       Deno.env.get(
         "EIC_VIDEO_CREDITI_" +
@@ -188,8 +199,23 @@ Deno.serve(async (req) => {
     if (input.azione === "crea") {
       let payload;
       try {
-        if (fotografica) payload = await daFotografia(input, prova);
-        else {
+        if (provaTour) {
+          const { data: session } = await servizio.from(
+            "render_stanza_sessions",
+          ).select("config").eq("company_id", azienda).eq("created_by", user.id)
+            .eq("id", input.richiesta).eq("status", "completed").maybeSingle();
+          const ref = session?.config?.planimetria;
+          if (
+            !ref || !session.config.regia_tour ||
+            ref.planimetria_id !== plan.data.id ||
+            ref.locale_id !== input.locale || ref.livello_id !== "pt" ||
+            ref.ambito !== "fatto" || ref.versione !== 7
+          ) return esito("accesso", 403);
+        }
+        if (fotografica) {
+          payload = await daFotografia(input, prova && !provaTour);
+          if (provaTour) payload.resolution = "720p";
+        } else {
           payload = richiesta(input);
           payload.model = "bytedance/" + modello;
           payload.prompt = promptCinema(
@@ -241,7 +267,14 @@ Deno.serve(async (req) => {
         return await salva("incerto");
       }
     }
-    const r = await tabella().select("*").match(filtro).order("creato", {
+    if (
+      input.tour === true &&
+      (!fotografica || typeof input.richiesta !== "string")
+    ) return esito("formato", 400);
+    const r = await tabella().select("*").match({
+      ...filtro,
+      ...(input.tour === true ? { chiave: input.richiesta } : {}),
+    }).order("creato", {
       ascending: false,
     }).limit(1).maybeSingle();
     if (r.error) return esito("configurazione");

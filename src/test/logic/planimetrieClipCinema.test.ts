@@ -24,6 +24,7 @@ it(
  create function refund_render_credit_all(uuid,uuid,jsonb) returns void language sql as $$update public.render_credits set balance=balance+3$$;`);
       await db.exec(readFileSync("supabase/migrations/20300207090000_planimetria_clip_cinema.sql", "utf8"));
       await db.exec(readFileSync("supabase/migrations/20300208131500_cinema_da_fotografia.sql", "utf8"));
+      await db.exec(readFileSync("supabase/migrations/20300208143000_regia_tour_demo.sql", "utf8"));
       const prenota = (modello: string, n: number) =>
         db.query(
           `select prenota_clip_cinema(company_id,gen_random_uuid(),id,7,'${modello}',${n},gen_random_uuid()) from planimetrie`,
@@ -42,6 +43,19 @@ it(
       for (let i = 0; i < 2; i++)
         await db.exec("select annulla_clip_cinema(id) from planimetria_clip_cinema where crediti>0");
       expect(await saldo()).toEqual([{ balance: 5 }]);
+      await expect(prenota("seedance-2.6-l1", 0)).rejects.toThrow();
+      await db.exec(
+        "insert into companies values('d2000000-0000-4000-a000-000000000002');insert into planimetrie values('569bf876-4c71-44d1-bc69-e4a6db283159','d2000000-0000-4000-a000-000000000002',7,null,'bozza')",
+      );
+      for (const locale of ["l1", "l2", "l3"]) {
+        const q =
+          "select prenota_clip_cinema(company_id,gen_random_uuid(),id,7,'seedance-2.6-" +
+          locale +
+          "',0,gen_random_uuid()) from planimetrie where id='569bf876-4c71-44d1-bc69-e4a6db283159'";
+        await db.query(q);
+        await db.exec("update planimetria_clip_cinema set stato='completato'");
+        await expect(db.query(q)).rejects.toThrow();
+      }
       await db.exec("set role authenticated");
       await expect(db.exec("select * from planimetria_clip_cinema")).rejects.toThrow();
     } finally {
