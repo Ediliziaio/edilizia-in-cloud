@@ -1,5 +1,12 @@
+import { controllaFlusso } from "@/components/flow-builder/controlliFlusso";
+import type { Grafo } from "@/components/flow-builder/grafoPassi";
+import type { AutomationFlow } from "@/types/automationBuilder";
+import { verificaPubblicazione } from "@/lib/automations/verificaPubblicazione";
+import { GuidaModello, richiedePersona } from "./GuidaModello";
+import { seedConfigDefaults } from "@/lib/flow-node-catalog";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { automazioniAuthorization } from "@/lib/authorization/commercialiAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -42,7 +49,8 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
   const auth = useAuth();
   const { user } = auth;
   const permissions = usePermissions();
-  const canCreate = !!companyId && auth.effectiveCompany?.id === companyId && !!user?.id && !auth.isLoading
+  const permessi = automazioniAuthorization(permissions);
+  const canCreate = permessi.crea && !!companyId && auth.effectiveCompany?.id === companyId && !!user?.id && !auth.isLoading
     && !permissions.isLoading && !permissions.loadError && !!permissions.canViewMarketingAutomations
     && !permissions.solaLettura && !auth.viewAsRole && !auth.viewAsUserId;
   const authority = JSON.stringify([companyId, user?.id, auth.role, auth.viewAsRole, auth.viewAsUserId, permissions]);
@@ -50,6 +58,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
   useLayoutEffect(() => { currentAuthority.current = canCreate ? authority : ""; return () => { currentAuthority.current = ""; }; }, [canCreate, authority]);
   const queryClient = useQueryClient();
 
+  const [guida, setGuida] = useState<{ modello: FlowTemplate; azienda: string } | null>(null);
   const [activatingId, setActivatingId] = useState<string | null>(null);
   // «Attiva subito» non accende al volo: prima si vede chi riceve cosa.
   const [daAccendere, setDaAccendere] = useState<FlowTemplate | null>(null);
@@ -95,7 +104,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
   // publish=true → "Attiva subito": il flusso nasce già PUBLISHED e operativo
   // (solo per template prontoAllUso, completi senza campi da scegliere).
   const handleUseTemplate = async (template: FlowTemplate, publish = false, initialConfig: Record<string, unknown> = {}) => {
-    if (!canCreate || !companyId || !user?.id) {
+    if (!canCreate || (publish && !permessi.attiva) || !companyId || !user?.id) {
       toast.error(tr("Creazione non disponibile con le autorizzazioni attuali."));
       return;
     }
@@ -131,7 +140,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
           category: template.categoria || "generale",
           config_json: { ...initialConfig, template_id: template.id, template_icona: template.icona },
         } as never)
-        .select("id")
+        .select("*")
         .single();
 
       if (flowErr || !flow) throw flowErr ?? new Error("Impossibile creare il flow");
@@ -148,7 +157,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
         node_type: n.nodeType,
         position_x: n.posX,
         position_y: n.posY,
-        config_json: n.configJson,
+        config_json: n.nodeType === "trigger" ? { ...seedConfigDefaults(template.triggerTipo), ...n.configJson } : n.configJson,
         label: n.label,
       }));
 
@@ -165,8 +174,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
 
       assertCurrent();
       // 3. Insert connections
-      if (template.connections.length > 0) {
-        const connInserts = template.connections.map(c => ({
+      const connInserts = template.connections.map(c => ({
           id: crypto.randomUUID(),
           flow_id: flowId,
           company_id: companyId,
@@ -175,17 +183,25 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
           label: c.label ?? null,
         }));
 
+      if (connInserts.length > 0) {
         const { error: connErr } = await supabase
           .from("automation_connections")
           .insert(connInserts as never[]);
         if (connErr) throw connErr;
       }
 
+      // Il grafo è completo. Un conflitto di pubblicazione deve lasciare intatta la bozza.
+      createdFlowId = null;
       assertCurrent();
       if (publish) {
         if (!template.prontoAllUso) throw new Error("Questo template richiede configurazione prima della pubblicazione");
+        const graph = { nodes: nodeInserts, connections: connInserts } as unknown as Grafo;
+        if (controllaFlusso(graph, tr).some(issue => issue.tipo === "errore"))
+          throw new Error(tr("Apri il modello in bozza per completare i dati mancanti."));
+        await verificaPubblicazione(graph.nodes, flow as unknown as AutomationFlow);
+        assertCurrent();
         const { data: published, error: publishError } = await supabase.from("automation_flows")
-          .update({ status: "published" }).eq("id", flowId).eq("company_id", companyId).eq("status", "draft").select("id").single();
+          .update({ status: "published" }).eq("id", flowId).eq("company_id", companyId).eq("status", "draft").eq("updated_at", flow.updated_at).select("id").single();
         if (publishError || !published) throw publishError ?? new Error("Pubblicazione template non completata");
       }
       assertCurrent();
@@ -267,11 +283,11 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
                       {template.prontoAllUso ? tr("Pronto così com'è") : tr("Da completare")}
                     </span>
                     <div className="flex shrink-0 gap-1.5">
-                      <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => handleUseTemplate(template)} disabled={activatingId !== null || !canCreate}>
+                      <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => companyId && richiedePersona(template) ? setGuida({ modello: template, azienda: companyId }) : void handleUseTemplate(template)} disabled={activatingId !== null || !canCreate}>
                         {isActivating && !daAccendere && <Loader2 className="animate-spin" />}{template.prontoAllUso ? tr("Personalizza") : tr("Usa e completa")}
                       </Button>
                       {template.prontoAllUso && (
-                        <Button size="sm" variant="scelta" className="h-8 text-xs" onClick={() => setDaAccendere(template)} disabled={activatingId !== null || !canCreate}>
+                        <Button size="sm" variant="scelta" className="h-8 text-xs" onClick={() => setDaAccendere(template)} disabled={activatingId !== null || !canCreate || !permessi.attiva}>
                           <Power />{tr("Accendi")}
                         </Button>
                       )}
@@ -284,6 +300,8 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
         </div>
       ))}
 
+      {guida && guida.azienda === companyId && canCreate && <GuidaModello modello={guida.modello} azienda={companyId}
+        chiudi={() => setGuida(null)} crea={m => { setGuida(null); void handleUseTemplate(m); }} />}
       <PrimaDiAccendere
         aperta={!!daAccendere}
         onChiudi={() => setDaAccendere(null)}

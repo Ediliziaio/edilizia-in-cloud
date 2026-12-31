@@ -76,7 +76,7 @@ export function catturaVistaProgetto(r: RichiestaVistaProgetto & { localeId?: st
 
 type Ripresa = (canvas: HTMLCanvasElement, disegna: (vista: Telecamera3D, tempo?: number) => void) => Promise<void>;
 export async function riprendiStanza(r: RichiestaFotogramma, ripresa: Ripresa) {
-  return disegnaFotogramma(r, ripresa);
+  await disegnaFotogramma(r, ripresa);
 }
 
 async function disegnaFotogramma(r: RichiestaVistaProgetto & { localeId?: string }, ripresa?: Ripresa) {
@@ -145,6 +145,8 @@ async function disegnaFotogramma(r: RichiestaVistaProgetto & { localeId?: string
       applicaTelecamera(camera, vista);
       if (aspetto) aspetto.disegna(); else renderer.render(scene, camera);
     });
+    // La callback ha già consumato i fotogrammi. Evita la copia PNG finale, anche in 4K.
+    if (ripresa) return new Blob();
     return await new Promise<Blob>((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error("Immagine non creata."))), "image/png"));
   } finally {
     erba?.libera();

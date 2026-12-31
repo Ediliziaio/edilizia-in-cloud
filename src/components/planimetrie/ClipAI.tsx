@@ -119,7 +119,7 @@ function Risultato({
         <>
           <label className="flex items-start gap-2">
             <input
-              type="checkbox"
+              type="checkbox" aria-label={"Conferma costo e invio a "+nome}
               checked={ok}
               disabled={busy}
               onChange={(e) => consenti(e.target.checked)}
@@ -189,6 +189,7 @@ export function ClipAI({
           marchio: "",
           tagli: [formato],
           live: {
+            riferimentoAI: true,
             indice: i,
             avvia: async (frame) => {
               c.signal.throwIfAborted();
@@ -216,7 +217,7 @@ export function ClipAI({
         Clip AI fotorealistica · Seedance 2.6 e Flash
       </summary>
       <p className="my-3">
-        Una ripresa interna senza audio. Controlla i due fotogrammi prima dell’invio. L’AI può alterare la
+        Ripresa interna senza audio, con porte e luce ferme. Controlla i due fotogrammi prima dell’invio. L’AI può alterare la
         geometria. Le anteprime sono gratuite.
       </p>
       <div className="flex flex-wrap gap-2">

@@ -221,7 +221,7 @@ export function MonitorCinema({
             onDrop={(e) => {
               e.preventDefault();
               const n = e.dataTransfer.getData("application/x-eic-scena");
-              if (sposta && n && +n >= offset && +n < totale && i >= offset && i !== +n)
+              if (sposta && /^\d+$/.test(n) && +n >= offset && +n < totale && i >= offset && i !== +n)
                 riordina(+n - offset, i - offset);
             }}
             onClick={() => seleziona(i)}
@@ -239,6 +239,10 @@ export function MonitorCinema({
           </button>
         ))}
       </div>
+      {sposta && indice>=offset && nomi.length>1 && <div className="flex flex-wrap gap-2 text-xs">
+        <button className="rounded border border-white/30 p-2 disabled:opacity-40" disabled={indice===offset} onClick={()=>riordina(indice-offset,indice-offset-1)}>← Anticipa scena</button>
+        <button className="rounded border border-white/30 p-2 disabled:opacity-40" disabled={indice===totale-1} onClick={()=>riordina(indice-offset,indice-offset+1)}>Posticipa scena →</button>
+      </div>}
     </div>
   );
 }

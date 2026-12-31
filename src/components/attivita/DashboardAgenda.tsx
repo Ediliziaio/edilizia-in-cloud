@@ -1,8 +1,9 @@
+import { taskToday } from "@/lib/attivita/workspace";
 import { useViewPreference } from "@/hooks/useViewPreference";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { addDays, addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameMonth, isToday, parseISO, startOfMonth, startOfWeek } from "date-fns";
+import { addDays, addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameMonth, parseISO, startOfMonth, startOfWeek } from "date-fns";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { ChevronLeft, ChevronRight, ExternalLink, Info, Loader2, Plus, AlertCircle } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -57,7 +58,7 @@ export function DashboardAgenda({ onTaskDrop, tasks, tasksLoading, tasksError, o
   const p = usePermissions();
   const azienda = effectiveCompany?.id !== PLATFORM_ADMIN_COMPANY_ID;
   const mobile = useIsMobile();
-  const [cursor, setCursor] = useState(new Date());
+  const [cursor, setCursor] = useState(() => parseISO(taskToday()));
   // Si parte da «Giorno»: chi apre Attività vede subito cosa deve fare oggi.
   const [view, setView] = useViewPreference<Vista>("agenda.period", "giorno", ["giorno", "settimana", "mese"]);
   const prefKey = `agenda-dashboard-personal-v3:${effectiveCompany?.id}:${user?.id}`;
@@ -149,7 +150,7 @@ export function DashboardAgenda({ onTaskDrop, tasks, tasksLoading, tasksError, o
       <div className="flex items-center gap-1">
         <div className="flex rounded-lg bg-muted p-0.5" role="group" aria-label={t("Vista dell’agenda")}>{(["giorno", "settimana", "mese"] as const).map(v => <button type="button" key={v} aria-pressed={view === v} className={cn("tap-compact rounded-md px-2 py-1 text-xs capitalize", focusRing, view === v ? "bg-card font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")} onClick={() => setView(v)}>{t(v)}</button>)}</div>
         <Button size="icon" variant="ghost" className="ms-auto size-7 shrink-0" aria-label={t("Periodo precedente")} onClick={() => navigate(-1)}><ChevronLeft className="size-4 rtl:rotate-180" /></Button>
-        <Button size="sm" variant="ghost" className="h-7 shrink-0 px-1.5 text-xs" onClick={() => select(new Date())}>{t("Oggi")}</Button>
+        <Button size="sm" variant="ghost" className="h-7 shrink-0 px-1.5 text-xs" onClick={() => select(parseISO(taskToday()))}>{t("Oggi")}</Button>
         <Button size="icon" variant="ghost" className="size-7 shrink-0" aria-label={t("Periodo successivo")} onClick={() => navigate(1)}><ChevronRight className="size-4 rtl:rotate-180" /></Button>
         {azienda && p.canViewCalendar && <Button asChild size="icon" variant="ghost" className="size-7 shrink-0 text-muted-foreground"><Link to="/azienda/calendario" aria-label={t("Calendario lavori")} title={t("Calendario lavori")}><ExternalLink className="size-3.5" /></Link></Button>}
       </div>
@@ -166,11 +167,11 @@ export function DashboardAgenda({ onTaskDrop, tasks, tasksLoading, tasksError, o
           const eventi=calendar.items.get(key)??[];
           return <button key={key} {...dateTarget(key)} type="button" aria-pressed={selected}
             aria-label={format(day,"EEEE d MMMM yyyy",{locale:dateFnsCampo()})}
-            aria-current={isToday(day)?"date":undefined}
+            aria-current={format(day, "yyyy-MM-dd") === taskToday()?"date":undefined}
             title={eventi.length?t(eventi.length===1?"{n} evento":"{n} eventi",{n:eventi.length}):undefined}
             onClick={()=>selected?onDateSelect(null):select(day)}
             className={cn("relative flex h-12 flex-col pb-1.5 items-center justify-center rounded-lg text-xs capitalize leading-tight hover:bg-muted",focusRing,
-              isToday(day)&&"bg-primary/10 font-semibold text-primary",selected&&"bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-foreground")}>
+              format(day, "yyyy-MM-dd") === taskToday()&&"bg-primary/10 font-semibold text-primary",selected&&"bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-foreground")}>
             <span>{format(day,"EEEEEE",{locale:dateFnsCampo()})}</span>
             <strong className="text-sm tabular-nums">{format(day,"d")}</strong>
             <span aria-hidden className="absolute inset-x-0 bottom-1 flex justify-center gap-0.5">{FONTI_IN_ORDINE.filter(layer=>eventi.some(e=>e.layer===layer)).slice(0,3).map(layer=><span key={layer} className={cn("size-1 rounded-full",selected?"bg-primary-foreground":AGENDA_LAYERS[layer].dot)}/>)}</span>
@@ -197,7 +198,7 @@ export function DashboardAgenda({ onTaskDrop, tasks, tasksLoading, tasksError, o
             const poses = calendar.poses.get(key) ?? 0;
             const selected = selectedDate === key;
             return <button key={key} {...dateTarget(key)} onClick={() => select(day)} aria-pressed={selected} aria-label={poses ? t("{data}: {n} attività, {altri} altri eventi, {pose} pose nel periodo", { data: format(day, "EEEE d MMMM yyyy", { locale: dateFnsCampo() }), n: count, altri: items.length - count, pose: poses }) : t("{data}: {n} attività, {altri} altri eventi", { data: format(day, "EEEE d MMMM yyyy", { locale: dateFnsCampo() }), n: count, altri: items.length - count })} className={cn("tap-compact flex h-24 min-w-0 flex-col overflow-hidden rounded-lg border p-1.5 text-left", selected ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border/60 hover:bg-muted/40", !isSameMonth(day, cursor) && "opacity-40", day.getDay() % 6 === 0 && !selected && "bg-muted/30")}>
-              <span className={cn("mb-1 inline-flex h-6 w-6 shrink-0 items-center justify-center self-start rounded-full text-xs font-medium", isToday(day) && "bg-primary text-primary-foreground")}>{format(day, "d")}</span>
+              <span className={cn("mb-1 inline-flex h-6 w-6 shrink-0 items-center justify-center self-start rounded-full text-xs font-medium", format(day, "yyyy-MM-dd") === taskToday() && "bg-primary text-primary-foreground")}>{format(day, "d")}</span>
               <div className="min-h-0 flex-1 space-y-1 overflow-hidden">{items.slice(0, mobile ? 0 : 2).map(item => <p key={item.id} title={item.title} className="flex items-center gap-1 text-[10px] leading-tight"><span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", AGENDA_LAYERS[item.layer].dot)} /><span className="truncate">{item.time && `${item.time} `}{item.title}</span></p>)}{mobile && items.length > 0 && <span className="text-xs font-medium text-primary">{items.length}</span>}{items.length > 2 && !mobile && <span className="block text-[10px] text-muted-foreground">{t("+{n} eventi", { n: items.length - 2 })}</span>}</div>
               {poses > 0 && <span className="mt-1 truncate text-[9px] text-emerald-700 dark:text-emerald-400">{t(poses === 1 ? "{n} posa" : "{n} pose", { n: poses })}</span>}
             </button>;
@@ -219,7 +220,7 @@ export function DashboardAgenda({ onTaskDrop, tasks, tasksLoading, tasksError, o
         // In vista giorno data e «aggiungi» sono già in testata: qui restano solo gli eventi.
         return <section key={key} className="py-2 first:pt-0 last:pb-0" aria-label={dayName}>
           {view === "settimana" && <div className="flex min-h-7 items-center gap-x-2">
-            <button type="button" onClick={() => select(day)} className={cn("min-w-0 truncate rounded-sm text-left text-sm font-medium first-letter:uppercase", focusRing, isToday(day) && "text-primary")}>{dayName}</button>
+            <button type="button" onClick={() => select(day)} className={cn("min-w-0 truncate rounded-sm text-left text-sm font-medium first-letter:uppercase", focusRing, format(day, "yyyy-MM-dd") === taskToday() && "text-primary")}>{dayName}</button>
             {items.length > 0 && <span className="text-xs tabular-nums text-muted-foreground" aria-label={t(items.length === 1 ? "{n} evento" : "{n} eventi", { n: items.length })}>{items.length}</span>}
             <span className="ms-auto">{nuova(key)}</span>
           </div>}
