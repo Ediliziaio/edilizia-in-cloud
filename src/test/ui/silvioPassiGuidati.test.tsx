@@ -68,3 +68,11 @@ it("segue la fattura anche nella bozza appena creata", () => {
   expect(passiGuidati("/azienda/documenti/cf574ba7-246f-43f5-9700-2d250f97ff34")?.[0][0]).toBe("fattura-cliente");
   expect(passiGuidati("/azienda/documenti/fatture-ricevute")).toBeUndefined();
 });
+
+it("la ripresa supera la pagina di passaggio della nuova fattura", () => {
+  sessionStorage.setItem("silvio-continua", String(Date.now()));
+  render(<AssistenteVisivo pagina="/azienda/documenti/nuovo" ricerca="?tipo=fattura" disponibile />).unmount();
+  render(<AssistenteVisivo pagina="/azienda/documenti/cf574ba7-246f-43f5-9700-2d250f97ff34" disponibile />);
+  expect(screen.getByRole("complementary")).toHaveTextContent("Cerca il cliente");
+  expect(sessionStorage.getItem("silvio-continua")).toBeNull();
+});
