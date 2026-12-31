@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ScelteCinema } from "./TourCinema";
 export interface Studio {
+  pianoFoto?:import("./StudioFotografico").PianoFoto;
   riproduci: (op: ScelteCinema, signal: AbortSignal) => Promise<void>;
   riordina: (da: number, a: number) => void;
   memoria?: string;

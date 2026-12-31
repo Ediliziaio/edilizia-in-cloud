@@ -1,5 +1,6 @@
 import {
   leggiRegia,
+  promptFotografia,
   promptPilota,
 } from "../../../shared/planimetrie/regiaSeedance.ts";
 export const pilota = "d2000000-0000-4000-a000-000000000002";
@@ -59,5 +60,48 @@ export function richiesta(input: Record<string, unknown>) {
       image_url: { url: v.url },
       frame_type: i ? "last_frame" : "first_frame",
     })),
+  };
+}
+
+export async function daFotografia(
+  input: Record<string, unknown>,
+  prova: boolean,
+) {
+  const s = input.foto;
+  if (
+    input.conferma !== true || typeof s !== "string" || s.length > 3050000 ||
+    !s.startsWith("data:image/png;base64,iVBORw0KGgo") ||
+    !["16:9", "9:16"].includes(String(input.formato)) ||
+    typeof input.formato !== "string"
+  ) throw Error("Fotografia");
+  const bytes = Uint8Array.from(atob(s.slice(22)), (c) => c.charCodeAt(0));
+  const view = new DataView(bytes.buffer);
+  const w = view.getUint32(16), h = view.getUint32(20);
+  if (
+    Math.min(w, h) < 360 || Math.max(w, h) > 2400 ||
+    Math.abs(w / h - (input.formato === "16:9" ? 16 / 9 : 9 / 16)) > .003
+  ) throw Error("Dimensioni");
+  if (prova) {
+    const hash = Array.from(
+      new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+      (x) => x.toString(16).padStart(2, "0"),
+    ).join("");
+    if (
+      hash !==
+        "a78ec99817d598ede0eefb9a942d051dfac185af4299432fd58fde26f29c7650"
+    ) throw Error("Immagine di prova diversa");
+  }
+  return {
+    model: "bytedance/seedance-2.6",
+    duration: 5,
+    resolution: prova ? "720p" : "1080p",
+    aspect_ratio: input.formato,
+    generate_audio: false,
+    prompt: promptFotografia,
+    frame_images: [{
+      type: "image_url",
+      image_url: { url: s },
+      frame_type: "first_frame",
+    }],
   };
 }
