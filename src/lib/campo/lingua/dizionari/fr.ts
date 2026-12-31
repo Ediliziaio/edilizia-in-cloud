@@ -85065,5 +85065,6 @@ const dizionario: Dizionario = {
   "Non riesco a leggere il materiale da parte per il cantiere.": "Impossible de lire le matériel mis de côté pour le chantier.",
   "Scrivi quanto è uscito, in {unita}. La quantità del rapportino resta invariata.": "Indiquez la quantité sortie, en {unita}. La quantité du rapport reste inchangée.",
   "La quantità supera la disponibilità del magazzino.": "La quantité dépasse le stock disponible.",
+  "Ha le matricole: lo consegna il magazzino.": "Il a des numéros de série : le dépôt le remet.",
 };
 export default dizionario;

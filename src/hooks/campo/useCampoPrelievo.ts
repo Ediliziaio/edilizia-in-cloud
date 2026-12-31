@@ -93,6 +93,21 @@ export function useCampoPrenotati(companyId: string, cantiereId: string, enabled
   });
 }
 
+/** Gli articoli a matricola: dal cantiere non si prelevano, perché lì la matricola non si può scegliere. */
+export function useCampoAMatricola(companyId: string, enabled: boolean) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["campo-warehouse-stock", companyId, user?.id, "a-matricola"],
+    enabled: !!user?.id && !!companyId && enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async ({ signal }): Promise<string[]> => {
+      const { data, error } = await supabase.rpc("campo_magazzino_a_matricola", { p_azienda: companyId }).abortSignal(signal);
+      if (error) throw error;
+      return (data ?? []).map((a) => a.id);
+    },
+  });
+}
+
 export function useCampoCantieriPrelievo(companyId: string, enabled: boolean) {
   const { user } = useAuth();
   return useQuery({

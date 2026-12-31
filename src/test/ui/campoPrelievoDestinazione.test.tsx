@@ -9,7 +9,7 @@ import {
   BOZZA_PRELIEVO_VUOTA, bozzeCantieriPrelievo, chiaveBozzaPrelievo, leggiBozzaPrelievo, quantitaNelleBozze, salvaBozzaPrelievo,
 } from "@/lib/campo/bozzaPrelievo";
 
-const state = vi.hoisted(() => ({ mutate: vi.fn(), refetch: vi.fn(), disponibile: 10, online: true, datiInCache: true, depositoTubo: "deposito", prelievi: [] as unknown[], prenotati: {} as Record<string, unknown[]>, cantieri: [
+const state = vi.hoisted(() => ({ mutate: vi.fn(), refetch: vi.fn(), disponibile: 10, online: true, datiInCache: true, depositoTubo: "deposito", prelievi: [] as unknown[], matricole: [] as string[], prenotati: {} as Record<string, unknown[]>, cantieri: [
   { id: "C064", order_code: "C-064", description: "Via Roma" },
   { id: "C065", order_code: "C-065", description: "Scuola via Milano" },
 ] }));
@@ -26,6 +26,7 @@ vi.mock("@/hooks/campo/useCampoPrelievo", () => ({
   }),
   useCampoCantieriPrelievo: () => ({ data: state.datiInCache ? state.cantieri : undefined, refetch: state.refetch }),
   useCampoPrenotati: (_azienda: string, cantiere: string) => ({ data: state.prenotati[cantiere] ?? [], isError: false, refetch: state.refetch }),
+  useCampoAMatricola: () => ({ data: state.matricole }),
   // Un magazzino solo: niente pulsanti dei magazzini (24/11).
   useCampoMagazzini: () => ({ data: [] as unknown[] }),
 }));
@@ -64,6 +65,7 @@ beforeEach(async () => {
   state.datiInCache = true;
   state.prelievi = [];
   state.prenotati = {};
+  state.matricole = [];
   state.depositoTubo = "deposito";
   state.online = true;
   state.refetch.mockClear();
@@ -143,6 +145,14 @@ describe("Destinazione del prelievo dall’app operaio", () => {
     expect(state.mutate.mock.calls[0][0]).toMatchObject({
       orderId: "C065", warehouseId: "deposito", righe: [{ stock_item_id: "tubo", quantita: 2.25 }],
     });
+  });
+
+  it("un articolo a matricola non si aggiunge: lo consegna il magazzino", () => {
+    state.matricole = ["tubo"];
+    inventario("C065");
+    expect(screen.queryByRole("button", { name: "Aggiungi Tubo corrugato al prelievo" })).toBeNull();
+    expect(screen.getByText("Ha le matricole: lo consegna il magazzino.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Aggiungi Viti zincate al prelievo" })).toBeEnabled();
   });
 
   it("richiede una scelta esplicita se il cantiere di partenza non è più assegnato", async () => {

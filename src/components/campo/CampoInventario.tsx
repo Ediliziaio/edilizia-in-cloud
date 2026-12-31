@@ -11,7 +11,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Textarea } from "@/components/ui/textarea";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import {
-  useCampoCantieriPrelievo, useCampoInventario, useCampoMagazzini, useCampoPrenotati, useMieiPrelievi,
+  useCampoAMatricola, useCampoCantieriPrelievo, useCampoInventario, useCampoMagazzini, useCampoPrenotati, useMieiPrelievi,
   type CantierePrelievo, type StockCampo,
 } from "@/hooks/campo/useCampoPrelievo";
 import { useMiaGiornata } from "@/hooks/campo/useCampoGiornata";
@@ -118,6 +118,8 @@ export function CampoInventario({ companyId, userId, attivo, puoPrelevare, richi
   const cantiere = cantieriPerId.get(cantiereAttivo);
   const prenotati = useCampoPrenotati(companyId, cantiere?.id ?? "", attivo && puoPrelevare);
   const daParte = new Map((prenotati.data ?? []).map((articolo) => [articolo.id, articolo]));
+  // Se l'elenco non arriva decide il server, che un articolo a matricola lo rifiuta comunque.
+  const aMatricola = new Set(useCampoAMatricola(companyId, attivo && puoPrelevare).data);
   const trovato = cerca.toLocaleLowerCase();
   // In cima ciò che è da parte per questo cantiere, poi l'inventario; il libero è lo stesso per tutti.
   const articoli: StockCampo[] = [
@@ -373,7 +375,7 @@ export function CampoInventario({ companyId, userId, attivo, puoPrelevare, richi
             const { altre, disponibile, errore } = verificaQuantita(riga?.articolo ?? articolo, riga?.quantita, inVerifica);
             const residuoPerCantiere = puoPrelevare && !!cantiere && !inVerifica && altre > 0;
             const stessoMagazzino = !righe.length || articolo.warehouse_id === righe[0].articolo.warehouse_id;
-            const puoAggiungere = puoPrelevare && !!cantiere && !inVerifica && articolo.disponibile > 0 && stessoMagazzino;
+            const puoAggiungere = puoPrelevare && !!cantiere && !inVerifica && articolo.disponibile > 0 && stessoMagazzino && !aMatricola.has(articolo.id);
             return (
               <li key={articolo.id} className={cn("rounded-xl border bg-card px-2.5 py-1.5 sm:px-3.5 sm:py-2.5", riga && "border-primary", articolo.disponibile <= 0 && "opacity-70")}>
                 <div className="flex items-center justify-between gap-2 sm:gap-4">
@@ -419,7 +421,9 @@ export function CampoInventario({ companyId, userId, attivo, puoPrelevare, richi
                       onChange={(valore) => aggiorna(attiva, articolo.id, valore)} onRemove={() => rimuovi(attiva, articolo.id)} />
                   </div>
                 )}
-                {puoPrelevare && !stessoMagazzino && articolo.disponibile > 0 &&
+                {puoPrelevare && aMatricola.has(articolo.id) &&
+                  <p className="mt-1 text-xs text-muted-foreground">{t("Ha le matricole: lo consegna il magazzino.")}</p>}
+                {puoPrelevare && !stessoMagazzino && !aMatricola.has(articolo.id) && articolo.disponibile > 0 &&
                   <p className="mt-1 text-xs text-muted-foreground">{t("Prelievo da un altro magazzino.")}</p>}
               </li>
             );

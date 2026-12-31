@@ -85065,5 +85065,6 @@ const dizionario: Dizionario = {
   "Non riesco a leggere il materiale da parte per il cantiere.": "The material set aside for the site can't be read.",
   "Scrivi quanto è uscito, in {unita}. La quantità del rapportino resta invariata.": "Enter how much left the warehouse, in {unita}. The quantity in the daily report stays the same.",
   "La quantità supera la disponibilità del magazzino.": "The quantity is more than the warehouse has available.",
+  "Ha le matricole: lo consegna il magazzino.": "It has serial numbers: the warehouse hands it over.",
 };
 export default dizionario;

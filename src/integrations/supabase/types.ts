@@ -160905,6 +160905,10 @@ export type Database = {
         }
         Returns: Json
       }
+      campo_magazzino_a_matricola: {
+        Args: { p_azienda: string }
+        Returns: { id: string }[]
+      }
       campo_magazzino_prenotati: {
         Args: { p_azienda: string; p_cantiere: string }
         Returns: {

@@ -85065,5 +85065,6 @@ const dizionario: Dizionario = {
   "Non riesco a leggere il materiale da parte per il cantiere.": "ما قدرتش نقرا المواد المحجوزة للورش.",
   "Scrivi quanto è uscito, in {unita}. La quantità del rapportino resta invariata.": "كتب شحال خرج ب {unita}. الكمية ديال التقرير كتبقى كيف ما هي.",
   "La quantità supera la disponibilità del magazzino.": "الكمية كثر من المتوفر فالمخزن.",
+  "Ha le matricole: lo consegna il magazzino.": "عندو أرقام تسلسلية: كيسلمو المخزن.",
 };
 export default dizionario;
