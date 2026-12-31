@@ -1,3 +1,5 @@
+import { ClipAI } from "./ClipAI";
+import { MonitorCinema, type Studio } from "./MonitorCinema";
 import { useState } from "react";
 import {
   Clapperboard,
@@ -37,10 +39,38 @@ function Clip({ formato, blob }: ClipCinema) {
         playsInline
         className="h-52 w-full rounded-md bg-black object-contain"
       />
+      <span className="text-xs">
+        {blob.type === "video/mp4" ? "MP4" : "WebM"} · {(blob.size / 1048576).toFixed(1)} MB
+      </span>
+      {typeof navigator.share === "function" &&
+        navigator.canShare?.({
+          files: [
+            new File([blob], "tour." + (blob.type === "video/mp4" ? "mp4" : "webm"), { type: blob.type }),
+          ],
+        }) && (
+          <Button
+            variant="outline"
+            onClick={() =>
+              void navigator
+                .share({
+                  files: [
+                    new File([blob], "tour." + (blob.type === "video/mp4" ? "mp4" : "webm"), {
+                      type: blob.type,
+                    }),
+                  ],
+                })
+                .catch((): void => {})
+            }
+          >
+            Condividi {nome.toLowerCase()}
+          </Button>
+        )}
       <Button
         size="sm"
         variant="outline"
-        onClick={() => scaricaBlob(blob, "tour-" + nome.toLowerCase() + ".webm")}
+        onClick={() =>
+          scaricaBlob(blob, "tour-" + nome.toLowerCase() + (blob.type === "video/mp4" ? ".mp4" : ".webm"))
+        }
       >
         <Download className="size-4" /> Scarica {nome.toLowerCase()}
       </Button>
@@ -49,6 +79,11 @@ function Clip({ formato, blob }: ClipCinema) {
 }
 
 export function TourCinema({
+  riproduci,
+  riordina,
+  memoria,
+  piano,
+  scene,
   progetto,
   occupato,
   avvia,
@@ -58,7 +93,7 @@ export function TourCinema({
   nomi,
   automatica,
   sequenza,
-}: {
+}: Studio & {
   progetto: boolean;
   occupato: boolean;
   stato: string;
@@ -70,14 +105,41 @@ export function TourCinema({
   interrompi: () => void;
 }) {
   const quanti = nomi.length;
-  const [programma, regia] = useState<Programma>("visita");
-  const [qualita, scegli] = useState<QualitaCinema>("hd");
-  const [taglio, ritaglia] = useState<Taglio | "duo">("duo");
-  const [stile, arreda] = useState<StileVideo>("organico");
-  const [urbano, citta] = useState(false);
-  const [cammina, passeggiata] = useState(false);
-  const [esterno, fuori] = useState(false);
-  const [illuminazione, illumina] = useState("giorno");
+  const chiave = memoria && "studio." + memoria;
+  const [iniziale] = useState(() => {
+    try {
+      const dati: unknown = chiave && JSON.parse(localStorage.getItem(chiave) ?? "null");
+      return Array.isArray(dati) ? dati.map(String) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [marchio, firmaVideo] = useState((iniziale[8] ?? "").slice(0, 42));
+  const [mp4, formatoFile] = useState(iniziale[9] !== "false");
+  const [nota, notifica] = useState("");
+  const [programma, regia] = useState<Programma>(
+    "visita immobiliare social cliente confronto".split(" ").includes(iniziale[0]) &&
+      (progetto || iniziale[0] !== "confronto")
+      ? (iniziale[0] as Programma)
+      : "visita",
+  );
+  const [qualita, scegli] = useState<QualitaCinema>(
+    "rapida hd full fluida uhd".split(" ").includes(iniziale[1]) ? (iniziale[1] as QualitaCinema) : "hd",
+  );
+  const [taglio, ritaglia] = useState<Taglio | "duo">(
+    "duo 16:9 9:16 1:1".split(" ").includes(iniziale[2]) ? (iniziale[2] as Taglio | "duo") : "duo",
+  );
+  const [stile, arreda] = useState<StileVideo>(
+    "organico originale contemporaneo".split(" ").includes(iniziale[3])
+      ? (iniziale[3] as StileVideo)
+      : "organico",
+  );
+  const [urbano, citta] = useState(iniziale[5] === "true");
+  const [cammina, passeggiata] = useState(iniziale[6] === "true");
+  const [esterno, fuori] = useState(iniziale[7] === "true");
+  const [illuminazione, illumina] = useState(
+    "giorno tramonto diffusa sera".split(" ").includes(iniziale[4]) ? iniziale[4] : "giorno",
+  );
   const tramonto = illuminazione === "tramonto";
   const [importo, prezzo] = useState("");
   const [clip, salva] = useState<ClipCinema[]>([]);
@@ -118,29 +180,35 @@ export function TourCinema({
     urbano,
     illuminazione,
     importo,
+    marchio,
+    mp4,
     nomi,
     sequenza,
   ]);
+  const op: ScelteCinema = {
+    marchio,
+    mp4,
+    luce: illuminazione === "sera" || illuminazione === "diffusa" ? illuminazione : "giorno",
+    programma,
+    qualita,
+    tagli,
+    esterno: esterno && !confronto,
+    cammina: cammina && !confronto,
+    urbano,
+    tramonto,
+    stile: confronto ? "originale" : stile,
+    importo: costo,
+  };
   async function crea() {
-    origine(firma);
     genera(true);
-    salva([]);
+    let ricevuti = 0;
     try {
-      await avvia(
-        {
-          luce: illuminazione === "sera" || illuminazione === "diffusa" ? illuminazione : "giorno",
-          programma,
-          qualita,
-          tagli,
-          esterno: esterno && !confronto,
-          cammina: cammina && !confronto,
-          urbano,
-          tramonto,
-          stile: confronto ? "originale" : stile,
-          importo: costo,
-        },
-        (c) => salva((prima) => [...prima, c]),
-      );
+      await avvia(op, (c) => {
+        ricevuti++;
+        origine(firma);
+        const primo = ricevuti === 1;
+        salva((prima) => (primo ? [c] : [...prima, c]));
+      });
     } finally {
       genera(false);
     }
@@ -155,180 +223,250 @@ export function TourCinema({
           {tagli.length} video · {secondi} s{tagli.length > 1 ? " ciascuno" : ""} · 0 crediti
         </span>
       </div>
-      <div className="space-y-3 p-3 sm:p-4">
-        <fieldset
-          disabled={occupato || attivo}
-          className="grid min-w-0 grid-cols-2 gap-3 text-xs text-muted-foreground md:grid-cols-4"
-        >
-          <div
-            role="group"
-            aria-label="Formati del tour"
-            className="col-span-full grid grid-cols-2 gap-2 sm:grid-cols-4"
-          >
-            {formati.map(([id, nome, ratio, Icon]) => (
-              <button
-                type="button"
-                key={id}
-                aria-pressed={taglio === id}
-                onClick={() => ritaglia(id)}
-                className="flex min-w-0 items-center gap-2 rounded-xl border p-2 text-left text-foreground transition-colors hover:bg-muted focus-visible:ring-2 aria-pressed:border-teal-700 aria-pressed:bg-teal-50 aria-pressed:text-teal-950 sm:p-3"
-              >
-                <Icon className="size-5 shrink-0" />
-                <span>
-                  <strong className="block text-xs sm:text-sm">{nome}</strong>
-                  {ratio}
-                </span>
-                {taglio === id && <CheckCircle2 className="ml-auto hidden size-4 sm:block" />}
-              </button>
-            ))}
+      <div className="grid min-w-0 gap-4 p-3 sm:p-4 lg:grid-cols-[1.25fr_1fr]">
+        {!!quanti && !occupato && !attivo ? (
+          <MonitorCinema
+            key={firma}
+            op={op}
+            nomi={nomi}
+            secondi={secondi}
+            riproduci={riproduci}
+            riordina={riordina}
+          />
+        ) : (
+          <div className="grid place-items-center rounded-xl bg-muted p-5 text-sm">
+            {quanti ? "Anteprima sospesa durante l’elaborazione" : "Nessun ambiente disponibile"}
           </div>
-          <label>
-            Regia
-            <select
-              className={campo}
-              value={programma}
-              onChange={(e) => regia(e.target.value as Programma)}
+        )}
+        <div className="min-w-0 space-y-3">
+          <fieldset
+            disabled={occupato || attivo}
+            className="grid min-w-0 grid-cols-2 gap-3 text-xs text-muted-foreground md:grid-cols-2"
+          >
+            <div
+              role="group"
+              aria-label="Formati del tour"
+              className="col-span-full grid grid-cols-2 gap-2 sm:grid-cols-2"
             >
-              <option value="visita">Visita breve</option>
-              <option value="immobiliare">Immobiliare · 60 s</option>
-              <option value="social">Social · 30 s</option>
-              <option value="cliente">Presentazione cliente</option>
-              <option value="confronto" disabled={!progetto}>
-                Prima e dopo{!progetto && " · apri un progetto"}
-              </option>
-            </select>
-          </label>
-          <label>
-            Qualità cinema
-            <select
-              className={campo}
-              value={qualita}
-              onChange={(e) => scegli(e.target.value as QualitaCinema)}
-            >
-              <option value="rapida">Rapida · 12 fps</option>
-              <option value="hd">HD · 24 fps</option>
-              <option value="full">Full HD · 30 fps</option>
-              <option value="fluida">Full HD · 60 fps</option>
-              <option value="uhd">4K · 30 fps</option>
-            </select>
-          </label>
-          <label>
-            Arredo cinema
-            <select
-              className={campo}
-              disabled={confronto}
-              value={confronto ? "originale" : stile}
-              onChange={(e) => arreda(e.target.value as StileVideo)}
-            >
-              <option value="organico">Rovere e lino</option>
-              <option value="contemporaneo">Contemporaneo</option>
-              <option value="originale">Da pianta</option>
-            </select>
-          </label>
-          <label>
-            Luce cinema
-            <select className={campo} value={illuminazione} onChange={(e) => illumina(e.target.value)}>
-              <option value="giorno">Giorno</option>
-              <option value="tramonto">Tramonto</option>
-              <option value="diffusa">Diffusa</option>
-              <option value="sera">Sera</option>
-            </select>
-          </label>
-          {!confronto && (
-            <label className="col-span-2 flex items-center gap-2 text-sm text-foreground">
-              <input type="checkbox" checked={esterno} onChange={(e) => fuori(e.target.checked)} />
-              Volo esterno
-            </label>
-          )}
-
-          {!confronto && (
-            <label className="col-span-2 flex items-center gap-2 text-sm text-foreground">
-              <input type="checkbox" checked={cammina} onChange={(e) => passeggiata(e.target.checked)} />
-              Attraversa le porte libere
-            </label>
-          )}
-          <label className="col-span-2 flex items-center gap-2 text-sm text-foreground">
-            <input type="checkbox" checked={urbano} onChange={(e) => citta(e.target.checked)} />
-            Piazza urbana illustrativa
-          </label>
-          {programma === "cliente" && (
-            <label className="col-span-2">
-              Totale da mostrare nel video (€), facoltativo
-              <input
-                type="number"
-                min="0"
-                step=".01"
+              {formati.map(([id, nome, ratio, Icon]) => (
+                <button
+                  type="button"
+                  key={id}
+                  aria-pressed={taglio === id}
+                  onClick={() => ritaglia(id)}
+                  className="flex min-w-0 items-center gap-2 rounded-xl border p-2 text-left text-foreground transition-colors hover:bg-muted focus-visible:ring-2 aria-pressed:border-teal-700 aria-pressed:bg-teal-50 aria-pressed:text-teal-950 sm:p-3"
+                >
+                  <Icon className="size-5 shrink-0" />
+                  <span>
+                    <strong className="block text-xs sm:text-sm">{nome}</strong>
+                    {ratio}
+                  </span>
+                  {taglio === id && <CheckCircle2 className="ml-auto hidden size-4 sm:block" />}
+                </button>
+              ))}
+            </div>
+            <label>
+              Regia
+              <select
                 className={campo}
-                value={importo}
-                onChange={(e) => prezzo(e.target.value)}
+                value={programma}
+                onChange={(e) => regia(e.target.value as Programma)}
+              >
+                <option value="visita">Visita breve</option>
+                <option value="immobiliare">Immobiliare · 60 s</option>
+                <option value="social">Social · 30 s</option>
+                <option value="cliente">Presentazione cliente</option>
+                <option value="confronto" disabled={!progetto}>
+                  Prima e dopo{!progetto && " · apri un progetto"}
+                </option>
+              </select>
+            </label>
+            <label>
+              Qualità cinema
+              <select
+                className={campo}
+                value={qualita}
+                onChange={(e) => scegli(e.target.value as QualitaCinema)}
+              >
+                <option value="rapida">Rapida · 12 fps</option>
+                <option value="hd">HD · 24 fps</option>
+                <option value="full">Full HD · 30 fps</option>
+                <option value="fluida">Full HD · 60 fps</option>
+                <option value="uhd">4K · 30 fps</option>
+              </select>
+            </label>
+            <label>
+              Arredo cinema
+              <select
+                className={campo}
+                disabled={confronto}
+                value={confronto ? "originale" : stile}
+                onChange={(e) => arreda(e.target.value as StileVideo)}
+              >
+                <option value="organico">Rovere e lino</option>
+                <option value="contemporaneo">Contemporaneo</option>
+                <option value="originale">Da pianta</option>
+              </select>
+            </label>
+            <label>
+              Luce cinema
+              <select className={campo} value={illuminazione} onChange={(e) => illumina(e.target.value)}>
+                <option value="giorno">Giorno</option>
+                <option value="tramonto">Tramonto</option>
+                <option value="diffusa">Diffusa</option>
+                <option value="sera">Sera</option>
+              </select>
+            </label>
+            {!confronto && (
+              <label className="col-span-2 flex items-center gap-2 text-sm text-foreground">
+                <input type="checkbox" checked={esterno} onChange={(e) => fuori(e.target.checked)} />
+                Volo esterno
+              </label>
+            )}
+
+            {!confronto && (
+              <label className="col-span-2 flex items-center gap-2 text-sm text-foreground">
+                <input type="checkbox" checked={cammina} onChange={(e) => passeggiata(e.target.checked)} />
+                Attraversa le porte libere
+              </label>
+            )}
+            <label className="col-span-2 flex items-center gap-2 text-sm text-foreground">
+              <input type="checkbox" checked={urbano} onChange={(e) => citta(e.target.checked)} />
+              Piazza urbana illustrativa
+            </label>
+            {programma === "cliente" && (
+              <label className="col-span-2">
+                Totale da mostrare nel video (€), facoltativo
+                <input
+                  type="number"
+                  min="0"
+                  step=".01"
+                  className={campo}
+                  value={importo}
+                  onChange={(e) => prezzo(e.target.value)}
+                />
+              </label>
+            )}
+            <label className="col-span-full">
+              Firma aziendale
+              <input
+                className={campo}
+                maxLength={42}
+                value={marchio}
+                onChange={(e) => firmaVideo(e.target.value)}
+                placeholder="Nome impresa · facoltativo"
               />
             </label>
-          )}
-        </fieldset>
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="mr-1 text-muted-foreground">
-            {automatica ? "Tour automatico" : "Scene scelte"}
-          </span>
-          {esterno && !confronto && <span className="rounded-md bg-muted px-2 py-1">Esterno</span>}
-          {nomi.map((nome, i) => (
-            <span key={i} className="max-w-full truncate rounded-md bg-muted px-2 py-1">
-              <b className="mr-1">{i + 1}</b>
-              {nome}
+            <label className="col-span-full flex items-center gap-2 text-foreground">
+              <input type="checkbox" checked={mp4} onChange={(e) => formatoFile(e.target.checked)} />
+              MP4 se disponibile · altrimenti WebM
+            </label>
+            {chiave && (
+              <button
+                type="button"
+                className="col-span-full rounded-lg border p-2 text-foreground"
+                onClick={() => {
+                  try {
+                    localStorage.setItem(
+                      chiave,
+                      JSON.stringify([
+                        programma,
+                        qualita,
+                        taglio,
+                        stile,
+                        illuminazione,
+                        urbano,
+                        cammina,
+                        esterno,
+                        marchio,
+                        mp4,
+                      ]),
+                    );
+                    notifica("Regia salvata nel browser, importo escluso.");
+                  } catch {
+                    notifica("Memoria locale non disponibile.");
+                  }
+                }}
+              >
+                Salva regia nel browser
+              </button>
+            )}
+            {nota && (
+              <span role="status" className="col-span-full">
+                {nota}
+              </span>
+            )}
+          </fieldset>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="mr-1 text-muted-foreground">
+              {automatica ? "Tour automatico" : "Scene scelte"}
             </span>
-          ))}
-        </div>
-        {!quanti ? (
-          <p role="status">Disegna almeno una stanza chiusa per creare il tour.</p>
-        ) : (
-          <p className="text-xs text-muted-foreground">
-            {confronto
-              ? "Confronto tra stanze con lo stesso identificativo."
-              : stile !== "originale"
-                ? "Arredo illustrativo. La pianta resta invariata."
-                : "Arredo della planimetria."}{" "}
-            {urbano && "Il fondale si applica dove non sono presenti aree o alberi di progetto. "}
-            {taglio === "duo" && "Ogni formato ha una propria inquadratura."}{" "}
-            {qualita !== "hd" &&
-              qualita !== "rapida" &&
-              "Serve un dispositivo compatibile. L’esportazione può richiedere diversi minuti."}
-          </p>
-        )}
-        {attivo ? (
-          <div className="space-y-2" role="status">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm">{stato}</span>
-              <Button variant="outline" onClick={interrompi}>
-                Ferma tour
-              </Button>
-            </div>
-            <progress
-              aria-label="Creazione del tour"
-              className="block h-2 w-full accent-teal-700"
-              max={100}
-              value={progress}
-            />
-            <p className="text-xs text-muted-foreground">
-              Tieni aperta questa scheda. Puoi scaricare ogni video appena è pronto.
-            </p>
+            {esterno && !confronto && <span className="rounded-md bg-muted px-2 py-1">Esterno</span>}
+            {nomi.map((nome, i) => (
+              <span key={i} className="max-w-full truncate rounded-md bg-muted px-2 py-1">
+                <b className="mr-1">{i + 1}</b>
+                {nome}
+              </span>
+            ))}
           </div>
-        ) : (
-          <Button
-            className="h-11 w-full gap-2 rounded-xl bg-teal-800 text-white hover:bg-teal-900"
-            disabled={occupato || !quanti || invalido}
-            onClick={() => void crea()}
-          >
-            <Play className="size-4" />
-            Genera tour cinematografico
-          </Button>
-        )}
-        {invalido && <p role="alert">Inserisci un importo positivo oppure lascia il campo vuoto.</p>}
-        {!attivo && errore && <p className="text-sm text-destructive">{errore}</p>}
-        {!!clip.length && (
+          {!quanti ? (
+            <p role="status">Disegna almeno una stanza chiusa per creare il tour.</p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {confronto
+                ? "Confronto tra stanze con lo stesso identificativo."
+                : stile !== "originale"
+                  ? "Arredo illustrativo. La pianta resta invariata."
+                  : "Arredo della planimetria."}{" "}
+              {urbano && "Il fondale si applica dove non sono presenti aree o alberi di progetto. "}
+              {taglio === "duo" && "Ogni formato ha una propria inquadratura."}{" "}
+              {qualita !== "hd" &&
+                qualita !== "rapida" &&
+                "Serve un dispositivo compatibile. L’esportazione può richiedere diversi minuti."}
+            </p>
+          )}
+          {attivo ? (
+            <div className="space-y-2" role="status">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm">{stato}</span>
+                <Button variant="outline" onClick={interrompi}>
+                  Ferma tour
+                </Button>
+              </div>
+              <progress
+                aria-label="Creazione del tour"
+                className="block h-2 w-full accent-teal-700"
+                max={100}
+                value={progress}
+              />
+              <p className="text-xs text-muted-foreground">
+                Tieni aperta questa scheda. Puoi scaricare ogni video appena è pronto.
+              </p>
+            </div>
+          ) : (
+            <Button
+              className="h-11 w-full gap-2 rounded-xl bg-teal-800 text-white hover:bg-teal-900"
+              disabled={occupato || !quanti || invalido}
+              onClick={() => void crea()}
+            >
+              <Play className="size-4" />
+              Genera tour cinematografico
+            </Button>
+          )}
+          {invalido && <p role="alert">Inserisci un importo positivo oppure lascia il campo vuoto.</p>}
+          {!attivo && errore && <p className="text-sm text-destructive">{errore}</p>}
+        </div>
+      </div>
+      {piano && scene && !occupato && !attivo && (
+        <ClipAI key={firma} piano={piano} scene={scene} op={op} riproduci={riproduci} />
+      )}
+      {!!clip.length && (
+        <div className="space-y-2 p-4">
           <>
             <p className="text-sm font-semibold" role="status">
-              {sorgente === firma
+              {sorgente === firma && clip.length === tagli.length
                 ? "Video pronti per il download"
-                : "Video precedenti · genera di nuovo per applicare le modifiche"}
+                : "Esportazione parziale o precedente · puoi conservare i file disponibili"}
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               {clip.map((c) => (
@@ -336,8 +474,8 @@ export function TourCinema({
               ))}
             </div>
           </>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

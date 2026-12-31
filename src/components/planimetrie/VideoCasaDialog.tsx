@@ -288,7 +288,7 @@ export default function VideoCasaDialog({
         if (!v) chiudi();
       }}
     >
-      <DialogContent className="auto-rows-max max-h-[94dvh] w-[96vw] gap-4 overflow-y-auto overscroll-contain p-3 sm:max-w-5xl sm:p-6">
+      <DialogContent className="auto-rows-max max-h-[94dvh] w-[96vw] gap-4 overflow-y-auto overscroll-contain p-3 sm:max-w-6xl sm:p-6">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Film className="size-5" />
@@ -298,7 +298,16 @@ export default function VideoCasaDialog({
             Genera il tour con le stanze suggerite oppure personalizza il percorso sulla pianta.
           </DialogDescription>
         </DialogHeader>
-        <TourCinema key={ambito}
+        <TourCinema key={ambito} piano={pilota} scene={scene.length?scene:tourAutomatico(stanze,[])} memoria={chiave} riordina={(da,a)=>{
+            const lista=[...(scene.length ? scene : tourAutomatico(stanze, []))];
+            lista.splice(a,0,...lista.splice(da,1));modifica(lista)
+          }} riproduci={async (op,signal)=>{
+            const { filmatoCasa }=await import("./tred/filmatoCasa");
+            const { allestisciVideo }=await import("./tred/allestisciVideo");
+            signal.throwIfAborted()
+            const scelte=allestisciVideo(documento,scene.length?scene:tourAutomatico(stanze,[]),op.stile,vista==="fatto"?undefined:ambito.slice(9));
+            await filmatoCasa(scelte,vista,op.tagli[0],true,signal,()=>{},false,op.programma!=="immobiliare",op.luce,false,true,{...op,qualita:"rapida",piani,decora:op.stile!=="originale"})
+          }}
           progetto={vista === "progetto"} occupato={!!stato} stato={stato} errore={erroreCinema}
           sequenza={JSON.stringify(scene.map(s=>[s.id,s.movimento,s.arredoId,s.tratto]))} automatica={!scene.length} nomi={(scene.length ? scene : tourAutomatico(stanze, [])).map(s=>s.nome)} avvia={cinema} interrompi={()=>stop.current?.abort()}/>
         <h3 className="text-lg font-semibold">Personalizza il percorso</h3>
@@ -639,7 +648,7 @@ export default function VideoCasaDialog({
         {pilota && <details className="rounded-xl border p-3">
           <summary className="cursor-pointer text-sm font-medium">Video AI e simulazioni</summary>
           {vista==="fatto" && <FilmatoDemo {...pilota} />}
-          {!stato && <VideoCasaAI {...pilota} key={JSON.stringify([formato,scene.map(s=>[s.id,s.movimento,s.arredoId,s.tratto])])} vista={vista} formato={formato} scene={scene}/>}
+          {!stato && <VideoCasaAI {...pilota}/>}
         </details>}
         <h3 className="text-sm font-semibold">Esporta la sequenza manuale · {formato}</h3>
         {file && (
