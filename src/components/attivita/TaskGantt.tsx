@@ -1,3 +1,4 @@
+import { DatiDaCompletare, PaginaPiano } from "./PaginaPiano";
 import { Margini } from "./Margini";
 import { rischiPiano } from "@/lib/attivita/rischi";
 import { useState } from "react";
@@ -52,12 +53,17 @@ export default function TaskGantt({ rows, open, project, person, statuses, proje
   ];
   const vaiA = (day: string) => setOffset(differenceInCalendarDays(parseISO(day), parseISO(today)) - 2);
 
-  const gruppi = new Map<string, DashboardTask[]>();
-  for (const r of [...visibili].sort((a, b) => project(a).localeCompare(project(b), "it", { numeric: true }) || (inizio(a) || "z").localeCompare(inizio(b) || "z"))) {
-    const id = projectId(r);
-    if (!gruppi.has(id)) gruppi.set(id, []);
-    gruppi.get(id)!.push(r);
-  }
+  const ordine = new Intl.Collator("it", {numeric:true});
+  const ordinate = visibili.sort((a,b)=>ordine.compare(project(a),project(b)) || projectId(a).localeCompare(projectId(b)) || (inizio(a)||"z").localeCompare(inizio(b)||"z"));
+  const raggruppa = (pagina: DashboardTask[]) => {
+    const gruppi = new Map<string, DashboardTask[]>();
+    for (const r of pagina) {
+      const id = projectId(r);
+      if (!gruppi.has(id)) gruppi.set(id, []);
+      gruppi.get(id)!.push(r);
+    }
+    return gruppi;
+  };
   const status = (r: DashboardTask) => getTaskStatusDefinition(r.status, statuses);
   const locked = (r: DashboardTask) => !!r.completed_at || ["done", "blocked"].includes(status(r).stage);
   const plan = usePlan(company, all, editable, locked, rows);
@@ -86,16 +92,17 @@ export default function TaskGantt({ rows, open, project, person, statuses, proje
         </select>
       </div>
     </div>
+    <DatiDaCompletare rows={active} open={open} project={project} />
     {!!rischi?.length && <details className="border-t px-3 py-2 text-sm">
       <summary className="cursor-pointer font-medium text-amber-800 dark:text-amber-300">{t("Lavorazioni a rischio")} · {rischi.length}</summary>
       <p className="my-2 text-xs text-muted-foreground">{t("Stima minima sui lavori visibili. Include arretrati e dipendenze con date note, anche nei festivi. Le attività con più lavori a valle vengono prima.")}</p>
       <label className="text-xs">{t("Simula un costo di fermo al giorno (€)")} <input type="number" min="0" className="w-24 rounded border bg-background p-1" value={tariffa} onChange={e=>setTariffa(e.target.value)}/></label>
-      <div className="mt-2 max-h-56 overflow-auto">{rischi.map(({row,giorni,successive})=>
+      <PaginaPiano titolo={t("Lavorazioni a rischio")} righe={rischi}>{pagina=><div className="mt-2 max-h-56 overflow-auto">{pagina.map(({row,giorni,successive})=>
         <button type="button" key={row.id} className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 border-t py-2 text-start text-xs hover:bg-muted" onClick={()=>open(row)}>
           <span>{project(row)} · {row.title} {row.stock_item?.name && " · "+row.stock_item.name}</span>
           <span className="font-medium">{giorni===1 ? t("1 giorno") : t("{n} giorni",{n:giorni})} · {t("Attività collegate a valle")} {successive}
             {Number(tariffa)>0 && Number.isFinite(Number(tariffa)*giorni) && " · "+(Number(tariffa)*giorni).toLocaleString("it-IT",{style:"currency",currency:"EUR"})}</span>
-        </button>)}</div>
+        </button>)}</div>}</PaginaPiano>
     </details>}
     {path === null && <p role="alert" className="border-t px-3 py-2 text-xs text-destructive">{t("Dipendenze circolari. Controlla il piano.")}</p>}
     {plan.failed && <p role="alert" className="border-t px-3 py-2 text-xs text-destructive">{t("Dipendenze non disponibili")}</p>}
@@ -106,7 +113,7 @@ export default function TaskGantt({ rows, open, project, person, statuses, proje
       <Margini rows={active} slack={path.slack} open={open} />
     </details>}
     <div onDragOver={e => { if (editable) e.preventDefault(); }} onDrop={plan.drop} onDragEnd={plan.reset}>
-      <div className="max-h-[65vh] overflow-auto border-y">
+      <PaginaPiano key={[primo,ultimo,mostraFuori,mostraSenza,ordinate[0]?.id].join(":")} righe={ordinate} titolo={t("Righe del cronoprogramma")} limite={100}>{pagina=><div className="max-h-[65vh] overflow-auto border-y">
         <div style={{ minWidth: `calc(clamp(150px,24vw,300px) + ${span * (span > 14 ? 30 : 42)}px)` }}>
           <div className="sticky top-0 z-20 grid border-b bg-card text-center text-xs" style={style}>
             <div className="sticky start-0 z-10 flex items-center bg-card px-3 font-medium text-muted-foreground">{t("Attività")} · {visibili.length}</div>
@@ -122,7 +129,7 @@ export default function TaskGantt({ rows, open, project, person, statuses, proje
               {vicini[1] && <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => vaiA(vicini[1]!)}>{t("Vai al {data}", { data: corto(vicini[1]) })}<ChevronRight aria-hidden className="size-3.5 rtl:rotate-180" /></Button>}
             </p>
           </div>}
-          {Array.from(gruppi, ([id, items]) => {
+          {Array.from(raggruppa(pagina), ([id, items]) => {
             const chiuso = chiusi.includes(id);
             return <div key={id}>
               <button type="button" aria-expanded={!chiuso} onClick={() => setChiusi(chiuso ? chiusi.filter(x => x !== id) : [...chiusi, id])}
@@ -170,7 +177,7 @@ export default function TaskGantt({ rows, open, project, person, statuses, proje
             </div>;
           })}
         </div>
-      </div>
+      </div>}</PaginaPiano>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5"><span aria-hidden className="size-2 rotate-45 bg-slate-800 dark:bg-slate-300" />{t("Scadenza")}</span>
         <span className="flex items-center gap-1.5"><span aria-hidden className="size-2 rotate-45 bg-destructive" />{t("Scaduta")}</span>
