@@ -101974,6 +101974,7 @@ export type Database = {
           created_at: string
           data: string
           ddt_richiesto: boolean
+          documenti_precedenti: string[]
           documento_id: string | null
           documento_numero: string | null
           id: string
@@ -101992,6 +101993,7 @@ export type Database = {
           created_at?: string
           data?: string
           ddt_richiesto?: boolean
+          documenti_precedenti?: string[]
           documento_id?: string | null
           documento_numero?: string | null
           id?: string
@@ -102010,6 +102012,7 @@ export type Database = {
           created_at?: string
           data?: string
           ddt_richiesto?: boolean
+          documenti_precedenti?: string[]
           documento_id?: string | null
           documento_numero?: string | null
           id?: string
@@ -145105,6 +145108,8 @@ export type Database = {
       warehouse_uscite: {
         Row: {
           anno: number
+          annullata_at: string | null
+          annullata_da: string | null
           cliente_snapshot: Json | null
           company_id: string
           created_at: string
@@ -145113,12 +145118,15 @@ export type Database = {
           data: string
           destinatario_libero: Json | null
           destinatario_tipo: string
+          documenti_precedenti: string[]
           documento_id: string | null
           id: string
+          motivo_annullo: string | null
           note: string | null
           numero: string
           numero_seq: number
           order_id: string | null
+          prenotazioni_consumate: Json | null
           righe: Json
           stato: string
           updated_at: string
@@ -145127,6 +145135,8 @@ export type Database = {
         }
         Insert: {
           anno: number
+          annullata_at?: string | null
+          annullata_da?: string | null
           cliente_snapshot?: Json | null
           company_id: string
           created_at?: string
@@ -145135,12 +145145,15 @@ export type Database = {
           data?: string
           destinatario_libero?: Json | null
           destinatario_tipo: string
+          documenti_precedenti?: string[]
           documento_id?: string | null
           id?: string
+          motivo_annullo?: string | null
           note?: string | null
           numero: string
           numero_seq: number
           order_id?: string | null
+          prenotazioni_consumate?: Json | null
           righe?: Json
           stato?: string
           updated_at?: string
@@ -145149,6 +145162,8 @@ export type Database = {
         }
         Update: {
           anno?: number
+          annullata_at?: string | null
+          annullata_da?: string | null
           cliente_snapshot?: Json | null
           company_id?: string
           created_at?: string
@@ -145157,12 +145172,15 @@ export type Database = {
           data?: string
           destinatario_libero?: Json | null
           destinatario_tipo?: string
+          documenti_precedenti?: string[]
           documento_id?: string | null
           id?: string
+          motivo_annullo?: string | null
           note?: string | null
           numero?: string
           numero_seq?: number
           order_id?: string | null
+          prenotazioni_consumate?: Json | null
           righe?: Json
           stato?: string
           updated_at?: string
@@ -160267,6 +160285,10 @@ export type Database = {
         Returns: Json
       }
       billing_import_riprendi: { Args: never; Returns: number }
+      bolla_collega_uscita: {
+        Args: { p_documento_id: string; p_uscita_id: string }
+        Returns: Json
+      }
       bolla_fornitore_norma: { Args: { p_nome: string }; Returns: string }
       bolla_lucchetto: {
         Args: { p_company: string; p_numero: string }
@@ -160274,6 +160296,10 @@ export type Database = {
       }
       bolla_numero_norma: { Args: { p_numero: string }; Returns: string }
       bolla_registra_arrivo: { Args: { p_ddt: string }; Returns: Json }
+      bolla_scarica_magazzino: {
+        Args: { p_documento_id: string; p_request_id: string; p_righe: Json }
+        Returns: Json
+      }
       bolla_stessa_provenienza: {
         Args: {
           a_id: string
@@ -160881,6 +160907,25 @@ export type Database = {
           p_righe: Json
         }
         Returns: Json
+      }
+      campo_magazzino_a_matricola: {
+        Args: { p_azienda: string }
+        Returns: { id: string }[]
+      }
+      campo_magazzino_prenotati: {
+        Args: { p_azienda: string; p_cantiere: string }
+        Returns: {
+          description: string
+          disponibile: number
+          id: string
+          internal_code: string
+          magazzino: string
+          name: string
+          prenotato: number
+          ubicazione: string
+          unita_misura: string
+          warehouse_id: string
+        }[]
       }
       campo_materiali_cantiere: {
         Args: { p_azienda: string; p_cantiere: string; p_offset: number }
@@ -177580,6 +177625,10 @@ export type Database = {
           p_to_warehouse_id: string
           p_transfer_date: string
         }
+        Returns: Json
+      }
+      warehouse_uscita_annulla: {
+        Args: { p_motivo: string; p_request_id: string; p_uscita_id: string }
         Returns: Json
       }
       warmup_postgres_pool: { Args: never; Returns: undefined }
