@@ -2,6 +2,7 @@ import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { NATURE } from "./natureContabili";
 import { NuovoContoVeloce } from "./NuovoContoVeloce";
 export { NuovoContoVeloce };
+import { ControlloMese } from "./ControlloMese";
 import { QuadraturaBanca } from "./QuadraturaBanca";
 import { BOTTONE_SECONDARIO, type VoceAltre } from "@/components/orders/TestataScheda";
 import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
@@ -228,7 +229,8 @@ export default function ContabilitaGenerale() {
       ) : (conti.data ?? []).length === 0 ? (
         <PianoVuoto companyId={companyId!} puoScrivere={puoScrivere} />
       ) : vista === "situazione" ? (
-        <SituazioneConti companyId={companyId} anno={p.anno} conti={conti.data!} puoScrivere={puoScrivere} saldiIniziali={() => setSaldiIniziali(true)} />
+        <><ControlloMese key={companyId+":"+p.anno} company={companyId} anno={p.anno} scrive={!!puoScrivere} />
+        <SituazioneConti companyId={companyId} anno={p.anno} conti={conti.data!} puoScrivere={puoScrivere} saldiIniziali={() => setSaldiIniziali(true)} /></>
       ) : vista === "riepilogo" ? (
         <RiepilogoContiCaricato companyId={companyId} anno={p.anno} conti={conti.data!} puoScrivere={puoScrivere} />
       ) : vista === "conti" ? (

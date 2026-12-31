@@ -36,12 +36,15 @@ export function QuadraturaBanca({ companyId }: { companyId: string | undefined }
   // Un controllo che non è riuscito non è un controllo superato: prima l'errore faceva sparire il riquadro.
   if (q.isError) return <FiscalQueryState loading={false} error onRetry={() => void q.refetch()} />;
   const d = q.data;
+  if (d && d.differenza === null && (d.conti.length || d.contabile !== 0)) return <AvvisoInRiga testo={tr("Banca da verificare")}>
+    {tr("Saldo alla data non disponibile o valuta diversa da EUR. Controlla gli estratti per conto.")}
+  </AvvisoInRiga>;
   if (!d || d.conti.length === 0) return null;
 
   const fermi = d.conti.filter((c) => c.movimenti > 0 && (c.giorni_fermo ?? 0) > GIORNI_FERMO);
   const senzaMovimenti = d.conti.filter((c) => c.movimenti === 0 && c.manuale);
   const daRiconciliare = d.conti.reduce((n, c) => n + c.da_riconciliare, 0);
-  const quadra = Math.abs(d.differenza) < 1;
+  const quadra = Math.abs(d.differenza) < 0.01;
   if (quadra && fermi.length === 0 && daRiconciliare === 0) return null;
 
   return (

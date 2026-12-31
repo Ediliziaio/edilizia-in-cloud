@@ -50555,6 +50555,7 @@ export type Database = {
       }
       f24_entries: {
         Row: {
+          origine_prima_nota: string | null
           anno: number
           company_id: string
           created_at: string | null

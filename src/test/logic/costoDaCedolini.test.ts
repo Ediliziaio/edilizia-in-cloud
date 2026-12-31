@@ -69,9 +69,18 @@ describe("Costo della manodopera dal cedolino", () => {
     const r = costoDaCedolini({
       persone: [{ id: "e1", ore: 10, costo: 200 }],
       rapportini: [{ data_lavoro: "2026-03-10", presenze_registrate: null }, { data_lavoro: "2026-03-11", presenze_registrate: [{ employee_id: "e1", ore: "x", costo: 5 }, null] }, rapportino("2026-03-12", "e1", 10, 200)],
-      cedolini: [cedolino("e1", 2026, 3, 3000, null, 100)],
+      cedolini: [cedolino("e1", 2026, 3, 3000, 0, 100)],
     }).persone[0];
     expect(r.oreCoperte).toBe(10);
     expect(r.costoCedolino).toBe(300);
   });
+});
+
+it("distingue contributi assenti da zero e controlla i cantieri insieme", () => {
+  const base = { persone:[{id:"e1",ore:100,costo:2000}], rapportini:[rapportino("2026-03-10","e1",100,2000)] };
+  const b = rapportino("2026-03-11","e1",80,1600);
+  const c = cedolino("e1",2026,3,3000,840,160);
+  expect(costoDaCedolini({...base,cedolini:[{...c,contributi_datore:null}]}).persone[0].mesi[0]).toMatchObject({coperto:false,costo:null});
+  expect(costoDaCedolini({...base,cedolini:[c],rapportiniAzienda:[...base.rapportini,b]}).persone[0].mesi[0]).toMatchObject({coperto:false,oltreIlCedolino:true,costo:null});
+  expect(costoDaCedolini({...base,cedolini:[c,{...c,mensilita:"tredicesima"}]}).persone[0].mesi[0].costo).toBe(2400);
 });

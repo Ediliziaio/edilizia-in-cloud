@@ -60,7 +60,7 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
   const incomplete = internal.unpricedPeople > 0 || pending > 0 || pendingUnknown;
   const confronto = cedolini.data ? costoDaCedolini({
     persone: internal.people.map((p) => ({ id: p.id, ore: p.hours, costo: p.cost })),
-    rapportini: cedolini.data.rapportini, cedolini: cedolini.data.cedolini,
+    rapportiniAzienda: cedolini.data.rapportiniAzienda, rapportini: cedolini.data.rapportini, cedolini: cedolini.data.cedolini,
   }) : null;
   const diCedolino = (id: string) => confronto?.persone.find((p) => p.id === id) ?? null;
   const aperto = dettaglio ? diCedolino(dettaglio) : null;
@@ -174,7 +174,7 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
               { titolo: t("Costo del mese"), destra: true, cella: (m) => (m.costoMese != null ? formatCurrency(m.costoMese) : "—") },
               { titolo: t("Ore sul cedolino"), destra: true, cella: (m) => (m.oreMese != null ? hours(m.oreMese) : "—") },
               { titolo: t("Costo orario"), destra: true, cella: (m) => (m.orario != null ? `${formatCurrency(m.orario)} / h` : "—") },
-              { titolo: t("Ore in commessa"), destra: true, cella: (m) => <>{hours(m.oreCommessa)}{m.oltreIlCedolino && <span className="block text-xs text-orange-800 dark:text-orange-300">{t("più di quelle sul cedolino")}</span>}</> },
+              { titolo: t("Ore in commessa"), destra: true, cella: (m) => <>{hours(m.oreCommessa)}{m.oltreIlCedolino && <span className="block text-xs text-orange-800 dark:text-orange-300">{t("Totale cantieri oltre le ore del cedolino")}</span>}</> },
               { titolo: t("Costo"), destra: true, cella: (m) => m.coperto ? <span className="font-medium">{formatCurrency(m.costo ?? 0)}</span> : <><span>{formatCurrency(m.costoRegistrato)}</span><span className="block text-xs text-orange-800 dark:text-orange-300">{t("{motivo}: costo registrato", { motivo: m.motivo })}</span></> },
               { titolo: t("Registrato"), destra: true, cella: (m) => formatCurrency(m.costoRegistrato) },
             ]} />

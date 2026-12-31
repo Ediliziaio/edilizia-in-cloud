@@ -21,13 +21,19 @@ export function useCostoDaCedolini(orderId: string, employeeIds: string[], enabl
     queryKey: ["order-labor-cedolini", companyId, orderId, ids.join(",")],
     enabled: enabled && !!companyId && !!orderId && ids.length > 0,
     staleTime: 2 * 60 * 1000,
-    queryFn: async (): Promise<{ rapportini: RapportinoOre[]; cedolini: CedolinoMese[] }> => {
+    queryFn: async (): Promise<{ rapportiniAzienda: RapportinoOre[]; rapportini: RapportinoOre[]; cedolini: CedolinoMese[] }> => {
       const [rapportini, cedolini] = await Promise.all([
         leggiCostiRapportini({ orderId }).then((righe) => righe.filter((r) => r.stato === "approvato") as unknown as RapportinoOre[]),
-        readAllPages<CedolinoMese>((da, a) => db.from("hr_cedolini").select("employee_id, anno, mese, lordo, contributi_datore, ore_lavorate")
+        readAllPages<CedolinoMese>((da, a) => db.from("hr_cedolini").select("employee_id, anno, mese, mensilita, lordo, contributi_datore, ore_lavorate")
           .eq("company_id", companyId).in("employee_id", ids).neq("stato", "bozza").order("id").range(da, a)),
       ]);
-      return { rapportini, cedolini };
+      const date=rapportini.map(r=>r.data_lavoro).filter(Boolean).sort();
+      const ultima=date.at(-1);
+      const rapportiniAzienda = ultima ? (await leggiCostiRapportini({
+        da: date[0].slice(0,7)+"-01",
+        a: new Date(Date.UTC(Number(ultima.slice(0,4)),Number(ultima.slice(5,7)),0)).toISOString().slice(0,10)
+      })).filter(r=>r.stato==="approvato") : [];
+      return { rapportini, cedolini, rapportiniAzienda };
     },
   });
 }

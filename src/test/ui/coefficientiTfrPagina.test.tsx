@@ -91,7 +91,7 @@ describe("Coefficienti TFR", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mostra il 2024" }));
     expect(anno(2024).getByText("solo la parte fissa")).toBeInTheDocument();
     expect(anno(2024).getByRole("button", { name: /dicembre 2024: da inserire/ })).toBeInTheDocument();
-    expect(screen.getByText("Mesi da inserire").nextElementSibling).toHaveTextContent("1");
+    expect(screen.getByText("Mesi da inserire").closest(".dato")?.querySelector(".dato-cifra")).toHaveTextContent(/^1$/);
   });
   it("se manca un mese di un altro anno, il pulsante dice anche l'anno", async () => {
     db.righe = [riga(2026, 11, 5.1), riga(2024, 12, 2.3)]; await mostra();

@@ -22,6 +22,7 @@ export interface RigaRegistroF24 {
   data_scadenza?: string | null;
   data_pagamento?: string | null;
   stato: "da_pagare" | "pagato" | "annullato";
+  origine_prima_nota?: string | null;
   note?: string | null;
 }
 
@@ -41,8 +42,8 @@ const LIQUIDAZIONE = /\s*\[LIQ:[0-9a-f-]{36}\]/i;
 export const daLiquidazioneIva = (f: { note?: string | null }): boolean => LIQUIDAZIONE.test(f.note ?? "");
 export const notaF24 = (note: string | null | undefined): string => (note ?? "").replace(LIQUIDAZIONE, "").trim();
 /** Pagato registrando il movimento in Prima nota o dalla banca: si corregge da lì (vedi private.f24_segue_prima_nota). */
-export const pagatoInPrimaNota = (f: Pick<RigaRegistroF24, "stato" | "note">): boolean =>
-  f.stato === "pagato" && /Pagato in Prima nota il [0-9/]{10}$/.test(f.note ?? "");
+export const pagatoInPrimaNota = (f: Pick<RigaRegistroF24, "stato" | "note" | "origine_prima_nota">): boolean =>
+  f.stato === "pagato" && (!!f.origine_prima_nota || /Pagato in Prima nota il [0-9/]{10}$/.test(f.note ?? ""));
 
 const euro = (n: number): string =>
   new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions).format(n);
