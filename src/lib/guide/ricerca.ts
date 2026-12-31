@@ -149,7 +149,7 @@ const PAROLA_RITROVATA = 0.75;
 /** Con meno del 40% delle parole ritrovate, o con una sola, la somiglianza è un caso: non si propone niente. */
 const DOMANDA_RITROVATA = 0.4;
 /** Sotto questa somiglianza con ogni modo di chiederla, una domanda è di un altro mondo: «quale banca dà il mutuo migliore». */
-const SOMIGLIANZA_MINIMA = 0.35;
+const SOMIGLIANZA_MINIMA = 0.4;
 
 /** Saluti e «come faccio a»: stanno in quasi ogni domanda e non dicono di che cosa si parla. */
 const CORTESIA = new Set("fare faccio facciamo fa fanno ciao buongiorno buonasera salve grazie scusa scusate volevo vorrei sapere favore".split(" ").map(radice));
@@ -316,7 +316,7 @@ function prepara(guide: GuidaIndicizzata[]) {
       // Le guide «come funziona» sono la mappa: non passano davanti a chi ha un lavoro preciso da fare.
       if (voto > 0 && v.guida.id.startsWith("come-") && !importanza.has("#funziona")) voto -= 0.2;
       // Le guide di tutti i giorni passano davanti alle pagine di dettaglio, se rispondono a buona parte della domanda.
-      if (voto > 0 && v.guida.principale) voto += copertura >= 0.5 ? 0.11 : 0.05;
+      if (voto > 0 && v.guida.principale) voto += copertura >= 0.5 ? 0.17 : 0.085;
       // Si afferma solo se la guida risponde a tutti gli argomenti nominati, non alla maggior parte.
       const intera = [...l.concetti].every(c => CONTORNO.has(c) || (v.pesi.get(c) ?? 0) >= PESI.domande);
       return { guida: v.guida, titolo: v.titolo, voto, copertura, vicinanza, intera, simile: simile[i], ritrovata: () => ritrovata(v.guida), fa: !l.azioni.size || [...l.azioni].some(a => v.azioni.has(a)) };
@@ -374,7 +374,8 @@ function prepara(guide: GuidaIndicizzata[]) {
     }
     const scritta = corrispondenze?.values().next().value;
     if (scritta) return { tipo: "trovata", guida: scritta, altre: punteggi(risolvi(domanda), domanda).map(r => r.guida).filter(g => g !== scritta).slice(0, 4) };
-    // «Tempo» e «domani» stanno in tante guide, ma il meteo non è una di quelle.
+    // «Tempo» e «domani» stanno in tante guide, ma il meteo non è una di quelle; e una partita di ieri non è una partita IVA.
+    if (/\bpartita (di (calcio|pallone)|ieri|stasera|domenica)\b|\bmal di (testa|schiena|denti|pancia|gola)\b/.test(q)) return { tipo: "nessuna", vicine: [] };
     if (/^(che tempo (fa|fara)|previsioni del tempo|(il )?meteo (di )?(oggi|domani))\b/.test(q)) return { tipo: "nessuna", vicine: [] };
     const domandaPrima = daChiedere(domanda);
     if (domandaPrima) return { tipo: "nessuna", vicine: domandaPrima.guide.map(id => perId.get(id)).filter(g => !!g), chiedi: domandaPrima.chiedi };

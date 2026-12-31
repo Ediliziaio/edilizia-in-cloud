@@ -17,11 +17,15 @@ describe("ricerca delle guide con le parole di chi non conosce il programma", ()
     ["ho tutta la rubrica in un foglio di calcolo, non voglio ricopiare trecento nomi", "Come importo i clienti da un file Excel?"],
     ["sono forfettario, devo aggiungere quei 2 euro quando supero una certa cifra", "Devo mettere la marca da bollo da 2 euro in fattura?"],
     ["al cliente ho promesso il 10% in meno, dove lo tolgo", "Come faccio uno sconto in fattura?"],
+    // Guide di dettaglio.
+    ["la finanziaria mi ha mandato un file con tutte le rate, come lo carico senza riscriverle una per una?", "Come importo una tabella di finanziamento da un CSV?"],
+    ["Mi perdo tra trattative, appunti e offerte dello stesso cliente, si possono vedere insieme?", "Come confronto opportunità, note e preventivi nella stessa scheda?"],
+    ["chi e che puo dare l ok alle ferie e alle altre richieste dei dipendenti", "Come controllo chi può approvare le richieste?"],
   ])("«%s»", (domanda, titolo) => {
     expect(proposte(domanda)).toContain(guide.find(g => g.titolo === titolo)?.id);
   });
 
-  it.each(["quale banca dà il mutuo migliore", "posso congelare le lasagne", "quanto guadagna un gruista", "chi ha inventato il cemento"])(
+  it.each(["quale banca dà il mutuo migliore", "posso congelare le lasagne", "quanto guadagna un gruista", "chi ha inventato il cemento", "ho mal di testa", "chi ha vinto la partita ieri sera"])(
     "di un altro mondo, non si dà come risposta: «%s»", domanda => {
       expect(motore.cerca(domanda).tipo).toBe("nessuna");
     });
