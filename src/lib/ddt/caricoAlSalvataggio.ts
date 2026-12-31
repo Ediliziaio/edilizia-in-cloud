@@ -75,6 +75,8 @@ export interface RigaCarico {
   stock_item_id: string | null;
   conferma_unita: boolean;
   accetta_eccedenza: false;
+  /** Se la merce risulta già entrata ci si ferma: «è un'altra consegna» si dichiara nella pagina della bolla. */
+  arrivo_distinto: false;
 }
 
 export interface RigaEsclusa {
@@ -156,6 +158,7 @@ export function preparaCarico(p: {
       stock_item_id: articolo.id,
       conferma_unita: false,
       accetta_eccedenza: false,
+      arrivo_distinto: false,
     });
     if (r.purchase_order_item_id) quantitaPrevistePerOrdine.set(r.purchase_order_item_id, (quantitaPrevistePerOrdine.get(r.purchase_order_item_id) ?? 0) + q);
   }

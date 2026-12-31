@@ -125,8 +125,8 @@ it("il carico dalla riga usa la stessa conferma e conserva articolo e magazzino"
   expect(screen.getByRole("button", { name: "Conferma carico" })).toBeTruthy();
 });
 
-it("mostra prima del carico che il DDT senza commessa non viene archiviato", () => {
+it("dice prima del carico che la bolla si registra insieme alla merce, col suo file", () => {
   render(<MemoryRouter><CaricoRapidoSheet open onOpenChange={vi.fn()} /></MemoryRouter>);
   fireEvent.click(screen.getByRole("button", { name: "Carica bolla" }));
-  expect(screen.getByRole("note")).toHaveTextContent("il file non viene conservato");
+  expect(screen.getByRole("note")).toHaveTextContent("La bolla si registra insieme alla merce, col suo file");
 });

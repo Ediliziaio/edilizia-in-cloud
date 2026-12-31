@@ -51,6 +51,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { collegaRigheOrdine, ErroreCollegamento } from "@/lib/magazzino/collegaRigheOrdine";
+import { merceGiaCaricata } from "@/lib/ddt/bollaDaCarico";
+import { Input } from "@/components/ui/input";
+import { AltraConsegna } from "./AltraConsegna";
 import type { BatchScanEntry } from "./BatchBarcodeScanner";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -86,6 +90,11 @@ function OdaReceiveSheetSession({ open, onOpenChange, lockedOdaId }: OdaReceiveS
   const [selectedOdaId, setSelectedOdaId] = useState<string | undefined>(lockedOdaId);
   const [warehouseChoice, setWarehouseId] = useState<string | undefined>();
   const [entries, setEntries] = useState<BatchScanEntry[]>([]);
+  const [numeroBolla, setNumeroBolla] = useState("");
+  const [altraConsegna, setAltraConsegna] = useState(false);
+  // Righe scritte a mano nell'ordine e articolo scelto per ognuna: si salvano solo alla conferma, e valgono
+  // finché quell'articolo è nell'elenco: tolto di lì, la riga torna libera.
+  const [collegamenti, setCollegamenti] = useState<Record<string, string>>({});
 
   const lookup = useBarcodeLookup();
   const matcher = useOdaMatcher();
@@ -134,11 +143,12 @@ function OdaReceiveSheetSession({ open, onOpenChange, lockedOdaId }: OdaReceiveS
       odaItems
         .filter((i) => i.quantity_received < i.quantity)
         .map((i) => ({
-          stockItemId: i.stock_item_id,
+          stockItemId: i.stock_item_id ?? (entries.some((e) => e.odaItemId === i.id) ? collegamenti[i.id] : null) ?? null,
+          descrizione: i.description,
           odaItemId: i.id,
           qtyPending: i.quantity - i.quantity_received,
         })),
-    [odaItems],
+    [odaItems, collegamenti, entries],
   );
 
   const warehouseId = warehouseChoice || warehouses.find(w => w.is_default)?.id || warehouses[0]?.id;
@@ -191,16 +201,22 @@ function OdaReceiveSheetSession({ open, onOpenChange, lockedOdaId }: OdaReceiveS
   };
 
   async function handleConfirm() {
-    if (!selectedOdaId || !warehouseId) return;
+    if (!selectedOdaId || !warehouseId || !companyId) return;
     try {
+      const usate = new Set(entries.map((e) => e.odaItemId));
+      await collegaRigheOrdine(companyId, Object.entries(collegamenti).filter(([riga]) => usate.has(riga)), t);
       const result = await receive.mutateAsync({
         odaId: selectedOdaId,
         warehouseId,
         entries,
+        ddtNumber: numeroBolla.trim() || undefined,
+        giaRicevuto: new Map(odaItems.map((i) => [i.id, Number(i.quantity_received ?? 0)])),
+        altraConsegna,
       });
       if (!result.errors.length) onOpenChange(false);
-    } catch {
-      /* errore già toastato */
+    } catch (e) {
+      // Quelli della ricezione li dice già il suo hook.
+      if (e instanceof ErroreCollegamento) toast.error(t("Ricezione non registrata"), { description: e.message });
     }
   }
 
@@ -226,6 +242,11 @@ function OdaReceiveSheetSession({ open, onOpenChange, lockedOdaId }: OdaReceiveS
           onConfirm={handleConfirm}
           confirmLabel={t("Conferma ricezione")}
           isConfirming={receive.isPending}
+          onCollegaRiga={(riga, articolo) => setCollegamenti((c) => ({ ...c, [riga]: articolo }))}
+          avvisoConferma={(altraConsegna || merceGiaCaricata(receive.error?.message)) && <>
+            {receive.error && merceGiaCaricata(receive.error.message) && <p role="alert" className="text-xs text-destructive">{receive.error.message}</p>}
+            <AltraConsegna checked={altraConsegna} onChange={setAltraConsegna} disabled={receive.isPending} />
+          </>}
         />
       </Suspense>
     );
@@ -349,6 +370,11 @@ function OdaReceiveSheetSession({ open, onOpenChange, lockedOdaId }: OdaReceiveS
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ord-bolla">{t("Numero bolla (facoltativo)")}</Label>
+                <Input id="ord-bolla" value={numeroBolla} maxLength={100} onChange={(e) => setNumeroBolla(e.target.value)} />
+                <p className="text-xs text-muted-foreground">{t("Se poi registri anche la bolla, la merce non entra due volte: la colleghi a questa ricezione.")}</p>
               </div>
             </div>
           )}

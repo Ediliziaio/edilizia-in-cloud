@@ -36,7 +36,7 @@ it("conferma la ricezione senza creare un DDT e filtra gli articoli per deposito
  await waitFor(() => expect(conferma).toBeEnabled());
  fireEvent.click(conferma);
  await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
- expect(state.rpc).toHaveBeenCalledWith("warehouse_receive_oda_autonoma", expect.objectContaining({ p_oda_id: "oda", p_warehouse_id: "warehouse", p_request_id: expect.any(String), p_scans: [{ oda_item_id: "item", stock_item_id: "stock", quantity: 10, expected_received: 0, serial_numbers: [] }] }));
+ expect(state.rpc).toHaveBeenCalledWith("warehouse_receive_oda_autonoma", expect.objectContaining({ p_oda_id: "oda", p_warehouse_id: "warehouse", p_request_id: expect.any(String), p_scans: [{ oda_item_id: "item", stock_item_id: "stock", quantity: 10, expected_received: 0, serial_numbers: [], arrivo_distinto: false }] }));
  expect(state.filtri).toContainEqual(["warehouse_stock", "warehouse_id", "warehouse"]);
  expect(sessionStorage.getItem("eic:ricezione-oda:company:oda:user")).toBeNull();
 });

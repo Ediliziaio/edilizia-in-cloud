@@ -84,7 +84,8 @@ export function ConfermaInBloccoDialog({ open, onOpenChange, bolle }: {
               {t("{n} bolle confermate, {e} non riuscite.", { n: esiti.filter((e) => !e.errore).length, e: esiti.filter((e) => e.errore).length })}
             </p>
             <ul className="max-h-72 space-y-1 overflow-auto">
-              {esiti.map((e) => (
+              {/* Prima quelle ferme: in fondo a trenta bolle riuscite non le vedrebbe nessuno. */}
+              {[...esiti].sort((a, b) => Number(!!b.errore) - Number(!!a.errore)).map((e) => (
                 <li key={e.ddt_id} className={e.errore ? "text-destructive" : undefined}>
                   <Link to={`/azienda/ddt/${e.ddt_id}`} className="underline">{numero(e.numero)}</Link>
                   {" · "}

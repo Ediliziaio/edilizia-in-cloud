@@ -23,6 +23,10 @@ export interface ReceiveFromOdaInput {
   entries: BatchScanEntry[];
   ddtNumber?: string;
   ddtRicezioneId?: string | null;
+  /** Quanto risultava già ricevuto sulle righe quando si è iniziato: se nel frattempo è cambiato, ci si ferma. */
+  giaRicevuto?: ReadonlyMap<string, number>;
+  /** «È un'altra consegna»: la stessa merce risultava già entrata, e chi riceve dice che questa è in più. */
+  altraConsegna?: boolean;
 }
 
 export interface ReceiveFromOdaResult {
@@ -32,7 +36,14 @@ export interface ReceiveFromOdaResult {
   errors: Array<{ stock_item_id?: string; serial_number?: string; error: string }>;
 }
 
-function entriesToScansPayload(entries: BatchScanEntry[]) {
+function entriesToScansPayload({ entries, giaRicevuto, altraConsegna = false }: ReceiveFromOdaInput) {
+  const viste = new Map(giaRicevuto);
+  const atteso = (e: BatchScanEntry) => {
+    const prima = e.odaItemId ? viste.get(e.odaItemId) : undefined;
+    if (prima === undefined) return {};
+    viste.set(e.odaItemId!, prima + e.quantity);
+    return { expected_received: prima };
+  };
   return entries
     .filter((e) => e.stockItemId !== null)
     .map((e) => ({
@@ -42,6 +53,8 @@ function entriesToScansPayload(entries: BatchScanEntry[]) {
       serial_numbers: e.serialNumbers.length > 0 ? e.serialNumbers : null,
       raw_code: e.rawCode,
       scan_format: e.scanFormat ?? null,
+      arrivo_distinto: altraConsegna,
+      ...atteso(e),
     }));
 }
 
@@ -53,7 +66,7 @@ export function useReceiveFromOda() {
 
   return useMutation({
     mutationFn: async (input: ReceiveFromOdaInput): Promise<ReceiveFromOdaResult> => {
-      const payload = entriesToScansPayload(input.entries);
+      const payload = entriesToScansPayload(input);
       if (payload.length === 0) {
         throw new Error("Nessuna entry valida da ricevere");
       }

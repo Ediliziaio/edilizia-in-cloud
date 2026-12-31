@@ -1,3 +1,4 @@
+import { caricaFileInBolla, salvaFileBolla } from "@/lib/ddt/fileBolla";
 import { withAbortableClientTimeout } from "@/lib/query-timeout";
 import { usePermissions } from "@/hooks/usePermissions";
 import { COLONNE_RICERCA_RIGHE_DDT, leggiRigheRicercaBolle } from "@/lib/ddt/ricercaBolle";
@@ -919,43 +920,10 @@ export function useDDTAttachments(ddtId?: string | null) {
     }
   };
 
-  const sanitizeName = (n: string) =>
-    n.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120);
-
-  /**
-   * Upload di un singolo file nello storage bucket con path per-company/per-ddt.
-   * Restituisce il signed URL (1 ora) + path storage per futuri delete.
-   */
-  const uploadToStorage = async (
-    file: File,
-    targetDdtId: string,
-  ): Promise<{ url: string; path: string; name: string; mime: string; size: number }> => {
+  /** Un file nel contenitore delle bolle, sotto l'azienda e la bolla. */
+  const uploadToStorage = async (file: File, targetDdtId: string) => {
     if (!companyId) throw new Error("Company non disponibile");
-    const uuid = crypto.randomUUID();
-    const safeName = sanitizeName(file.name);
-    const path = `${companyId}/${targetDdtId}/${uuid}-${safeName}`;
-
-    const { error: upErr } = await supabase.storage
-      .from("ddt_attachments")
-      .upload(path, file, {
-        contentType: file.type,
-        cacheControl: "3600",
-        upsert: false,
-      });
-    if (upErr) throw upErr;
-
-    const { data: signed, error: signErr } = await supabase.storage
-      .from("ddt_attachments")
-      .createSignedUrl(path, 60 * 60 * 24 * 365); // 1 anno
-    if (signErr) throw signErr;
-
-    return {
-      url: signed.signedUrl,
-      path,
-      name: file.name,
-      mime: file.type,
-      size: file.size,
-    };
+    return caricaFileInBolla(companyId, targetDdtId, file);
   };
 
   /**
@@ -964,18 +932,8 @@ export function useDDTAttachments(ddtId?: string | null) {
    */
   const uploadMainDDT = useMutation({
     mutationFn: async (params: { ddtId: string; file: File; silenzioso?: boolean }) => {
-      const uploaded = await uploadToStorage(params.file, params.ddtId);
-      const { error } = await supabase
-        .from("ddt_ricezione")
-        .update({
-          ddt_file_url: uploaded.url,
-          ddt_file_name: uploaded.name,
-          ddt_file_mime: uploaded.mime,
-          ddt_file_bucket: null,
-        } as never)
-        .eq("id", params.ddtId);
-      if (error) throw error;
-      return uploaded;
+      if (!companyId) throw new Error("Company non disponibile");
+      return salvaFileBolla(companyId, params.ddtId, params.file);
     },
     onSuccess: (_d, params) => {
       if (params.silenzioso) return;

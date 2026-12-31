@@ -72,6 +72,11 @@ import { validateWarehouseFile, WAREHOUSE_DOCUMENT_ACCEPT, WAREHOUSE_PHOTO_ACCEP
 import { uploadWarehouseDDTToOrders, uploadWarehousePhotos } from "@/lib/warehousePhotoUpload";
 import { deriveLottoFromSerials } from "@/lib/barcode/multiSerialParser";
 import { arrivoSenzaMatricole, salvaLottiSenzaMatricole, scadenzaSenzaLotto } from "@/lib/magazzino/lottiSenzaMatricole";
+import { AvvisoRicezioniPrecedenti, bloccataDaRicezioni } from "@/components/ddt/AvvisoRicezioniPrecedenti";
+import { caricaConBolla, cercaBollaPresente, ErroreBolla, merceGiaCaricata, numeroMancante, nuovoTentativo, type BollaPresente } from "@/lib/ddt/bollaDaCarico";
+import { salvaFileBolla } from "@/lib/ddt/fileBolla";
+import { aggiornaSaldi } from "@/lib/magazzino/aggiornaSaldi";
+import { AltraConsegna } from "./AltraConsegna";
 import type { BatchScanEntry } from "./BatchBarcodeScanner";
 
 const BatchBarcodeScanner = lazy(() =>
@@ -216,6 +221,28 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
   // Analisi AI del DDT: legge foto/PDF, estrae righe prodotto e pre-compila il carico.
   const [ddtAiLoading, setDdtAiLoading] = useState(false);
   const [ddtAiDone, setDdtAiDone] = useState(false);
+  // La bolla si registra insieme alla merce: senza, chi la registrava dopo caricava tutto una seconda volta.
+  const [numeroBolla, setNumeroBolla] = useState("");
+  const [dataBolla, setDataBolla] = useState(() => new Date().toLocaleDateString("en-CA"));
+  const [letturaBolla, setLetturaBolla] = useState<Record<string, unknown> | null>(null);
+  const [tentativoBolla] = useState(nuovoTentativo);
+  const [bollaInCorso, setBollaInCorso] = useState(false);
+  const [bollaSalvata, setBollaSalvata] = useState(false);
+  const fileArchiviato = useRef(false);
+  const [altraConsegna, setAltraConsegna] = useState(false);
+  const conBolla = !!ddtFile || !!numeroBolla.trim();
+  const dataBollaValida = /^\d{4}-\d{2}-\d{2}$/.test(dataBolla);
+  const { data: bolleUguali = [] } = useQuery<BollaPresente[]>({
+    queryKey: ["carico-rapido-bolla-presente", companyId, supplierId ?? null, numeroBolla.trim(), dataBolla],
+    enabled: !!companyId && !!numeroBolla.trim() && dataBollaValida && !bollaSalvata,
+    staleTime: 0,
+    queryFn: async () => {
+      const trovata = await cercaBollaPresente({ companyId: companyId!, supplierId: supplierId ?? null, numero: numeroBolla, data: dataBolla, escludi: tentativoBolla.ddtId });
+      return trovata ? [trovata] : [];
+    },
+  });
+  const [bollaRifiutata, setBollaRifiutata] = useState<BollaPresente | null>(null);
+  const bollaPresente = conBolla && !bollaSalvata ? bolleUguali[0] ?? bollaRifiutata : null;
   const [notes, setNotes] = useState("");
   const [registerCost, setRegisterCost] = useState(false);
   const [costDate, setCostDate] = useState(() => new Date().toLocaleDateString("en-CA"));
@@ -261,6 +288,12 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
   const costAmount = entries.reduce((sum, entry) => sum + Math.round((entry.purchasePrice ?? 0) * entry.quantity * 100) / 100, 0);
   const invalidPrice = canViewCosts && entries.some(e => e.purchasePrice != null && (!Number.isFinite(e.purchasePrice) || e.purchasePrice < 0));
   const costProblem = invalidPrice ? t("Verifica i prezzi d’acquisto.") : registerCost && (!canViewCosts ? t("Non hai il permesso di registrare costi.") : !/^\d{4}-\d{2}-\d{2}$/.test(costDate) ? t("Indica la data del costo.") : entries.some(e => e.purchasePrice == null || !Number.isFinite(e.purchasePrice) || e.purchasePrice < 0) ? t("Indica il prezzo d’acquisto di ogni articolo per registrare il costo.") : costAmount <= 0 && entries.length > 0 ? t("Il costo deve avere un imponibile maggiore di zero.") : null);
+  const bollaProblem = !conBolla ? null
+    : !numeroBolla.trim() ? t("Scrivi il numero della bolla, oppure scegli «Senza numero».")
+    : !dataBollaValida ? t("Indica la data della bolla.")
+    : bollaPresente ? t("La bolla {numero} è già registrata: conferma la merce da lì, così entra una volta sola.", { numero: bollaPresente.numero_ddt })
+    : registerCost && canViewCosts ? t("Con la bolla il costo arriva dalla fattura del fornitore: togli la spunta «Registra costo acquisto».")
+    : null;
   const lottoProblem = scadenzaSenzaLotto(entries, lottoCode, lottoScadenza) ? t("Per tenere la scadenza scrivi anche il codice del lotto.") : null;
   const balances = useMovementBalances(companyId, entries.flatMap((entry) => entry.stockItemId ? [entry.stockItemId] : []), step === "review");
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -315,7 +348,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     const parts = [
       supplierObj ? `Fornitore: ${supplierObj.name}` : null,
       warehouseObj ? `Magazzino: ${warehouseObj.name}` : null,
-      ddtFile ? `Bolla: ${ddtFile.name}` : null,
+      conBolla ? `Bolla: ${numeroBolla.trim() || ddtFile?.name}` : null,
       selectedRelatedOrders.length > 0
         ? `${selectedRelatedOrders.length} ordin${selectedRelatedOrders.length === 1 ? "e" : "i"} collegat${
             selectedRelatedOrders.length === 1 ? "o" : "i"
@@ -323,7 +356,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
         : null,
     ];
     return parts.filter(Boolean).join(" · ");
-  }, [ddtFile, selectedRelatedOrders.length, supplierObj, warehouseObj]);
+  }, [conBolla, numeroBolla, ddtFile, selectedRelatedOrders.length, supplierObj, warehouseObj]);
   const toggleRelatedOrder = (orderId: string) => {
     setRelatedOrderIds((current) =>
       current.includes(orderId)
@@ -504,9 +537,12 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
         error?: string;
         extracted?: {
           supplier_name?: string | null;
+          ddt_number?: string | null;
+          ddt_date?: string | null;
           items?: Array<{
             description?: string | null;
             quantity?: number | string | null;
+            unit?: string | null;
             unit_price?: number | string | null;
             code?: string | null;
             barcode?: string | null;
@@ -549,11 +585,19 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
           quantity,
           serialNumbers: [] as string[],
           purchasePrice,
+          unitOfMeasure: it.unit?.trim() || null,
+          codiceBolla: it.code?.trim() || null,
+          descrizioneBolla: it.description?.trim() || null,
           scannedAt: ts + i,
         };
       });
 
       setEntries((prev) => [...prev, ...newEntries]);
+      setLetturaBolla((payload.extracted ?? null) as Record<string, unknown> | null);
+      const numeroLetto = payload.extracted?.ddt_number?.trim();
+      if (numeroLetto) setNumeroBolla((scritto) => scritto.trim() || numeroLetto);
+      const dataLetta = payload.extracted?.ddt_date?.slice(0, 10);
+      if (dataLetta && /^\d{4}-\d{2}-\d{2}$/.test(dataLetta)) setDataBolla(dataLetta);
 
       // Pre-seleziona il fornitore se l'AI lo riconosce e non è già scelto.
       const supName = payload.extracted?.supplier_name;
@@ -577,11 +621,60 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     }
   }, [ddtFile, companyId, warehouseId, suppliers, supplierId, canViewCosts, t]);
 
+  /** Perché la bolla non è passata, detto a chi sta caricando. */
+  function motivoBolla(e: ErroreBolla): string {
+    switch (e.motivo) {
+      case "presente": return t("Questa bolla è già registrata: conferma la merce dalla pagina della bolla, così entra una volta sola.");
+      case "permesso": return t("Non hai il permesso di registrare le bolle. Falla registrare a chi segue gli acquisti: la merce entra confermando la bolla.");
+      case "unita": return t("{articolo}: sulla bolla è in {unitaBolla}, in magazzino in {unitaArticolo}. Togli la riga e rimettila a mano con la quantità in {unitaArticolo}.", { articolo: e.dettagli.articolo ?? "", unitaBolla: e.dettagli.unitaBolla ?? "", unitaArticolo: e.dettagli.unitaArticolo ?? "" });
+      case "cambiata": return t("La bolla è già salvata con le righe di prima. Correggila dalla sua pagina e conferma la merce da lì.");
+      default: return e.message;
+    }
+  }
+
+  /** Il file resta sulla bolla appena questa esiste, anche se poi la conferma della merce si ferma. */
+  function archiviaFileBolla() {
+    if (!ddtFile || !companyId || tentativoBolla.contenuto === null || fileArchiviato.current) return;
+    fileArchiviato.current = true;
+    void salvaFileBolla(companyId, tentativoBolla.ddtId, ddtFile)
+      .then(() => queryClient.invalidateQueries({ queryKey: queryKeys.ddtRicezione.all }))
+      .catch((e: unknown) => {
+        fileArchiviato.current = false;
+        toast.warning(t("Bolla registrata, ma il file non è stato salvato"), { description: (e as Error)?.message ?? t("Aggiungilo dalla pagina della bolla.") });
+      });
+  }
+
+  async function registraConBolla(righe: BatchScanEntry[], note: string) {
+    setBollaInCorso(true);
+    try {
+      const esito = await caricaConBolla({
+        companyId: companyId!, userId: user?.id ?? null, supplierId: supplierId ?? null, warehouseId: warehouseId!,
+        sectionId: sectionId ?? null, numero: numeroBolla, data: dataBolla, note: note || null, entries: righe,
+        aiLettura: letturaBolla, altraConsegna,
+      }, tentativoBolla);
+      toast.success(t("Bolla {numero} registrata e merce caricata", { numero: numeroBolla.trim() }));
+      if (!esito.sezioneSalvata) toast.warning(t("Ubicazione non salvata"), { description: t("La merce è entrata: scegli l’ubicazione dalla scheda dell’articolo.") });
+      return { created_movements: righe.length, created_units: esito.matricole, updated_items: righe.length, errors: [] as { stock_item_id?: string; serial_number?: string; error: string }[] };
+    } catch (e) {
+      if (e instanceof ErroreBolla) {
+        if (e.dettagli.bolla) setBollaRifiutata(e.dettagli.bolla);
+        throw new Error(motivoBolla(e), { cause: e });
+      }
+      throw e;
+    } finally {
+      setBollaInCorso(false);
+      setBollaSalvata(tentativoBolla.contenuto !== null);
+      archiviaFileBolla();
+      aggiornaSaldi(queryClient, companyId!, righe.flatMap((e) => e.stockItemId ? [e.stockItemId] : []));
+      void queryClient.invalidateQueries({ queryKey: queryKeys.ddtRicezione.all });
+    }
+  }
+
   async function handleConfirm() {
     if (!warehouseId) return;
-    if (!canWrite || commitInFlight.current || batchCarico.isPending) return;
+    if (!canWrite || commitInFlight.current || batchCarico.isPending || bollaInCorso) return;
     const invalid = validaRigheUscita(entries);
-    if (invalid || costProblem || lottoProblem) { setSubmitError(invalid || costProblem || lottoProblem); return; }
+    if (invalid || bollaProblem || costProblem || lottoProblem) { setSubmitError(invalid || bollaProblem || costProblem || lottoProblem); return; }
     commitInFlight.current = true;
     setSubmitError(null);
 
@@ -595,14 +688,11 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             .map((order) => `${order.order_code}${order.customer_name ? ` ${order.customer_name}` : ""}`)
             .join(", ")}`
         : "";
-    const ddtNote = ddtFile
-      ? `${relatedOrderIds.length ? "Bolla selezionata per il collegamento alle commesse" : "Bolla usata per preparare il carico; file non archiviato (nessuna commessa collegata)"}: ${ddtFile.name} alle ${insertedAt.toLocaleString("it-IT")} da ${insertedBy}`
-      : "";
     const photoNote =
       productPhotos.length > 0
         ? `Foto prodotti arrivo: ${productPhotos.map((file) => file.name).join(", ")}`
         : "";
-    const mergedNotes = [notes.trim(), ddtNote, linkedOrdersNote, photoNote].filter(Boolean).join("\n");
+    const mergedNotes = [notes.trim(), linkedOrdersNote, photoNote].filter(Boolean).join("\n");
 
     // Cattura media + contesto PRIMA del commit: lo sheet si chiude subito dopo e
     // questi valori servono all'upload in background (lo state verrà resettato).
@@ -616,10 +706,12 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     const insertedAtIso = insertedAt.toISOString();
 
     try {
-      const result = await batchCarico.mutateAsync({
+      const righe = canViewCosts ? entries : entries.map((entry): BatchScanEntry => ({ ...entry, purchasePrice: undefined }));
+      const result = conBolla ? await registraConBolla(righe, mergedNotes) : await batchCarico.mutateAsync({
         warehouseId,
         supplierId: supplierId ?? null,
-        entries: canViewCosts ? entries : entries.map((entry): BatchScanEntry => ({ ...entry, purchasePrice: undefined })),
+        entries: righe,
+        altraConsegna,
         notes: mergedNotes || undefined,
         sectionId: sectionId ?? null,
         companyCost: registerCost && canViewCosts ? { date: costDate, category: costCategory, vat_rate: Number(costVat), is_paid: costPaid } : undefined,
@@ -794,7 +886,15 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
 
   if (partialResult) return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-w-xl"><DialogHeader><DialogTitle>{t("Esito del carico")}</DialogTitle><DialogDescription>{t("{created_movements} movimenti registrati · {n} segnalazioni. Il carico non va ripetuto per intero.", { created_movements: String(partialResult.created_movements ?? ""), n: partialResult.errors.length })}</DialogDescription></DialogHeader><ul className="max-h-[45vh] space-y-2 overflow-auto">{partialResult.errors.map((e, i) => <li key={i} className="rounded-lg border p-3 text-sm">{entries.find((entry) => entry.stockItemId === e.stock_item_id)?.itemName || e.serial_number || t("Articolo")}: {e.error}</li>)}</ul><p className="text-sm text-muted-foreground">{t("Verifica i movimenti già registrati e correggi soltanto gli articoli mancanti.")}</p><DialogFooter><Button onClick={() => onOpenChange(false)}>{t("Chiudi esito")}</Button></DialogFooter></DialogContent></Dialog>;
 
-  if (step === "review") return <MovementReviewDialog open={open} operation="carico" balances={balances.data} balancesLoading={balances.isFetching} balancesUnavailable={balances.isError} warehouse={warehouseObj?.name ?? t("Magazzino")} counterpart={supplierObj?.name} entries={entries} onBack={() => setStep("context")} onConfirm={() => void handleConfirm()} onOpenChange={onOpenChange} pending={batchCarico.isPending} additionalSummary={registerCost && canViewCosts ? <div className="rounded-xl border bg-blue-50 p-3 text-sm"><p className="font-semibold">{t("Costo aziendale da registrare")}</p><p>{t("Imponibile {costAmount} · IVA {costVat}% · {costCategory}", { costAmount: costAmount.toLocaleString(intlCampo(), {style:"currency",currency:"EUR"}), costVat: String(costVat ?? ""), costCategory: String(costCategory ?? "") })}</p><p>{costPaid ? t("Pagato il {data}", { data: new Date(`${costDate}T12:00:00`).toLocaleDateString(intlCampo()) }) : t("Scadenza {data}", { data: new Date(`${costDate}T12:00:00`).toLocaleDateString(intlCampo()) })}</p><p className="mt-1 text-xs text-muted-foreground">{t("Carico e costo vengono salvati insieme una sola volta.")}</p></div> : undefined} blocked={!canProceedToScan ? t("Verifica il magazzino e i permessi.") : costProblem || lottoProblem || validaRigheUscita(entries)} error={submitError} />;
+  if (step === "review") return <MovementReviewDialog open={open} operation="carico" balances={balances.data} balancesLoading={balances.isFetching} balancesUnavailable={balances.isError} warehouse={warehouseObj?.name ?? t("Magazzino")} counterpart={supplierObj?.name} entries={entries} onBack={() => setStep("context")} onConfirm={() => void handleConfirm()} onOpenChange={onOpenChange} pending={batchCarico.isPending || bollaInCorso} additionalSummary={<>
+    {conBolla && !bollaPresente && <p className="rounded-xl border bg-blue-50 p-3 text-sm">{bollaSalvata
+      ? <>{t("La bolla {numero} è salvata, la merce non è ancora entrata: riprova qui oppure confermala dalla sua pagina.", { numero: numeroBolla.trim() })} <Link className="text-primary underline" to={`/azienda/ddt/${tentativoBolla.ddtId}`}>{t("Apri bolla")}</Link></>
+      : t("La bolla {numero} viene registrata insieme alla merce: non serve caricarla di nuovo in Documenti in ingresso.", { numero: numeroBolla.trim() })}</p>}
+    {bollaPresente && <Link className="text-sm text-primary underline" to={`/azienda/ddt/${bollaPresente.id}`}>{t("Apri bolla")}</Link>}
+    {bollaSalvata && companyId && bloccataDaRicezioni(submitError ?? "") && <AvvisoRicezioniPrecedenti companyId={companyId} supplierId={supplierId ?? null} ddtId={tentativoBolla.ddtId} />}
+    {(altraConsegna || merceGiaCaricata(submitError)) && <AltraConsegna checked={altraConsegna} onChange={setAltraConsegna} />}
+    {registerCost && canViewCosts ? <div className="rounded-xl border bg-blue-50 p-3 text-sm"><p className="font-semibold">{t("Costo aziendale da registrare")}</p><p>{t("Imponibile {costAmount} · IVA {costVat}% · {costCategory}", { costAmount: costAmount.toLocaleString(intlCampo(), {style:"currency",currency:"EUR"}), costVat: String(costVat ?? ""), costCategory: String(costCategory ?? "") })}</p><p>{costPaid ? t("Pagato il {data}", { data: new Date(`${costDate}T12:00:00`).toLocaleDateString(intlCampo()) }) : t("Scadenza {data}", { data: new Date(`${costDate}T12:00:00`).toLocaleDateString(intlCampo()) })}</p><p className="mt-1 text-xs text-muted-foreground">{t("Carico e costo vengono salvati insieme una sola volta.")}</p></div> : null}
+  </>} blocked={!canProceedToScan ? t("Verifica il magazzino e i permessi.") : bollaProblem || costProblem || lottoProblem || validaRigheUscita(entries)} error={submitError} />;
 
   // Step "scan" è gestito dal BatchBarcodeScanner sheet, non dal nostro Sheet
   // (il BatchBarcodeScanner usa il proprio Sheet bottom h-90svh).
@@ -1076,7 +1176,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             <div className="px-3 pb-3 space-y-3 border-t border-muted-foreground/10 pt-3">
             <div className="rounded-md border bg-background p-2">
               <p className="mb-2 text-xs text-muted-foreground">{t("Foto o PDF fino a 10 MB. SVG non ammessi.")}</p>
-              <p role="note" className="mb-2 text-xs text-muted-foreground">{t("Il file della bolla viene archiviato nelle commesse collegate. Senza una commessa puoi usarlo per preparare il carico, ma il file non viene conservato: mantieni l’originale.")}</p>
+              <p role="note" className="mb-2 text-xs text-muted-foreground">{t("La bolla si registra insieme alla merce, col suo file: la trovi in Documenti in ingresso e nelle commesse collegate.")}</p>
               <Input
                 id="cr-ddt-file"
                 type="file"
@@ -1106,6 +1206,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                       onClick={() => {
                         setDdtFile(null);
                         setDdtAiDone(false);
+                        setLetturaBolla(null);
                       }}
                       aria-label={t("Rimuovi bolla {name}", { name: String(ddtFile.name ?? "") })}
                     >
@@ -1153,6 +1254,19 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                   </span>
                   <span className="shrink-0 text-xs text-muted-foreground">{t("Foto o PDF")}</span>
                 </label>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="cr-numero-bolla" className="text-xs">{t("Numero bolla")}</Label>
+                <Input id="cr-numero-bolla" value={numeroBolla} maxLength={100} disabled={bollaSalvata} onChange={(e) => { setNumeroBolla(e.target.value); setBollaRifiutata(null); }} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="cr-data-bolla" className="text-xs">{t("Data bolla")}</Label>
+                <Input id="cr-data-bolla" type="date" value={dataBolla} disabled={bollaSalvata} onChange={(e) => { setDataBolla(e.target.value); setBollaRifiutata(null); }} />
+              </div>
+              {ddtFile && !numeroBolla.trim() && dataBollaValida && (
+                <Button type="button" variant="link" size="sm" className="col-span-2 h-auto justify-start p-0 text-xs" onClick={() => setNumeroBolla(numeroMancante(dataBolla))}>{t("Senza numero")}</Button>
               )}
             </div>
             {receiveMode === "ddt" && !ddtFile && (
@@ -1246,6 +1360,13 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             </div>
             )}
           </div>
+
+          {bollaProblem && (
+            <p role="alert" className="text-xs text-destructive">
+              {bollaProblem}{" "}
+              {bollaPresente && <Link className="font-medium underline" to={`/azienda/ddt/${bollaPresente.id}`}>{t("Apri bolla")}</Link>}
+            </p>
+          )}
 
           <details className="rounded-lg border p-3"><RigaApribile className="text-sm font-medium">{t("Lotti, ubicazione e seriali (facoltativi)")}</RigaApribile><div className="mt-3 space-y-4">
           {/* B3 — Sezione di stoccaggio + scadenza lotto (entrata merce) */}
