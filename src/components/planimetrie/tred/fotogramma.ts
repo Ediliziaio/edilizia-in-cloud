@@ -10,6 +10,7 @@ import { movimentoInterni } from "./movimentoInterni";
 import * as THREE from "three";
 import { costruisciScena, scenaEdificio, metadatiFotogramma, type PianoPer3D, type MetadatiFotogramma, type PiantaPer3D, type Scena3D, type Telecamera3D, type Vista3D } from "@/lib/planimetrie/tred";
 import { applicaTelecamera, adattaAmbiente, attendiTexture, cameraPerFotogramma, creaGruppo, liberaGruppo, preparaAmbiente } from "./scenaThree";
+import { caricaPrato } from "./paesaggio";
 import { creaAspetto, finestraPerLuce } from "./aspetto";
 import type { OpzioniAspetto } from "@/lib/planimetrie/tred/aspettoOpzioni";
 import { posizioniArrediInquadrati } from "@/lib/planimetrie/tred/inquadraturaArredi";
@@ -98,10 +99,11 @@ async function disegnaFotogramma(r: RichiestaVistaProgetto & { localeId?: string
   // con l'aspetto scelto (facciata, infissi, cielo, ora, alberi) la vista è quella del 3D realistico
   const aspetto = r.aspetto?.realistico ? creaAspetto({ renderer, scene, camera }) : null;
   try {
-    await attendiTexture(gruppo);
+    const [foto] = await Promise.all([aspetto && r.aspetto?.alberi ? caricaPrato() : undefined, attendiTexture(gruppo)]);
     if (aspetto && r.aspetto) {
       aspetto.dimensiona(larghezza, altezza);
-      aspetto.applica(gruppo, scena, r.aspetto, ambiente, r.aspetto.dentro && r.localeId ? finestraPerLuce(r.pianta, r.localeId, vista, r.quotaPiano) : undefined);
+      aspetto.applica(gruppo, scena, r.aspetto, ambiente, r.aspetto.dentro && r.localeId ? finestraPerLuce(r.pianta, r.localeId, vista, r.quotaPiano) : undefined,
+        { foto, pianta: opzioni.elementi ? r.pianta : undefined, quota: r.quotaPiano });
       aspetto.disegna();
     } else {
       renderer.render(scene, camera);

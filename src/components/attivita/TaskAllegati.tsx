@@ -1,3 +1,5 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { TaskSearch, TaskFilters } from "./TaskFilter";
 import { matchesTask } from "@/lib/attivita/workspace";
 import { TaskPhoto } from "./TaskPhoto";
@@ -264,7 +266,7 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate, visible }:
         <button
           type="button"
           data-primo=""
-          className="mb-3 flex w-full flex-col items-center gap-1 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-2 py-4 text-xs font-medium text-primary hover:bg-primary/10"
+          className={areaCaricamento(false, "mb-3 flex w-full flex-col items-center gap-1.5 px-2 py-4 text-xs font-medium text-primary")}
           disabled={caricamento}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
@@ -273,7 +275,7 @@ export function TaskAllegati({ taskId, companyId, readOnly, delegate, visible }:
           }}
           onClick={() => inputRef.current?.click()}
         >
-          <Upload size={18} aria-hidden />
+          <FogliCaricamento piccoli occupato={caricamento} />
           {caricamento
             ? t("Caricamento…")
             : t("Trascina qui i file o selezionali")}

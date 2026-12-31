@@ -1,3 +1,4 @@
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Camera, CheckCircle2, ImagePlus, Loader2, Mic, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
@@ -297,9 +298,9 @@ export function AiSerramentiDraftDialog({
               </div>
             </div>
 
-            <div className="rounded-md border border-dashed border-orange-200 bg-orange-50/30 p-3 max-sm:order-first max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
+            <div className="rounded-md border-2 border-dashed border-primary/30 bg-primary/[0.04] p-3 max-sm:order-first max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
               <Label className="mb-2 flex items-center gap-2 max-sm:hidden">
-                <ImagePlus className="h-4 w-4 text-orange-500" />
+                <ImagePlus className="h-4 w-4 text-primary" />
                 {t("Foto rilievo, appunti o vecchi infissi")}
               </Label>
               <input
@@ -309,7 +310,7 @@ export function AiSerramentiDraftDialog({
                 onChange={(event) => handleFiles(event.target.files)}
                 className="text-sm max-sm:hidden"
               />
-              <label className="flex h-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-orange-200 bg-orange-50/40 text-orange-700 sm:hidden">
+              <label className={casellaCaricamento("flex h-24 flex-col items-center justify-center gap-1.5 sm:hidden")}>
                 <Camera className="h-6 w-6" />
                 <span className="text-[13px] font-medium">{t("Scatta o scegli le foto del rilievo")}</span>
                 <input

@@ -3,6 +3,7 @@
  * Foto dello scontrino (facoltativa, come ogni foto), importo, tipo e cantiere: un invio. L'ufficio la approva
  * o la rifiuta e l'operaio riceve l'avviso; qui vede lo stato e la nota dell'ufficio.
  */
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -175,7 +176,7 @@ export default function CampoSpese() {
 
       <section className={cn(RIQUADRO, "space-y-3")} aria-label={t("Nuova spesa")}>
         <div className="flex gap-3">
-          <label className="relative flex size-24 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-2 border-dashed text-xs font-semibold text-muted-foreground">
+          <label className={casellaCaricamento("relative flex size-24 shrink-0 flex-col items-center justify-center gap-1 overflow-hidden text-xs font-semibold")}>
             <input type="file" accept="image/*" capture="environment" aria-label={t("Foto dello scontrino")} className="sr-only"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void scegliFoto(f); e.target.value = ""; }} />
             {foto ? <AnteprimaScontrino file={foto} /> : <><Camera className="size-6" aria-hidden="true" />{t("Scontrino")}</>}

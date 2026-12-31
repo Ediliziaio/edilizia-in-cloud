@@ -1,3 +1,6 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
+import { FileScelto } from "@/components/shared/caricamento/FileCaricamento";
 import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { useContractWorkflowProfile } from "@/hooks/useContractWorkflowProfile";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -18,7 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { OfficeSelect } from "./OfficeSelect";
-import { Upload, FileText, Image as ImageIcon, XCircle, Sparkles, Loader2, Brain, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { FileText, XCircle, Sparkles, Loader2, Brain, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { formatCurrency } from "@/lib/formatters";
@@ -732,7 +735,7 @@ export function ContractImportDialog({ open, onOpenChange, companyId, onApply, i
               })}
             </div>}
             <div
-              className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer ${dragOver ? "border-orange-400 bg-orange-50" : "border-slate-200 hover:border-slate-300"}`}
+              className={areaCaricamento(dragOver, "p-8 max-sm:p-5")}
               onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
               onDragLeave={() => setDragOver(false)}
               onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files[0]; if (f) pick(f); }}
@@ -741,19 +744,14 @@ export function ContractImportDialog({ open, onOpenChange, companyId, onApply, i
               <input ref={inputRef} type="file" className="hidden" aria-label={t("File contratto")} disabled={busy} accept={ACCEPTED.join(",")}
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) pick(f); }} />
               {file ? (
-                <div className="flex items-center gap-3 justify-center">
-                  {file.type.startsWith("image/") ? <ImageIcon className="h-8 w-8 text-purple-500" /> : <FileText className="h-8 w-8 text-red-500" />}
-                  <div className="text-left">
-                    <p className="font-medium text-sm">{file.name}</p>
-                    <p className="text-xs text-muted-foreground">{fmtBytes(file.size)}</p>
-                  </div>
+                <FileScelto nome={file.name} file={file} dettaglio={fmtBytes(file.size)}>
                   <Button variant="ghost" size="sm" disabled={busy} aria-label={t("Rimuovi file contratto")} onClick={(e) => { e.stopPropagation(); setFile(null); }}>
                     <XCircle className="h-4 w-4" />
                   </Button>
-                </div>
+                </FileScelto>
               ) : (
                 <>
-                  <Upload className="h-10 w-10 mx-auto text-slate-300 mb-3" />
+                  <FogliCaricamento className="mx-auto mb-3" />
                   {remoteFile ? (
                     <p className="text-sm font-medium">
                       <FileText className="mb-0.5 mr-1 inline h-4 w-4 text-emerald-600" />

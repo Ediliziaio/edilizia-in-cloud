@@ -16,6 +16,7 @@
  *  - Data scadenza
  *  - Note
  */
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { useState, useMemo, useRef, type ChangeEvent, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -750,7 +751,7 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
                   </Button>
                 </div>
               ) : (
-                <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed p-3 text-sm text-muted-foreground hover:bg-muted/40">
+                <label className={casellaCaricamento("flex items-center gap-2 p-3 text-sm")}>
                   <Camera className="h-4 w-4" />
                   {t("Scatta o carica una foto del bancale")}
                   <input

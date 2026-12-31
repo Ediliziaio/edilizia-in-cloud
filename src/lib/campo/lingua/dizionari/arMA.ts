@@ -51169,6 +51169,7 @@ const dizionario: Dizionario = {
   "💡 Tocca per scattare con la fotocamera o scegliere dalla galleria": "💡 قيس باش تصور بالكاميرا ولا تختار من الغاليري",
   "Aggiungi una descrizione...": "زيد شي وصف...",
   "Caricamento interrotto": "التحميل توقف",
+  "Rete assente: riprendo da solo appena torna": "ماكاينش الريزو: غادي نكمل بوحدي ملي يرجع",
   "Foto da completare": "تصاور خاصها تكمال",
   "Le foto già caricate o in attesa di rete sono conservate. Se chiudi, dovrai riselezionare quelle mancanti.": "التصاور اللي ديجا تشارجاو ولا كيتسناو الريزو محفوظين. إلا سديتي، غادي تعاود تختار اللي ناقصين.",
   "Le coordinate GPS verranno acquisite automaticamente se disponibili": "إحداثيات GPS غادي يتأخذو أوتوماتيكيا إلا كانو متوفرين",

@@ -17,6 +17,7 @@
  *   - In sola lettura non compare nessun comando che cambi le carte.
  */
 
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useMemo, useRef, useState, type DragEvent } from 'react';
 import { toast } from 'sonner';
@@ -351,8 +352,8 @@ export default function SettingsDocumentiAzienda() {
     >
       {sottoIlFile && (
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-6 backdrop-blur-sm">
-          <div className="rounded-xl border-2 border-dashed border-primary bg-card px-10 py-8 text-center shadow-lg">
-            <FolderUp className="mx-auto h-9 w-9 text-primary" />
+          <div className="area-caricamento-sopra rounded-2xl border-2 border-dashed border-primary bg-card px-10 py-8 text-center">
+            <FogliCaricamento className="mx-auto" />
             <p className="mt-3 font-medium">{t("Lascia qui i file")}</p>
             <p className="text-sm text-muted-foreground">
               {t("Guardo il nome e ti dico a quale carta va ciascuno")}

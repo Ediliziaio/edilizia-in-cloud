@@ -1,3 +1,4 @@
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { oggiInItalia } from "../../../../shared/silvio-commessa/date";
 import { COLORE_FATTURA_DI_SERIE, marchioScelto, normalizzaHex } from "../../../../supabase/functions/_shared/temaColori";
@@ -438,11 +439,11 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
             <CardContent>
               <div className="flex items-start gap-6">
                 <div className="relative group">
-                  <div className="h-24 w-24 rounded-lg border-2 border-dashed border-muted-foreground/30 flex items-center justify-center bg-muted/30 overflow-hidden">
+                  <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-xl bg-muted/30">
                     {current.logo_url ? (
                       <img loading="lazy" src={current.logo_url} alt={t("Logo")} className="h-full w-full object-contain p-1" />
                     ) : (
-                      <Upload className="h-8 w-8 text-muted-foreground/50" />
+                      <button type="button" aria-label={t("Carica logo")} disabled={uploadingLogo} onClick={() => fileInputRef.current?.click()} className={casellaCaricamento("flex h-full w-full items-center justify-center")}><Upload className="h-7 w-7" aria-hidden="true" /></button>
                     )}
                   </div>
                   {uploadingLogo && (

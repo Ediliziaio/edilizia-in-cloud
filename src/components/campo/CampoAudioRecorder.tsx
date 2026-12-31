@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Mic, Square, Play, Pause, RotateCcw, Check, Loader2 } from "lucide-react";
 import type { JSX } from "react";
 import { CAMPO_AUDIO_MAX_SECONDI, CAMPO_AUDIO_MIN_SECONDI } from "@/lib/campo/dettaTesto";
+import { IsolaRegistrazione } from "@/components/shared/IsolaRegistrazione";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import "./CampoAudioRecorder.css";
@@ -391,6 +392,15 @@ export default function CampoAudioRecorder({
 
   return (
     <div className="space-y-2.5" data-registratore={state}>
+      {registra && (
+        <IsolaRegistrazione
+          soloFuoriVista
+          secondi={elapsed}
+          massimo={MAX_DURATION_SEC}
+          flusso={() => streamRef.current}
+          onFerma={stopRecording}
+        />
+      )}
       {errorMsg && <p role="alert" className="rounded-xl border border-destructive/25 bg-destructive/5 p-3 text-sm text-destructive">{errorMsg}</p>}
 
       <div className="campo-audio-entrata rounded-2xl border border-primary/15 bg-primary/10 p-3">

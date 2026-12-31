@@ -51169,6 +51169,7 @@ const dizionario: Dizionario = {
   "💡 Tocca per scattare con la fotocamera o scegliere dalla galleria": "💡 Tap to take a photo with the camera or pick one from the gallery",
   "Aggiungi una descrizione...": "Add a description...",
   "Caricamento interrotto": "Upload stopped",
+  "Rete assente: riprendo da solo appena torna": "No connection: I'll resume by myself as soon as it's back",
   "Foto da completare": "Photos to complete",
   "Le foto già caricate o in attesa di rete sono conservate. Se chiudi, dovrai riselezionare quelle mancanti.": "Photos already uploaded or waiting for the network are kept. If you close, you will have to reselect the missing ones.",
   "Le coordinate GPS verranno acquisite automaticamente se disponibili": "GPS coordinates will be captured automatically where available",

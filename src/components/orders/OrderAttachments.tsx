@@ -1,3 +1,4 @@
+import "@/components/shared/caricamento/caricamento.css";
 import { AttachmentAccessDialog } from "./AttachmentAccessDialog";
 /**
  * Documenti della commessa, divisi nelle cartelle dell'azienda
@@ -544,7 +545,7 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
            * prescindere da cosa è a schermo qui sotto. Allineato il 09/12/2026.
            */}
           {isDragging && (
-            <div className={`rounded-lg border border-dashed px-3 py-2 text-center text-sm text-primary ${accento.bordo} bg-primary/5`}>
+            <div className={`area-caricamento-sopra rounded-xl border-2 border-dashed px-3 py-2 text-center text-sm font-medium text-primary ${accento.bordo} bg-primary/10`}>
               {sopraCartella ? t("Rilascia in «{nome}»", { nome: sopraCartella === SENZA ? t("Senza cartella") : nomeCartella(sopraCartella) }) : t("Rilascia i file qui")}
             </div>
           )}

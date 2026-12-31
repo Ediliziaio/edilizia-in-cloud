@@ -1,3 +1,5 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import {CatalogPdf} from "@/components/render/CatalogPdf";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -244,9 +246,9 @@ export default function SettingsCatalogoRender() {
           <button
             type="button"
             onClick={() => fileInput.current?.click()}
-            className="flex w-full flex-col items-center gap-2 rounded-xl border border-dashed py-10 text-sm text-muted-foreground hover:border-primary/60"
+            className={areaCaricamento(false, "flex w-full flex-col items-center gap-2 py-10 text-sm text-muted-foreground")}
           >
-            <ImagePlus className="h-6 w-6" aria-hidden="true" />
+            <FogliCaricamento />
             {t("Nessuna foto per {cosa}. Tocca per caricare.", { cosa: `${t(def.label).toLowerCase()}${filtroCategoria !== "tutte" ? ` · ${t(categoriaLabel(verticale, filtroCategoria))}` : ""}` })}
           </button>
         ) : (

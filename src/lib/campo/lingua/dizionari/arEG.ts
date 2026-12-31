@@ -51169,6 +51169,7 @@ const dizionario: Dizionario = {
   "💡 Tocca per scattare con la fotocamera o scegliere dalla galleria": "💡 دوس للتصوير بالكاميرا أو الاختيار من الاستوديو",
   "Aggiungi una descrizione...": "ضيف وصف...",
   "Caricamento interrotto": "التحميل اتوقف",
+  "Rete assente: riprendo da solo appena torna": "مفيش نت: هكمل لوحدي أول ما يرجع",
   "Foto da completare": "صور محتاجة تكملة",
   "Le foto già caricate o in attesa di rete sono conservate. Se chiudi, dovrai riselezionare quelle mancanti.": "الصور المحمّلة أو اللي مستنية الشبكة محفوظة. لو قفلت، هتختار الناقصة تاني.",
   "Le coordinate GPS verranno acquisite automaticamente se disponibili": "إحداثيات GPS هتتسجل أوتوماتيك لو كانت متاحة",

@@ -4,7 +4,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { Mic, Square } from "lucide-react";
+import { Mic } from "lucide-react";
+import { IsolaRegistrazione } from "@/components/shared/IsolaRegistrazione";
 
 function Media({ blob }: { blob: Blob }) {
   const tr = useTaskLanguage();
@@ -196,10 +197,22 @@ export function AudioNote({
     !navigator.mediaDevices?.getUserMedia
   )
     return null;
+  if (!clip && state === "recording")
+    return (
+      <fieldset disabled={busy} data-nota-vocale="" className="mb-2 min-w-0">
+        <IsolaRegistrazione
+          secondi={seconds}
+          massimo={120}
+          flusso={() => recording.current?.stream}
+          onFerma={() => stop(false)}
+          onScarta={() => stop(true)}
+        />
+      </fieldset>
+    );
   return (
     <fieldset
       disabled={busy || state === "asking"}
-      data-nota-vocale={clip || state === "recording" ? "" : undefined}
+      data-nota-vocale={clip ? "" : undefined}
       className="mb-2 flex min-w-0 flex-wrap items-center gap-2 text-xs [&_button]:inline-flex [&_button]:min-h-8 [&_button]:items-center [&_button]:gap-1.5 [&_button]:rounded-lg [&_button]:border [&_button]:px-3 [&_button]:font-medium [&_button:hover]:bg-muted [&_button:disabled]:opacity-50"
     >
       {clip ? (
@@ -216,25 +229,6 @@ export function AudioNote({
             {tr("Allega nota")}
           </button>}
           <button type="button" onClick={() => set(undefined)}>
-            {tr("Scarta")}
-          </button>
-        </>
-      ) : state === "recording" ? (
-        <>
-          <span className="flex items-center gap-2 font-medium tabular-nums" role="timer" aria-label={tr("Registrazione in corso")}>
-            <span aria-hidden className="size-2.5 rounded-full bg-destructive motion-safe:animate-pulse" />
-            {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
-            <span className="font-normal text-muted-foreground">/ 2:00</span>
-          </span>
-          <button
-            type="button"
-            className="border-destructive/40 text-destructive"
-            onClick={() => stop(false)}
-          >
-            <Square aria-hidden size={12} fill="currentColor" />
-            {tr("Ferma registrazione")}
-          </button>
-          <button type="button" onClick={() => stop(true)}>
             {tr("Scarta")}
           </button>
         </>

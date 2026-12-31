@@ -51264,6 +51264,7 @@ const dizionario: Dizionario = {
   "💡 Tocca per scattare con la fotocamera o scegliere dalla galleria": "💡 Atinge pentru a fotografia cu camera sau a alege din galerie",
   "Aggiungi una descrizione...": "Adaugă o descriere...",
   "Caricamento interrotto": "Încărcare întreruptă",
+  "Rete assente: riprendo da solo appena torna": "Fără rețea: reiau singur imediat ce revine",
   "Foto da completare": "Fotografii de completat",
   "Le foto già caricate o in attesa di rete sono conservate. Se chiudi, dovrai riselezionare quelle mancanti.": "Fotografiile deja încărcate sau în așteptarea rețelei sunt păstrate. Dacă închizi, va trebui să le selectezi din nou pe cele lipsă.",
   "Le coordinate GPS verranno acquisite automaticamente se disponibili": "Coordonatele GPS vor fi preluate automat, dacă sunt disponibile",

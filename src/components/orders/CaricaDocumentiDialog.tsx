@@ -1,3 +1,7 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
+import { avanzamentoFile } from "@/components/shared/caricamento/tipoFile";
+import { RigaFile } from "@/components/shared/caricamento/FileCaricamento";
 import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
@@ -8,7 +12,8 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useRef, useState, type DragEvent } from "react";
 import { Progress } from "@/components/ui/progress";
-import { caricaAllegatoConProgresso, oggettoGiaCaricato } from "@/lib/commesse/caricaAllegatoConProgresso";
+import { oggettoGiaCaricato } from "@/lib/commesse/caricaAllegatoConProgresso";
+import { caricaConRipresa } from "@/lib/commesse/caricaConRipresa";
 import { TIPI_DOCUMENTO_CANTIERE, tipoDocumentoCantiere, type TipoDocumentoCantiere } from "@/lib/commesse/documentiCantiere";
 import { useQueryClient } from "@tanstack/react-query";
 import { invalidaChecklistCollegate } from "@/hooks/useGeneraleDocumenti";
@@ -24,7 +29,7 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { AlertCircle, CheckCircle2, Loader2, RotateCcw, Upload, X } from "lucide-react";
+import { CheckCircle2, Loader2, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 import { logger } from "@/utils/logger";
 import {
@@ -50,6 +55,8 @@ interface Voce {
   tipoCantiere: TipoDocumentoCantiere | null;
   stato: Stato;
   progresso?: number;
+  /** Il dispositivo ha perso la rete: l'invio riprende da solo quando torna. */
+  senzaRete?: boolean;
   errore?: string;
   registrazioneIncerta?: boolean;
   /** Peso originale se la foto è stata ridotta. */
@@ -142,6 +149,7 @@ export function CaricaDocumentiDialog({
   const [inCorso, setInCorso] = useState(false);
   const avviato = useRef(false);
   const daRegistrare = useRef(new Map<string, Caricamento>());
+  const interruttori = useRef(new Map<string, AbortController>());
   const [trascina, setTrascina] = useState(false);
   const permissions = usePermissions();
   const [accessScope,setAccessScope] = useState("operativo");
@@ -180,17 +188,25 @@ export function CaricaDocumentiDialog({
       if (!caricamento.inviato) {
         const { file, percorso } = caricamento;
         aggiorna(v.chiave, { progresso: 0 });
+        const interruttore = new AbortController();
+        interruttori.current.set(v.chiave, interruttore);
         try {
           if(!effectiveCompany?.id)throw new Error("Modifica non consentita");
           await stageCommercialUpload({companyId:effectiveCompany.id,bucket:ATTACHMENTS_BUCKET,path:percorso,sourceType:"order",sourceId:orderId});
-          await caricaAllegatoConProgresso(ATTACHMENTS_BUCKET, percorso, file, (progresso) => aggiorna(v.chiave, { progresso }));
+          await caricaConRipresa(ATTACHMENTS_BUCKET, percorso, file, {
+            segnale: interruttore.signal,
+            progresso: (progresso) => aggiorna(v.chiave, { progresso, senzaRete: false }),
+            inAttesaDiRete: () => aggiorna(v.chiave, { senzaRete: true }),
+          });
         } catch (errore) {
           if (!caricamento.invioIncerto || !oggettoGiaCaricato(errore)) {
             const dettaglio = errore as { statusCode?: number; message?: string } | undefined;
-            if (/timeout|network/i.test(dettaglio?.message ?? "") || (dettaglio?.statusCode ?? 0) >= 500) caricamento.invioIncerto = true;
+            if (interruttore.signal.aborted || /timeout|network/i.test(dettaglio?.message ?? "") || (dettaglio?.statusCode ?? 0) >= 500) caricamento.invioIncerto = true;
             else if (!caricamento.invioIncerto) daRegistrare.current.delete(v.chiave);
-            throw errore;
+            throw interruttore.signal.aborted ? new Error(t("Caricamento interrotto")) : errore;
           }
+        } finally {
+          interruttori.current.delete(v.chiave);
         }
         caricamento.inviato = true;
         aggiorna(v.chiave, { progresso: 100 });
@@ -319,6 +335,8 @@ export function CaricaDocumentiDialog({
     }
   };
 
+  // Si può fermare finché i byte viaggiano: al 100% il file è già arrivato e si sta solo registrando.
+  const inInvio = (v: Voce) => v.stato === "caricamento" && v.progresso !== undefined && v.progresso < 100;
   const daCaricare = voci.filter((v) => v.stato !== "fatto").length;
   const completati = voci.length - daCaricare;
   const registrazioneIncerta = voci.some(v => v.registrazioneIncerta);
@@ -356,10 +374,11 @@ export function CaricaDocumentiDialog({
           onDragLeave={(e) => { if (fileTrascinati(e)) { e.stopPropagation(); setTrascina(false); } }}
           onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setTrascina(false); aggiungiFile(Array.from(e.dataTransfer.files)); }}
         >
-          <Button type="button" variant="outline" disabled={inCorso} onClick={() => inputRef.current?.click()}
-            className={`w-full justify-center gap-2 border-dashed ${trascina ? "border-primary bg-primary/10" : "bg-muted/30"}`}>
-            <Upload className="h-4 w-4" aria-hidden="true" /> {t("Aggiungi file")} <span className="hidden font-normal text-muted-foreground sm:inline">{t("o trascinali qui")}</span>
-          </Button>
+          <button type="button" disabled={inCorso} onClick={() => inputRef.current?.click()}
+            className={areaCaricamento(trascina, `flex w-full items-center justify-center text-sm disabled:cursor-not-allowed disabled:opacity-60 ${voci.length ? "gap-3 px-4 py-2.5" : "flex-col gap-2 px-4 py-8"}`)}>
+            <FogliCaricamento piccoli={voci.length > 0} />
+            <span className="font-medium">{trascina ? t("Lascia qui i file") : t("Aggiungi file")} {!trascina && <span className="hidden font-normal text-muted-foreground sm:inline">{t("o trascinali qui")}</span>}</span>
+          </button>
         </div>
 
         {daCaricare > 1 && (
@@ -392,40 +411,22 @@ export function CaricaDocumentiDialog({
           )}
         </div>
 
-        {voci.length > 0 && (inCorso || completati > 0 || errori > 0) && <div className="space-y-1.5 rounded-lg border bg-muted/30 p-3">
-          <p role="status" className="text-sm font-medium">{completati === voci.length ? t("Caricamento completato") : `${t("{n} di {totale} file caricati", { n: completati, totale: voci.length })}${errori ? ` · ${t("{n} da riprovare", { n: errori })}` : ""}`}</p>
-          <Progress className="h-2" value={completati / voci.length * 100} aria-label={t("Avanzamento complessivo")} />
+        {voci.length > 0 && (inCorso || completati > 0 || errori > 0) && <div className={`space-y-2 rounded-xl border p-3 transition-colors ${completati === voci.length ? "border-emerald-200 bg-emerald-50 dark:border-emerald-500/30 dark:bg-emerald-500/10" : "bg-muted/30"}`}>
+          <p role="status" className="flex items-center gap-2 text-sm font-medium">{completati === voci.length && <CheckCircle2 className="file-esito h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />}{completati === voci.length ? t("Caricamento completato") : `${t("{n} di {totale} file caricati", { n: completati, totale: voci.length })}${errori ? ` · ${t("{n} da riprovare", { n: errori })}` : ""}`}</p>
+          <Progress className="h-2" indicatorClassName={completati === voci.length ? "bg-emerald-600" : undefined} value={completati / voci.length * 100} aria-label={t("Avanzamento complessivo")} />
           {!inCorso && completati === voci.length && onMostraCantiere && voci.some(v => v.tipoCantiere) &&
             <Button type="button" variant="link" className="h-auto p-0" onClick={onMostraCantiere}>{t("Vai ai documenti di cantiere")}</Button>}
         </div>}
-        <div className="min-h-16 flex-1 overflow-y-auto max-sm:flex-none max-sm:overflow-visible -mx-1 px-1 divide-y border rounded-md">
-          {voci.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-8">{t("Nessun file da caricare.")}</p>
-          ) : (
-            voci.map((v) => (
+        <div className="min-h-16 flex-1 overflow-y-auto max-sm:flex-none max-sm:overflow-visible divide-y rounded-xl border empty:hidden">
+          {voci.map((v) => (
               <div key={v.chiave} className="flex flex-col sm:flex-row sm:items-center gap-2 p-2.5">
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <span className="w-5 shrink-0 flex justify-center">
-                    {v.stato === "caricamento" && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
-                    {v.stato === "fatto" && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
-                    {v.stato === "errore" && <AlertCircle className="h-4 w-4 text-destructive" />}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium truncate" title={v.file.name}>{v.file.name}</p>
-                    <p className={`text-xs ${v.stato === "errore" ? "text-destructive" : "text-muted-foreground"}`}>
-                      {v.stato === "errore"
-                        ? v.errore
-                        : v.byteOriginali
-                          ? t("Ridotto da {prima} a {dopo}", { prima: fmtBytes(v.byteOriginali), dopo: fmtBytes(v.byteRidotti) })
-                          : fmtBytes(v.file.size)}
-                    </p>
-                  </div>
-                  {v.stato === "caricamento" && <div className="min-w-24 flex-1 pl-2">
-                    <p className="mb-1 text-xs text-muted-foreground">{v.progresso === undefined ? t("Preparazione…") : v.progresso === 100 ? t("Salvataggio…") : `${v.progresso}%`}</p>
-                    <Progress className="h-1.5" value={v.progresso == null ? null : Math.min(v.progresso, 99)} aria-label={t("Caricamento {nome}", { nome: v.file.name })} />
-                  </div>}
-                </div>
-                <div className="flex items-center gap-1 pl-7 sm:pl-0">
+                <RigaFile nome={v.file.name} file={v.file} stato={v.stato} percentuale={v.progresso == null ? null : Math.min(v.progresso, 99)}
+                  etichettaBarra={t("Caricamento {nome}", { nome: v.file.name })}
+                  dettaglio={v.stato === "errore" ? v.errore
+                    : v.stato === "caricamento" ? (v.progresso === undefined ? t("Preparazione…") : v.senzaRete ? t("Rete assente: riprendo da solo appena torna") : v.progresso === 100 ? t("Salvataggio…") : avanzamentoFile(v.progresso, v.byteRidotti ?? v.file.size))
+                      : v.byteOriginali ? t("Ridotto da {prima} a {dopo}", { prima: fmtBytes(v.byteOriginali), dopo: fmtBytes(v.byteRidotti) })
+                        : fmtBytes(v.file.size)} />
+                <div className="flex items-center gap-1 pl-12 sm:pl-0">
                   <Select
                     value={destinazione(v)}
                     disabled={inCorso || v.stato === "fatto" || v.registrazioneIncerta}
@@ -441,21 +442,21 @@ export function CaricaDocumentiDialog({
                     variant="ghost"
                     size="icon"
                     className="h-8 w-8 shrink-0"
-                    disabled={inCorso || v.stato === "fatto"}
-                    onClick={() => setVoci((prev) => prev.filter((x) => x.chiave !== v.chiave))}
-                    aria-label={t("Togli {nome}", { nome: v.file.name })}
+                    disabled={inInvio(v) ? false : inCorso || v.stato === "fatto"}
+                    onClick={() => inInvio(v) ? interruttori.current.get(v.chiave)?.abort() : setVoci((prev) => prev.filter((x) => x.chiave !== v.chiave))}
+                    title={inInvio(v) ? t("Annulla caricamento") : undefined}
+                    aria-label={inInvio(v) ? `${t("Annulla caricamento")}: ${v.file.name}` : t("Togli {nome}", { nome: v.file.name })}
                   >
                     <X className="h-4 w-4" />
                   </Button>
                 </div>
               </div>
-            ))
-          )}
+            ))}
         </div>
 
-        <div className="rounded-md border p-3"><label htmlFor="document-access" className="text-sm font-medium">{t("Chi può leggere questi file")}</label><UniformSelect id="document-access" className="mt-2 block w-full rounded-md border p-2 text-sm" value={accessScope} disabled={inCorso || registrazioneIncerta} onChange={e=>setAccessScope(e.target.value)}><option value="operativo">{t("Uffici con accesso alla commessa")}</option>{permissions.canViewOrderAmounts && <option value="vendita">{t("Solo chi vede gli importi di vendita")}</option>}{permissions.canViewCosts && <option value="costi">{t("Solo chi vede i costi")}</option>}{permissions.canViewCosts && (permissions.canViewEmployees || permissions.canViewPersone) && <option value="personale">{t("Solo personale autorizzato ai dati HR")}</option>}{permissions.isAdmin && <option value="riservato">{t("Solo amministratori")}</option>}</UniformSelect><p className="mt-1 text-xs text-muted-foreground">{t("Contratti, fatture e documenti del personale devono avere il livello di riservatezza adatto al contenuto. La cartella non cambia i permessi.")}</p>{!inCorso && registrazioneIncerta && <p className="mt-1 text-xs text-muted-foreground">{t("Riprova il salvataggio per confermare le impostazioni del primo invio.")}</p>}</div>
+        <div className="rounded-xl border p-3"><label htmlFor="document-access" className="text-sm font-medium">{t("Chi può leggere questi file")}</label><UniformSelect id="document-access" className="mt-2 block w-full rounded-md border p-2 text-sm" value={accessScope} disabled={inCorso || registrazioneIncerta} onChange={e=>setAccessScope(e.target.value)}><option value="operativo">{t("Uffici con accesso alla commessa")}</option>{permissions.canViewOrderAmounts && <option value="vendita">{t("Solo chi vede gli importi di vendita")}</option>}{permissions.canViewCosts && <option value="costi">{t("Solo chi vede i costi")}</option>}{permissions.canViewCosts && (permissions.canViewEmployees || permissions.canViewPersone) && <option value="personale">{t("Solo personale autorizzato ai dati HR")}</option>}{permissions.isAdmin && <option value="riservato">{t("Solo amministratori")}</option>}</UniformSelect><p className="mt-1 text-xs text-muted-foreground">{t("Contratti, fatture e documenti del personale devono avere il livello di riservatezza adatto al contenuto. La cartella non cambia i permessi.")}</p>{!inCorso && registrazioneIncerta && <p className="mt-1 text-xs text-muted-foreground">{t("Riprova il salvataggio per confermare le impostazioni del primo invio.")}</p>}</div>
         <DialogFooter>
-            <Button type="button" variant={daCaricare ? "outline" : "default"} disabled={inCorso} onClick={() => onOpenChange(false)}>
+            <Button type="button" variant={daCaricare || !completati ? "outline" : "default"} disabled={inCorso} onClick={() => onOpenChange(false)}>
               {completati === voci.length && completati > 0 ? t("Fine") : completati ? t("Chiudi") : t("Annulla")}
             </Button>
             {daCaricare > 0 && <Button type="button" disabled={inCorso || daCaricare === 0} onClick={() => void caricaTutti()} className="max-sm:flex-1">

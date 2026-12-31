@@ -6,12 +6,12 @@
  */
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Mic, MicOff, Loader2, Play, Trash2 } from "lucide-react";
+import { Mic, Loader2, Play, Trash2 } from "lucide-react";
 import { uploadMedia, deleteMedia } from "@/lib/api/surveys";
 import { supabase } from "@/integrations/supabase/client";
 import type { SurveyMediaRow } from "@/types/surveys";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { IsolaRegistrazione } from "@/components/shared/IsolaRegistrazione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
@@ -51,6 +51,10 @@ export function AudioRecorder({
       mr.onstop = async () => {
         stream.getTracks().forEach((traccia) => traccia.stop());
         if (intervalRef.current) clearInterval(intervalRef.current);
+        // Subito, non a caricamento finito: una registrazione troppo breve si
+        // fermava qui e il riquadro restava su «sto registrando».
+        setIsRecording(false);
+        setElapsed(0);
         const blob = new Blob(chunksRef.current, { type: "audio/webm" });
         if (blob.size < 1000) {
           toast.error(t("Registrazione troppo breve"));
@@ -83,8 +87,6 @@ export function AudioRecorder({
           toast.error(t("Upload audio fallito"), { description: messaggioErrore(e) });
         } finally {
           setIsUploading(false);
-          setIsRecording(false);
-          setElapsed(0);
         }
       };
       recorderRef.current = mr;
@@ -135,29 +137,33 @@ export function AudioRecorder({
     );
   }
 
+  if (isRecording) {
+    return (
+      <IsolaRegistrazione
+        secondi={elapsed}
+        massimo={MAX_DURATION}
+        flusso={() => recorderRef.current?.stream}
+        onFerma={stopRecording}
+      />
+    );
+  }
+
   return (
     <div className="rounded-lg border bg-muted/10 p-2.5 flex items-center gap-2">
       <Button
         type="button"
-        variant={isRecording ? "destructive" : "outline"}
+        variant="outline"
         size="sm"
-        onClick={isRecording ? stopRecording : startRecording}
+        onClick={startRecording}
         disabled={isUploading}
-        className={cn("gap-2 max-md:h-11", isRecording && "animate-pulse")}
+        className="gap-2 max-md:h-11"
       >
         {isUploading ? (
           <><Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("Upload…")}</>
-        ) : isRecording ? (
-          <><MicOff className="h-3.5 w-3.5" /> {t("Stop")}</>
         ) : (
           <><Mic className="h-3.5 w-3.5" /> {t("Registra nota vocale")}</>
         )}
       </Button>
-      {isRecording && (
-        <span className="text-xs font-mono text-rose-600">
-          {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")} / {Math.floor(MAX_DURATION / 60)}:00
-        </span>
-      )}
     </div>
   );
 }

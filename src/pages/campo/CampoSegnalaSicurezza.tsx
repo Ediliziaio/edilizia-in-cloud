@@ -9,6 +9,7 @@
  * L'id nasce sul telefono: se l'invio parte due volte (doppio tocco, rete che cade a metà) la seconda trova la riga
  * già scritta e vale come riuscita.
  */
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -310,7 +311,7 @@ export default function CampoSegnalaSicurezza() {
                 </div>
               )}
               {foto.length < MASSIMO_FOTO_SICUREZZA && (
-                <label className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed bg-background text-base font-semibold">
+                <label className={casellaCaricamento("flex min-h-14 items-center justify-center gap-2 rounded-2xl text-base font-semibold")}>
                   <Camera className="size-5 text-primary" aria-hidden="true" /> {t("Aggiungi foto")}
                   <input type="file" accept="image/*" multiple className="sr-only"
                     onChange={e => { const scelte = [...(e.target.files ?? [])]; e.target.value = ""; setFoto(f => [...f, ...scelte].slice(0, MASSIMO_FOTO_SICUREZZA)); }} />

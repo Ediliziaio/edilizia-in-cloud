@@ -92,3 +92,7 @@ Campioni di ambientCG, [CC0 1.0](https://docs.ambientcg.com/license/). Per ciasc
 
 - `lino-*` da [Fabric 036](https://ambientcg.com/view?id=Fabric036)
 - `boucle-*` da [Fabric 019](https://ambientcg.com/view?id=Fabric019)
+
+## Panorama di contesto
+
+`../prato.jpg` deriva dal JPG tonemapped di [Meadow 2](https://polyhaven.com/a/meadow_2), Poly Haven, [CC0](https://polyhaven.com/license). Ridotto a 2048 × 1024 per le viste WebGL. È un fondale illustrativo.

@@ -222,6 +222,19 @@ export function zonaSotto(bersaglio: EventTarget | null, zone: ZonaRilascio[]): 
   return sfondoDiFinestra && zone.length === 1 ? zone[0] : null;
 }
 
+/**
+ * Dove finisce un file incollato con Ctrl/Cmd+V: l'area in cui si sta lavorando, oppure l'unica della finestra
+ * aperta. Fuori da una finestra serve essere già dentro l'area: un'immagine incollata per sbaglio su una pagina
+ * non deve diventare il logo dell'azienda.
+ */
+export function zonaPerIncolla(attivo: Element | null, zone: ZonaRilascio[]): ZonaRilascio | null {
+  const dentro = attivo && attivo !== attivo.ownerDocument.body
+    ? zone.filter((z) => z.elemento.contains(attivo)) : [];
+  const vicina = dentro.find((z) => !dentro.some((a) => a !== z && z.elemento.contains(a.elemento)));
+  if (vicina) return vicina;
+  return zone.length === 1 && zone[0].input.closest(DIALOGHI) ? zone[0] : null;
+}
+
 /** Mette i file nel campo e lo fa scattare come dopo una scelta dal selettore. */
 export function consegnaFile(input: HTMLInputElement, files: File[]): void {
   const contenitore = new DataTransfer();

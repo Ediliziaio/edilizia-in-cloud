@@ -8,6 +8,7 @@
  *
  * Required marcati con "*" — UI mostra warning se mancano.
  */
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { useState, useRef } from "react";
 import type { PhotoChecklistItem, SurveyMediaRow } from "@/types/surveys";
 import { Camera, Trash2, AlertCircle, Loader2, Plus, ImageIcon } from "lucide-react";
@@ -186,11 +187,11 @@ export function PhotoChecklist({
                         onClick={() => fileInputRefs.current[item.key]?.click()}
                         disabled={isUploading}
                         aria-label={telefono ? t("Aggiungi foto") : undefined}
-                        className="aspect-square border-2 border-dashed rounded flex items-center justify-center hover:bg-muted/30"
+                        className={casellaCaricamento("flex aspect-square items-center justify-center")}
                       >
                         {isUploading
                           ? <Loader2 className="h-4 w-4 animate-spin" />
-                          : <Plus className="h-4 w-4 text-muted-foreground" />}
+                          : <Plus className="h-4 w-4" />}
                       </button>
                     )}
                   </div>

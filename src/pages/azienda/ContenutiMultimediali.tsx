@@ -1,3 +1,4 @@
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useIsMobile } from "@/hooks/use-mobile";
 import "@/components/ui/fish-agent-pipeline.css";
@@ -2718,12 +2719,12 @@ function PageDropOverlay({
 
   if (!active) return null;
   return (
-    <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-orange-500/20 backdrop-blur-sm transition-opacity">
-      <div className="rounded-3xl border-4 border-dashed border-orange-500 bg-white/95 px-12 py-10 shadow-2xl">
+    <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/70 backdrop-blur-sm transition-opacity">
+      <div className="area-caricamento-sopra rounded-3xl border-2 border-dashed border-primary bg-background px-12 py-10">
         <div className="flex flex-col items-center gap-3">
-          <UploadCloud className="h-16 w-16 text-orange-600" />
-          <p className="text-2xl font-bold text-slate-950">{t("Rilascia qui per caricare")}</p>
-          <p className="text-sm text-slate-600">{t("Silvio classifica automaticamente il documento e lo collega.")}</p>
+          <FogliCaricamento />
+          <p className="text-2xl font-bold">{t("Rilascia qui per caricare")}</p>
+          <p className="text-sm text-muted-foreground">{t("Silvio classifica automaticamente il documento e lo collega.")}</p>
         </div>
       </div>
     </div>

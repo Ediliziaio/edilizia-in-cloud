@@ -1,3 +1,4 @@
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { misureLogoFv } from "../../../supabase/functions/_shared/fvLogoPdf";
 import { BozzaStudio } from "@/components/preventivi/BozzaStudio";
 import { UniformSelect } from "@/components/ui/uniform-select";
@@ -1601,7 +1602,7 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
               onChange={(e) => e.target.files?.[0] && handleLogoUpload(e.target.files[0])}
             />
             <div
-              className="h-24 rounded-md border-2 border-dashed border-slate-200 bg-muted/20 hover:border-sky-300 hover:bg-sky-50/30 cursor-pointer flex items-center justify-center overflow-hidden relative"
+              className={casellaCaricamento("relative flex h-24 items-center justify-center overflow-hidden")}
               onClick={() => !uploadingLogo && logoInputRef.current?.click()}
             >
               {logoAnteprima ? (

@@ -142,5 +142,9 @@
  [
   "ciao volevo sapere come faccio a mettere un cliente nuovo grazie",
   "cli-nuovo"
- ]
+ ],
+ ["voglio eliminare un cliente", "cli-cancellare-cliente"],
+ ["devo cambiare il nome al cantiere", "comm-cambiare-nome"],
+ ["ho un file dwg del geometra", "plan-importare-dwg"],
+ ["come faccio il bilancio di fine mese", "cont-bilancio-fine-mese"]
 ]

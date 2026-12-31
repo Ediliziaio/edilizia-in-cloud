@@ -51264,6 +51264,7 @@ const dizionario: Dizionario = {
   "💡 Tocca per scattare con la fotocamera o scegliere dalla galleria": "💡 Prek për të fotografuar me kamerën ose për të zgjedhur nga galeria",
   "Aggiungi una descrizione...": "Shto një përshkrim...",
   "Caricamento interrotto": "Ngarkimi u ndërpre",
+  "Rete assente: riprendo da solo appena torna": "Pa rrjet: vazhdoj vetë sapo të kthehet",
   "Foto da completare": "Foto për t'u plotësuar",
   "Le foto già caricate o in attesa di rete sono conservate. Se chiudi, dovrai riselezionare quelle mancanti.": "Fotot e ngarkuara tashmë ose në pritje të rrjetit ruhen. Nëse e mbyll, do të duhet t'i zgjedhësh sërish ato që mungojnë.",
   "Le coordinate GPS verranno acquisite automaticamente se disponibili": "Koordinatat GPS do të merren automatikisht nëse janë të disponueshme",

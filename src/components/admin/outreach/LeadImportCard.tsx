@@ -1,3 +1,5 @@
+import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
+import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
 import { toast } from "sonner";
@@ -11,7 +13,7 @@ import { Avviso, Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
 import { cn } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Upload, FileSpreadsheet, CheckCircle2, RotateCcw, ArrowRight, Tag, Loader2 } from "lucide-react";
+import { FileSpreadsheet, CheckCircle2, RotateCcw, ArrowRight, Tag, Loader2 } from "lucide-react";
 
 /**
  * Importatore liste lead (CSV o Excel) → marketing_contacts.
@@ -207,11 +209,9 @@ export function LeadImportCard({ companyId, onImported }: { companyId: string; o
               onDragOver={(e) => { e.preventDefault(); if (!parsing) setDragOver(true); }}
               onDragLeave={() => setDragOver(false)}
               onDrop={onDrop}
-              className={`flex w-full flex-col items-center rounded-lg border border-dashed px-4 py-4 text-center transition-colors ${
-                dragOver ? "border-primary bg-primary/5" : "border-border hover:border-primary/40 hover:bg-muted/30"
-              }`}
+              className={areaCaricamento(dragOver, "flex w-full flex-col items-center gap-1 px-4 py-4")}
             >
-              {parsing ? <Loader2 className="mb-1.5 h-5 w-5 animate-spin text-muted-foreground" /> : <Upload className="mb-1.5 h-5 w-5 text-muted-foreground" />}
+              <FogliCaricamento piccoli occupato={parsing} />
               <p className="text-sm font-medium">
                 {parsing ? "Lettura del file…" : dragOver ? "Rilascia per caricare" : "Trascina un CSV o un Excel, oppure clicca"}
               </p>

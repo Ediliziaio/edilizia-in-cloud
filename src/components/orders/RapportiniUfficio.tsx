@@ -1,3 +1,4 @@
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { useQuantitaSottofasi } from "@/hooks/campo/useQuantitaSottofasi";
 import { stageCommercialUpload } from "@/lib/commercial/storage";
 // src/components/orders/RapportiniUfficio.tsx
@@ -790,7 +791,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
                       className="absolute right-0.5 top-0.5 rounded-full bg-white/90 p-0.5 text-slate-700"><X className="h-3 w-3" /></button>
                   </div>
                 ))}
-                <label className={cn("flex h-16 cursor-pointer items-center gap-1.5 rounded-md border border-dashed px-3 text-xs text-muted-foreground hover:bg-slate-50", caricando === g.chiave && "pointer-events-none opacity-60")}>
+                <label className={casellaCaricamento(`flex h-16 items-center gap-1.5 px-3 text-xs ${caricando === g.chiave ? "pointer-events-none opacity-60" : ""}`)}>
                   {caricando === g.chiave ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
                   {caricando === g.chiave ? tr("Carico…") : tr("Aggiungi foto")}
                   <input type="file" accept="image/*" multiple className="sr-only" aria-label={tr("Foto, rapportino {n}", { n: i + 1 })}

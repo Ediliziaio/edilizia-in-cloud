@@ -5,6 +5,7 @@
  * I controlli veri li fa il database (persona abilitata, niente doppio conteggio col buono fisso, mese chiuso):
  * qui si mostra il suo messaggio.
  */
+import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Camera, Loader2, Receipt, X } from "lucide-react";
@@ -92,7 +93,7 @@ export function ScontrinoPasto({ companyId, profiloId }: { companyId: string; pr
         <input value={esercente} onChange={e => setEsercente(e.target.value)} maxLength={120}
           className="h-12 w-full rounded-xl border bg-background px-3 text-base" />
       </label>
-      <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed text-sm font-semibold">
+      <label className={casellaCaricamento("flex min-h-12 items-center justify-center gap-2 text-sm font-semibold")}>
         <Camera className="size-5" aria-hidden="true" /> {foto ? t("Foto pronta · cambia") : t("Fai la foto dello scontrino")}
         <input type="file" accept="image/*" capture="environment" className="sr-only"
           onChange={e => { setFoto(e.target.files?.[0] ?? null); e.target.value = ""; }} />
