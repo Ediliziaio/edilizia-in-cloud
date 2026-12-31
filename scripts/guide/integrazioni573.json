@@ -167,7 +167,7 @@
     "Dopo la revisione scarica un secondo file e confronta la stessa voce in «Budget», «Ad oggi», «A finire» e «Finale»."
    ],
    "verifica": "Confronta le stesse voci in due esportazioni. Senza il primo file evita di considerare il totale attuale come iniziale.",
-   "requisiti": "Devi poter vedere costi e importi della commessa, da computer. La tabella compare solo quando il margine si può calcolare.",
+   "requisiti": "Devi poter vedere costi e importi della commessa, da computer. Se in alto leggi «Margine da verificare» il pulsante «Excel» non compare: prima completa i costi mancanti.",
    "errori": [],
    "faq": [],
    "correlate": [],
