@@ -24,7 +24,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { calendarEventKey, calendarEventKind, calendarEventPeople, calendarEventPlace, calendarEventTitle } from "@/lib/calendar/eventDetails";
 import { buildCalendarEvents, type CalendarEvent } from "@/lib/calendar/events";
 import {
-  accavallatiPersona, dividiGiorno, oraMinuti, orarioSpostato, oreGriglia, type Blocco,
+  accavallatiPersona, dividiGiorno, minutiOra, oraMinuti, orarioSpostato, oreGriglia, type Blocco,
 } from "@/lib/calendar/griglia";
 import {
   APPOINTMENT_ICONS, DEFAULT_CALENDAR_EVENT_COLORS, appuntamentoAnnullato, etichettaCommessa,
@@ -161,6 +161,7 @@ export function GrigliaOraria({
   const [editingOrder, setEditingOrder] = useState<CalendarOrder | null>(null);
   const [modulo, setModulo] = useState<{ appuntamento: AppointmentData | null; data?: string; ora?: string } | null>(null);
   const [posaDaSpostare, setPosaDaSpostare] = useState<{ id: string; label: string; da: string; a: string } | null>(null);
+  const [manuale, setManuale] = useState<{ chiave: string; data: string; ora: string } | null>(null);
   const [confermando, setConfermando] = useState(false);
   const [aperta, setAperta] = useState(false);
   const [destinazione, setDestinazione] = useState<string | null>(null);
@@ -242,7 +243,7 @@ export function GrigliaOraria({
   const handleDragMove = (event: DragMoveEvent) => {
     const m = datiDi(event);
     setDestinazione(m
-      ? [format(parseISO(m.data), "EEE d", { locale: dateFnsCampo() }), m.dati.ora && orarioSpostato(m.dati.ora, null, m.minuti).inizio].filter(Boolean).join(" · ")
+      ? [format(parseISO(m.data), "EEE d", { locale: dateFnsCampo() }), m.dati.ora && orarioSpostato(m.dati.ora, appointments.find(a => a.id === m.dati.id)?.appointment_end_time, m.minuti).inizio].filter(Boolean).join(" · ")
       : null);
   };
   const handleDragEnd = (event: DragEndEvent) => {
@@ -255,20 +256,28 @@ export function GrigliaOraria({
     } else void spostaAppuntamento(m.dati.id, m.data, m.minuti);
   };
 
-  const scriviAppuntamento = async (id: string, campi: { appointment_date: string; appointment_time?: string; appointment_end_time?: string }, atteso?: { data: string; ora?: string }) => {
-    let query = supabase.from("appointments").update(campi).eq("id", id).eq("company_id", companyId!);
-    // Annullando: solo se nel frattempo nessun altro lo ha rispostato.
-    if (atteso) query = query.eq("appointment_date", atteso.data);
-    if (atteso?.ora) query = query.eq("appointment_time", atteso.ora);
-    const { error } = await query.select("id").single();
+  const scriviAppuntamento = async (id: string, campi: { appointment_date: string; appointment_time?: string; appointment_end_time?: string }, versione: string) => {
+    const { data, error } = await supabase.from("appointments").update(campi)
+      .eq("id", id).eq("company_id", companyId!).eq("updated_at", versione)
+      .select("updated_at").maybeSingle();
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all }),
+      queryClient.invalidateQueries({ queryKey: ["marketing-appointments", companyId] }),
+    ]);
     if (error) throw error;
-    await queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
+    if (!data) throw new Error(t("Appuntamento non modificabile. Ricarica e riprova."));
+    return data.updated_at;
   };
 
-  const spostaAppuntamento = async (id: string, data: string, minuti: number) => {
+  const spostaAppuntamento = async (id: string, data: string, minuti: number, preciso = false) => {
     const a = appointments.find((x) => x.id === id);
     if (!a || !companyId || a.riservato) return;
-    const orario = a.appointment_time ? orarioSpostato(a.appointment_time, a.appointment_end_time, minuti) : null;
+    if (!a.updated_at) {
+      toast.error(t("Appuntamento non modificabile. Ricarica e riprova."));
+      void queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
+      return;
+    }
+    const orario = a.appointment_time ? orarioSpostato(a.appointment_time, a.appointment_end_time, minuti, preciso) : null;
     if (data === a.appointment_date && (!orario || orario.inizio === a.appointment_time!.slice(0, 5))) return;
     const campi = {
       appointment_date: data,
@@ -283,7 +292,7 @@ export function GrigliaOraria({
         companyId, persona: a.assigned_to, nome: nomeDi(a.assigned_profile ?? a.assigned), giorno: data,
         inizio: orario?.inizio, fine: orario?.fine, escludi: id,
       }))) return;
-      await scriviAppuntamento(id, campi);
+      const versione = await scriviAppuntamento(id, campi, a.updated_at);
       toast.success(
         t("Spostato a {quando}", { quando: [format(parseISO(data), "EEEE d MMMM", { locale: dateFnsCampo() }), orario?.inizio].filter(Boolean).join(" · ") }),
         {
@@ -293,7 +302,7 @@ export function GrigliaOraria({
               appointment_date: a.appointment_date,
               ...(campi.appointment_time ? { appointment_time: a.appointment_time! } : {}),
               ...(campi.appointment_end_time ? { appointment_end_time: a.appointment_end_time! } : {}),
-            }, { data, ora: campi.appointment_time })
+            }, versione)
               .then(() => toast(t("Spostamento annullato")))
               .catch(() => toast.error(t("Errore nell'annullamento"))),
           },
@@ -314,6 +323,7 @@ export function GrigliaOraria({
         .from("orders")
         .update({ expected_date: posaDaSpostare.a })
         .eq("id", posaDaSpostare.id)
+        .eq("expected_date", posaDaSpostare.da)
         .eq("company_id", companyId!)
         .select("id")
         .single();
@@ -418,8 +428,51 @@ export function GrigliaOraria({
   const ceNeSonoAltri = perGiorno.some((g) => g.tuttoIlGiorno.length > massimo);
   const eventiDettagli = dettagli ? (perGiorno.find((g) => isSameDay(g.giorno, dettagli.giorno))?.eventi ?? []) : [];
 
+  const spostabili = canWrite ? perGiorno.flatMap(g => g.eventi.filter(e =>
+    (e.type === "posa" && e.order && permissions.canEditOrders) ||
+    (e.appointment && !e.appointment.riservato && !provvisori[e.appointment.id])
+  ).map(e => ({ e, data: g.data, chiave: g.data + calendarEventKey(e) }))) : [];
+  const scegliEvento = (chiave: string) => {
+    const voce = spostabili.find(v => v.chiave === chiave);
+    if (voce) setManuale({chiave, data: voce.data, ora: voce.e.appointment?.appointment_time?.slice(0,5) ?? ""});
+  };
+  const scelta = spostabili.find(v => v.chiave === manuale?.chiave);
+  const appuntamento = scelta?.e.appointment;
+  const delta = (minutiOra(manuale?.ora) ?? 0) - (minutiOra(appuntamento?.appointment_time) ?? 0);
+  const oltre = appuntamento?.appointment_time && orarioSpostato(appuntamento.appointment_time, appuntamento.appointment_end_time, delta, true).inizio !== manuale?.ora;
+  const invariato = scelta?.data === manuale?.data && !delta;
   return (
     <div className="overflow-hidden rounded-xl border bg-card">
+      {!!spostabili.length && <div className="flex justify-end border-b px-2 py-1">
+        <Button type="button" className="min-h-10" variant="outline" onClick={() => scegliEvento(spostabili[0].chiave)}>{t("Sposta")}</Button>
+      </div>}
+      <Dialog open={!!manuale} onOpenChange={v => { if (!v) setManuale(null); }}>
+        {manuale && <DialogContent className="max-w-[min(94vw,28rem)]">
+          <DialogHeader><DialogTitle>{t("Sposta")}</DialogTitle>
+            <DialogDescription>{t("Conferma spostamento")}</DialogDescription>
+          </DialogHeader>
+          <label className="grid min-w-0 gap-1">{t("Evento")}
+            <select className="h-11 w-full min-w-0 rounded border bg-background" value={scelta?.chiave ?? ""} onChange={e => scegliEvento(e.target.value)}>
+              {!scelta && <option value="" disabled>—</option>}
+              {spostabili.map(v => <option key={v.chiave} value={v.chiave}>{[v.data,v.e.appointment?.appointment_time?.slice(0,5),titolo(v.e)].filter(Boolean).join(" · ")}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1">{t("Data")}<input type="date" className="h-11 rounded border bg-background px-2" value={manuale.data}
+            onChange={e => setManuale({...manuale,data:e.target.value})}/></label>
+          {appuntamento?.appointment_time && <label className="grid gap-1">{t("Ora")}<input type="time" className="h-11 rounded border bg-background px-2"
+            value={manuale.ora} onChange={e => setManuale({...manuale,ora:e.target.value})}/></label>}
+          {oltre && <p role="alert">{t("La durata supera la giornata. Scegli un altro orario.")}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setManuale(null)}>{t("Annulla")}</Button>
+            <Button type="button" disabled={!scelta || !manuale.data || !!oltre || invariato} onClick={() => {
+              if (!scelta || !canWrite || oltre || invariato || !manuale.data) return;
+              setManuale(null);
+              if (appuntamento) void spostaAppuntamento(appuntamento.id, manuale.data, delta, true);
+              else if (scelta.e.order && permissions.canEditOrders) setPosaDaSpostare({id:scelta.e.order.id,label:titolo(scelta.e),da:scelta.data,a:manuale.data});
+            }}>{t("Sposta")}</Button>
+          </DialogFooter>
+        </DialogContent>}
+      </Dialog>
       <DndContext sensors={sensori} collisionDetection={collisione} onDragMove={handleDragMove} onDragEnd={handleDragEnd} onDragCancel={() => setDestinazione(null)}>
         <div ref={riquadro} className="relative max-h-[max(34rem,calc(100dvh-27.5rem))] overflow-auto overscroll-contain" role="region" tabIndex={0}
           aria-label={unGiorno ? t("Orari del giorno") : t("Orari della settimana")}>

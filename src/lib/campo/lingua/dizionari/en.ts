@@ -2,6 +2,18 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Escludi la pausa": "Skip lunch break",
+  "Confronta fasce": "Compare time slots",
+  "Scegli un orario successivo a quello attuale.": "Choose a later time.",
+  "Nessuna proposta verificata": "No verified option",
+  "Cerca alternative sulla mappa": "Find alternatives on the map",
+  "Ingrandisci gruppo": "Zoom to group",
+  "Inquadra tutti": "Fit all points",
+  "Centra selezione": "Center on selection",
+  "Cerca luogo, cliente o persona": "Find a place, customer or person",
+  "Raggio in linea d’aria": "Straight-line radius",
+  "Disponibilità esterna incompleta. Verifica prima di assegnare.": "External availability is incomplete. Check before assigning.",
+  "La durata supera la giornata. Scegli un altro orario.": "This would run past midnight. Choose another time.",
   "Competenza per le sostituzioni": "Skill for substitutes",
   "Competenze non disponibili. Verificale prima di assegnare.": "Skills unavailable. Check them before assigning.",
   "Simulazione attiva · Ripristina ore": "Simulation active · Reset hours",

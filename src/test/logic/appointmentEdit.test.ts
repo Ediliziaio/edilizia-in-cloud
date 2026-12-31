@@ -55,7 +55,7 @@ describe("calendario CRM: visibilità dopo il trasferimento", () => {
       setSelectedCalendarIds: (apply: (ids: string[]) => string[]) => { calendars = apply(calendars); },
       setSelectedUserIds: (apply: (ids: string[]) => string[]) => { users = apply(users); },
       refetchAppointments: () => { refreshed = true; },
-      queryClient: { invalidateQueries: (): void => {} }, queryKeys: { marketing: { all: [] as string[] } },
+      queryClient: { invalidateQueries: (): void => {} }, queryKeys: { appointments: { all: ["appointments"] }, marketing: { all: [] as string[] } },
     });
     const code = ts.transpileModule(`(${callback!.getText(source)})({calendar_id:'cal-2',assigned_to:'u2',appointment_date:'2026-11-12'})`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
     vm.runInContext(code, context);

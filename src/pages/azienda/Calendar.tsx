@@ -1,3 +1,5 @@
+import { useCollegamentiGoogle, useImpegniEsterni } from "@/hooks/useImpegniEsterni";
+import type { AmbitoImpegni } from "@/lib/calendar/disponibilita";
 import { BOTTONE_SECONDARIO, MenuAltre } from "@/components/orders/TestataScheda";
 import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
@@ -86,7 +88,6 @@ import type {
   CalendarViewType,
   OrderStatus,
   CustomerFilter,
-  GoogleBusySlot,
   CalendarWarehouseInfo,
   CalendarIntervento,
   CalendarManutenzione,
@@ -196,10 +197,12 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
   const planningView = isCalendarPlanningView(view);
   const [refreshingCalendar, setRefreshingCalendar] = useState(false);
   const [currentDate, setCurrentDate] = useDataMappaCalendario(companyId, user?.id, "lavori");
+  const [conflittoMappa, setConflittoMappa] = useState<string>();
   const vistaMappa = searchParams.get("mappa");
   const storicoMappa = vistaMappa === "storico" && permissions.canViewOrders;
   const mostraMappa = (vistaMappa === "giorno" || storicoMappa) && permissions.canViewOrders;
   const impostaVistaMappa = (valore: "giorno" | "storico" | null) => {
+    if (!valore) setConflittoMappa(undefined);
     const params = new URLSearchParams(searchParams);
     if (valore) {
       preparaSfondoMappa();
@@ -819,8 +822,8 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
   // Squadre con un calendario Google collegato (Calendari lavori): i loro
   // impegni entrano nel layer «occupato» col colore della squadra, anche se
   // chi guarda non ha collegato il PROPRIO Google.
-  const { data: squadreGoogle = [] } = useQuery({
-    queryKey: ["calendari-lavori", "squadre-google", effectiveCompany?.id],
+  const { data: squadreGoogle = [], error: erroreSquadre, refetch: rileggiSquadre } = useQuery({
+    queryKey: ["calendari-lavori", "squadre-google", effectiveCompany?.id, user?.id, calendarData.scope],
     enabled: !!effectiveCompany?.id,
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
@@ -838,120 +841,18 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
       }>;
     },
   });
-  const { data: googleBusySlots = [] } = useQuery({
-    queryKey: [
-      "gcal-busy-slots",
-      effectiveCompany?.id,
-      calendarData.teamAppointments,
-      user?.id,
-      squadreGoogle.length > 0,
-    ],
-    queryFn: async () => {
-      if (!effectiveCompany?.id) return [];
-      let q = supabase
-        .from("google_calendar_busy_slots")
-        .select(
-          "id, start_at, end_at, summary, is_all_day, user_id, google_calendar_id",
-        )
-        .eq("company_id", effectiveCompany.id);
-      // Ruolo ristretto (only_assigned): vede solo il proprio calendario Google.
-      if (!calendarData.teamAppointments && user?.id)
-        q = q.eq("user_id", user.id);
-      const { data, error } = await q;
-      if (error) throw error;
-      return (data || []) as GoogleBusySlot[];
-    },
-    enabled:
-      !!effectiveCompany?.id &&
-      (isGoogleConnected || squadreGoogle.length > 0) &&
-      showGoogleBusy,
-    staleTime: 2 * 60 * 1000,
-  });
-
-  // Fetch Apple Calendar busy slots
-  const { data: appleBusySlots = [] } = useQuery({
-    queryKey: [
-      "apple-busy-slots",
-      effectiveCompany?.id,
-      calendarData.teamAppointments,
-      user?.id,
-    ],
-    queryFn: async () => {
-      if (!effectiveCompany?.id) return [];
-      let q = supabase
-        .from("apple_calendar_busy_slots")
-        .select(
-          "id, start_at, end_at, summary, is_all_day, user_id, caldav_calendar_url",
-        )
-        .eq("company_id", effectiveCompany.id);
-      if (!calendarData.teamAppointments && user?.id)
-        q = q.eq("user_id", user.id);
-      const { data, error } = await q;
-      if (error) throw error;
-      return (data || []).map(
-        (s: {
-          id: string;
-          start_at: string;
-          end_at: string;
-          summary: string | null;
-          is_all_day: boolean;
-          user_id: string;
-          caldav_calendar_url: string;
-        }) => ({
-          ...s,
-          google_calendar_id: s.caldav_calendar_url,
-          provider: "apple",
-        }),
-      ) as GoogleBusySlot[];
-    },
-    enabled: !!effectiveCompany?.id && isAppleConnected && showGoogleBusy,
-    staleTime: 2 * 60 * 1000,
-  });
-
-  // Fetch Outlook Calendar busy slots (sola lettura: Microsoft → EiC)
-  const { data: outlookBusySlots = [] } = useQuery({
-    queryKey: [
-      "outlook-busy-slots",
-      effectiveCompany?.id,
-      calendarData.teamAppointments,
-      user?.id,
-    ],
-    queryFn: async () => {
-      if (!effectiveCompany?.id) return [];
-      let q = supabase
-        .from("outlook_calendar_busy_slots")
-        .select(
-          "id, start_at, end_at, summary, is_all_day, user_id, outlook_event_id",
-        )
-        .eq("company_id", effectiveCompany.id);
-      if (!calendarData.teamAppointments && user?.id)
-        q = q.eq("user_id", user.id);
-      const { data, error } = await q;
-      if (error) throw error;
-      return (data || []).map(
-        (s: {
-          id: string;
-          start_at: string;
-          end_at: string;
-          summary: string | null;
-          is_all_day: boolean;
-          user_id: string;
-          outlook_event_id: string | null;
-        }) => ({
-          ...s,
-          google_calendar_id: s.outlook_event_id,
-          provider: "outlook",
-        }),
-      ) as GoogleBusySlot[];
-    },
-    enabled: !!effectiveCompany?.id && isOutlookConnected && showGoogleBusy,
-    staleTime: 2 * 60 * 1000,
-  });
-
-  // 2026-05-26 (audit fix P2): memoizzato per evitare re-render cascata su
-  // CalendarDayView/WeekView/MonthView ad ogni cambio filtri/toggle. Senza
-  // memo, l'array veniva ricreato ad ogni render → reference inequality →
-  // sub-components ri-render anche se i dati non cambiavano.
+  const ambitoEsterno: AmbitoImpegni = {
+    azienda: effectiveCompany?.id, utente: user?.id,
+    visibilita: calendarData.teamAppointments ? "squadra" : "personale",
+    dal: calendarRangeStart, al: calendarRangeEnd,
+  };
+  const googleAttivo = showGoogleBusy && (isGoogleConnected || squadreGoogle.length > 0);
+  const google = useImpegniEsterni("google", ambitoEsterno, googleAttivo);
+  const apple = useImpegniEsterni("apple", ambitoEsterno, showGoogleBusy && isAppleConnected);
+  const outlook = useImpegniEsterni("outlook", ambitoEsterno, showGoogleBusy && isOutlookConnected);
+  const googleBusySlots = google.data, appleBusySlots = apple.data, outlookBusySlots = outlook.data;
+  const collegamenti = useCollegamentiGoogle(ambitoEsterno, appointments.map(a => a.id), googleAttivo);
+  const erroriEsterni = [google, apple, outlook, collegamenti, {error: showGoogleBusy && erroreSquadre, refetch: rileggiSquadre}].filter(f => f.error);
   const busySlots = useMemo(() => {
     const perCalendario = new Map(
       squadreGoogle.map((t) => [t.google_calendar_id, t]),
@@ -968,37 +869,15 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
     ];
   }, [googleBusySlots, appleBusySlots, outlookBusySlots, squadreGoogle]);
 
-  // Fetch synced appointment IDs for badge display
-  const { data: syncedAppointmentIds } = useQuery({
-    queryKey: ["gcal-synced-ids", effectiveCompany?.id],
-    queryFn: async () => {
-      if (!effectiveCompany?.id)
-        return { synced: new Set<string>(), googleImported: new Set<string>() };
-      const { data, error } = await supabase
-        .from("google_calendar_event_map")
-        .select("appointment_id, source")
-        .eq("company_id", effectiveCompany.id);
-      if (error) throw error;
-      const synced = new Set(
-        (data || []).map(
-          (r: { appointment_id: string; source: string }) => r.appointment_id,
-        ),
-      );
-      const googleImported = new Set(
-        (data || [])
-          .filter(
-            (r: { appointment_id: string; source: string }) =>
-              r.source === "google",
-          )
-          .map(
-            (r: { appointment_id: string; source: string }) => r.appointment_id,
-          ),
-      );
-      return { synced, googleImported };
-    },
-    enabled: !!effectiveCompany?.id && isGoogleConnected && showGoogleBusy,
-    staleTime: 2 * 60 * 1000,
-  });
+  const syncedAppointmentIds = useMemo(() => {
+    const synced = new Set<string>(), googleImported = new Set<string>();
+    for (const r of collegamenti.data ?? []) {
+      if (!r.appointment_id) continue;
+      synced.add(r.appointment_id);
+      if (r.source === "google") googleImported.add(r.appointment_id);
+    }
+    return { synced, googleImported };
+  }, [collegamenti.data]);
 
   const { data: statuses = [] } = useQuery({
     queryKey: ["order-statuses", effectiveCompany?.id],
@@ -1736,7 +1615,7 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
             "employees-filter",
             "external-teams-filter",
             "cal-interventi",
-            "cal-manutenzioni",
+            "cal-manutenzioni", "apple-busy-slots", "outlook-busy-slots", "gcal-busy-slots", "gcal-crm-event-ids",
           ].includes(String(queryKey[0])) &&
             queryKey[1] === companyId),
       });
@@ -1803,7 +1682,7 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
                     queryKey: ["gcal-busy-slots"],
                   });
                   queryClient.invalidateQueries({
-                    queryKey: ["gcal-synced-ids"],
+                    queryKey: ["gcal-crm-event-ids"],
                   });
                   queryClient.invalidateQueries({
                     queryKey: ["appointments"],
@@ -1852,7 +1731,7 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
           {storicoMappa ? <StoricoCantieriMappa key={`${companyId}:${user?.id}:${calendarData.scope}`} company={companyId} utente={user?.id} scope={calendarData.scope} inBarra={periodoMappa} /> :
           <MappaOperativa key={`${companyId}:${user?.id}:${calendarData.scope}`} {...statoMappa} ambito="lavori" inBarra={periodoMappa}
             giorno={giornoMappa} onGiorno={d => setCurrentDate(parseISO(d))}
-            voci={cantieriDelGiorno}
+            voci={cantieriDelGiorno} daConflitto={!!conflittoMappa && statoMappa.state.id === conflittoMappa}
             personale={calendarData.scope !== "team"}
             loading={isLoading} erroreDati={isError}
             registroMezzi={permissions.canViewMezzi} onRiprova={() => void calendarData.orders.refetch()}
@@ -2164,6 +2043,15 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
         </div>
       </BarraElenco>
       {!planningView && <LegendaCalendario className="max-md:hidden" voci={vociLegenda} nascosti={nascosti} onMostraTutto={mostraTutto} />}
+      {erroriEsterni.length > 0 && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500 p-3 text-sm">
+        <span>{tr("Disponibilità esterna incompleta. Verifica prima di assegnare.")} {[
+          (google.error || erroreSquadre) && "Google", apple.error && "Apple", outlook.error && "Outlook", collegamenti.error && "Google CRM"
+        ].filter(Boolean).join(", ")}
+          {[google,apple,outlook].map((fonte,i) => fonte.error && fonte.updatedAt
+            ? <span key={i} className="block text-xs">{["Google","Apple","Outlook"][i]} · {tr("Ultimo aggiornamento: {data}",{data:new Date(fonte.updatedAt).toLocaleString()})}</span> : null)}
+        </span>
+        <Button type="button" variant="outline" onClick={() => erroriEsterni.forEach(f => void f.refetch())}>{tr("Riprova")}</Button>
+      </div>}
       {isError && (
         <div
           role="alert"
@@ -2793,6 +2681,12 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
         open={conflictsOpen}
         onOpenChange={setConflictsOpen}
         groups={conflictGroups}
+        onMap={permissions.canViewOrders && canViewTeam && permissions.canViewPersone ? (id, giorno) => {
+          setCurrentDate(parseISO(giorno));
+          setConflittoMappa(id);
+          statoMappa.onState({ id, cantiere: "", stato: "", risorsa: "" });
+          impostaVistaMappa("giorno");
+        } : undefined}
         onAppointment={(id) => {
           const appointment = enrichedAppointments.find((a) => a.id === id);
           if (!appointment || appointment.riservato) return;
