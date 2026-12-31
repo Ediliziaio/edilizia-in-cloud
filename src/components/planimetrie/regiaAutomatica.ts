@@ -60,13 +60,15 @@ export function firma(p: Profilo) {
     "Same house throughout. Match white balance, shadow softness, door trim, hardware and floor seams. Project materials override palette. Retain every opening and object at its measured position. Photographic indirect light, pore-scale wood grain, fabric fibres, subtle edge wear, realistic glass reflection. No new furnishings or decoration.",
   ].join(". ");
 }
+// Il generatore fotografico lavora in 3:2. Ritagliamo a 16:9 solo dopo la verifica.
+const fotogramma = { larghezza: 1536, altezza: 1024 };
+export class RenderRespinto extends Error {}
 export function scegliVista(s: ScenaCasa, vista: "progetto" | "fatto", ora: Profilo["ora"]) {
   const base = {
     pianta: s.pianta,
     localeId: s.locale,
     vista,
-    larghezza: 1536,
-    altezza: 864,
+    ...fotogramma,
     aspetto: {
       ...leggiAspetto(),
       dentro: true,
@@ -80,7 +82,7 @@ export function scegliVista(s: ScenaCasa, vista: "progetto" | "fatto", ora: Prof
     .map((fov) => {
       const telecamera = vistaInternaArredata(s.pianta, s.locale, {
         vista,
-        aspetto: 16 / 9,
+        aspetto: fotogramma.larghezza / fotogramma.altezza,
         fov,
         arredoId: s.arredoId,
       });
@@ -185,7 +187,12 @@ export async function fotografa(
   void supabase.functions
     .invoke("generate-room-render", {
       headers,
-      body: { session_id: data.id, config, target_width: 1536, target_height: 864 },
+      body: {
+        session_id: data.id,
+        config,
+        target_width: vista.metadati.telecamera.larghezza_px,
+        target_height: vista.metadati.telecamera.altezza_px,
+      },
     })
     .catch((): void => {});
   return data.id;
@@ -236,7 +243,21 @@ export async function leggiFoto(c: Contesto, s: ScenaCasa, sid: string, signal: 
     )
       throw Error("Il render non corrisponde alla stanza.");
     const esito = esitoSessione(data);
-    if (esito.stato === "fallito") throw Error(esito.errore);
+    if (esito.stato === "fallito") {
+      if (data.status === "failed") {
+        const messaggio = data.error_message ?? "";
+        throw new RenderRespinto(
+          /^(Il render ha un.inquadratura|Il render non rispetta la pianta|Il controllo di porte, finestre)/.test(
+            messaggio,
+          )
+            ? messaggio
+            : messaggio.includes("insufficient_credits")
+              ? "Crediti finiti"
+              : "Render non riuscito. Controlla la galleria prima di riprovare.",
+        );
+      }
+      throw Error(esito.errore);
+    }
     if (esito.stato === "pronto") {
       const url = new URL(esito.url);
       if (url.protocol !== "https:" || !url.pathname.includes("/stanza-results/" + c.azienda + "/"))
