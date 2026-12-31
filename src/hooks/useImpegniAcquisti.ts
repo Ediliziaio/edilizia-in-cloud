@@ -12,9 +12,28 @@ type QuotaDocumento = QuotaImpegno & {
   } | null;
 };
 
+type OrdineDocumento = OrdineImpegno & { supplier_id:string|null; suppliers:{name:string|null;tipo?:string|null}|null; issue_date: string | null; oda_number: string | null };
+export interface FontiImpegni {
+  ordini: OrdineDocumento[];
+  costi: CostoImpegno[];
+  quote: QuotaDocumento[];
+  documenti: (NotaImpegno & { tipo_documento: string | null; stato: string | null })[];
+  altre: {company_cost_id: string; importo: number}[];
+}
+
+export function impegniDaFotografia(f: FontiImpegni) {
+  const costi = f.costi.map(c => ({ ...c }));
+  const note: NotaImpegno[] = [];
+  collegaDocumenti(f.documenti, costi, note);
+  return completaImpegni(f.ordini, costi, f.quote, note, f.altre.map(a => ({
+    purchase_order_id: "", importo: a.importo,
+    fattura: { stato: "contabilizzata", company_cost_id: a.company_cost_id },
+  })));
+}
+
 /** Solo gli ODA della commessa aperta, paginati; nessuna lettura di tutte le aziende. */
 export async function leggiImpegniAcquisti(companyId: string, orderId: string) {
-  const ordini = await readAllOrderRows<OrdineImpegno & { supplier_id:string|null; suppliers:{name:string|null;tipo?:string|null}|null; issue_date: string | null; oda_number: string | null }>((from, to) => db.from('purchase_orders')
+  const ordini = await readAllOrderRows<OrdineDocumento>((from, to) => db.from('purchase_orders')
     .select('id,subtotal,issue_date,oda_number,supplier_id,suppliers(name,tipo)').eq('company_id', companyId).eq('order_id', orderId)
     .in('status', ['inviato', 'confermato', 'parziale', 'ricevuto']).order('id').range(from, to));
   const costi: CostoImpegno[] = [], quote: QuotaDocumento[] = [], note: NotaImpegno[] = [], quoteAltrove: QuotaImpegno[] = [];
@@ -44,13 +63,21 @@ export async function leggiImpegniAcquisti(companyId: string, orderId: string) {
         .select('purchase_order_id,importo,fattura:fatture_ricevute!inner(stato,company_cost_id)')
         .eq('company_id', companyId).in('fattura.company_cost_id', ids).order('id').range(from, to)),
     ]);
-    for (const f of crediti) {
-      if (eNotaDiCredito(f.tipo_documento)) { note.push(f); continue; }
-      const c = f.stato === 'contabilizzata' ? costi.find(x => x.id === f.company_cost_id) : undefined;
-      if (c) (c.fatture ??= []).push({ data: f.data_fattura ?? null, imponibile: f.imponibile_totale });
-    }
+    collegaDocumenti(crediti, costi, note);
     quoteAltrove.push(...divise.filter(q => !propri.has(q.purchase_order_id)));
   }
+  return completaImpegni(ordini, costi, quote, note, quoteAltrove);
+}
+
+function collegaDocumenti(crediti: FontiImpegni["documenti"], costi: CostoImpegno[], note: NotaImpegno[]) {
+  for (const f of crediti) {
+    if (eNotaDiCredito(f.tipo_documento)) { note.push(f); continue; }
+    const c = f.stato === 'contabilizzata' ? costi.find(x => x.id === f.company_cost_id) : undefined;
+    if (c) (c.fatture ??= []).push({ data: f.data_fattura ?? null, imponibile: f.imponibile_totale });
+  }
+}
+
+function completaImpegni(ordini: OrdineDocumento[], costi: CostoImpegno[], quote: QuotaDocumento[], note: NotaImpegno[], quoteAltrove: QuotaImpegno[]) {
   // Una fattura può coprire più ODA della stessa commessa. Conserva una sola
   // quota di commessa per documento, separata dai costi dei singoli ordini.
   const perFattura = new Map<string, number>();
@@ -65,6 +92,7 @@ export async function leggiImpegniAcquisti(companyId: string, orderId: string) {
   }
   const dettaglio = dettaglioAcquisti(ordini, costi, [...quote, ...quoteAltrove], note).map(o => ({
     ...o,
+    costiDiretti: costi.filter(c => c.purchase_order_id === o.id).map(c => c.id),
     fatture: (perOrdine.get(o.id) ?? []).map(f => ({
       id: f.id, numero: f.numero_fattura, data: f.data_fattura, tipo: f.tipo_documento,
       iva: f.iva_totale, imponibile: f.imponibile_totale, totale: f.totale_documento, quota: perFattura.get(f.id)! / 100,
@@ -78,12 +106,13 @@ export async function leggiImpegniAcquisti(companyId: string, orderId: string) {
   };
 }
 
-export function useImpegniAcquisti(orderId: string, enabled: boolean, ambito?: string) {
+export function useImpegniAcquisti(orderId: string, enabled: boolean, ambito?: string, foto?: ReturnType<typeof completaImpegni>) {
   const companyId = useEffectiveCompanyId();
-  return useQuery({
+  const q = useQuery({
     queryKey: ['commessa-impegni-acquisti', companyId, orderId, ...(ambito ? [ambito] : [])],
-    enabled: enabled && !!companyId && !!orderId,
+    enabled: enabled && !foto && !!companyId && !!orderId,
     staleTime: 60_000,
     queryFn: () => leggiImpegniAcquisti(companyId!, orderId),
   });
+  return foto ? { ...q, data: foto, isSuccess: true as const, isPending: false, isLoading: false, isError: false } : q;
 }
