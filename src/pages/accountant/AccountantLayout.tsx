@@ -2,7 +2,8 @@
  * Cornice del portale commercialista: menu, testata e pagina, con le misure del gestionale.
  * Il menu sta in `StudioSidebar`, le voci in `lib/commercialista/menuStudio`.
  */
-import { useLayoutEffect, type ReactNode } from "react";
+import { useTemaPortale } from "@/components/layouts/useTemaPortale";
+import type { ReactNode } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Bell, Building2, ChevronRight, Loader2, LogOut } from "lucide-react";
 import { QuickLoginReturnBanner } from "@/components/admin/QuickLoginReturnBanner";
@@ -15,21 +16,10 @@ import { useMyChangeRequests } from "@/hooks/accountant/useAccountantChangeReque
 import { useAccountantCompanies, useAccountantFirm, useAccountantNotifications } from "@/hooks/accountant/useAccountantPortalData";
 import { doveSonoStudio } from "@/lib/commercialista/menuStudio";
 import { BarreTabelle } from "@/components/common/BarreTabelle";
-import "@/styles/area-azienda.css";
-import "@/styles/cornice-azienda.css";
-import "@/styles/telefono-azienda.css";
-import "@/styles/area-azienda-scuro.css";
-import "@/styles/area-studio.css";
 import logo from "@/assets/edilizia-in-cloud-logo.webp";
 
 export default function AccountantLayout({ children }: { children?: ReactNode }) {
-  // Come in CompanyLayout, anche le finestre aperte in un portale ereditano il tema.
-  useLayoutEffect(() => {
-    const classi = document.body.classList;
-    const aggiunte = ["eic-azienda", "eic-studio"].filter(c => !classi.contains(c));
-    classi.add(...aggiunte);
-    return () => classi.remove(...aggiunte);
-  }, []);
+  useTemaPortale("eic-studio");
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { signOut, user } = useAuth();

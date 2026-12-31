@@ -39,6 +39,20 @@ export function OggiStudio({ righe, letture, categoria, onCategoria, ricerca, on
   // Con una categoria scelta, il suo motivo viene prima: è quello che si sta lavorando.
   const motivi = (r: AziendaOggi) => scelta ? [...r.motivi].sort((a, b) => Number(b.categoria === scelta.value) - Number(a.categoria === scelta.value)) : r.motivi;
 
+  const azioni = (r: AziendaOggi) => (
+    <ul className="divide-y divide-border/60">
+      {motivi(r).map(x => (
+        <li key={x.categoria}>
+          <Link to={href(r, x)} aria-label={x.azione} aria-description={`${r.nome} · ${x.testo}`}
+            className="group flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md py-2 text-sm transition-colors hover:bg-muted/50 md:py-1">
+            <span className={cn("min-w-0 break-words", x.grave && "text-red-800 dark:text-red-300")}>{x.testo}</span>
+            <span className="font-medium text-primary group-hover:underline">{x.azione}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
     <section aria-labelledby="oggi-titolo" className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -71,7 +85,7 @@ export function OggiStudio({ righe, letture, categoria, onCategoria, ricerca, on
       <div className="flex flex-wrap items-center gap-2 print:hidden">
         <CercaStudio etichetta="Cerca azienda o attività" valore={ricerca}
           onChange={v => { onRicerca(v); setTutte(false); }} />
-        <span role="status" className="text-xs text-muted-foreground">{!caricamento && tanti(elenco.length, "azienda", "aziende")}</span>
+        <span role="status" className="text-xs text-muted-foreground">{!caricamento && (ricerca.trim() || scelta) && tanti(elenco.length, "azienda", "aziende")}</span>
         {ricerca && <Button variant="outline" size="sm" onClick={() => onRicerca("")}>Cancella ricerca</Button>}
         {scelta && <Button variant="outline" size="sm" onClick={() => onCategoria("")}>Tutte le categorie</Button>}
       </div>
@@ -83,28 +97,26 @@ export function OggiStudio({ righe, letture, categoria, onCategoria, ricerca, on
             <table className="w-full text-sm">
               <caption className="sr-only">{scelta ? `Aziende: ${scelta.label}` : "Aziende che chiedono attenzione oggi"}</caption>
               <thead className="border-b text-left text-xs text-muted-foreground">
-                <tr><th scope="col" className="px-4 py-2 font-medium">Azienda</th><th scope="col" className="px-2 py-2 font-medium">Stato</th><th scope="col" className="px-2 py-2 font-medium">Perché è qui</th><th scope="col" className="px-4 py-2 font-medium">Prossima azione</th></tr>
+                <tr><th scope="col" className="px-4 py-2 font-medium">Azienda</th><th scope="col" className="px-2 py-2 font-medium">Stato</th><th scope="col" className="px-2 py-2 font-medium">Attività e prossime azioni</th></tr>
               </thead>
               <tbody className="divide-y">
-                {visibili.map((r) => { const m = motivi(r); return (
+                {visibili.map((r) => (
                   <tr key={r.company_id} className="align-top hover:bg-muted/40">
                     <th scope="row" className="px-4 py-2 text-left font-medium"><Link className="hover:underline" to={`/commercialista/clienti/${r.company_id}`}>{r.nome}</Link></th>
                     <td className="px-2 py-2"><span className={cn("inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-xs ring-1", tonoOggi[r.stato])}>{r.stato}</span></td>
-                    <td className="whitespace-normal px-2 py-2"><ul className="space-y-0.5">{m.map((x) => <li key={x.categoria} className={cn(x.grave && "text-red-800 dark:text-red-300")}><Link to={href(r, x)} aria-label={`${x.testo} · ${x.azione} · ${r.nome}`} className="inline-block py-1 underline decoration-dotted underline-offset-4 hover:decoration-solid">{x.testo}</Link></li>)}</ul></td>
-                    <td className="px-4 py-2"><Link className="font-medium text-blue-700 hover:underline dark:text-blue-300" to={href(r, m[0])}>{m[0].azione}</Link></td>
+                    <td className="whitespace-normal px-3 py-1">{azioni(r)}</td>
                   </tr>
-                ); })}
+                ))}
               </tbody>
             </table>
             </div>
             <ul aria-label={scelta ? `Aziende: ${scelta.label}` : "Aziende che chiedono attenzione oggi"} className="divide-y md:hidden">
-              {visibili.map((r) => { const m = motivi(r); return (
+              {visibili.map((r) => (
                 <li key={r.company_id} className="space-y-1 px-3 py-2.5 text-sm">
                   <p className="flex items-start justify-between gap-2"><Link className="min-w-0 break-words font-medium hover:underline" to={`/commercialista/clienti/${r.company_id}`}>{r.nome}</Link><span className={cn("shrink-0 rounded px-1.5 py-0.5 text-xs ring-1", tonoOggi[r.stato])}>{r.stato}</span></p>
-                  <ul className="space-y-0.5 text-xs">{m.map((x) => <li key={x.categoria} className={cn(x.grave ? "text-red-800 dark:text-red-300" : "text-muted-foreground")}><Link to={href(r, x)} aria-label={`${x.testo} · ${x.azione} · ${r.nome}`} className="inline-block py-1 underline decoration-dotted underline-offset-4 hover:decoration-solid">{x.testo}</Link></li>)}</ul>
-                  <Link className="inline-block text-sm font-medium text-blue-700 hover:underline dark:text-blue-300" to={href(r, m[0])}>{m[0].azione}</Link>
+                  {azioni(r)}
                 </li>
-              ); })}
+              ))}
             </ul>
             {elenco.length > PRIMA && <div className="border-t px-3 py-2 text-xs sm:px-4">
               <button type="button" className="font-medium text-blue-700 hover:underline dark:text-blue-300" onClick={() => setTutte((v) => !v)}>{tutte ? "Mostra le prime" : `Mostra tutte (${elenco.length})`}</button>

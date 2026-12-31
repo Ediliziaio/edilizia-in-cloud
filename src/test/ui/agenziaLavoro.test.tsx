@@ -150,3 +150,18 @@ it("collegamenti: «Da sistemare» tiene solo chi ha un problema", async () => {
   expect(await screen.findByRole("heading", { name: "Impresa Alfa" })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Impresa Beta" })).toBeNull();
 });
+
+it("Oggi e arretrate esclude le scadenze future e le attività senza data", async () => {
+  const prima = risposte.agenzia_attivita_elenco as Riga[];
+  risposte.agenzia_attivita_elenco = [prima[0], { ...prima[0], id: "t2", titolo: "Programmare", scadenza: "2099-12-31" },
+    { ...prima[0], id: "t3", titolo: "Senza data di consegna", scadenza: null }];
+  try {
+    apri("/agenzia/attivita?vista=entro-oggi");
+    expect(await screen.findByText("Chiamare")).toBeTruthy();
+    expect(screen.queryByText("Programmare")).toBeNull();
+    expect(screen.queryByText("Senza data di consegna")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Da fare" }));
+    expect(await screen.findByText("Programmare")).toBeTruthy();
+    expect(screen.getByText("Senza data di consegna")).toBeTruthy();
+  } finally { risposte.agenzia_attivita_elenco = prima; }
+});

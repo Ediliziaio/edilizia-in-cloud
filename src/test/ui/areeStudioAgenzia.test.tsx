@@ -77,3 +77,25 @@ it("lo studio vede cosa sistemare, o perché i numeri non ci sono", async () => 
   apri("/commercialista/quadro");
   expect(await screen.findByText(/non sono ancora attivi/, undefined, { timeout: 4000 })).toBeTruthy();
 });
+
+it("la vista Budget limita anche il CSV e i numeri, il reset mantiene il periodo", async () => {
+  const csv = await import("@/components/shared/import-wizard/scaricaRighe");
+  const scarica = vi.spyOn(csv, "scaricaCsv").mockImplementation(() => {});
+  const senzaSpesa = { ...clienti[2], spesa_meta: 0 };
+  finto.rpc.mockImplementation(async (nome: string) => ({ data: nome === "agenzia_riepilogo_clienti" ? [clienti[0], clienti[1], senzaSpesa] : [], error: null }));
+  try {
+    apri("/agenzia?vista=budget&periodo=mese-scorso");
+    const esporta = await screen.findByRole("button", { name: /Esporta per Excel/ });
+    await waitFor(() => expect(esporta.hasAttribute("disabled")).toBe(false));
+    expect(screen.getByLabelText("Numeri dei clienti filtrati").textContent).toContain("1 cliente");
+    fireEvent.click(esporta);
+    expect(scarica.mock.calls[0][1]).toContain("Impresa Alfa");
+    expect(scarica.mock.calls[0][1]).not.toMatch(/Impresa (Beta|Gamma)/);
+    fireEvent.click(screen.getByRole("button", { name: "Azzera filtri" }));
+    expect(screen.getByLabelText("Numeri di tutti i clienti").textContent).toContain("2 clienti");
+    expect((screen.getByLabelText("Periodo") as HTMLSelectElement).value).toBe("mese-scorso");
+    fireEvent.click(esporta);
+    expect(scarica.mock.calls[1][1]).toContain("Impresa Gamma");
+    expect(scarica.mock.calls[1][1]).not.toContain("Impresa Beta");
+  } finally { scarica.mockRestore(); }
+});

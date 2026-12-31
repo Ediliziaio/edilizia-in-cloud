@@ -63,7 +63,7 @@ function Modulo({ iniziale, clienti, chiudi }: { iniziale: Bozza; clienti: Clien
 export default function AgenziaAttivita() {
   useSEO({ title: "Attività dell’agenzia", noindex: true });
   const { leggi, cambia } = useFiltriUrl();
-  const fatte = leggi("vista") === "fatte", cliente = leggi("cliente"), persona = leggi("persona");
+  const fatte = leggi("vista") === "fatte", entroOggi = leggi("vista") === "entro-oggi", cliente = leggi("cliente"), persona = leggi("persona");
   const oggi = giornoIso(new Date());
   const { data, error, isPending, refetch } = useAttivitaAgenzia(fatte);
   const schede = useSchedeClienti(oggi), persone = usePersoneAgenzia();
@@ -86,7 +86,7 @@ export default function AgenziaAttivita() {
   const bozza = modifica ?? daLink;
   const chiudi = () => { setModifica(null); if (leggi("nuova")) cambia({ nuova: "", per: "", titolo: "", note: "", entro: "", seg: "" }); };
 
-  const scelte = (data ?? []).filter((a) => (!cliente || a.company_id === cliente) && (!persona || (persona === "nessuno" ? !a.assegnata_a : a.assegnata_a === persona)));
+  const scelte = (data ?? []).filter((a) => (!entroOggi || (a.scadenza !== null && a.scadenza <= oggi)) && (!cliente || a.company_id === cliente) && (!persona || (persona === "nessuno" ? !a.assegnata_a : a.assegnata_a === persona)));
   const gruppi = fatte ? (scelte.length ? [{ titolo: "Fatte", righe: scelte }] : []) : gruppiAttivita(scelte);
 
   async function segna(a: AttivitaAgenzia, fatta: boolean) {
@@ -105,7 +105,7 @@ export default function AgenziaAttivita() {
     <div className="space-y-3 lg:space-y-4">
       <Testata titolo="Attività" nuovo={{ etichetta: "Nuova attività", disabled: clienti.length === 0, onClick: () => setModifica(vuota(cliente, "")) }} />
       <div className="flex flex-wrap items-center gap-2">
-        <Pillole etichetta="Quali attività" scelta={fatte ? "fatte" : ""} onChange={(v) => cambia({ vista: v })} voci={[{ value: "", label: "Da fare" }, { value: "fatte", label: "Fatte" }]} />
+        <Pillole etichetta="Quali attività" scelta={fatte ? "fatte" : entroOggi ? "entro-oggi" : ""} onChange={(v) => cambia({ vista: v })} voci={[{ value: "", label: "Da fare" }, { value: "entro-oggi", label: "Oggi e arretrate" }, { value: "fatte", label: "Fatte" }]} />
         <select aria-label="Persona" className={FILTRO} value={persona} onChange={(e) => cambia({ persona: e.target.value })}><option value="">Tutte le persone</option>{(persone.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.io ? "Le mie" : p.nome}</option>)}<option value="nessuno">Non assegnate</option></select>
         <span className="text-xs text-muted-foreground">Restano fra voi: il cliente non le vede.</span>
       </div>
