@@ -20,6 +20,7 @@ export interface Cinema {
   piani: PianoPer3D[];
   esterno: boolean;
   cammina?: boolean;
+  urbano?: boolean;
   tramonto: boolean;
   importo?: number;
   decora?: boolean;

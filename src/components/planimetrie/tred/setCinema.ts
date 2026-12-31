@@ -194,3 +194,74 @@ export function preparaSet(
   };
 }
 const up = new T.Vector3(0, 1, 0);
+
+/** Ciuffi fuori dal perimetro del fabbricato, in un'unica geometria. */
+export function erbaAlVento(scena: T.Scene, limiti: { min: number[]; max: number[] }) {
+  const { min, max } = limiti;
+  const lato = max[0] - min[0],
+    fondo = max[2] - min[2];
+  if (min[1] < -0.1 || Math.max(lato, fondo) > 50) return;
+  const vertici: number[] = [],
+    colori: number[] = [],
+    fasi: number[] = [];
+  let seme = 317;
+  const caso = () => (seme = (seme * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 620; i++) {
+    const d = 0.95 + caso() * 2.2;
+    const x = i % 2 ? min[0] + caso() * lato : i % 4 === 0 ? min[0] - d : max[0] + d;
+    const z = i % 2 ? (i % 4 === 1 ? min[2] - d : max[2] + d) : min[2] + caso() * fondo;
+    for (let k = 0; k < 8; k++) {
+      const t = caso() * Math.PI * 2,
+        a = Math.cos(t),
+        b = Math.sin(t);
+      const px = x + 0.08 * a,
+        pz = z + 0.08 * b;
+      const h = 0.05 + caso() * 0.115;
+      vertici.push(
+        px - b * 0.008,
+        -0.006,
+        pz + a * 0.008,
+        px + b * 0.008,
+        -0.006,
+        pz - a * 0.008,
+        px + a * 0.055,
+        h,
+        pz + b * 0.055,
+      );
+      colori.push(
+        0.055,
+        0.105,
+        0.021,
+        0.055,
+        0.105,
+        0.021,
+        0.18 + caso() * 0.13,
+        0.28 + caso() * 0.15,
+        0.063,
+      );
+      fasi.push(px * 1.35 + pz * 0.75);
+    }
+  }
+  const geo = new T.BufferGeometry();
+  const pos = new T.Float32BufferAttribute(vertici, 3);
+  geo.setAttribute("position", pos);
+  geo.setAttribute("color", new T.Float32BufferAttribute(colori, 3));
+  geo.computeVertexNormals();
+  const mat = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.93, emissive: 0x304319, transparent: true, opacity: .63, depthWrite: false });
+  const m = new T.Mesh(geo, mat);
+  m.receiveShadow = true;
+  m.renderOrder = -3;
+  scena.add(m);
+  return {
+    aggiorna(t: number) {
+      for (let i = 0; i < fasi.length; i++)
+        pos.setX(3 * i + 2, vertici[9 * i + 6] + 0.022 * Math.sin(fasi[i] + t * 2 * Math.PI));
+      pos.needsUpdate = true;
+    },
+    libera() {
+      m.removeFromParent();
+      geo.dispose();
+      mat.dispose();
+    },
+  };
+}

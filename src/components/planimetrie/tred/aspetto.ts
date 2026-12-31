@@ -329,7 +329,7 @@ export const ALTEZZA_ZOCCOLO_DECORATIVO = .6;
 
 // ─── Il motore dell'aspetto ──────────────────────────────────────────────────
 
-interface Dettagli { foto?: HTMLImageElement; pianta?: PiantaPer3D; quota?: number }
+interface Dettagli { urbano?: boolean; foto?: HTMLImageElement; pianta?: PiantaPer3D; quota?: number }
 
 export interface Aspetto {
   /** Applica (o toglie) l'aspetto alla scena: ricostruisce materiali, cielo, sole, alberi. Va chiamato dopo `adattaAmbiente`. */
@@ -552,6 +552,9 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
         pratoFoto = new THREE.Texture(foto);
         pratoFoto.colorSpace = THREE.SRGBColorSpace;
         pratoFoto.wrapS = THREE.RepeatWrapping;
+        // La sfera si guarda da dentro. Conserva il verso delle scritte e la longitudine di riferimento.
+        pratoFoto.repeat.x = -1;
+        pratoFoto.offset.x = 1.2;
         pratoFoto.needsUpdate = true;
       }
       const materiale = cielo.material as THREE.MeshBasicMaterial;
@@ -872,7 +875,8 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
       // il prato
       const estensione = r * (foto ? 2.6 : 12);
       ambiente.terreno.scale.setScalar(estensione);
-      const prato = trama("prato");
+      const urbano = !!foto && dettagli?.urbano;
+      const prato = trama(urbano ? "lastre" : "prato");
       if (prato) {
         tramaPrato ??= prato.clone();
         if (raggioPrato !== estensione) {
@@ -880,7 +884,7 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
           tramaPrato.needsUpdate = true;
           raggioPrato = estensione;
         }
-        mt.map = tramaPrato; mt.color.set(foto ? "#c7cf91" : "#c8e6a8"); mt.needsUpdate = true;
+        mt.map = tramaPrato; mt.color.set(urbano ? "#c1b4a9" : foto ? "#c7cf91" : "#c8e6a8"); mt.needsUpdate = true;
       }
       if (opz.alberi && !foto && scenaAlberi !== scena) costruisciAlberi(scena);
       else if ((!opz.alberi || foto) && alberi) rimuoviAlberi();

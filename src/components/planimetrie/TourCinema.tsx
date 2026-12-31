@@ -74,6 +74,7 @@ export function TourCinema({
   const [qualita, scegli] = useState<QualitaCinema>("hd");
   const [taglio, ritaglia] = useState<Taglio | "duo">("duo");
   const [stile, arreda] = useState<StileVideo>("organico");
+  const [urbano, citta] = useState(false);
   const [cammina, passeggiata] = useState(false);
   const [esterno, fuori] = useState(false);
   const [illuminazione, illumina] = useState("giorno");
@@ -114,6 +115,7 @@ export function TourCinema({
     stile,
     esterno,
     cammina,
+    urbano,
     illuminazione,
     importo,
     nomi,
@@ -132,6 +134,7 @@ export function TourCinema({
           tagli,
           esterno: esterno && !confronto,
           cammina: cammina && !confronto,
+          urbano,
           tramonto,
           stile: confronto ? "originale" : stile,
           importo: costo,
@@ -244,6 +247,10 @@ export function TourCinema({
               Attraversa le porte libere
             </label>
           )}
+          <label className="col-span-2 flex items-center gap-2 text-sm text-foreground">
+            <input type="checkbox" checked={urbano} onChange={(e) => citta(e.target.checked)} />
+            Piazza urbana illustrativa
+          </label>
           {programma === "cliente" && (
             <label className="col-span-2">
               Totale da mostrare nel video (€), facoltativo
@@ -279,6 +286,7 @@ export function TourCinema({
               : stile !== "originale"
                 ? "Arredo illustrativo. La pianta resta invariata."
                 : "Arredo della planimetria."}{" "}
+            {urbano && "Il fondale si applica dove non sono presenti aree o alberi di progetto. "}
             {taglio === "duo" && "Ogni formato ha una propria inquadratura."}{" "}
             {qualita !== "hd" &&
               qualita !== "rapida" &&

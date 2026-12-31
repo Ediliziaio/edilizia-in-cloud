@@ -96,6 +96,7 @@ export async function filmatoCasa(
         )
           richiesta.telecamera = prima;
       }
+      if (cinema?.urbano) richiesta.aspetto.alberi = true;
       if (cinema?.tramonto) richiesta.aspetto.ora = 18.5;
       const edificio =
         s.esterno && cinema
@@ -137,6 +138,7 @@ export async function filmatoCasa(
           portaLibera: ingresso?.porta,
           animaInterni,
           cinema: !!cinema,
+          urbano: cinema?.urbano,
           decora: cinema?.decora,
         },
         async (origine, disegna) => {
