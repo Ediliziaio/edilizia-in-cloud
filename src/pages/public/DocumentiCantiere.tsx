@@ -261,7 +261,7 @@ function DocumentoAperto({ token, doc, onChiudi, onScarica, erroreScarico }: {
   const leggi = async () => {
     const segnale = uscita.current?.signal;
     const href = await indirizzo(token, doc.id, "apri", segnale);
-    const risposta = await fetch(href, { signal: segnale, referrerPolicy: "no-referrer" }).catch(() => null);
+    const risposta = await fetch(href, { signal: segnale, referrerPolicy: "no-referrer" }).catch((): null => null);
     if (!risposta?.ok) throw new Error("Documento non caricato. Controlla la rete e riprova.");
     return risposta.blob();
   };
