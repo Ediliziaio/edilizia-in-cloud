@@ -43,6 +43,26 @@ begin
      or exists(select from jsonb_to_recordset(p_dati->'cantieri') x(ordine uuid)
       where not exists(select from public.orders o where o.id=x.ordine and o.company_id=p_company))
      then raise exception 'Riferimenti non disponibili nel periodo';end if;
+     -- Riferimenti bancari e protocolli appartengono a una sola competenza.
+     perform pg_advisory_xact_lock(hashtextextended(p_company::text,6124));
+     if exists(
+       select from private.prove_mese a cross join lateral jsonb_array_elements(a.dati->'regole') r
+       join jsonb_array_elements(p_dati->'regole') n on n->>'versione'=r->>'versione' and n<>r
+       where a.azienda=p_company
+     ) then raise exception 'Regola contrattuale modificata. Assegna una nuova versione';end if;
+     if exists(
+       select from jsonb_array_elements(p_dati->'regole') r
+       group by r->>'versione' having count(*)>1 or nullif(trim(r->>'versione'),'') is null
+     ) then raise exception 'Versione contrattuale assente o duplicata';end if;
+     if exists(
+       with altre as (select distinct on(periodo) dati from private.prove_mese
+         where azienda=p_company and periodo<>p_mese order by periodo,versione desc)
+       select from altre a cross join lateral jsonb_array_elements(a.dati->'ricevute') r
+       join jsonb_array_elements(p_dati->'ricevute') n on n->>'ente'=r->>'ente' and n->>'protocollo'=r->>'protocollo'
+       union all
+       select from altre a cross join lateral jsonb_array_elements(a.dati->'eventi') e
+       join jsonb_array_elements(p_dati->'eventi') n on n->>'conto'=e->>'conto' and n->>'id'=e->>'id'
+     ) then raise exception 'Protocollo o movimento già assegnato a un altro mese';end if;
      v:=v+1;
      insert into private.prove_mese(azienda,periodo,versione,autore,motivo,dati) values(p_company,p_mese,v,auth.uid(),trim(p_motivo),p_dati);
      -- Solo saldi attestati, alla data esatta e su conti dell'azienda. Ogni versione conserva il dato precedente.
@@ -60,6 +80,10 @@ begin
  select coalesce(jsonb_agg(to_jsonb(s) order by versione desc),'[]') into storico from
  (select versione,quando,motivo from private.prove_mese where azienda=p_company and periodo=p_mese order by versione desc limit 20) s;
  return jsonb_build_object('azienda',p_company,'periodo',to_char(p_mese,'YYYY-MM'),'versione',v,'dati',ultimo,'storico',storico,'chiuso',chiuso,
+ 'precedente',(select jsonb_build_object('periodo',dati->>'periodo','debiti',dati->'debiti','paghe',
+    (select coalesce(jsonb_agg(jsonb_build_object('persona',p->>'persona','rapporto',p->>'rapporto','tipo',p->>'tipo','netto',p->'netto')),'[]')
+     from jsonb_array_elements(dati->'paghe') p))
+   from private.prove_mese where azienda=p_company and periodo=(p_mese-interval '1 month')::date order by versione desc limit 1),
  'banca',public.contabilita_quadratura_banca(p_company,fine-1),
  'libri',(select jsonb_build_object('numero',count(*),'dare',coalesce(sum(d),0),'avere',coalesce(sum(a),0),'errate',count(*) filter(where d<>a or d is null or a is null)) from
     (select s.id,sum(r.dare) d,sum(r.avere) a from public.contabilita_scritture s left join public.contabilita_righe r on r.scrittura_id=s.id and r.company_id=p_company
@@ -76,7 +100,7 @@ begin
    from public.hr_cedolini where company_id=p_company and anno=extract(year from p_mese) and mese=extract(month from p_mese)),
  'f24',(select coalesce(jsonb_agg(jsonb_build_object('id',id,'codice',tributo_code,'importo',round(importo*100),'stato',stato,'origine',origine_prima_nota) order by id),'[]')
    from public.f24_entries where company_id=p_company and anno=extract(year from p_mese) and mese=extract(month from p_mese)),
- 'ore',(select coalesce(jsonb_agg(jsonb_build_object('persona',persona,'cantiere',ordine,'ore',ore)),'[]')
+ 'ore',(select coalesce(jsonb_agg(jsonb_build_object('persona',persona,'ordine',ordine,'ore',ore)),'[]')
    from (select x->>'employee_id' persona,r.order_id ordine,round(sum((x->>'ore')::numeric)*100) ore
     from public.campo_rapportini r cross join lateral jsonb_array_elements(case when jsonb_typeof(r.presenze_registrate)='array' then r.presenze_registrate else '[]' end) x
     where r.company_id=p_company and r.stato='approvato' and r.data_lavoro>=p_mese and r.data_lavoro<fine and x->>'ore' ~ '^[0-9]+([.][0-9]+)?$'

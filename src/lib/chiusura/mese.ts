@@ -121,6 +121,11 @@ type Busta = {
   assenze: number | null;
 };
 export type Quadro = {
+  precedente?: {
+    periodo: string;
+    debiti: Fascicolo["debiti"];
+    paghe: Pick<Fascicolo["paghe"][number], "persona" | "tipo" | "rapporto" | "netto">[];
+  } | null;
   tfr: number | null;
   azienda: string;
   periodo: string;
@@ -172,7 +177,41 @@ export function verifica(q: Quadro, f: Fascicolo) {
     if (valori.length !== new Set(valori).size) throw Error("Riferimento duplicato · " + nome);
   };
   unico(f.conti.map((c) => c.id), "conto");
-  unico(f.conti.flatMap((c) => c.mastri), "mastro banca");
+  unico([...f.conti.flatMap((c) => c.mastri), ...f.debiti.map((d) => d.conto)], "mastro");
+  if (q.precedente) {
+    for (const d of q.precedente.debiti) {
+      const nuovo = f.debiti.find((x) => x.conto === d.conto && x.voce === d.voce);
+      if (!nuovo || d.finale !== nuovo.iniziale) {
+        segnala("Contabilità", d.conto, "Riconciliare la riapertura con il saldo di " + q.precedente.periodo);
+      }
+    }
+    for (const d of f.debiti) {
+      if (d.iniziale !== 0 && !q.precedente.debiti.some((x) => x.conto === d.conto)) {
+        segnala("Contabilità", d.conto, "Documentare il saldo iniziale del nuovo conto");
+      }
+    }
+  }
+  for (const r of f.ricevute) {
+    if (r.data.slice(0, 7) < f.periodo) {
+      segnala("Denunce", r.protocollo, "Ricevuta antecedente alla competenza");
+    }
+  }
+  for (const e of f.eventi) {
+    if (e.esito === "addebitato" && !e.data) {
+      segnala("Banca", e.id, "Manca la data contabile");
+    }
+  }
+  for (const r of f.regole) {
+    if (
+      r.dal > r.al ||
+      f.regole.some((x) =>
+        x !== r && x.ccnl === r.ccnl && x.livello === r.livello && x.cassa === r.cassa &&
+        x.territorio === r.territorio && x.dal <= r.al && r.dal <= x.al
+      )
+    ) {
+      throw Error("Decorrenze contrattuali ambigue");
+    }
+  }
   unico(f.eventi.map((e) => e.conto + "|" + e.id), "evento");
   unico(f.paghe.map((p) => p.busta), "busta");
   unico(f.paghe.map((p) => [p.persona, p.rapporto, p.tipo].join("|")), "mensilità");
@@ -222,6 +261,12 @@ export function verifica(q: Quadro, f: Fascicolo) {
   for (const d of f.denunce) prova(d.ente, d);
   if (!q.attesi.length && !q.buste.length) segnala("Paghe", q.periodo, "Verificare perimetro del personale");
   const riferimenti: string[] = [];
+  const dopoChiusura = { F24: 0, Netti: 0 };
+  const successivo = (conto: string, ref: string) =>
+    f.eventi.some((e) =>
+      e.esito === "addebitato" && e.conto === conto &&
+      e.riferimento === ref && e.data && e.data.slice(0, 7) > f.periodo
+    );
   const modelli = new Map<string, typeof f.tributi>();
   for (const t of f.tributi) {
     const r = q.f24.find((x) => x.id === t.id);
@@ -250,7 +295,7 @@ export function verifica(q: Quadro, f: Fascicolo) {
       if (t.conto && t.ref) riferimenti.push(t.conto + "|" + t.ref);
       if (!t.conto || !t.ref || regolato(f.eventi, t.conto, t.ref, saldo) !== "regolato") {
         segnala("F24", modello, "Verificare addebito e quietanza");
-      }
+      } else if (successivo(t.conto, t.ref)) dopoChiusura.F24 += saldo;
     }
   }
   const costi = new Map<string, number>();
@@ -270,6 +315,16 @@ export function verifica(q: Quadro, f: Fascicolo) {
     const b = q.buste.find((b) => b.id === p.busta);
     const avvisa = (msg: string) => segnala("Paghe", p.busta, msg);
     const reg = f.regole.find((r) => r.versione === p.regola && r.dal <= q.periodo && q.periodo <= r.al);
+    const prima = q.precedente?.paghe.filter((x) =>
+      x.persona === p.persona && x.rapporto === p.rapporto && x.tipo === p.tipo
+    );
+    if (prima?.length && (prima.length !== 1 || p.precedente !== prima[0].netto)) {
+      avvisa("Verificare il netto del mese precedente");
+    }
+    const fuoriCassa = f.ore.some((o) =>
+      o.persona === p.persona && f.cantieri.find((c) => c.ordine === o.ordine)?.cassa !== reg?.cassa
+    );
+    if (reg && fuoriCassa) avvisa("Verificare Cassa territoriale e assegnazione del contratto");
     if (!reg) avvisa("Regola fuori copertura. Sospendere la stima");
     if (
       !b || b.persona !== p.persona || b.tipo !== p.tipo || b.documento !== p.documento ||
@@ -287,8 +342,10 @@ export function verifica(q: Quadro, f: Fascicolo) {
     for (const x of p.quote) {
       riferimenti.push(x.conto + "|" + x.ref);
       const stato = regolato(f.eventi, x.conto, x.ref, x.cent);
-      if (stato === "regolato") pagato += x.cent;
-      else avvisa(x.tipo + " · " + x.ref + " · " + stato);
+      if (stato === "regolato") {
+        pagato += x.cent;
+        if (successivo(x.conto, x.ref)) dopoChiusura.Netti += x.cent;
+      } else avvisa(x.tipo + " · " + x.ref + " · " + stato);
     }
     if (pagato !== p.netto) {
       avvisa("Verificare residuo stipendio · " + ((p.netto - pagato) / 100).toFixed(2) + " EUR");
@@ -303,8 +360,9 @@ export function verifica(q: Quadro, f: Fascicolo) {
       String(a.ordine).localeCompare(String(b.ordine))
     );
     if (
-      !b || b.contributi !== p.contributi || b.lordo !== p.lordo || b.ore !== p.ore || p.tipo !== "ordinaria" ||
-      !reg || !["emesso", "pagato"].includes(b.stato) || b.documento !== p.documento ||
+      !b || b.contributi !== p.contributi || b.lordo !== p.lordo || b.ore !== p.ore ||
+      p.tipo !== "ordinaria" ||
+      !reg || fuoriCassa || !["emesso", "pagato"].includes(b.stato) || b.documento !== p.documento ||
       b.persona !== p.persona || b.tipo !== p.tipo || f.paghe.filter((x) =>
           x.persona === p.persona && x.tipo === "ordinaria"
         ).length !== 1 ||
@@ -360,6 +418,16 @@ export function verifica(q: Quadro, f: Fascicolo) {
     Cassa: f.cassa,
     F24: f.tributi.reduce((s, t) => s + t.debito - t.credito, 0),
   };
+  for (const [voce, importo] of Object.entries(dopoChiusura)) {
+    const residuo = f.debiti.filter((d) => d.voce === voce).reduce((s, d) => s + d.finale, 0);
+    if (importo > 0 && residuo < importo) {
+      segnala(
+        "Contabilità",
+        voce,
+        "Ripristinare al termine del mese il debito regolato nel periodo successivo",
+      );
+    }
+  }
   for (const [voce, atteso] of Object.entries(attesi)) {
     const v = f.debiti.filter((d) => d.voce === voce);
     if (!v.length || v.reduce((s, d) => s + d.competenza, 0) !== atteso) {
@@ -374,5 +442,5 @@ export function verifica(q: Quadro, f: Fascicolo) {
   if (margini.reduce((s, c) => s + c.costo, 0) + indiretti + sospeso !== totale) {
     throw Error("Riparto non quadrato");
   }
-  return { problemi: [...problemi.values()], margini, totale, indiretti, sospeso, regolate };
+  return { problemi: [...problemi.values()], margini, totale, indiretti, sospeso, regolate, dopoChiusura };
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { bankRpc } from "@/lib/finance/bankWorkspace";
+import { confrontaDenuncia } from "@/lib/chiusura/denunce";
 import { integra, leggiFlusso } from "@/lib/chiusura/flussi";
 import { type Fascicolo, fascicolo, type Quadro, verifica } from "@/lib/chiusura/mese";
 import { Button } from "@/components/ui/button";
@@ -127,7 +128,103 @@ export function ControlloMese({ company, anno, scrive }: { company: string; anno
   );
 }
 
-export function Pannello({ azienda, periodo, scrive }: { azienda: string; periodo: string; scrive: boolean }) {
+const ambiti = {
+  amministrazione: "Righe F24",
+  consulente: "Denunce",
+  dipendente: "Cedolini personali emessi",
+  capocantiere: "Rapportini approvati della commessa",
+};
+function Incarico({ azienda, periodo, gestione }: { azienda: string; periodo: string; gestione: boolean }) {
+  const [utente, U] = useState(""), [profilo, P] = useState("amministrazione"), [ordine, O] = useState("");
+  const [stato, S] = useState(""), [busy, B] = useState(false);
+  const args = { p_company: azienda, p_mese: periodo + "-01" };
+  async function esegui(azione: "leggi" | "attiva" | "revoca") {
+    B(true);
+    S("");
+    try {
+      if (azione === "leggi") {
+        const r = await bankRpc<{ numero: number | null; profilo: keyof typeof ambiti }>(
+          "eic_sintesi_mese",
+          args,
+        );
+        S(ambiti[r.profilo] + " · " + (r.numero ?? "Dati mancanti"));
+        return;
+      }
+      if (
+        !window.confirm(
+          (azione === "revoca" ? "Revocare la delega" : "Autorizzare il conteggio per sette giorni") +
+            " per " + utente + " · " + periodo + "?",
+        )
+      ) return;
+      await bankRpc("eic_delega_mese", {
+        ...args,
+        p_utente: utente.trim(),
+        p_profilo: azione === "revoca" ? null : profilo,
+        p_ordine: azione === "attiva" && profilo === "capocantiere" ? ordine.trim() : null,
+      });
+      S(azione === "revoca" ? "Delega revocata." : "Delega registrata per sette giorni.");
+    } catch {
+      S("Verifica autorizzazione, periodo e identificativi.");
+    } finally {
+      B(false);
+    }
+  }
+  return (
+    <details
+      onToggle={(e) => {
+        if (!e.currentTarget.open) S("");
+      }}
+      className="rounded border p-3"
+    >
+      <summary>{gestione ? "Gestisci delega mensile" : "Consulta conteggio delegato"}</summary>
+      <fieldset disabled={busy} className="min-w-0 space-y-2 py-2">
+        {gestione
+          ? (
+            <>
+              <p>
+                Solo conteggi. La nuova delega sostituisce la precedente per questa persona e questo mese.
+              </p>
+              <Input
+                aria-label="Identificativo utente"
+                placeholder="Identificativo utente"
+                value={utente}
+                onChange={(e) => U(e.target.value)}
+              />
+              <select
+                aria-label="Ambito delegato"
+                value={profilo}
+                onChange={(e) => P(e.target.value)}
+                className="max-w-full"
+              >
+                {Object.entries(ambiti).map(([k, v]) => <option key={k} value={k}>{k} · {v}</option>)}
+              </select>
+              {profilo === "capocantiere" && (
+                <Input
+                  aria-label="Identificativo commessa"
+                  placeholder="Identificativo commessa"
+                  value={ordine}
+                  onChange={(e) => O(e.target.value)}
+                />
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button disabled={!utente.trim()} onClick={() => void esegui("attiva")}>
+                  Attiva per 7 giorni
+                </Button>
+                <Button variant="outline" disabled={!utente.trim()} onClick={() => void esegui("revoca")}>
+                  Revoca
+                </Button>
+              </div>
+            </>
+          )
+          : <Button onClick={() => void esegui("leggi")}>Leggi conteggio</Button>}
+        <p role="status">{stato}</p>
+      </fieldset>
+    </details>
+  );
+}
+export function Pannello(
+  { azienda, periodo, scrive }: { azienda: string; periodo: string; scrive: boolean },
+) {
   const [q, setQ] = useState<Quadro>();
   const [file, setFile] = useState<Fascicolo>();
   const [nota, setNota] = useState("");
@@ -215,6 +312,9 @@ export function Pannello({ azienda, periodo, scrive }: { azienda: string; period
         </Button>
         <span role="status">{messaggio || "Accesso riservato al titolare autorizzato."}</span>
       </div>
+      {(!q || scrive) && (
+        <Incarico key={String(Boolean(q))} azienda={azienda} periodo={periodo} gestione={Boolean(q)} />
+      )}
       {q && (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -278,18 +378,53 @@ export function Pannello({ azienda, periodo, scrive }: { azienda: string; period
             />
           </div>
           {dati && (
+            <details className="rounded-lg border p-3">
+              <summary>Confronta denuncia MUT o UniEmens sul dispositivo</summary>
+              <p>
+                Seleziona insieme il file XML e il raccordo JSON dei codici fiscali. Il confronto non conferma
+                invio o accettazione. I file restano sul dispositivo.
+              </p>
+              <Input
+                type="file"
+                multiple
+                accept=".json,.xml"
+                disabled={attesa}
+                aria-label="Denuncia XML e raccordo JSON"
+                onChange={async (e) => {
+                  const files = Array.from(e.target.files ?? []);
+                  e.target.value = "";
+                  aspetta(true);
+                  try {
+                    const xml = files.find((x) => /\.xml$/i.test(x.name)),
+                      m = files.find((x) => /\.json$/i.test(x.name));
+                    if (
+                      !xml || !m || files.length !== 2 || xml.size > 3000000 || m.size > 1000000
+                    ) throw Error();
+                    info(confrontaDenuncia(await xml.text(), JSON.parse(await m.text()), dati));
+                  } catch {
+                    info("Denuncia non riscontrata. Controlla formato, periodo, azienda, persone e ore.");
+                  } finally {
+                    aspetta(false);
+                  }
+                }}
+              />
+            </details>
+          )}
+          {dati && (
             <details className="rounded-lg border p-3 break-words">
               <summary>Prove del mese · {dati.fonte} · versione {dati.versione}</summary>
               <div className="max-h-80 overflow-auto space-y-2 pt-2">
                 {dati.conti.map((c) => (
                   <p key={c.id}>
-                    {c.fonte} · {q.banca.conti.find((x) => x.id === c.id)?.nome ?? c.id} · saldo dichiarato{" "}
+                    {c.fonte} · {q.banca.conti.find((x) => x.id === c.id)?.nome ?? c.id} · saldo dichiarato
+                    {" "}
                     {euro(c.estratto)}
                   </p>
                 ))}
                 {dati.regole.map((r) => (
                   <p key={r.versione}>
-                    CCNL {r.ccnl} · {r.livello} · {r.territorio} · {r.cassa} · {r.dal} – {r.al} · {r.validatore}
+                    CCNL {r.ccnl} · {r.livello} · {r.territorio} · {r.cassa} · {r.dal} – {r.al} ·{" "}
+                    {r.validatore}
                   </p>
                 ))}
                 {dati.ricevute.map((r) => (
@@ -318,10 +453,15 @@ export function Pannello({ azienda, periodo, scrive }: { azienda: string; period
                   : "Nessuna differenza rilevata nei dati forniti"}
               </h3>
               <p>
-                Quote stipendio coperte per {esito.regolate} cedolini · Costi nel prospetto {euro(esito.totale)}
-                {" "}
-                · Indiretti {euro(esito.indiretti)} · Sospesi {euro(esito.sospeso)}
+                Quote stipendio coperte per {esito.regolate} cedolini · Costi nel prospetto{" "}
+                {euro(esito.totale)} · Indiretti {euro(esito.indiretti)} · Sospesi {euro(esito.sospeso)}
               </p>
+              {(esito.dopoChiusura.F24 > 0 || esito.dopoChiusura.Netti > 0) && (
+                <p>
+                  Addebiti dopo fine mese · F24 {euro(esito.dopoChiusura.F24)} · Stipendi{" "}
+                  {euro(esito.dopoChiusura.Netti)}. Verifica che i debiti al termine del mese li comprendano.
+                </p>
+              )}
               {problemi.length > 0 && (
                 <select
                   aria-label="Filtra verifiche"
@@ -386,7 +526,9 @@ export function Pannello({ azienda, periodo, scrive }: { azienda: string; period
                     <Button
                       variant="outline"
                       onClick={() =>
-                        window.dispatchEvent(new CustomEvent("silvio:open-chat", { detail: { draft: bozza } }))}
+                        window.dispatchEvent(
+                          new CustomEvent("silvio:open-chat", { detail: { draft: bozza } }),
+                        )}
                     >
                       Apri bozza in Silvio
                     </Button>

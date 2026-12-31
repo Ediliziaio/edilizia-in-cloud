@@ -12,7 +12,7 @@ def sql(s):
 if docker('inspect','--format','{{.HostConfig.NetworkMode}}',db)!='none' or sql("show cron.launch_active_jobs;select (select count(*) from auth.users)+(select count(*) from public.bank_transactions)")!='off\n0':
     sys.exit('Database non isolato')
 for _ in range(2):
-    for name in ['integrita','quadro']:
+    for name in ['integrita','quadro','accessi']:
         sql((here/(name+'.sql')).read_text())
 s=(here.parent/'tesoreria-prudente/integrale.sql').read_text()
 seed=s[s.index('set local session_replication_role=replica;'):s.index('insert into public.bank_transactions(')]

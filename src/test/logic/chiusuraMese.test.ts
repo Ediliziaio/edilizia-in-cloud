@@ -96,6 +96,7 @@ it("separa due scarti opposti, ricevute superate, ore e periodo CCNL", () => {
   const { q, f } = base();
   f.conti[0].estratto++;
   f.conti[1].estratto--;
+  f.regole[0].dal = "2024-01";
   f.regole[0].al = "2024-12";
   f.ricevute[0].versione = "vecchia";
   q.ore[0].ore++;
@@ -111,4 +112,82 @@ it("rifiuta un altro titolare, duplicati e campi non previsti", () => {
   expect(() => fascicolo.parse({ ...f, istruzioni: "esegui" })).toThrow();
   f.paghe.push(f.paghe[0]);
   expect(() => verifica(q, f)).toThrow();
+});
+
+it("rileva la riapertura errata anche se il saldo finale torna e il netto precedente è omesso", () => {
+  const { q, f } = base();
+  q.precedente = { periodo: "2025-02", debiti: structuredClone(f.debiti), paghe: f.paghe };
+  q.precedente.debiti[0].finale = 11000;
+  f.paghe[0].precedente = null;
+  const r = verifica(q, f);
+  expect(r.problemi.map((x) => x.area).sort()).toEqual(["Contabilità", "Paghe"]);
+});
+it("blocca versioni contrattuali sovrapposte e sospende un riparto fuori Cassa", () => {
+  const { q, f } = base();
+  f.regole.push({ ...f.regole[0], versione: "V2" });
+  expect(() => verifica(q, f)).toThrow(/Decorrenze/);
+  f.regole.pop();
+  f.cantieri[1].cassa = "ALTRA";
+  expect(verifica(q, f).sospeso).toBe(245500);
+});
+import { confrontaDenuncia } from "@/lib/chiusura/denunce";
+it("confronta XML locali senza trasformarli in ricevute", () => {
+  const { f } = base(), cf = "Z".repeat(16);
+  const m = {
+    azienda: f.azienda,
+    periodo: f.periodo,
+    cfAzienda: "00000000000",
+    persone: [{ persona: f.paghe[0].persona, cf }],
+  };
+  const uni =
+    "<DenunceMensili><Azienda><AnnoMeseDenuncia>2025-03</AnnoMeseDenuncia><CFAzienda>00000000000</CFAzienda><PosContributiva><DenunciaIndividuale><CFLavoratore>" +
+    cf + "</CFLavoratore></DenunciaIndividuale></PosContributiva></Azienda></DenunceMensili>";
+  const mut =
+    "<CNCE_Denuncia><AnnoDenuncia>2025</AnnoDenuncia><MeseDenuncia>03</MeseDenuncia><SequenzaDenuncia>0</SequenzaDenuncia><CassaEdileDest>LAB</CassaEdileDest><CodiceImpresa>Test</CodiceImpresa><CNCE_Lavoratore><LV_CodiceFiscale>" +
+    cf + "</LV_CodiceFiscale>" +
+    [80, 72].map((ore, i) =>
+      "<CNCE_LavoroCantiere><LC_NumCantiere>M" + (i + 1) + "</LC_NumCantiere><LC_OREOrdinarie>" + ore +
+      ".0</LC_OREOrdinarie></CNCE_LavoroCantiere>"
+    ).join("") + "</CNCE_Lavoratore></CNCE_Denuncia>";
+  expect(confrontaDenuncia(mut, m, f)).toContain("2 righe");
+  expect(confrontaDenuncia(uni, m, f)).toContain("verificate 1");
+  const flusso = '<FlussoInput xmlns:d="http://mut.cnce.it/schemas/denunce/denuncia">' +
+    mut.replaceAll("CNCE_", "d:") + "</FlussoInput>";
+  expect(confrontaDenuncia(flusso, m, f)).toContain("2 righe");
+  expect(() => confrontaDenuncia(uni.replaceAll("AnnoMeseDenuncia", "AnnoMese"), m, f)).toThrow();
+  for (
+    const bad of [
+      uni.replace(cf, "X"),
+      uni.replace("2025", "2026"),
+      mut.replace("72.0", "72.1"),
+      mut.replace("LAB", "XX"),
+      mut.replace("M2", "M1"),
+      "<!DOCTYPE x>" + mut,
+    ]
+  ) expect(() => confrontaDenuncia(bad, m, f)).toThrow();
+  expect(f).toEqual(esempio);
+});
+
+it("rifiuta un contratto con decorrenze invertite", () => {
+  const { q, f } = base();
+  f.regole[0].al = "2024-12";
+  expect(() => verifica(q, f)).toThrow(/Decorrenze/);
+});
+
+it("mantiene il debito di stipendio e F24 fino al mese dell'addebito", () => {
+  const { q, f } = base();
+  f.eventi[0].data = "2025-04-01";
+  Object.assign(f.tributi[0], { credito: 0, conto: "LAB", ref: "F24" });
+  f.eventi.push({ ...f.eventi[0], id: "ALTRO", riferimento: "F24", importo: 35000 });
+  const imposta = f.debiti.find((d) => d.voce === "F24")!;
+  Object.assign(imposta, { competenza: 35000, regolato: 35000 });
+  const r = verifica(q, f);
+  expect(r.dopoChiusura).toEqual({ Netti: 150000, F24: 35000 });
+  expect(r.problemi.map((p) => p.fonte).sort()).toEqual(["F24", "Netti"]);
+  for (const d of f.debiti.filter((d) => d.voce === "F24" || d.voce === "Netti")) {
+    d.regolato = 0;
+    d.finale = d.competenza;
+    q.mastri[d.conto] = -d.finale;
+  }
+  expect(verifica(q, f).problemi).toEqual([]);
 });

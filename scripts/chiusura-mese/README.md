@@ -26,3 +26,39 @@ Il modello scaricabile contiene riferimenti dell'azienda e dati retributivi. Cus
 Verificare il profilo di scambio con una Cassa, un consulente e un commercialista su dati fittizi. Validare eventuali formati aggiuntivi, permessi, criteri di conservazione, periodi e tipi di rapporto. Prima di un'eventuale migrazione censire separatamente gli F24 storici pagati con origine assente. Non attribuirli automaticamente. Predisporre ripristino coordinato delle funzioni precedenti e del client senza cancellare registri, versioni o chiavi di provenienza.
 
 Implementazione autonoma, senza inclusione di codice esterno. Riferimenti di progetto: [OCA CAMT](https://github.com/OCA/bank-statement-import), [Prowide ISO 20022](https://github.com/prowide/prowide-iso20022), [OCA Italia](https://github.com/OCA/l10n-italy/tree/18.0), [Frappe HRMS e riparto degli arrotondamenti](https://github.com/frappe/hrms/issues/5138). Verificare i tracciati applicabili con [INPS](https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.50252.trasmissione-uniemens-per-datori-di-lavoro-di-aziende-private.html), [CNCE](https://mutssl2.cnce.it/SpecificheMUT/mut_tec_v452.pdf) e [Agenzia delle Entrate](https://telematici.agenziaentrate.gov.it/Main/Versamenti.jsp).
+
+## Dicembre 2025 e gennaio 2026
+
+Lavorare esclusivamente su un container appena creato dal replay, con rete assente e cron spento. Il controllo registra prove e confronta i valori, senza produrre le scritture fiscali di fine esercizio. Lo scenario riproduce due saldi di periodo con registrazioni sintetiche di apertura e contropartite di controllo. La preparazione dei dati usa la modalità replica solo per inserire le basi sintetiche. Le chiamate al gestionale vengono eseguite con i trigger attivi e con il ruolo autenticato. Per ripetere sul laboratorio, dopo la prova bancaria di collaudo.py e prima del carico, eseguire dalla radice del progetto con DB impostato al nome del container isolato e OUT a una cartella temporanea privata.
+
+```sh
+python3 -B scripts/chiusura-mese/due.py "$DB" "$OUT/quadri.json"
+node scripts/chiusura-mese/verifica-due.cjs "$OUT/quadri.json"
+node scripts/chiusura-mese/browser.cjs "$OUT/quadri.json"
+python3 -B scripts/tesoreria-prudente/carico.py "$DB"
+python3 -B scripts/chiusura-mese/simultanee.py "$DB"
+```
+
+La prima prova comprende prova.py e verifica anche settore, delega e revoca. La seconda usa le risposte SQL effettive come input del calcolo. La terza richiede gli stili già compilati in dist e riproduce le risposte con un ponte locale senza rete. Le ultime due lasciano dati sintetici nel container da eliminare. Nessuno script consente di usare la connessione applicativa di produzione per il test SQL.
+
+### Contratti, deleghe e documenti
+
+- Il codice versione della regola deve identificare sempre lo stesso insieme di livello, CCNL, territorio, Cassa, fonte, validatore e date per l'azienda. Rinnovi e rettifiche richiedono un codice nuovo. Nello stesso fascicolo non sovrapporre due intervalli per identica combinazione contrattuale. Mantenere separati i casi con più Casse e verificare manualmente i riparti sospesi.
+- Solo il titolare autorizzato può registrare il fascicolo. Nella sezione delle deleghe usare l'identificativo del profilo dell'azienda e, per il capocantiere, quello della commessa. Durata di sette giorni, sostituzione o revoca esplicita, senza link. Chi può raggiungere il pannello consulta la sintesi prima di caricare il fascicolo. La delega non modifica le autorizzazioni di navigazione. Le proiezioni restituiscono il conteggio delle righe F24, delle denunce, dei propri cedolini emessi o dei rapportini approvati della commessa. Non contengono file, stipendi o note. La revoca impedisce nuove consultazioni. Verificare sempre l'incarico professionale esterno separatamente.
+- In «Confronta denuncia» selezionare insieme XML e JSON di raccordo. Esempio del secondo file con dati fittizi per l'esempio di marzo.
+
+```json
+{"azienda":"11111111-1111-4111-8111-000000000001","periodo":"2025-03","cfAzienda":"00000000000","persone":[{"persona":"11111111-1111-4111-8111-000000000002","cf":"ZZZZZZZZZZZZZZZZ"}]}
+```
+
+Il raccordo non viene aggiunto al fascicolo. Il confronto UniEmens richiede un'azienda, AnnoMeseDenuncia, CFAzienda e una sola DenunciaIndividuale per persona ordinaria. Il confronto MUT richiede una denuncia ordinaria, una Cassa, il codice d'impresa, righe individuali e ore ordinarie per progressivo di cantiere. Scartare i casi non coperti e verificare separatamente straordinari, rettifiche e più posizioni. Le prove sono estratti sintetici. Nessuna validazione XSD o autenticazione di protocolli. Riferimenti tecnici su [UniEmens individuale](https://www.inps.it/content/dam/inps-site/pdf/prestazioni-e-servizi/UniEMENSind.pdf) e [MUT 4.5.2](https://mutssl2.cnce.it/SpecificheMUT/mut_tec_v452.pdf).
+
+### Riepilogo periodico e ripristino
+
+Per simulare un'esecuzione giornaliera ripetere il comando variando la data di controllo. Usare soltanto l'ultimo insieme completo delle risposte di prova. Il comando esamina i mesi anteriori alla data, produce un file per azienda e mese con i soli conteggi per responsabile e area, sostituisce atomicamente il riepilogo modificato e non riscrive quelli uguali. Non invia nulla. Nessun servizio pianificato viene installato.
+
+```sh
+node scripts/chiusura-mese/riepilogo.cjs "$OUT/quadri.json" "$OUT/avvisi" 2026-02-20
+```
+
+Per interrompere la prova basta arrestare il processo locale. Per il ripristino conservare le evidenze sintetiche separate, eliminare il solo container del replay e ritornare alla revisione precedente nel ramo di laboratorio. Non ripristinare il solo client su uno schema modificato. Una futura migrazione avrebbe bisogno di un piano separato di conservazione, revoca deleghe e ripristino coordinato delle funzioni.

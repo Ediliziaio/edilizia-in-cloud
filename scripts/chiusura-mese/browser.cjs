@@ -1,10 +1,10 @@
 // Prova del pannello isolato con ponte locale e rete disattivata.
 const { chromium, webkit } = require("playwright");
 const { build } = require("esbuild"), fs = require("fs"), assert = require("node:assert/strict");
-const dati = require("./esempio.json");
-const base = {
-  azienda: dati.azienda,
-  periodo: dati.periodo,
+const esempio = require("./esempio.json");
+const fixture = {
+  azienda: esempio.azienda,
+  periodo: esempio.periodo,
   versione: 0,
   chiuso: false,
   dati: null,
@@ -18,7 +18,8 @@ const base = {
   ore: [],
   f24: [],
 };
-async function prova() {
+async function prova(quadro) {
+  const base = quadro ?? fixture, dati = quadro?.dati ?? esempio;
   const ui = (await build({
     stdin: {
       resolveDir: process.cwd(),
@@ -26,7 +27,7 @@ async function prova() {
       contents: `
 import React from "react";import {createRoot} from "react-dom/client";
 import {Pannello} from "@/components/contabilita/ControlloMese";
-createRoot(document.getElementById("root")).render(<Pannello azienda="${base.azienda}" periodo="2025-03" scrive/>);`,
+createRoot(document.getElementById("root")).render(<Pannello azienda="${base.azienda}" periodo="${base.periodo}" scrive/>);`,
     },
     outdir: "out",
     tsconfig: "tsconfig.app.json",
@@ -56,16 +57,17 @@ createRoot(document.getElementById("root")).render(<Pannello azienda="${base.azi
     const browser = await engine.launch({ headless: true });
     try {
       const page = await browser.newPage({
-        viewport: { width: engine === chromium ? 1250 : 390, height: 850 },
+        viewport: { width: engine === chromium ? 1250 : 375, height: 850 },
         serviceWorkers: "block",
       });
       const errori = [];
       page.on("pageerror", (e) => errori.push(e.message));
       await page.route("**/*", (route) => route.abort());
-      let scritture = 0;
+      let scritture = 0, erroreRete = false;
       await page.exposeFunction("ponte", async (name, args) => {
         assert.equal(name, "eic_controllo_mese");
         assert.equal(args.p_company, base.azienda);
+        if (erroreRete) throw Error("Interruzione sintetica");
         if (!args.p_dati) return base;
         assert.equal(args.p_versione, 0);
         scritture++;
@@ -82,6 +84,38 @@ createRoot(document.getElementById("root")).render(<Pannello azienda="${base.azi
           mimeType: "application/json",
           buffer: Buffer.from(JSON.stringify(data)),
         });
+      if (quadro) {
+        await page.getByText(/Nessuna differenza rilevata/).waitFor();
+        assert.equal(await page.getByText(/Addebiti dopo fine mese.*350/).count(), base.periodo === "2026-01" ? 1 : 0);
+        await page.getByText(/Confronta denuncia MUT/).click();
+        const cf = "Z".repeat(16);
+        const xml = "<DenunceMensili><Azienda><AnnoMeseDenuncia>" + base.periodo +
+          "</AnnoMeseDenuncia><CFAzienda>00000000000</CFAzienda><PosContributiva><DenunciaIndividuale><CFLavoratore>" +
+          cf + "</CFLavoratore></DenunciaIndividuale></PosContributiva></Azienda></DenunceMensili>";
+        const map = {
+          azienda: base.azienda,
+          periodo: base.periodo,
+          cfAzienda: "00000000000",
+          persone: [{ persona: dati.paghe[0].persona, cf }],
+        };
+        await page.getByLabel("Denuncia XML e raccordo JSON").setInputFiles([
+          { name: "uni.xml", mimeType: "application/xml", buffer: Buffer.from(xml) },
+          { name: "map.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(map)) },
+        ]);
+        await page.getByText(/Persone verificate 1/).waitFor();
+        erroreRete = true;
+        await pulsante("Ricarica e scarta anteprima").click();
+        await page.getByText(/Controllo non disponibile/).waitFor();
+        assert.equal(await page.getByText(/Nessuna differenza rilevata/).count(), 0);
+        erroreRete = false;
+        await pulsante("Leggi i dati del mese").click();
+        await page.getByText(/Dati aggiornati/).waitFor();
+        assert.equal(scritture, 0);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+        assert.deepEqual(errori, []);
+        console.log(engine.name(), base.periodo, "OK");
+        continue;
+      }
       await carica({ ...dati, periodo: "2025-04" });
       await page.getByText(/File rifiutato/).waitFor();
       await carica(dati);
@@ -110,7 +144,14 @@ createRoot(document.getElementById("root")).render(<Pannello azienda="${base.azi
     }
   }
 }
-prova().catch((e) => {
+(async () => {
+  await prova();
+  if (process.argv[2]) {
+    for (const q of JSON.parse(fs.readFileSync(process.argv[2], "utf8"))) {
+      await prova(q);
+    }
+  }
+})().catch((e) => {
   console.error(e);
   process.exitCode = 1;
 });
