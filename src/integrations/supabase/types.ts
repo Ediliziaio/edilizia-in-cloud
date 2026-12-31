@@ -143245,6 +143245,7 @@ export type Database = {
           company_id: string
           counted_quantity: number
           created_at: string
+          data_competenza: string | null
           difference: number | null
           expected_quantity: number
           id: string
@@ -143260,6 +143261,7 @@ export type Database = {
           company_id: string
           counted_quantity: number
           created_at?: string
+          data_competenza?: string | null
           difference?: number | null
           expected_quantity: number
           id?: string
@@ -143275,6 +143277,7 @@ export type Database = {
           company_id?: string
           counted_quantity?: number
           created_at?: string
+          data_competenza?: string | null
           difference?: number | null
           expected_quantity?: number
           id?: string
@@ -143512,6 +143515,7 @@ export type Database = {
           costo_provvisorio: boolean
           created_at: string
           da_prelievo: boolean
+          data_competenza: string | null
           id: string
           lot_number: string | null
           medio_prima: number | null
@@ -143533,6 +143537,7 @@ export type Database = {
           costo_provvisorio?: boolean
           created_at?: string
           da_prelievo?: boolean
+          data_competenza?: string | null
           id?: string
           lot_number?: string | null
           medio_prima?: number | null
@@ -143554,6 +143559,7 @@ export type Database = {
           costo_provvisorio?: boolean
           created_at?: string
           da_prelievo?: boolean
+          data_competenza?: string | null
           id?: string
           lot_number?: string | null
           medio_prima?: number | null
@@ -168041,6 +168047,46 @@ export type Database = {
         }
         Returns: number
       }
+      magazzino_conta_annulla: {
+        Args: { p_conta: string }
+        Returns: Json
+      }
+      magazzino_conta_applica: {
+        Args: { p_anche_parziale: boolean; p_conta: string; p_request_id: string }
+        Returns: Json
+      }
+      magazzino_conta_apri: {
+        Args: {
+          p_company: string
+          p_con_esauriti: boolean
+          p_data: string
+          p_family: string
+          p_nascondi: boolean
+          p_request_id: string
+          p_section: string
+          p_warehouse: string
+        }
+        Returns: Json
+      }
+      magazzino_conta_leggi: {
+        Args: { p_conta: string; p_riepilogo?: boolean }
+        Returns: Json
+      }
+      magazzino_conta_salva: {
+        Args: {
+          p_impronta: string
+          p_matricole: Json
+          p_note: string
+          p_quantita: number
+          p_request_id: string
+          p_riga: string
+        }
+        Returns: Json
+      }
+      magazzino_conte_elenco: {
+        Args: { p_company: string }
+        Returns: Json
+      }
       magazzino_e_rincaro: {
         Args: {
           p_medio_prima: number
@@ -168108,6 +168154,10 @@ export type Database = {
         Returns: undefined
       }
       magazzino_righe_da_abbinare: { Args: never; Returns: Json }
+      magazzino_rimanenze_al: {
+        Args: { p_company: string; p_data: string; p_warehouse?: string }
+        Returns: Json
+      }
       magazzino_rincari_avvisa: {
         Args: { p_company_id: string }
         Returns: Json
@@ -177390,6 +177440,18 @@ export type Database = {
       warehouse_inventory_count_v3: {
         Args: {
           p_counted: number
+          p_notes: string
+          p_request_id: string
+          p_serial_numbers: Json
+          p_snapshot: Json
+          p_stock_item_id: string
+        }
+        Returns: Json
+      }
+      warehouse_inventory_count_v4: {
+        Args: {
+          p_counted: number
+          p_data_competenza?: string
           p_notes: string
           p_request_id: string
           p_serial_numbers: Json
