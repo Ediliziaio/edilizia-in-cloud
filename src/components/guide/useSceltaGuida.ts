@@ -12,7 +12,7 @@ async function chiedi(domanda: string, candidate: { id: string; titolo: string }
     body: { domanda: domanda.slice(0, 300), titoli: candidate.map(g => g.titolo.slice(0, 200)) },
   });
   if (error || !Array.isArray(data?.scelte)) return;
-  return data.scelte.flatMap(n => candidate[n]?.id ?? []);
+  return data.scelte.flatMap((n): string[] => candidate[n] ? [candidate[n].id] : []);
 }
 
 /**
@@ -30,7 +30,7 @@ export function useSceltaGuida(esito: EsitoRicerca | undefined, motore: ReturnTy
       const chiave = normalizza(domanda) + "|" + candidate.map(g => g.id).join();
       let risposta = ricordate.get(chiave);
       if (!risposta) {
-        risposta = chiedi(domanda, candidate).catch(() => undefined);
+        risposta = chiedi(domanda, candidate).catch((): undefined => undefined);
         ricordate.set(chiave, risposta);
         void risposta.then(s => { if (!s) ricordate.delete(chiave); });
       }
@@ -40,6 +40,6 @@ export function useSceltaGuida(esito: EsitoRicerca | undefined, motore: ReturnTy
   }, [candidate, domanda, motore]);
   return useMemo(() => {
     if (!esito || !candidate.length || arrivata?.domanda !== domanda || arrivata.motore !== motore) return esito;
-    return conScelte(esito, arrivata.scelte.flatMap(id => candidate.find(g => g.id === id) ?? []));
+    return conScelte(esito, candidate.filter(g => arrivata.scelte.includes(g.id)).sort((a, b) => arrivata.scelte.indexOf(a.id) - arrivata.scelte.indexOf(b.id)));
   }, [esito, candidate, arrivata, domanda, motore]);
 }
