@@ -63,3 +63,8 @@ it("sulle fatture parte anche con una scheda che la pagina ignora, non nelle alt
   for (const ricerca of ["", "?tab=ricevute", "?tipo=fattura"]) expect(passiGuidati("/azienda/documenti", ricerca)?.[0][0], ricerca).toBe("nuovo-documento");
   for (const ricerca of ["?tab=sdi", "?tab=incassi", "?tipo=ddt"]) expect(passiGuidati("/azienda/documenti", ricerca), ricerca).toBeUndefined();
 });
+
+it("segue la fattura anche nella bozza appena creata", () => {
+  expect(passiGuidati("/azienda/documenti/cf574ba7-246f-43f5-9700-2d250f97ff34")?.[0][0]).toBe("fattura-cliente");
+  expect(passiGuidati("/azienda/documenti/fatture-ricevute")).toBeUndefined();
+});

@@ -59,6 +59,7 @@ export function passiGuidati(pagina: string, ricerca = ""): PassoGuidato[] | und
     case "/azienda/documenti/nuovo":
       return /^(fattura|fattura_pa)?$/.test(parametri.get("tipo") ?? "") ? formFattura : undefined;
     case "/azienda/attivita": return attivita;
-    default: return undefined;
+    // Scelto il tipo, il gestionale crea subito la bozza: l'editor sta all'indirizzo col suo codice.
+    default: return /^\/azienda\/documenti\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(pagina.replace(/\/$/, "")) ? formFattura : undefined;
   }
 }
