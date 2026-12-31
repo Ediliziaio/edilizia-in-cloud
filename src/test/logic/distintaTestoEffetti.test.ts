@@ -94,3 +94,9 @@ describe("gli importi di una contabile", () => {
     expect(importoIt(scritto)).toBe(atteso);
   });
 });
+
+it("separa la prima colonna dal nome anche dopo l'estrazione PDF", () => {
+  const letti = effettiDalTesto("FTV/00862 Impresa Alfa 100,00\nStudio 123 Beta 200,00");
+  expect(letti[0]).toMatchObject({numero:"FTV/00862",fornitore:"Impresa Alfa"});
+  expect(letti[1].fornitore).toBe("Studio 123 Beta");
+});

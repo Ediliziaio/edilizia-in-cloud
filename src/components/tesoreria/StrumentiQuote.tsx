@@ -22,6 +22,7 @@ export function StrumentiQuote({ ctx, docs, scelte, applica, bloccato, aggiungi,
   const t = useT();
   const { company, m } = ctx;
   const [lettura, setLettura] = useState<LetturaDocumento>();
+  const [verificata, setVerificata] = useState(false);
   const [cerca, setCerca] = useState("");
   const [attesa, setAttesa] = useState(false);
   const [nota, setNota] = useState("");
@@ -164,6 +165,7 @@ export function StrumentiQuote({ ctx, docs, scelte, applica, bloccato, aggiungi,
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = "";
+            setVerificata(false);
             setLettura(undefined);
             if (
               file &&
@@ -186,14 +188,24 @@ export function StrumentiQuote({ ctx, docs, scelte, applica, bloccato, aggiungi,
             {lettura.avviso && <p role="alert">{lettura.avviso}</p>}
             <ol className="max-h-44 overflow-auto">
               {confronto.righe.map(({ e, motivo }, i) => (
-                <li key={i}>
-                  {e.riga} · {e.numero} · {fmtEur(e.importo)} · {motivo ? t(motivo) : t("Corrisponde")}
+                <li key={i} className="break-words">
+                  {e.riga} · {e.numero} · {e.fornitore} · {fmtEur(e.importo)} ·{" "}
+                  {motivo ? t(motivo) : t("Corrisponde")}
                 </li>
               ))}
             </ol>
+            {lettura.via === "pdf_visione" && (
+              <label className="flex items-start gap-2">
+                <input type="checkbox" checked={verificata} onChange={(e) => setVerificata(e.target.checked)} />
+                {t(
+                  "Ho confrontato numeri, intestatari e importi letti dall’IA con tutte le righe dell’originale.",
+                )}
+              </label>
+            )}
             <Button
               type="button"
-              disabled={!!lettura.avviso || !!scelte.length || !confronto.pronta}
+              disabled={!!lettura.avviso || !!scelte.length || !confronto.pronta ||
+                (lettura.via === "pdf_visione" && !verificata)}
               onClick={() =>
                 void esegui(async () =>
                   applica(confronto.righe.map(({ d, e }) => ({ tipo: d!.tipo, id: d!.id, importo: e.importo })))

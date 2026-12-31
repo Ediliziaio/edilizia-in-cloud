@@ -53,3 +53,17 @@ Il 31 dicembre il replay si è interrotto per timeout alla versione 202908011249
 L'applicazione della proposta è stata ripetuta due volte. Il test storico sul budget importato conserva le asserzioni e l'eccedenza originale. Solo la chiamata valida da 200 euro viene adattata in memoria per presentare l'attestazione richiesta. Il file storico rimane invariato. La vecchia conferma senza prova deve fallire.
 
 La classificazione accumula i candidati in array, confronta i nomi ripetuti entro il singolo movimento e filtra gli incassi con causali generiche privi di controparte. Conserva note di credito, numeri rilevabili e importi compatibili. Il processo riduce il lotto solo dopo un timeout esplicito di PostgreSQL (57014). La ricerca manuale resta disponibile. Il riepilogo distingue importo ancora da abbinare e saldo di ciascun documento.
+
+## Concorrenza e lettura dei documenti
+
+Usare un nuovo container usa e getta del replay completo, con rete assente, cron disattivato e database senza utenti o movimenti. Dopo `collaudo.py` eseguire `python3 -Bu scripts/tesoreria-prudente/carico.py NOME_CONTAINER`. La prova **conferma i dati sintetici** per renderli visibili nelle altre sessioni. Alla fine eliminare soltanto la fixture dedicata. Non riutilizzarla per altri test. I tempi sono misurati dal server fra due letture dell’orologio e non includono il trasporto HTTP o il commit. Le sessioni usano lo stesso titolare sintetico.
+
+Per il browser servono la build locale con CSS in dist/assets-cb3, Playwright con Chromium e WebKit, Deno con cache locale, Tesseract e macOS con Foundation Models disponibile. Dalla radice del progetto eseguire
+
+```sh
+lab=$(mktemp -d)
+swiftc -module-cache-path "$lab/cache" scripts/tesoreria-prudente/modello.swift -o "$lab/modello"
+node scripts/tesoreria-prudente/browser.cjs "$lab/modello"
+```
+
+La prova monta il componente di ripartizione con dati sintetici e blocca la rete dei browser. Usa il lettore PDF del progetto e passa la trascrizione OCR al modello locale con le istruzioni della funzione. Il provider remoto, l’autenticazione, il registro degli addebiti e il rimborso sono sostituiti da adattatori di prova. Per Silvio controlla il contenuto dell’evento prima dell’invio. Il modello locale può dare risposte diverse fra versioni.

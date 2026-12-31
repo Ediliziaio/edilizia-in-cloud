@@ -18,6 +18,7 @@
  * Input:  { company_id, movimento_id?, file_name, mime_type, document_base64 }
  * Output: { success, via: "testo" | "visione", effetti: [{numero, fornitore, importo, riga}], ai_meta }
  */
+import { leggiVisione } from "../_shared/distintaVisione.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
@@ -43,6 +44,7 @@ Rispondi SOLO con JSON:
 {"effetti":[{"numero":"numero della fattura o del documento, o null","fornitore":"ragione sociale del beneficiario","importo":1234.56}]}
 
 Regole:
+- copia il numero esatto, incluse tutte le cifre, gli zeri iniziali e la serie. Non rinumerare le fatture;
 - un oggetto per ogni effetto elencato, nell'ordine in cui compaiono;
 - "importo" è un numero con il punto decimale, SENZA simboli e separatori di migliaia;
 - NON includere la riga del totale, le commissioni, le spese, i bolli di conto;
@@ -130,15 +132,7 @@ Deno.serve(async (req) => {
 
     let effetti: EffettoLetto[] = [];
     try {
-      const risposta = JSON.parse(String(ai.content ?? "{}"));
-      effetti = (Array.isArray(risposta?.effetti) ? risposta.effetti : [])
-        .map((e: Record<string, unknown>, i: number) => ({
-          numero: e?.numero == null ? null : String(e.numero).slice(0, 100),
-          fornitore: e?.fornitore == null ? null : String(e.fornitore).slice(0, 200),
-          importo: Number(e?.importo),
-          riga: i + 1,
-        }))
-        .filter((e: EffettoLetto) => Number.isFinite(e.importo) && e.importo !== 0);
+      effetti = leggiVisione(String(ai.content ?? "{}"));
     } catch (_e) {
       // Il provider ha lavorato e noi non sappiamo leggere la risposta: si
       // rimborsa, perché l'errore è nostro (docs/ai-addebiti-censimento.md §9).
