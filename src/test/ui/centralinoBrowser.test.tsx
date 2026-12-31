@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
 import {
   act,
   cleanup,
@@ -69,6 +69,11 @@ function Controls() {
     </>
   );
 }
+// L'isola si scarica al primo uso: qui la si carica prima, così una macchina
+// lenta non fa scadere l'attesa.
+beforeAll(async () => {
+  await import("@/components/ui/pill-island");
+}, 60000);
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.listeners.clear();
@@ -186,5 +191,59 @@ describe("Postazione browser", () => {
     expect(call.dtmf).toHaveBeenCalledWith("#");
     call.state = "hangup";
     act(notify);
+  });
+  it("l'isola: rifiuta in arrivo, si riduce solo a chiamata aperta e si riespande", async () => {
+    mocks.insert.mockReturnValue({
+      select: () => ({ single: async () => ({ data: { id: "log" } }) }),
+      then: (fatto: () => void) => fatto(),
+    });
+    fireEvent.click(screen.getByText("listen"));
+    await screen.findByText("registered");
+    const call = {
+      id: "one",
+      state: "ringing",
+      options: { remoteCallerNumber: "+39020000000" },
+      answer: mocks.answer,
+      hangup: mocks.stop,
+    };
+    const notify = () =>
+      act(() =>
+        mocks.listeners.get("telnyx.notification")?.({
+          type: "callUpdate",
+          call,
+        }),
+      );
+    notify();
+    await waitFor(() =>
+      expect(document.querySelector("[data-slot=pill-island]")).toBeTruthy(),
+    );
+    const isola = () => document.querySelector("[data-slot=pill-island]");
+    expect(isola()?.getAttribute("data-phase")).toBe("incoming");
+    expect(screen.queryByLabelText("Riduci")).toBeNull();
+    fireEvent.click(screen.getByText("Rifiuta"));
+    expect(mocks.stop).toHaveBeenCalledOnce();
+    expect(mocks.answer).not.toHaveBeenCalled();
+    call.state = "hangup";
+    notify();
+    // Finita la chiusura non resta niente in pagina.
+    await waitFor(() => expect(isola()).toBeNull(), { timeout: 3000 });
+
+    call.state = "ringing";
+    notify();
+    fireEvent.click(await screen.findByText("Rispondi"));
+    expect(mocks.answer).toHaveBeenCalledOnce();
+    call.state = "active";
+    notify();
+    fireEvent.click(await screen.findByLabelText("Riduci"));
+    expect(isola()?.getAttribute("data-compact")).toBe("true");
+    // Ridotta, il rosso è nascosto: non deve rispondere ai clic.
+    expect(screen.getByText("Riaggancia").closest("button")?.disabled).toBe(
+      true,
+    );
+    fireEvent.click(screen.getByLabelText("Espandi"));
+    fireEvent.click(screen.getByText("Riaggancia"));
+    expect(mocks.stop).toHaveBeenCalledTimes(2);
+    call.state = "hangup";
+    notify();
   });
 });
