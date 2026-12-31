@@ -158,6 +158,14 @@ it("confronta XML locali senza trasformarli in ricevute", () => {
   for (
     const bad of [
       uni.replace(cf, "X"),
+      "<FlussoInput><AnnoDenuncia>2024</AnnoDenuncia>" + mut + "</FlussoInput>",
+      uni.replace("</Azienda>", "<PosContributiva/></Azienda>"),
+      uni.replace("<PosContributiva>", "<PosContributiva/>").replace("</PosContributiva>", ""),
+      "<FlussoInput><Denuncia/>" + mut.replace(/<\/?CNCE_Denuncia>/g, "") + "</FlussoInput>",
+      "<FlussoInput><AnnoDenuncia>2025</AnnoDenuncia>" +
+        mut.replace("<AnnoDenuncia>2025</AnnoDenuncia>", "") + "</FlussoInput>",
+      "<FlussoInput>" + mut.replace("<CNCE_Lavoratore>", "</CNCE_Denuncia><CNCE_Lavoratore>")
+        .replace("</CNCE_Lavoratore></CNCE_Denuncia>", "</CNCE_Lavoratore>") + "</FlussoInput>",
       uni.replace("2025", "2026"),
       mut.replace("72.0", "72.1"),
       mut.replace("LAB", "XX"),

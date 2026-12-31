@@ -62,3 +62,5 @@ node scripts/chiusura-mese/riepilogo.cjs "$OUT/quadri.json" "$OUT/avvisi" 2026-0
 ```
 
 Per interrompere la prova basta arrestare il processo locale. Per il ripristino conservare le evidenze sintetiche separate, eliminare il solo container del replay e ritornare alla revisione precedente nel ramo di laboratorio. Non ripristinare il solo client su uno schema modificato. Una futura migrazione avrebbe bisogno di un piano separato di conservazione, revoca deleghe e ripristino coordinato delle funzioni.
+
+Per il confronto locale UniEmens è ammessa una sola PosContributiva, dentro l'azienda attesa. Tutte le denunce individuali devono appartenere a quella posizione. Nel flusso MUT i dati di periodo, Cassa e impresa e le righe dei lavoratori e dei cantieri devono appartenere alla stessa denuncia. Se il file comprende più posizioni o denunce, richiedere estratti separati. Un confronto positivo non attesta la validità formale o l'accettazione dell'invio.

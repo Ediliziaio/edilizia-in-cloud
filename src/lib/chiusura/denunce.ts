@@ -48,25 +48,37 @@ export function confrontaDenuncia(xml: string, raccordo: unknown, f: Fascicolo) 
       aziende.length === 1 && campo(aziende[0], "CFAzienda") === m.cfAzienda &&
         campo(aziende[0], "AnnoMeseDenuncia") === m.periodo,
     );
-    const righe = tutti(aziende[0], "DenunciaIndividuale");
+    const posizioni = tutti(root, "PosContributiva");
+    check(posizioni.length === 1 && aziende[0].contains(posizioni[0]));
+    const righe = tutti(posizioni[0], "DenunciaIndividuale");
     check(righe.length === tutti(root, "DenunciaIndividuale").length);
     for (const r of righe) persona(campo(r, "CFLavoratore"));
     check(viste.size === attese.size);
     return "UniEmens · periodo e azienda riscontrati. Persone verificate " + viste.size;
   }
   const nodi = (e: Element, nome: string) => [...tutti(e, nome), ...tutti(e, "CNCE_" + nome)];
+  let denuncia = root;
   if (["FlussoInput", "CNCE_FlussoInput"].includes(root.localName)) {
-    check(nodi(root, "Denuncia").length === 1);
+    const denunce = nodi(root, "Denuncia");
+    check(denunce.length === 1);
+    denuncia = denunce[0];
+    // Nessun dato del confronto può provenire da una sezione sorella.
+    for (const nome of ["AnnoDenuncia", "MeseDenuncia", "SequenzaDenuncia", "CassaEdileDest", "CodiceImpresa"]) {
+      check(tutti(root, nome).length === 1);
+    }
+    for (const nome of ["Lavoratore", "LavoroCantiere"]) {
+      check(nodi(root, nome).every((e) => denuncia.contains(e)));
+    }
   } else check(["Denuncia", "CNCE_Denuncia"].includes(root.localName) && !nodi(root, "Denuncia").length);
   check(
-    campo(root, "AnnoDenuncia") + "-" + campo(root, "MeseDenuncia").padStart(2, "0") === f.periodo &&
-      /^0{1,2}$/.test(campo(root, "SequenzaDenuncia")),
+    campo(denuncia, "AnnoDenuncia") + "-" + campo(denuncia, "MeseDenuncia").padStart(2, "0") === f.periodo &&
+      /^0{1,2}$/.test(campo(denuncia, "SequenzaDenuncia")),
   );
-  const cassa = campo(root, "CassaEdileDest"), impresa = campo(root, "CodiceImpresa");
+  const cassa = campo(denuncia, "CassaEdileDest"), impresa = campo(denuncia, "CodiceImpresa");
   const ore = new Map(f.ore.map((o) => [o.persona + o.ordine, o.dichiarate]));
   check(ore.size === f.ore.length && ore.size > 0);
   let count = 0;
-  for (const r of nodi(root, "Lavoratore")) {
+  for (const r of nodi(denuncia, "Lavoratore")) {
     const p = persona(campo(r, "LV_CodiceFiscale"));
     const lavori = nodi(r, "LavoroCantiere");
     check(lavori.length > 0);
@@ -81,6 +93,6 @@ export function confrontaDenuncia(xml: string, raccordo: unknown, f: Fascicolo) 
       count++;
     }
   }
-  check(!ore.size && viste.size === attese.size && count === nodi(root, "LavoroCantiere").length);
+  check(!ore.size && viste.size === attese.size && count === nodi(denuncia, "LavoroCantiere").length);
   return "MUT · " + count + " righe di ore ordinarie riscontrate";
 }
