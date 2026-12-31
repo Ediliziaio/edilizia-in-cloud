@@ -10,13 +10,15 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { RapportinoSiteContext } from "@/components/campo/RapportinoSiteContext";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useCampoAssignments } from "@/hooks/campo/useCampoAssignments";
+import { useMutation } from "@tanstack/react-query";
 import { ArrowLeft, Camera, CheckCircle, Loader2, Mic, ShieldAlert, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import CampoAudioRecorder from "@/components/campo/CampoAudioRecorder";
 import { useRapportinoVocale } from "@/hooks/campo/useRapportinoVocale";
+import { useNetworkStatus } from "@/hooks/campo/useNetworkStatus";
 import { senzaRete } from "@/lib/campo/timbra";
 import { syncQueue } from "@/lib/campo/sync-queue";
 import type { SegnalazioneInCoda } from "@/lib/campo/spese";
@@ -43,10 +45,16 @@ function AnteprimaFoto({ file, numero }: { file: File; numero: number }) {
 
 export default function CampoTicketNuovo() {
   const { orderId } = useParams<{ orderId?: string }>();
+  const { user, profile, effectiveCompany } = useAuth();
+  const companyId = effectiveCompany?.id ?? profile?.company_id ?? null;
+  // La selezione, le foto e la conferma appartengono alla stessa azienda e persona.
+  return <ModuloSegnalazione key={JSON.stringify([companyId, user?.id, orderId])} companyId={companyId} orderId={orderId} />;
+}
+
+function ModuloSegnalazione({ companyId, orderId }: { companyId: string | null; orderId?: string }) {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const t = useT();
-  const { user, profile } = useAuth();
-  const companyId = profile?.company_id ?? null;
 
   // «Chiedi una correzione» dal rapportino arriva con il testo già iniziato (?testo=…): l'operaio aggiunge cosa cambiare.
   const [parametri] = useSearchParams();
@@ -56,29 +64,29 @@ export default function CampoTicketNuovo() {
   // «?entro=domani» dalle richieste per domani della squadra (piano campo completo 2.2).
   const [entro, setEntro] = useState<ServeEntro | null>(() => SERVE_ENTRO.find(s => s.value === parametri.get("entro"))?.value ?? null);
   const [selectedOrderId, setSelectedOrderId] = useState(orderId ?? "");
-  const [foto, setFoto] = useState<File[]>([]);
+  const [foto, setFoto] = useState<{ file: File; bytes: ArrayBuffer; id: string }[]>([]);
+  const [letturaFoto, setLetturaFoto] = useState(false);
   const [voceAperta, setVoceAperta] = useState(false);
-  const [done, setDone] = useState(false);
+  const online = useNetworkStatus();
+  const invioAttivo = useRef(false);
+  const [esito, setEsito] = useState<"inviata" | "accodata" | null>(null);
+  const [erroreInvio, setErroreInvio] = useState("");
   const { processAudio, uploading, transcribing, error: erroreVoce } = useRapportinoVocale();
 
-  const { data: cantieri = [] } = useQuery({
-    queryKey: ["campo-cantieri-ticket", user?.id],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("order_campo_assignments")
-        .select("order_id, order:orders(id, order_code, description)")
-        .eq("user_id", user!.id);
-      return (data ?? []).map((a) => a.order as unknown as { id: string; order_code: string | null; description: string | null }).filter(Boolean);
-    },
-    enabled: !!user?.id && !orderId,
-  });
+  const assegnazioni = useCampoAssignments(!orderId, companyId);
+  const cantieri = (assegnazioni.data ?? []).map(({order_id, order}) => ({...order, id: order_id}));
+  const selezionato = cantieri.find(c => c.id === selectedOrderId);
+  const selezioneScaduta = !!selectedOrderId && !orderId && !selezionato;
 
   const submitMutation = useMutation({
+    // La scrittura in IndexedDB deve partire anche se React Query è offline.
+    networkMode: "always",
     mutationFn: async (): Promise<{ fotoPerse: number; inCoda?: boolean }> => {
       // company_id è NOT NULL: senza guardia un profilo non ancora caricato
       // produceva un errore criptico invece di un messaggio chiaro.
-      if (!companyId) throw new Error(t("Azienda non disponibile, riprova tra un istante"));
+      if (!companyId || !user?.id) throw new Error(t("Azienda non disponibile, riprova tra un istante"));
       // «Serve oggi» è urgente anche senza la spunta: l'ufficio lo vede in cima.
+      if (selezioneScaduta) throw new Error(t("Seleziona di nuovo il cantiere prima di inviare."));
       const s = segnalazioneDaTesto(testo, urgente || entro === "oggi");
       if (!s) throw new Error(materiale ? t("Scrivi cosa manca") : t("Scrivi cosa succede"));
       const serveEntro = entro ? dataServeEntro(entro, new Date()) : null;
@@ -109,7 +117,8 @@ export default function CampoTicketNuovo() {
       if (senzaRete()) {
         const payload: SegnalazioneInCoda = {
           company_id: companyId, user_id: user!.id, riga: { ...riga, id: ticketId },
-          foto: foto.map(file => ({ path: `${ticketId}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`, blob: file, contentType: file.type, nome: file.name })),
+          // WebKit può rifiutare i File del selettore in IndexedDB.
+          foto: foto.map(({file, bytes}) => ({ path: `${ticketId}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`, bytes, contentType: file.type, nome: file.name })),
         };
         await syncQueue.enqueue<SegnalazioneInCoda>({ type: "segnalazione", dedupKey: ticketId, operationId: ticketId, payload });
         return { fotoPerse: 0, inCoda: true };
@@ -118,7 +127,7 @@ export default function CampoTicketNuovo() {
       if (error) throw error;
 
       let fotoPerse = 0;
-      for (const file of foto) {
+      for (const {file} of foto) {
         try {
           const path = `${ticketId}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
           const { error: upErr } = await supabase.storage.from("ticket-attachments").upload(path, file, { contentType: file.type });
@@ -138,28 +147,53 @@ export default function CampoTicketNuovo() {
       return { fotoPerse };
     },
     onSuccess: ({ fotoPerse, inCoda }) => {
-      if (inCoda) toast.success(t("Sei senza rete: la segnalazione parte da sola appena torna il segnale."));
+      if (inCoda) {
+        setEsito("accodata");
+        return;
+      }
       if (fotoPerse > 0) toast.warning(t("Segnalazione inviata, ma una foto non è partita: mandala in chat."));
-      setDone(true);
+      setEsito("inviata");
       // Da link diretto/notifica la history è vuota: -1 uscirebbe dall'app.
       setTimeout(() => {
         if (window.history.length > 2) navigate(-1);
         else navigate("/campo", { replace: true });
       }, 1500);
     },
-    onError: (err: unknown) => toast.error(err instanceof Error && err.message ? err.message : t("Non sono riuscito a inviare. Riprova.")),
+    onError: (err: unknown) => {
+      invioAttivo.current = false;
+      setErroreInvio(senzaRete()
+        ? t("Non riesco a salvare la segnalazione sul dispositivo. Mantieni aperta la pagina e riprova.")
+        : err instanceof Error && err.message ? err.message : t("Non sono riuscito a inviare. Riprova."));
+    },
   });
 
-  if (done) {
+  if (esito === "accodata") {
+    return (
+      <section className="mx-auto max-w-lg space-y-3 rounded-xl border bg-card p-4">
+        <div role="status" className="space-y-2">
+          <h1 className="text-xl font-bold">{t("Segnalazione in coda")}</h1>
+          <p>{t("Salvata sul dispositivo. In attesa di invio all’ufficio.")}</p>
+          {orderId ? <RapportinoSiteContext orderId={orderId} companyId={companyId} compatto /> :
+            <p className="break-words font-semibold">{selezionato ? [selezionato.order_code, selezionato.description].filter(Boolean).join(" · ") : t("Nessun cantiere specifico")}</p>}
+          <p className="break-words text-sm font-medium">{testo}</p>
+          <p className="text-sm">{t("{n} foto", { n: foto.length })}</p>
+        </div>
+        <Link className="flex min-h-12 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground" to="/campo/invii?vista=tutti" replace>
+          {t("Invii e bozze")}
+        </Link>
+      </section>
+    );
+  }
+  if (esito === "inviata") {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 py-16">
         <CheckCircle className="h-14 w-14 text-green-600" aria-hidden="true" />
-        <p className="text-lg font-bold text-foreground">{t("Inviata all'ufficio")}</p>
+        <p role="status" className="text-lg font-bold text-foreground">{t("Inviata all'ufficio")}</p>
       </div>
     );
   }
 
-  const cantiereVoce = selectedOrderId || cantieri[0]?.id || null;
+  const cantiereVoce = selezioneScaduta ? null : selectedOrderId || null;
 
   // Niente h-full + scroll interno: il <main> della shell è l'unico scroller mobile.
   return (
@@ -186,11 +220,12 @@ export default function CampoTicketNuovo() {
         </div>
       </div>
 
-      {!orderId && cantieri.length > 0 && (
+      {selezioneScaduta && <p role="alert">{t("Seleziona di nuovo il cantiere prima di inviare.")}</p>}
+      {!orderId && (cantieri.length > 0 || selezioneScaduta) && (
         <UniformSelect
           aria-label={t("Cantiere")}
           value={selectedOrderId}
-          onChange={(e) => setSelectedOrderId(e.target.value)}
+          onChange={(e) => { setVoceAperta(false); setSelectedOrderId(e.target.value); }}
           className="h-11 w-full rounded-xl border bg-background px-3 text-sm"
         >
           <option value="">{t("Nessun cantiere specifico")}</option>
@@ -203,19 +238,23 @@ export default function CampoTicketNuovo() {
       <div className="grid grid-cols-2 gap-1 rounded-full border bg-muted/50 p-1" role="radiogroup" aria-label={t("Cosa vuoi segnalare")}>
         {([[false, "Un problema"], [true, "Manca materiale"]] as const).map(([v, l]) => (
           <button key={l} type="button" role="radio" aria-checked={materiale === v} onClick={() => setMateriale(v)}
-            className={cn("min-h-11 rounded-full text-sm font-semibold", materiale === v ? "bg-background shadow-sm" : "text-muted-foreground")}>
+            className={cn("!min-h-11 rounded-full text-sm font-semibold", materiale === v ? "bg-background shadow-sm" : "text-slate-700 dark:text-slate-200")}>
             {t(l)}
           </button>
         ))}
       </div>
 
+      <label htmlFor="testo-segnalazione" className="text-sm font-semibold">
+        {materiale ? t("Cosa manca") : t("Cosa succede")}
+      </label>
       <TestoCheCresce
+        id="testo-segnalazione"
         aria-label={materiale ? t("Cosa manca") : t("Cosa succede")}
         value={testo}
         onChange={(e) => setTesto(e.target.value)}
         placeholder={materiale ? t("Cosa manca e quanto? Es: 20 sacchi di collante, 2 rotoli di rete") : t("Cosa succede? Es: mancano i tasselli per il secondo piano")}
         minRighe={4} maxAltezza={320}
-        className="w-full rounded-2xl border bg-muted/60 px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+        className="w-full rounded-2xl border bg-muted/60 px-4 py-3 text-base md:text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
       />
 
       <div className="grid grid-cols-2 gap-2">
@@ -226,11 +265,24 @@ export default function CampoTicketNuovo() {
             capture="environment"
             aria-label={t("Scatta una foto del problema")}
             className="sr-only"
-            disabled={foto.length >= MASSIMO_FOTO_SEGNALAZIONE}
-            onChange={(e) => {
+            disabled={letturaFoto || submitMutation.isPending || foto.length >= MASSIMO_FOTO_SEGNALAZIONE}
+            onChange={async (e) => {
               const scelta = e.target.files?.[0];
-              if (scelta) setFoto((prima) => [...prima, scelta].slice(0, MASSIMO_FOTO_SEGNALAZIONE));
-              e.target.value = "";
+              if (!scelta) return;
+              const input = e.currentTarget;
+              setLetturaFoto(true);
+              setErroreInvio("");
+              try {
+                const bytes = await scelta.arrayBuffer();
+                if (!bytes.byteLength) throw new Error();
+                const allegato = { file: scelta, bytes, id: crypto.randomUUID() };
+                setFoto((prima) => [...prima, allegato].slice(0, MASSIMO_FOTO_SEGNALAZIONE));
+              } catch {
+                setErroreInvio(t("Foto non leggibile. Scegli un’altra foto prima di inviare."));
+              } finally {
+                input.value = "";
+                setLetturaFoto(false);
+              }
             }}
           />
           <Camera className="h-4 w-4" aria-hidden="true" />{t("Foto")}
@@ -245,6 +297,7 @@ export default function CampoTicketNuovo() {
         </button>
       </div>
 
+      {!cantiereVoce && <p className="text-sm">{t("Per dettare, seleziona un cantiere.")}</p>}
       {voceAperta && cantiereVoce && (
         <CampoAudioRecorder
           disabled={uploading || transcribing}
@@ -260,17 +313,17 @@ export default function CampoTicketNuovo() {
       {erroreVoce && <p role="alert" className="text-sm text-destructive">{erroreVoce}</p>}
 
       {foto.length > 0 && (
-        <div className="grid grid-cols-4 gap-2">
-          {foto.map((file, i) => (
-            <div key={`${i}-${file.name}`} className="relative">
+        <div className="grid grid-cols-3 gap-3">
+          {foto.map(({file, id}, i) => (
+            <div key={id} className="relative">
               <AnteprimaFoto file={file} numero={i + 1} />
               <button
                 type="button"
                 aria-label={t("Togli la foto {n}", { n: i + 1 })}
                 onClick={() => setFoto((prima) => prima.filter((_, idx) => idx !== i))}
-                className="tap-compact absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-red-500 text-white"
+                className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-full border-2 border-background bg-red-700 text-white"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
           ))}
@@ -282,7 +335,7 @@ export default function CampoTicketNuovo() {
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("Serve entro")}>
           {SERVE_ENTRO.map(q => (
             <button key={q.value} type="button" role="radio" aria-checked={entro === q.value} onClick={() => setEntro(entro === q.value ? null : q.value)}
-              className={cn("min-h-11 rounded-full border px-4 text-sm font-semibold", entro === q.value ? "border-primary bg-primary text-primary-foreground" : "bg-background")}>
+              className={cn("!min-h-11 rounded-full border px-4 text-sm font-semibold", entro === q.value ? "border-primary bg-primary text-primary-foreground" : "bg-background")}>
               {t(q.label)}
             </button>
           ))}
@@ -294,14 +347,21 @@ export default function CampoTicketNuovo() {
         {t("È urgente")}
       </label>
 
+      {erroreInvio && <p role="alert" className="text-sm text-red-800 dark:text-red-200">{erroreInvio}</p>}
       <button
         type="button"
-        onClick={() => submitMutation.mutate()}
-        disabled={!testo.trim() || submitMutation.isPending}
+        onClick={() => {
+          if (invioAttivo.current) return;
+          invioAttivo.current = true;
+          setErroreInvio("");
+          submitMutation.mutate();
+        }}
+        disabled={selezioneScaduta || letturaFoto || !testo.trim() || submitMutation.isPending}
         className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-base font-bold text-primary-foreground disabled:opacity-50"
       >
         {submitMutation.isPending && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}
-        {t("Invia all'ufficio")}
+        {letturaFoto ? t("Lettura foto…") : submitMutation.isPending ? t(online ? "Invio in corso…" : "Salvataggio in corso…")
+          : t(online ? "Invia all'ufficio" : "Metti in coda")}
       </button>
 
       <MieSegnalazioni />

@@ -47,11 +47,16 @@ export const TestoCheCresce = React.forwardRef<HTMLTextAreaElement, TestoCheCres
       const el = interno.current;
       if (!el || typeof ResizeObserver === "undefined") return;
       let larghezza = el.clientWidth;
+      let frame = 0;
       const osserva = new ResizeObserver(() => {
-        if (el.clientWidth !== larghezza) { larghezza = el.clientWidth; adatta(); }
+        if (el.clientWidth === larghezza) return;
+        larghezza = el.clientWidth;
+        // Scrivere l’altezza nello stesso ciclo di osservazione provoca un loop su WebKit.
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(adatta);
       });
       osserva.observe(el);
-      return () => osserva.disconnect();
+      return () => { osserva.disconnect(); cancelAnimationFrame(frame); };
     }, [adatta]);
 
     return (

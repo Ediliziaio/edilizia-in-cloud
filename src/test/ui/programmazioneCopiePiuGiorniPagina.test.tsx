@@ -267,7 +267,7 @@ describe("riposi, feste e chiusure (PRG-07)", () => {
       fireEvent.click(screen.getByRole("button", { name: /Luca/ }));
       fireEvent.click(screen.getByRole("button", { name: "Avanti con 1 persona" }));
       expect(s.dati.cambia).not.toHaveBeenCalled();
-      const salva = await screen.findByRole("button", { name: "Salva il programma" });
+      const salva = await screen.findByRole("button", { name: "Salva bozza" });
       await waitFor(() => expect(salva).toBeEnabled());
       fireEvent.click(salva);
       await waitFor(() => expect(s.dati.cambia).toHaveBeenCalledTimes(1));

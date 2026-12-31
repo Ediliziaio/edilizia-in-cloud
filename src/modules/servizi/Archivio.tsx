@@ -1,7 +1,7 @@
 import { archivioVisibile, nomeDocumento } from "./presentazione";
 import { Anteprima } from "./Documenti";
 import { avviaVisura, servizioTest, provaDisponibile } from "./Visura";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Pannello } from "./Pannello";
 import { Catalogo } from "./Catalogo";
@@ -43,10 +43,11 @@ export function Archivio({
 }) {
   const [dati, set] = useState<Versione>();
   const [errore, avvisa] = useState("");
+  const riprova = useRef<() => void>(() => {});
   const letturaInCorso = useRef(false);
   const giro = useRef(0);
   const blocco = useRef(false);
-  const rpc = (
+  const rpc = useCallback((
     azione: Azione | { tipo: "scarica"; dati: { id: string } } | null,
     versione: number,
   ) =>
@@ -54,7 +55,7 @@ export function Archivio({
       impresa: azienda ?? null,
       azione,
       versione,
-    });
+    }), [azienda]);
   useEffect(() => {
     let attivo = true;
     let aggiornato = 0;
@@ -97,6 +98,11 @@ export function Archivio({
         letturaInCorso.current = false;
       }
     }
+    riprova.current = () => {
+      if (letturaInCorso.current) return;
+      avvisa("");
+      void carica();
+    };
     const avvio = window.setTimeout(carica, 0);
     const timer = window.setInterval(alRientro, 30000);
     window.addEventListener("focus", alRientro);
@@ -111,7 +117,7 @@ export function Archivio({
       window.removeEventListener("servizi:aggiorna", carica);
       document.removeEventListener("visibilitychange", alRientro);
     };
-  }, [azienda]);
+  }, [rpc]);
   const salva: Salva = async (azione) => {
     if (!dati || blocco.current) return false;
     giro.current++;
@@ -187,9 +193,15 @@ export function Archivio({
         </p>
       )}
       {errore && (
-        <p className="text-destructive" role="alert">
-          {errore}
-        </p>
+        <div className="space-y-3">
+          <p className="text-destructive" role="alert">{errore}</p>
+          {!dati && (
+            <button type="button" onClick={() => riprova.current()}
+              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 font-semibold text-primary-foreground">
+              Riprova
+            </button>
+          )}
+        </div>
       )}
       {dati ? (
         corpo ? (
@@ -212,7 +224,7 @@ export function Archivio({
           <Pannello dati={dati} salva={salva} scarica={scarica} />
         )
       ) : (
-        !errore && <p>Caricamento servizi…</p>
+        !errore && <p role="status">Caricamento servizi…</p>
       )}
     </>
   );

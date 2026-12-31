@@ -29,7 +29,7 @@ import { avviaIntervalloVisibile } from "@/lib/intervalloVisibile";
 import { isTransientTimeoutError } from "@/lib/userErrorMessage";
 import { commessaFinita, fasiCheChiudono, filtroCommesseAperte, MAX_IN_CALENDARIO, MAX_SENZA_FINE, STATI_TICKET_FUORI } from "@/lib/programmazione/lavoriAperti";
 import {
-  abilitazioniDaTitoli, aggiungiMinuti, chiaveNome, personeConSquadra, giornoOraRoma, proponiGiornata, type EsternoGiorno, type Intervento, type MerceGiorno, ruoloPersona, spostaGiorno, stessiInterventi, type CommessaGiorno, type Punto, type UscitaGiorno, type Giornata, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
+  abilitazioniDaTitoli, aggiungiMinuti, chiaveNome, personeConSquadra, giornoOraRoma, proponiGiornata, type EsternoGiorno, type Intervento, type MerceGiorno, ruoloPersona, spostaGiorno, stessiInterventi, type CommessaGiorno, type Punto, type UscitaGiorno, type Giornata, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno, ora,
 } from "@/lib/programmazione/giornata";
 
 export interface FaseGiorno {
@@ -93,7 +93,8 @@ export function commessaDaRiga(r: RigaCommessa, fasiChiuse: readonly string[] = 
     cliente: r.client_company || r.client_name || nomeDelCliente(r.cliente),
     descrizione: r.description,
     indirizzo: r.work_address || r.indirizzo_lavori,
-    inizio: r.work_start_time,
+    // Postgres risponde «08:00:00»: coi secondi il server scarta l'ora e il lavoro resta senza inizio.
+    inizio: ora(r.work_start_time),
     dal: r.work_start_date,
     al: r.work_end_date,
     avanzamento: r.percentuale_avanzamento,

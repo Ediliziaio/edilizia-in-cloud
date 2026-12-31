@@ -2,7 +2,7 @@
 // del cliente e le quantità come si leggono. Prima la merce già in cantiere era «Da controllare · 0/6 pronti», la quantità
 // «48.5x» e il cliente «Cliente non disponibile» anche quando sulla commessa c'era scritto (23/12/2026).
 import type { ComponentProps } from "react";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { format } from "date-fns";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -51,6 +51,17 @@ describe("elenco per commessa", () => {
     expect(within(testata).getByText(etichetta)).toBeTruthy();
     if (pronti) expect(screen.getByText(pronti)).toBeTruthy(); else expect(screen.queryByText(/pronti$/)).toBeNull();
     expect(screen.queryByText("Da controllare")).toBeNull();
+  });
+
+  it("l'ultima commessa resta chiusa fino alla riapertura esplicita", () => {
+    elenco([articolo("in_magazzino", { name: "Collante" })]);
+    const pulsante = screen.getByRole("button", { name: /Articoli di C-1/ });
+    expect(screen.getByText("Collante")).toBeTruthy();
+    fireEvent.click(pulsante);
+    expect(screen.queryByText("Collante")).toBeNull();
+    expect(pulsante.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(pulsante);
+    expect(screen.getByText("Collante")).toBeTruthy();
   });
 
   it("il consiglio di associare un articolo sta solo dove c'è ancora da comprare", () => {

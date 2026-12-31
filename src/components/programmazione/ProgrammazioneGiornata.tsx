@@ -104,6 +104,7 @@ import { GiornataTelefono, type CosaCambiare } from "./telefono/GiornataTelefono
 import { ProgrammaLavoro } from "./telefono/ProgrammaLavoro";
 import { CambiaLavoro } from "./telefono/CambiaLavoro";
 import { useSalvaLavoro } from "./telefono/useSalvaLavoro";
+import { telefonoDiLato } from "./telefono/telefonoDiLato";
 const ImportaGiornata = lazy(()=>import("./ImportaGiornata"));
 const BloccoNote = lazyWithRetry(() => import("./BloccoNote"));
 /** Le quattro voci della barra. «Giorno» e i due periodi si guardano in più modi: stanno nella riga sotto (25/12/2026). */
@@ -319,7 +320,8 @@ export default function ProgrammazioneGiornata() {
   const barraStretta = useSottoLarghezza(1280);
   /** Sul telefono il giorno è una pagina sua: le altre viste (settimana, mese, mappa, appunti) restano quelle. */
   const giornoTelefono = mobile && ["lavagna", "giorno", "ibrida"].includes(vista);
-  const percorsoAperto = mobile && parametri.get("programma") === "1";
+  /** Girato di lato un telefono supera i 768 px: il percorso già aperto non deve sparire. */
+  const percorsoAperto = (mobile || telefonoDiLato()) && parametri.get("programma") === "1";
   const [daSpostare, setDaSpostare] = useState<string | null>(null);
   const [cambiaTelefono, setCambiaTelefono] = useState<{ id: string; cosa: CosaCambiare } | null>(null);
   const idPannelli = useId();
@@ -413,7 +415,7 @@ export default function ProgrammazioneGiornata() {
     { completo: dati.elencoCompleto ?? false, fermi: fontiFerme, aggiorna: dati.aggiornaElenchi });
   const nomePersona = (id: string) => { const p = mostrate.personaDi.get(id); return p ? `${p.nome} ${p.cognome}`.trim() : null; };
   const { copia: copiaConEsclusi, finestra: chiRestaFuori } = useCopiaConEsclusi({ salva: (giornate, versioni) => dati.salvaAltriGiorni(giornate, { versioni }), nomeDi: nomePersona });
-  const { salva: salvaDalTelefono, avvisa: avvisaTelefono } = useSalvaLavoro({ dati, giorno, cambia, copia: copiaConEsclusi });
+  const { salva: salvaDalTelefono, avvisa: avvisaTelefono, quandoPubblica } = useSalvaLavoro({ dati, giorno, cambia, copia: copiaConEsclusi });
   /** Finito il percorso si torna al giorno, con la scheda in evidenza; l'indirizzo non lo ricorda più. */
   const chiudiPercorso = (id: string | null) => {
     setParametri((prima) => {
@@ -638,6 +640,8 @@ export default function ProgrammazioneGiornata() {
       });
     }
   };
+
+  useEffect(() => { quandoPubblica(() => void pubblica()); });
 
   const allegatiDi = useMemo(() => commissioniAgganciate(giornata?.interventi ?? []), [giornata]);
   const agganciate = new Set([...allegatiDi.values()].flat().map((c) => c.id).filter((id) => !staccati.has(id)));

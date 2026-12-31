@@ -2,6 +2,7 @@
  * La giornata sul telefono (25/12/2026): i giorni in fila, i lavori uno sotto l'altro, chi è libero. Il tabellone del
  * computer qui era lungo dieci schermate, con 241 pulsanti troppo piccoli. Si tocca un lavoro e si apre lì, con quello che serve.
  */
+import { titoloLavoro } from "./titoloLavoro";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CalendarDays, CalendarClock, CalendarPlus, Copy, ChevronDown, ChevronRight, Clock, FileText, FolderOpen, Navigation, Phone, Send, Trash2, TriangleAlert, Truck, UserPlus, Users } from "lucide-react";
@@ -106,7 +107,7 @@ export function GiornataTelefono({ giorno, oggi, onGiorno, giornata, lavori, per
         <span aria-hidden="true" className="mt-0.5 w-1 shrink-0 self-stretch rounded-full" style={{ backgroundColor: coloreIntervento(i) }} />
         <span className="min-w-0 flex-1 space-y-0.5">
           <span className="block text-[13px] font-medium tabular-nums text-muted-foreground">{orario}</span>
-          <span className="line-clamp-2 text-base font-semibold leading-snug">{i.titolo}</span>
+          <span className="line-clamp-2 text-base font-semibold leading-snug">{titoloLavoro(i.titolo, i.codice)}</span>
           {i.indirizzo && <span className="block truncate text-[13px] text-muted-foreground">{i.indirizzo}</span>}
           <span className={cn("block text-[15px]", !chi.length && "font-semibold text-orange-800 dark:text-orange-300")}>{chi.join(", ") || t("Manca chi ci va")}</span>
           {mezzi && <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground"><Truck className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{mezzi}</span></span>}

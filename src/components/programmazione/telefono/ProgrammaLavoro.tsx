@@ -3,6 +3,7 @@
  * Il passo sta nell'indirizzo, così il tasto indietro del telefono torna alla domanda prima; le scelte stanno nella memoria
  * della scheda, così una chiamata o un ricaricamento non le perdono.
  */
+import { titoloLavoro } from "./titoloLavoro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -18,7 +19,7 @@ import { oggiRoma } from "@/hooks/useOperai";
 import { giorniLavorativiDopo, interventoDaCommessa, nuovoId, orarioSbagliato, spostaGiorno, type CommessaGiorno, type Giornata, type Intervento, type PersonaGiorno } from "@/lib/programmazione/giornata";
 import { MAX_NOTA } from "@/lib/programmazione/limitiTesto";
 import { etichettaProblema, fermaIlSalvataggio, motivoProblema } from "@/lib/programmazione/salvataggi";
-import { assenzeDalServer, giaInProgramma, impegniContemporanei, lavoroScelto, leggiScelta, mettiLavoro, orariPronti, PASSI, SCELTA_VUOTA, scriviScelta, testoOrario, type Passo, type Schermata as NomeSchermata, type SceltaLavoro } from "@/lib/programmazione/telefono";
+import { assenzeDalServer, giaInProgramma, unisciNote, impegniContemporanei, lavoroScelto, leggiScelta, mettiLavoro, orariPronti, PASSI, SCELTA_VUOTA, scriviScelta, testoOrario, type Passo, type Schermata as NomeSchermata, type SceltaLavoro } from "@/lib/programmazione/telefono";
 import { capisci, type Capito } from "@/lib/programmazione/voce";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -40,7 +41,7 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
   lavorativo: (g: string) => boolean;
   /** Apre la giornata senza toccare l'indirizzo: qui lo cambia il percorso. */
   onGiorno: (g: string) => void;
-  onSalva: (nuovo: Intervento, sposta: string[], giorni: string[]) => Promise<string | null>;
+  onSalva: (nuovo: Intervento, sposta: string[], giorni: string[], pubblica?: boolean) => Promise<string | null>;
   /** Fine: con la scheda appena messa, o niente se si è usciti. */
   onChiudi: (id: string | null) => void;
 }) {
@@ -99,14 +100,18 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
   // ── Dove ──────────────────────────────────────────────────────────────────
   const [testo, setTesto] = useState("");
   const [voce, setVoce] = useState<Capito | null>(null);
+  /** A voce il cantiere non è sicuro: si sceglie tra i possibili, o si cerca. */
+  const [daScegliere, setDaScegliere] = useState(false);
   const q = useDebounce(testo.trim(), 250);
   const cerca = useCercaCommesse(q, { enabled: passo === "dove" });
   const scegliLavoro = (lavoro: Intervento, commessa: CommessaGiorno | null) => {
     const pronto = orariPronti(commessa?.inizio)[0];
     const orario = lavoro.inizio ? { inizio: lavoro.inizio, fine: lavoro.fine ?? (lavoro.inizio < "17:00" ? "17:00" : null) } : correzione ? {} : { inizio: pronto.inizio, fine: pronto.fine };
     // Il resto l'ha già detto a voce: mancava solo il cantiere.
+    setDaScegliere(false); setNonTrovato(false);
     if (voce && !correzione && !scelta.lavoro) { riempi(voce, lavoro, commessa); return; }
-    setScelta((s) => ({ ...s, lavoro: { ...lavoro, persone: [] }, commessa, ...orario, mezzi: lavoro.mezzi, sposta: [] }));
+    // Cambiando solo il cantiere, il mezzo e la nota già messi restano.
+    setScelta((s) => ({ ...s, lavoro: { ...lavoro, persone: [], note: lavoro.note ?? (correzione ? s.lavoro?.note ?? null : null) }, commessa, ...orario, mezzi: correzione ? s.mezzi : lavoro.mezzi, sposta: [] }));
     avanti("quando");
   };
   // ── A voce ────────────────────────────────────────────────────────────────
@@ -116,13 +121,57 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
       inizio: v.inizio ?? lavoro.inizio ?? pronto.inizio, fine: v.inizio ? v.fine : lavoro.inizio ? lavoro.fine : pronto.fine, persone: v.persone, sposta: [], mezzi: v.mezzi.length ? v.mezzi : lavoro.mezzi }));
     vai(v.persone.length && !v.incerti.length ? "conferma" : "chi");
   };
-  const ascoltato = (detto: string) => {
-    const v = capisci(detto, { persone, squadre, mezzi, commesse: dati.commesse }, oggi, lavorativo);
+  const [nonTrovato, setNonTrovato] = useState(false);
+  /** Dal riepilogo si corregge solo quello che si è detto: il resto resta com'è. */
+  const ritocca = (v: Capito, certo: boolean) => {
+    const c = certo && v.cantieri.length === 1 && !v.dubbio ? v.cantieri[0] : null;
+    setVoce({ ...v, giorni: v.giorni.length ? v.giorni : giorni });
+    setScelta((s) => {
+      const base = c && c.id !== s.lavoro?.orderId ? { ...interventoDaCommessa(c), note: s.lavoro?.note ?? null } : s.lavoro;
+      return { ...s, lavoro: base && { ...base, note: v.nota ? unisciNote({ id: "prima", note: base.note }, { id: "dopo", note: v.nota }) : base.note }, commessa: c ?? s.commessa,
+        giorni: v.giorni.length ? v.giorni : s.giorni, inizio: v.inizio ?? s.inizio, fine: v.inizio ? v.fine ?? (s.fine && s.fine > v.inizio ? s.fine : null) : s.fine,
+        persone: v.persone.length ? v.persone : s.persone, sposta: v.persone.length || v.giorni.length || v.inizio ? [] : s.sposta, mezzi: v.mezzi.length ? v.mezzi : s.mezzi };
+    });
+    // «Le chiavi dal portiere» non è un cantiere: se non c'è niente da scegliere si resta qui, e lo si dice.
+    const nonTrovato = !c && !v.cantieri.length && !v.codice && !!v.parola;
+    setNonTrovato(nonTrovato);
+    if (!c && !nonTrovato && (v.codice || v.parola)) { setDaScegliere(true); setTesto(v.cantieri.length ? "" : v.cerca); correggi("dove"); }
+  };
+  const concludi = (v: Capito, certo: boolean, correggo: boolean) => {
+    if (correggo) { ritocca(v, certo); return; }
     setVoce(v);
-    if (v.cantieri.length === 1) { riempi(v, interventoDaCommessa(v.cantieri[0]), v.cantieri[0]); return; }
+    if (certo && v.cantieri.length === 1 && !v.dubbio) { riempi(v, interventoDaCommessa(v.cantieri[0]), v.cantieri[0]); return; }
+    setDaScegliere(true);
     setScelta((s) => ({ ...s, lavoro: null, commessa: null, giorni: v.giorni.length ? v.giorni : s.giorni }));
     setTesto(v.cantieri.length ? "" : v.cerca);
   };
+  const leggi = (detto: string, commesse: readonly CommessaGiorno[]) => capisci(detto, { persone, squadre, mezzi, commesse }, oggi, lavorativo);
+  // A schermo ci sono solo i cantieri del giorno: prima di dire «è questo» si guarda tra tutti quelli aperti.
+  const [daCercare, setDaCercare] = useState<{ detto: string; parola: string; correggo: boolean } | null>(null);
+  const cercaVoce = useCercaCommesse(daCercare?.parola ?? "", { enabled: !!daCercare });
+  const ascoltato = (detto: string) => {
+    const v = leggi(detto, dati.commesse), correggo = passo === "conferma";
+    if (v.parola) setDaCercare({ detto, parola: v.parola, correggo }); else concludi(v, true, correggo);
+  };
+  const [tardi, setTardi] = useState(false);
+  useEffect(() => {
+    if (!daCercare) return;
+    const attesa = setTimeout(() => setTardi(true), 8000);
+    return () => { clearTimeout(attesa); setTardi(false); };
+  }, [daCercare]);
+  const nonRisponde = cercaVoce.isError || cercaVoce.fetchStatus === "paused" || tardi;
+  useEffect(() => {
+    if (!daCercare || (!cercaVoce.data && !nonRisponde)) return;
+    const tutte = new Map([...dati.commesse, ...(cercaVoce.data ?? [])].map((c) => [c.id, c]));
+    const certo = !!cercaVoce.data && !cercaVoce.hasNext;
+    const dopo = setTimeout(() => {
+      setDaCercare(null);
+      // Se la ricerca non risponde, o ne ha lasciati fuori, un cantiere solo non è una certezza: si chiede.
+      concludi(leggi(daCercare.detto, [...tutte.values()]), certo, daCercare.correggo);
+    }, 0);
+    return () => clearTimeout(dopo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- una volta per frase, quando la ricerca risponde
+  }, [daCercare, cercaVoce.data, nonRisponde]);
   const daCommessa = (c: CommessaGiorno) => scegliLavoro(interventoDaCommessa(c), c);
   // Aperto da una commessa: «dove» è già risposto.
   const richiesta = parametri.get("commessa");
@@ -195,11 +244,11 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
     .filter((p) => p.personaId ? ciVanno.includes(p.personaId) : p.interventoId ? (daVerificare ?? []).some((g) => g.giorno === p.giorno && lavoro && giaInProgramma(g, lavoro)?.id === p.interventoId) : false);
   const [salvo, setSalvo] = useState(false);
   const [guasto, setGuasto] = useState<string | null>(null);
-  const salva = async () => {
+  const salva = async (pubblica: boolean) => {
     if (!lavoro || salvo) return;
     setSalvo(true); setGuasto(null);
     try {
-      const id = await onSalva(lavoro, scelta.sposta, giorni);
+      const id = await onSalva(lavoro, scelta.sposta, giorni, pubblica);
       if (id) chiudi(id); else setSalvo(false);
     } catch (e) { setGuasto(messaggioErrore(e)); setSalvo(false); }
   };
@@ -207,8 +256,15 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
   if (inUscita) return null;
   const numero = passo === "nuovo" || passo === "altro" ? undefined : PASSI.indexOf(passo) + 1;
   const comuni = { onIndietro: indietro, onChiudi: () => chiudi(null), passo: correzione ? undefined : numero, di: PASSI.length };
+  const cantiere = scelta.lavoro && titoloLavoro(scelta.lavoro.titolo, scelta.lavoro.codice);
+  const descrizione = scelta.commessa?.cliente ? scelta.commessa.descrizione?.split("\n")[0].trim() || null : null;
   const testoGiorni = giorni.length === 1 ? nomeGiorno(giorni[0], oggi, t, "lungo") : giorni.map((g) => data(g, { weekday: "short", day: "numeric", month: "short" })).join(", ");
   const fondoCorrezione = t("Fatto");
+
+  const conVoce = !!companyId && (dati.caricamento || dati.nelDatabase);
+  const prontoVoce = !dati.caricamento && persone.length > 0 && !daCercare;
+  const cercando = daCercare && <p role="status" className="flex items-center gap-2 py-3 text-[15px] text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" />{t("Cerco il cantiere…")}</p>;
+  const descrizioneDi = (i: Intervento) => { const c = i.orderId ? dati.commesse.find((x) => x.id === i.orderId) : null; return c?.cliente ? c.descrizione : null; };
 
   if (passo === "nuovo" || passo === "altro") return (
     <Schermata titolo={passo === "nuovo" ? t("Nuovo cantiere") : t("Un altro lavoro")} onIndietro={indietro} onChiudi={() => chiudi(null)}>
@@ -220,27 +276,27 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
   );
 
   if (passo === "dove") return (
-    <Schermata titolo={t("Dove si lavora?")} {...comuni}>
-      {!correzione && companyId && (dati.caricamento || dati.nelDatabase) && <DilloAVoce companyId={companyId} pronto={!dati.caricamento && persone.length > 0} onTesto={ascoltato} />}
-      {voce && !scelta.lavoro && !correzione && <section aria-label={t("Ho sentito")} className="mb-5">
-        <Sentito voce={voce} />
-        <p className="mt-2 text-[15px] font-semibold">{voce.cantieri.length > 1 ? t("Quale di questi?") : t("Il cantiere non l'ho trovato: toccalo qui sotto.")}</p>
-        {voce.cantieri.length > 1 && <ul className="mt-2 space-y-2">{voce.cantieri.map((c) => <li key={c.id}><Cantiere titolo={c.cliente || c.descrizione || c.codice || t("Commessa")} sotto={c.indirizzo ?? c.descrizione ?? c.codice} onClick={() => daCommessa(c)} /></li>)}</ul>}
-      </section>}
+    <Schermata titolo={t("Dove si lavora?")} {...comuni} fondo={!correzione && conVoce ? <DilloAVoce companyId={companyId!} pronto={prontoVoce} onTesto={ascoltato} /> : undefined}>
       <label className="relative block">
         <span className="sr-only">{t("Cerca cantiere, cliente o via")}</span>
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input type="search" enterKeyHint="search" value={testo} onChange={(e) => setTesto(e.target.value)} placeholder={t("Cerca cantiere, cliente o via")} className="h-12 rounded-xl pl-9 text-base" />
       </label>
+      {cercando}
+      {voce && daScegliere && !daCercare && <section aria-label={t("Ho sentito")} className="mt-4">
+        <Sentito voce={voce} />
+        <p className="mt-2 text-[15px] font-semibold">{voce.cantieri.length > 1 ? t("Quale di questi?") : voce.cantieri.length ? t("È questo?") : voce.codice ? t("La commessa {codice} non l'ho trovata: scegli qui sotto.", { codice: voce.codice }) : t("Il cantiere non l'ho trovato: toccalo qui sotto.")}</p>
+        {voce.cantieri.length > 0 && <ul className="mt-2 space-y-2">{voce.cantieri.map((c) => <li key={c.id}><Cantiere titolo={titoloLavoro(c.cliente || c.descrizione || c.codice || t("Commessa"), c.codice)} sotto={sottoCantiere(c)} onClick={() => daCommessa(c)} /></li>)}</ul>}
+      </section>}
       {scoperti.length > 0 && <section aria-label={t("Manca ancora chi ci va")}>
         <h2 className={TITOLETTO}>{t("Manca ancora chi ci va")} · {nomeGiorno(giorno, oggi, t)}</h2>
-        <ul className="space-y-2">{scoperti.slice(0, 6).map((i) => <li key={i.id}><Cantiere titolo={i.titolo} sotto={i.indirizzo ?? i.codice} orario={testoOrario(i)} onClick={() => scegliLavoro(i, dati.commesse.find((c) => c.id === i.orderId) ?? null)} /></li>)}</ul>
+        <ul className="space-y-2">{scoperti.slice(0, 6).map((i) => <li key={i.id}><Cantiere titolo={titoloLavoro(i.titolo, i.codice)} sotto={sottoCantiere({ descrizione: descrizioneDi(i), indirizzo: i.indirizzo })} orario={testoOrario(i)} onClick={() => scegliLavoro(i, dati.commesse.find((c) => c.id === i.orderId) ?? null)} /></li>)}</ul>
       </section>}
       <section aria-label={t("Cantieri aperti")}>
         <h2 className={TITOLETTO}>{q ? t("Trovati") : t("Cantieri aperti")}</h2>
         <ul className="space-y-2">{cantieri.filter((c) => !giaScoperte.has(c.id)).map((c) => {
           const chi = (giornata?.interventi ?? []).filter((i) => i.orderId === c.id).flatMap((i) => i.persone).map((id) => personaDi.get(id)?.nome).filter(Boolean);
-          return <li key={c.id}><Cantiere titolo={c.cliente || c.descrizione || c.codice || t("Commessa")} sotto={c.indirizzo ?? c.descrizione ?? c.codice}
+          return <li key={c.id}><Cantiere titolo={titoloLavoro(c.cliente || c.descrizione || c.codice || t("Commessa"), c.codice)} sotto={sottoCantiere(c)}
             nota={chi.length ? t("Ci va già: {nomi}", { nomi: chi.join(", ") }) : undefined} onClick={() => daCommessa(c)} /></li>;
         })}</ul>
         {(cerca.isFetching || q !== testo.trim()) && <p role="status" className="flex items-center gap-2 py-3 text-[15px] text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" />{t("Cerco…")}</p>}
@@ -261,6 +317,7 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
     const proposti = [...new Set([...[...new Set([oggi, spostaGiorno(oggi, 1), ...giorniLavorativiDopo(oggi, 12, lavorativo)])].slice(0, 12), ...giorni])].sort();
     return (
       <Schermata titolo={t("Quando?")} {...comuni} fondo={<Button type="button" className={PULSANTE_FONDO} disabled={!!errore || !giorni.length} onClick={() => avanti("chi")}>{correzione ? fondoCorrezione : giorni.length > 1 ? t("Avanti con {n} giorni", { n: giorni.length }) : t("Avanti")}</Button>}>
+        <p className="mb-3 break-words text-sm font-semibold">{cantiere}{descrizione && <span className="font-normal text-muted-foreground"> · {descrizione}</span>}</p>
         <SceltaGiorni proposti={proposti} scelti={giorni} oggi={oggi} lavorativo={lavorativo} onCambia={(g) => cambia({ giorni: g })} />
         <h2 className={TITOLETTO}>{t("A che ora?")}</h2>
         <SceltaOrario valore={scelta} inizioCommessa={scelta.commessa?.inizio} onCambia={cambia} />
@@ -273,7 +330,7 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
     return (
       <Schermata titolo={t("Chi ci va?")} {...comuni} fondo={<Button type="button" className={PULSANTE_FONDO} disabled={!lette} onClick={() => avanti("conferma")}>{correzione ? fondoCorrezione : n === 0 ? t("Avanti, lo decido dopo") : n === 1 ? t("Avanti con 1 persona") : t("Avanti con {n} persone", { n })}</Button>}>
         {voce && !correzione && <div className="mb-3"><Sentito voce={voce} /></div>}
-        <p className="mb-4 text-[13px] text-muted-foreground">{scelta.lavoro?.titolo} · {testoGiorni} · {testoOrario(scelta)}</p>
+        <p className="mb-4 break-words text-sm text-muted-foreground">{cantiere} · {testoGiorni} · {testoOrario(scelta)}</p>
         {altreQ.isError ? <p role="alert" className="text-[15px] text-rose-700">{t("Non riesco a leggere gli altri giorni.")} <button type="button" className="min-h-11 font-semibold underline" onClick={() => void altreQ.refetch()}>{t("Riprova")}</button></p>
         : !lette || !lavoro || assenzeQ.isLoading ? <p role="status" className="flex items-center gap-2 text-[15px] text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" />{t("Guardo chi è libero…")}</p>
         : <SceltaChi persone={persone} squadre={squadre} giornate={giornate} assenze={assenzeQ.data} lavoro={lavoro} scelte={scelta.persone} sposta={scelta.sposta}
@@ -283,26 +340,50 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
   }
 
   const nomiMezzi = scelta.mezzi.map((id) => mezzi.find((m) => m.id === id)?.nome).filter(Boolean).join(", ");
+  // Lo stesso cantiere è già in giornata: si aggiunge a quella scheda, e chi c'è già ne segue l'orario.
+  const giaPronti = !lavoro ? [] : giornate.flatMap((g) => { const i = giaInProgramma(g, lavoro); return i && i.id !== lavoro.id && (i.persone.length || i.note || i.mezzi.length) ? [{ g: g.giorno, i }] : []; });
+  const spazioNota = MAX_NOTA - Math.max(0, ...giaPronti.map(({ i }) => i.note ? i.note.length + 1 : 0));
+  const notaLunga = (scelta.lavoro?.note?.length ?? 0) > spazioNota;
+  const spostati = !lavoro ? [] : scelta.sposta.filter((id) => scelta.persone.includes(id)).flatMap((id) => {
+    const da = [...new Set(giornate.flatMap((g) => impegniContemporanei(g, lavoro, id).map((i) => titoloLavoro(i.titolo, i.codice))))];
+    return da.length ? [{ id, da: da.join(", ") }] : [];
+  });
+  const tutti = daVerificare?.[0]?.interventi ?? [], senzaNessuno = tutti.filter((i) => !i.persone.length && !i.esterni?.length).length;
+  // Si pubblica la giornata intera, quindi una sola e quella aperta: più giorni si controllano uno per volta.
+  const puoPubblicare = dati.nelDatabase && giorni.length === 1 && ciVanno.length > 0 && !problemi.length;
+  const bloccato = !lavoro || !lette || !!errore || ferme.length > 0 || verificaQ.isFetching || notaLunga || !!daCercare;
   return (
-    <Conferma comuni={comuni} titolo={t("Va bene così?")} salvo={salvo} bloccato={!lavoro || !lette || !!errore || ferme.length > 0 || verificaQ.isFetching} onSalva={() => void salva()}
-      etichetta={salvo ? t("Salvo…") : verificaQ.isFetching ? t("Controllo…") : t("Salva il programma")}>
-      {voce && <div className="mb-3"><Sentito voce={voce} />{!voce.giorni.length && <p className="mt-1.5 text-[13px] text-orange-800 dark:text-orange-300">{t("Il giorno non l'hai detto: controlla che sia giusto.")}</p>}</div>}
+    <Conferma comuni={comuni} titolo={t("Va bene così?")} salvo={salvo} bloccato={bloccato} controllo={verificaQ.isFetching} onSalva={(p) => void salva(p)} puoPubblicare={puoPubblicare}
+      spiega={!dati.nelDatabase || !lette ? null : giorni.length > 1 ? t("Gli operai lo vedono quando pubblichi i singoli giorni.")
+        : !puoPubblicare ? t("Gli operai lo vedono quando pubblichi.") : tutti.length > 1 ? `${t("Pubblichi tutta la giornata: {n} lavori.", { n: tutti.length })}${senzaNessuno ? ` ${t("Ancora senza nessuno: {n}.", { n: senzaNessuno })}` : ""}` : t("Se pubblichi, gli operai lo vedono subito.")}>
+      {voce && <div className="mb-3"><Sentito voce={voce} />{!voce.giorni.length && <p className="mt-1.5 text-[13px] text-orange-800 dark:text-orange-300">{t("Il giorno non l'hai detto: controlla che sia giusto.")}</p>}{nonTrovato && <p role="status" className="mt-1.5 text-[13px] text-orange-800 dark:text-orange-300">{t("Non ho trovato un altro cantiere: resta questo. Per una nota, inizia con «nota».")}</p>}</div>}
       <dl className="divide-y rounded-xl border bg-card">
-        <Voce nome={t("Dove")} onClick={() => correggi("dove")}><strong className="block text-[15px]">{scelta.lavoro?.titolo}</strong>{scelta.lavoro?.indirizzo && <span className="block text-[13px] text-muted-foreground">{scelta.lavoro.indirizzo}</span>}</Voce>
+        <Voce nome={t("Dove")} onClick={() => correggi("dove")}><strong className="block break-words text-[15px]">{cantiere}</strong>{descrizione && <span className="line-clamp-2 text-[13px]">{descrizione}</span>}{scelta.lavoro?.indirizzo && <span className="block text-[13px] text-muted-foreground">{scelta.lavoro.indirizzo}</span>}</Voce>
         <Voce nome={t("Quando")} onClick={() => correggi("quando")}><strong className="block text-[15px] first-letter:uppercase">{testoGiorni}</strong><span className="block text-[13px] tabular-nums text-muted-foreground">{testoOrario(scelta) || t("Senza orario")}</span></Voce>
         <Voce nome={t("Chi")} onClick={() => correggi("chi")}><strong className={cn("block text-[15px]", !ciVanno.length && "text-orange-800 dark:text-orange-300")}>{ciVanno.map((id) => nome(id) ?? t("Una persona")).join(", ") || t("Ancora nessuno")}</strong></Voce>
       </dl>
+      {cercando}
+      {conVoce && <div className="mt-3"><DilloAVoce come="riga" companyId={companyId!} pronto={prontoVoce} onTesto={ascoltato} /></div>}
+      {giaPronti.length > 0 && <Avviso>{giaPronti.slice(0, 3).map(({ g, i }) => <span key={g} className="block">
+        <strong>{giorni.length > 1 ? `${t("È già in programma")} · ${nomeGiorno(g, oggi, t)}` : t("È già in programma")}</strong>{i.persone.length > 0 && <span className="block">{i.persone.map((id) => nome(id) ?? t("Una persona")).join(", ")}</span>}
+        {testoOrario(i) !== testoOrario(scelta) && <span className="block">{t("Orario: era {prima}, diventa {dopo} per tutti.", { prima: testoOrario(i) || t("Senza orario"), dopo: testoOrario(scelta) || t("Senza orario") })}</span>}
+        {i.note && <span className="block whitespace-pre-line">{t("Nota che c'è già:")} «{i.note}»</span>}</span>)}</Avviso>}
+      {spostati.map(({ id, da }) => <Avviso key={id}>{t("{nome} lascia: {lavoro}", { nome: nome(id) ?? t("Una persona"), lavoro: da })}</Avviso>)}
       {ferme.length > 0 && <Avviso>{t("{nomi}: a quest'ora ha già un altro lavoro.", { nomi: ferme.map((id) => nome(id) ?? "").join(", ") })} <button type="button" className="min-h-11 font-semibold underline" onClick={() => correggi("chi")}>{t("Sistema")}</button></Avviso>}
       {problemi.length > 0 && <Avviso>{problemi.slice(0, 4).map((p, n) => <span key={n} className="block first-letter:uppercase">{giorni.length > 1 ? etichettaProblema(p, nome) : motivoProblema(p, nome)}</span>)}
         <span className="block text-muted-foreground">{giorni.length === 1 ? t("Puoi salvare, ma va sistemato prima di pubblicare.") : t("Se salvi, ti chiedo se lasciarli fuori.")}</span></Avviso>}
       {guasto && <Avviso>{!guasto.startsWith("Nessuna giornata") && t("Non è stato salvato niente.")} {guasto}</Avviso>}
-      <Mezzi nomi={nomiMezzi}>{lavoro && <SceltaMezzi mezzi={mezzi} giornate={giornate} lavoro={lavoro} scelti={scelta.mezzi} onCambia={(m) => cambia({ mezzi: m })} />}</Mezzi>
+      <Mezzi nomi={nomiMezzi} quanti={scelta.mezzi.length}>{lavoro && <SceltaMezzi mezzi={mezzi} giornate={giornate} lavoro={lavoro} scelti={scelta.mezzi} onCambia={(m) => cambia({ mezzi: m })} />}</Mezzi>
       <label className="mt-5 block"><span className={TITOLETTO}>{t("Nota per chi ci va (se serve)")}</span>
-        <Textarea rows={2} maxLength={MAX_NOTA} value={scelta.lavoro?.note ?? ""} onChange={(e) => { const note = e.target.value; setScelta((s) => s.lavoro ? { ...s, lavoro: { ...s.lavoro, note: note || null } } : s); }} placeholder={t("Es. passare a prendere le chiavi")} className="mt-2 rounded-xl text-base" />
+        <Textarea rows={2} maxLength={Math.max(0, spazioNota)} value={scelta.lavoro?.note ?? ""} onChange={(e) => { const note = e.target.value; setScelta((s) => s.lavoro ? { ...s, lavoro: { ...s.lavoro, note: note || null } } : s); }} placeholder={t("Es. passare a prendere le chiavi")} className="mt-2 rounded-xl text-base" />
+        {notaLunga && <span role="alert" className="mt-1 block text-[13px] text-rose-700">{t("La nota è troppo lunga: accorciala per salvare.")}</span>}
       </label>
     </Conferma>
   );
 }
+
+/** Lo stesso cliente può avere due lavori nella stessa via: prima che cosa si fa, poi dove. */
+const sottoCantiere = (c: { cliente?: string | null; descrizione: string | null; indirizzo: string | null }) => [c.cliente === null ? null : c.descrizione?.split("\n")[0].trim(), c.indirizzo].filter(Boolean).join(" · ") || null;
 
 function nomeGiorno(g: string, oggi: string, t: ReturnType<typeof useT>, come: "breve" | "lungo" = "breve"): string {
   const d = data(g, { weekday: come === "lungo" ? "long" : "short", day: "numeric", month: come === "lungo" ? "long" : "short" });
@@ -319,8 +400,8 @@ function Sentito({ voce }: { voce: Capito }) {
 function Cantiere({ titolo, sotto, nota, orario, onClick }: { titolo: string; sotto?: string | null; nota?: string; orario?: string; onClick: () => void }) {
   return <button type="button" className={RIGA} onClick={onClick}>
     <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted"><HardHat className="size-4" aria-hidden="true" /></span>
-    <span className="min-w-0 flex-1"><span className="line-clamp-2 text-[15px] font-semibold leading-snug">{titolo}</span>
-      {(sotto || orario) && <span className="block truncate text-[13px] text-muted-foreground">{[orario, sotto].filter(Boolean).join(" · ")}</span>}
+    <span className="min-w-0 flex-1"><span className="block break-words text-[15px] font-semibold leading-snug">{titolo}</span>
+      {(sotto || orario) && <span className="line-clamp-2 break-words text-sm text-muted-foreground">{[orario, sotto].filter(Boolean).join(" · ")}</span>}
       {nota && <span className="block truncate text-[13px] text-emerald-800 dark:text-emerald-300">{nota}</span>}</span>
     <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
   </button>;
@@ -367,11 +448,19 @@ function Avviso({ children }: { children: React.ReactNode }) {
   return <div role="alert" className="mt-3 flex gap-2 rounded-xl border border-orange-300 bg-orange-50 px-3 py-2.5 text-[15px] text-orange-950 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-100"><TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><div className="min-w-0">{children}</div></div>;
 }
 
-function Mezzi({ nomi, children }: { nomi: string; children: React.ReactNode }) {
+function Mezzi({ nomi, quanti, children }: { nomi: string; quanti: number; children: React.ReactNode }) {
   const t = useT();
   const [aperti, setAperti] = useState(false);
+  // Scelto il mezzo l'elenco si chiude: la nota e «Salva» tornano a portata di pollice. Per un secondo mezzo si riapre.
+  const [prima, setPrima] = useState(quanti);
+  if (quanti !== prima) { setPrima(quanti); if (quanti > prima) setAperti(false); }
+  const riga = useRef<HTMLButtonElement>(null), eranoAperti = useRef(false);
+  useEffect(() => {
+    if (eranoAperti.current && !aperti) { riga.current?.focus({ preventScroll: true }); riga.current?.scrollIntoView?.({ block: "nearest" }); }
+    eranoAperti.current = aperti;
+  }, [aperti]);
   return <section aria-label={t("Mezzo")} className="mt-3">
-    <button type="button" aria-expanded={aperti} className={cn(RIGA, nomi && RIGA_SCELTA)} onClick={() => setAperti((v) => !v)}>
+    <button ref={riga} type="button" aria-expanded={aperti} className={cn(RIGA, nomi && RIGA_SCELTA)} onClick={() => setAperti((v) => !v)}>
       <span className="w-16 shrink-0 text-[13px] text-muted-foreground">{t("Mezzo")}</span><span className="min-w-0 flex-1 text-[15px] font-semibold">{nomi || t("Aggiungi un mezzo (se serve)")}</span>
       <ChevronRight className={cn("size-5 shrink-0 text-muted-foreground transition-transform", aperti && "rotate-90")} aria-hidden="true" />
     </button>
@@ -379,6 +468,17 @@ function Mezzi({ nomi, children }: { nomi: string; children: React.ReactNode }) 
   </section>;
 }
 
-function Conferma({ comuni, titolo, etichetta, salvo, bloccato, onSalva, children }: { comuni: { onIndietro: () => void; onChiudi: () => void; passo?: number; di: number }; titolo: string; etichetta: string; salvo: boolean; bloccato: boolean; onSalva: () => void; children: React.ReactNode }) {
-  return <Schermata titolo={titolo} {...comuni} fondo={<Button type="button" className={PULSANTE_FONDO} disabled={bloccato || salvo} onClick={onSalva}>{salvo && <Loader2 className="mr-2 size-5 animate-spin" aria-hidden="true" />}{etichetta}</Button>}>{children}</Schermata>;
+function Conferma({ comuni, titolo, salvo, bloccato, controllo, puoPubblicare, spiega, onSalva, children }: { comuni: { onIndietro: () => void; onChiudi: () => void; passo?: number; di: number }; titolo: string; salvo: boolean; bloccato: boolean; controllo: boolean; puoPubblicare: boolean; spiega: string | null; onSalva: (pubblica: boolean) => void; children: React.ReactNode }) {
+  const t = useT();
+  const attesa = salvo ? t("Salvo…") : controllo ? t("Controllo…") : null, spento = bloccato || salvo;
+  return <Schermata titolo={titolo} {...comuni} inAttesa={salvo} fondo={<>
+    {spiega && <p className="mb-2 text-balance text-center text-[13px] leading-snug text-muted-foreground">{spiega}</p>}
+    <div className="flex flex-wrap gap-2">
+      <Button type="button" variant={puoPubblicare ? "outline" : "default"} className="h-12 min-w-28 flex-1 rounded-xl px-3 text-base font-semibold" disabled={spento} onClick={() => onSalva(false)}>
+        {!puoPubblicare && salvo && <Loader2 className="mr-2 size-5 animate-spin" aria-hidden="true" />}<span aria-live="polite">{puoPubblicare ? t("Salva bozza") : attesa ?? t("Salva bozza")}</span></Button>
+      {puoPubblicare && <Button type="button" className="h-12 min-w-40 flex-[2] rounded-xl px-3 text-base font-semibold" disabled={spento} onClick={() => onSalva(true)}>
+        {salvo && <Loader2 className="mr-2 size-5 animate-spin" aria-hidden="true" />}<span aria-live="polite">{attesa ?? t("Salva e pubblica")}</span></Button>}
+    </div></>}>
+    <fieldset disabled={salvo} className="min-w-0">{children}</fieldset>
+  </Schermata>;
 }
