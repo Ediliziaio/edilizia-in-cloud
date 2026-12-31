@@ -1,25 +1,61 @@
 // Solo gateway di sviluppo. Nessun URL o token proviene dal browser.
 const { PDFDocument, StandardFonts, rgb } = require("pdf-lib");
 const { fromBuffer } = require("yauzl");
-const { endpoint: base, configurazione } = require("./openapi-sandbox.cjs");
+const base =
+  "https://test.visurecamerali.openapi.it/ordinaria-societa-capitale";
 const piva = "12485671007";
 class Errore extends Error {}
 const limite = 8 * 1024 * 1024;
-async function api(token, percorso = "", request = fetch) {
-  const r = await request(base + percorso, {
+const iban = "Verifica IBAN e intestatario";
+const ipoteca = "Ispezione ipotecaria";
+const trust = "https://test.trust.openapi.com/iban-vop";
+const catasto = "https://test.catasto.openapi.it/ipotecarie";
+const esiti = new Map([
+  ["MATCH", "Corrispondenza esatta"],
+  ["CLOSE_MATCH", "Corrispondenza parziale"],
+  ["NO_MATCH", "Nessuna corrispondenza"],
+  ["NOT_APPLICABLE", "Verifica non applicabile"],
+]);
+async function api(token, percorso = "", request = fetch, voce) {
+  const documento = voce === ipoteca && percorso.endsWith("/documento");
+  const url =
+    voce === iban
+      ? trust
+      : voce === ipoteca
+        ? catasto + (percorso ? "" : "-elenco-note")
+        : base;
+  // Solo esempi pubblici dei contratti di test. Non inoltrare mai dati della pratica.
+  const body =
+    voce === iban
+      ? { iban: "IT60X0542811101000000123456", name: "Mario Openapi" }
+      : voce === ipoteca
+        ? {
+            entita: "ispezione_immobile",
+            comune: "ROMA",
+            tipo_catasto: "F",
+            conservatoria: "ROMA 1",
+            foglio: 872,
+            particella: 405,
+            subalterno: 5,
+            richiedente: "RSSMRA80A01H501U",
+            motivo: "verifica preliminare per compravendita",
+          }
+        : { cf_piva_id: piva };
+  const r = await request(url + percorso, {
     method: percorso ? "GET" : "POST",
     redirect: "error",
-    signal: AbortSignal.timeout(25000),
+    // Il blocco SQL dura 100 s. Lascia margine per registrare la risposta.
+    signal: AbortSignal.timeout(percorso ? 35000 : 75000),
     headers: {
       Authorization: "Bearer " + token,
       "Content-Type": "application/json",
-      Accept: "application/json",
+      Accept: documento ? "application/pdf" : "application/json",
     },
-    body: percorso ? undefined : JSON.stringify({ cf_piva_id: piva }),
+    body: percorso ? undefined : JSON.stringify(body),
   });
   if (!r.ok)
     throw new Errore(
-      "Openapi Sandbox · HTTP " +
+      "Servizio di prova · HTTP " +
         r.status +
         ". Verifica abilitazione e stato della richiesta.",
     );
@@ -29,6 +65,16 @@ async function api(token, percorso = "", request = fetch) {
     n += b.length;
     if (n > 16 * 1024 * 1024) throw new Errore("Risposta troppo grande.");
     chunks.push(b);
+  }
+  if (documento) {
+    const pdf = Buffer.concat(chunks);
+    if (
+      pdf.length > limite ||
+      pdf.subarray(0, 5).toString() !== "%PDF-" ||
+      !pdf.subarray(-2048).includes("%%EOF")
+    )
+      throw new Errore("PDF dell’ispezione non valido.");
+    return pdf.toString("base64");
   }
   const json = JSON.parse(Buffer.concat(chunks).toString());
   if (!json.success || !json.data)
@@ -81,7 +127,7 @@ function estrai(zip) {
     ),
   );
 }
-async function facsimile(id) {
+async function facsimile(id, voce, esito) {
   const doc = await PDFDocument.create();
   const page = doc.addPage([595, 842]);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -90,18 +136,45 @@ async function facsimile(id) {
   const line = (text, y, size = 12, font, color = navy) =>
     page.drawText(text, { x: 46, y, size, font, color });
   line("EDILIZIA IN CLOUD    /    LABORATORIO LOCALE", 775, 12, bold, orange);
-  line("Facsimile di visura camerale", 708, 28, bold);
+  line(
+    voce === iban
+      ? "Verifica IBAN e intestatario"
+      : voce === ipoteca
+        ? "Ispezione ipotecaria"
+        : "Facsimile di visura camerale",
+    708,
+    26,
+    bold,
+  );
   line("DATI DI PROVA  -  SENZA VALORE UFFICIALE", 669, 14, bold, orange);
   line(
-    "Questo PDF è generato in locale. Non proviene da Openapi o dal Registro Imprese.",
+    esito
+      ? "Riepilogo della verifica in ambiente di prova."
+      : voce
+        ? "Simulazione locale. Nessuna verifica esterna."
+        : "Questo PDF è generato in locale. Non proviene dal Registro Imprese.",
     630,
     11,
   );
   for (const [i, [k, v]] of [
     ["Pratica", id],
-    ["Tipo di richiesta", "Visura ordinaria di società di capitali"],
-    ["Impresa fittizia", "Edilizia Esempio S.r.l."],
-    ["Attività simulata", "Ristrutturazioni e manutenzione di edifici"],
+    ...(voce === iban
+      ? [
+          ["IBAN di esempio", "IT60 X054 2811 1010 0000 0123 456"],
+          ["Beneficiario", "Profilo di prova"],
+          ["Esito", esito || "Corrispondenza simulata"],
+        ]
+      : voce === ipoteca
+        ? [
+            ["Conservatoria", "Roma 1 - Fabbricati"],
+            ["Immobile", "Foglio 872 - Particella 405 - Subalterno 5"],
+            ["Elenco note", "Esempio fittizio - nessuna ricerca eseguita"],
+          ]
+        : [
+            ["Tipo di richiesta", "Visura ordinaria di società di capitali"],
+            ["Impresa fittizia", "Edilizia Esempio S.r.l."],
+            ["Attività simulata", "Ristrutturazioni e manutenzione di edifici"],
+          ]),
     ["Data di generazione", new Date().toLocaleDateString("it-IT")],
   ].entries()) {
     const y = 561 - i * 78;
@@ -122,11 +195,16 @@ async function facsimile(id) {
   return Buffer.from(await doc.save());
 }
 async function esegui(job, id, token, request = fetch) {
+  const voce = job.voce;
+  if (voce && ![iban, ipoteca, "Visura camerale ordinaria"].includes(voce))
+    throw new Errore("Prestazione sconosciuta.");
   const demo = job.ambiente === "facsimile";
   if (!demo && (!token || job.ambiente !== "sandbox"))
-    throw new Errore("Token sandbox assente. Nessun invio a Openapi.");
+    throw new Errore("Sandbox non disponibile. Nessun invio esterno.");
   if (!job.esterno) {
-    const esterno = demo ? "demo-" + id : (await api(token, "", request)).id;
+    const esterno = demo
+      ? "demo-" + id
+      : (await api(token, "", request, voce)).id;
     if (!/^[a-zA-Z0-9_-]{1,100}$/.test(esterno || ""))
       throw new Errore(
         "Identificativo sandbox assente. Verifica prima di ripetere.",
@@ -134,11 +212,31 @@ async function esegui(job, id, token, request = fetch) {
     return ["inviata", { esterno }];
   }
   if (demo)
-    return ["pronta", { pdf: (await facsimile(id)).toString("base64") }];
+    return ["pronta", { pdf: (await facsimile(id, voce)).toString("base64") }];
   const path = "/" + encodeURIComponent(job.esterno);
-  const stato = await api(token, path, request);
+  const stato = await api(token, path, request, voce);
   if (stato.id !== job.esterno)
-    throw new Errore("Identificativo della visura non corrispondente.");
+    throw new Errore("Identificativo della richiesta non corrispondente.");
+  if (voce === iban) {
+    if (["NEW", "WAIT"].includes(stato.state)) return ["attendi", {}];
+    const esito = esiti.get(stato.vopResult);
+    if (stato.state !== "DONE" || !esito)
+      throw new Errore("Esito IBAN non disponibile.");
+    return [
+      "pronta",
+      { esito, pdf: (await facsimile(id, voce, esito)).toString("base64") },
+    ];
+  }
+  if (voce === ipoteca) {
+    if (["in_erogazione", "in_lavorazione"].includes(stato.stato))
+      return ["attendi", {}];
+    if (stato.stato !== "evasa" || !stato.documento)
+      throw new Errore("Ispezione conclusa senza documento disponibile.");
+    return [
+      "pronta",
+      { pdf: await api(token, path + "/documento", request, voce) },
+    ];
+  }
   if (/annull|errore|negativ|rifiutat|non evasa/i.test(stato.stato_richiesta))
     throw new Errore("Richiesta non evasa dalla sandbox.");
   if (
@@ -175,12 +273,7 @@ async function handler(req, res, read) {
     )
   )
     return send(403, {});
-  let token;
-  try {
-    token = configurazione(read).token;
-  } catch {
-    return send(503, {});
-  }
+  const token = process.env.OPENAPI_IT_TOKEN_SANDBOX?.trim();
   if (req.method === "GET") return send(200, { sandbox: !!token });
   if (
     req.method !== "POST" ||

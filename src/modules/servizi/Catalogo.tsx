@@ -1,5 +1,10 @@
+import { soloContatto } from "./contatto";
+import { useContesto } from "./Contesto";
 import { Documenti } from "./Documenti";
-import { Files } from "lucide-react";
+import { PerTe } from "./Crescita";
+import { useTracciaServizio } from "./useTracciaServizio";
+
+import { Files, Lightbulb } from "lucide-react";
 import { Rapidi } from "./Rapidi";
 import { azioni } from "./posizioni";
 import { Novita } from "./Novita";
@@ -33,6 +38,7 @@ import {
   type Scheda,
 } from "./modello";
 export function Catalogo({
+  scope,
   azienda,
   dati,
   salva,
@@ -46,6 +52,7 @@ export function Catalogo({
   scarica: Scarica;
 }) {
   const [params, naviga] = useSearchParams();
+  const contesto = useContesto(azienda, scope, params);
   const tab = params.get("vista") || "catalogo";
   const id = params.get("servizio");
   const [area, seleziona] = useState("Tutti");
@@ -55,6 +62,8 @@ export function Catalogo({
   const [bozze, aggiorna] = useState<Bozza[]>([]);
   const { schede, richieste, preferiti } = dati;
   const aperto = schede.find((s) => s.id === id);
+  const idAperto = aperto?.id;
+  const traccia = useTracciaServizio(azienda, contesto.data, idAperto);
   const bozza = bozze.find((b) => b.id === params.get("bozza"));
   const vai = (
     vista: string,
@@ -67,6 +76,8 @@ export function Catalogo({
     p.delete("servizio");
     p.delete("bozza");
     p.delete("voce");
+    p.delete("origine");
+    p.delete("rif");
     if (variante) p.set("voce", variante);
     p.delete("pratica");
     if (servizio) p.set("servizio", servizio);
@@ -93,7 +104,7 @@ export function Catalogo({
       corrisponde(
         {
           ...s,
-          partner: [nomePartner(dati, s), s.fornitore, s.chiavi]
+          partner: [nomePartner(dati, s), "Servizio digitale", s.chiavi]
             .filter(Boolean)
             .join(" "),
         },
@@ -143,6 +154,7 @@ export function Catalogo({
         },
         voci: [
           { id: "catalogo", label: "Catalogo", icon: Package },
+          { id: "consigli", label: "Per te", icon: Lightbulb },
           { id: "miei", label: "I miei servizi", icon: Briefcase },
           {
             id: "mie",
@@ -155,14 +167,25 @@ export function Catalogo({
         ],
       }}
     >
-      {aperto ? (
+      {aperto && contesto.isLoading ? (
+        <p role="status">Preparazione della richiesta…</p>
+      ) : aperto ? (
         <Dettaglio
           azienda={azienda}
-          key={[aperto.id, bozza?.id, params.get("voce")].join(":")}
+          contesto={contesto.data}
+          mancante={!!params.get("origine") && !contesto.data && !bozza}
+          key={[
+            aperto.id,
+            bozza?.id,
+            params.get("voce"),
+            params.get("rif"),
+            params.get("origine"),
+          ].join(":")}
           iniziale={params.get("voce") || undefined}
           s={aperto}
           dati={dati}
           indietro={() => vai(tab)}
+          torna={tab === "consigli" ? "Per te" : "Catalogo"}
           bozza={bozza}
           correlato={(k) => apri(k)}
           salvaBozza={(b) => {
@@ -173,11 +196,14 @@ export function Catalogo({
             const ok = await salva(a);
             if (ok) {
               aggiorna(bozze.filter((b) => b.id !== bozza?.id));
+              void traccia?.(a.op);
               pratica(a.op!);
             }
             return ok;
           }}
         />
+      ) : tab === "consigli" ? (
+        <PerTe azienda={azienda} scope={scope} schede={schede} />
       ) : tab === "documenti" ? (
         <Documenti richieste={richieste} scarica={scarica} apri={pratica} />
       ) : tab === "mie" ? (
@@ -367,17 +393,19 @@ export function Catalogo({
                       <div className="flex flex-1 flex-col p-4">
                         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                           <span className="flex items-center gap-2">
-                            {partner?.logo && (
-                              <img
-                                alt=""
-                                src={partner.logo}
-                                className="size-7 object-contain"
-                              />
-                            )}
+                            {partner?.logo &&
+                              partner.logo !==
+                                "/servizi/pratica-rapida.png" && (
+                                <img
+                                  alt=""
+                                  src={partner.logo}
+                                  className="size-7 object-contain"
+                                />
+                              )}
                             {[
                               s.area,
                               s.modalita === "API"
-                                ? s.fornitore
+                                ? "Servizio digitale"
                                 : nomePartner(dati, s),
                             ]
                               .filter(Boolean)
@@ -421,7 +449,10 @@ export function Catalogo({
                           {s.tempi && " · " + s.tempi}
                         </p>
                         <div className="flex flex-wrap items-center justify-between gap-1 border-t pt-2 text-sm">
-                          <strong>{prezzo(s)}</strong>
+                          <strong>
+                            {soloContatto(s) ? "Senza impegno" : prezzo(s)}
+                            {s.id === "enea" && s.centesimi != null && " + IVA"}
+                          </strong>
                           <Button
                             size="sm"
                             variant="ghost"
@@ -429,7 +460,9 @@ export function Catalogo({
                             aria-label={"Apri " + s.titolo}
                             onClick={() => apri(s.id)}
                           >
-                            {azioni[s.id] || "Scopri"}
+                            {soloContatto(s)
+                              ? "Richiedi contatto"
+                              : azioni[s.id] || "Scopri"}
                             <ArrowRight />
                           </Button>
                         </div>

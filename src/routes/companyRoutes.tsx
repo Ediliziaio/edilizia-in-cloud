@@ -821,7 +821,7 @@ export default function CompanyRoutesContainer() {
         {/* EiC Drive: la stessa regola del menu e della pagina (canAccessMediaLibrary,
             che mette in OR i permessi delle aree che hanno file). Prima la rotta
             chiedeva il marketing: 20 persone vedevano la voce e trovavano «Accesso negato». */}
-        {import.meta.env.DEV && <Route path="servizi" element={<ServiziImpresa />} />}
+        <Route path="servizi" element={<ServiziImpresa />} />
         <Route path="contenuti-multimediali" element={withCompanyPermission("canViewMarketing", <ContenutiMultimediali />, canAccessMediaLibrary)} />
         {/* MP-AIE-03: Azioni proposte AI (yellow/red da Silvio + 18 personas).
             2026-05-27 (audit role-based): gated dietro canViewMarketing — le
