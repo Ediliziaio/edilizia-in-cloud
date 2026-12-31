@@ -121,7 +121,7 @@ export default function GuideContenuto() {
       <div className={cn("space-y-3", !aperta && !corso && !ricerca && "rounded-2xl border border-orange-200 bg-orange-50 p-4 text-stone-950 sm:p-6 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-50")}>
         {!aperta && !corso && !ricerca && <div>
           <h2 className="text-xl font-bold tracking-tight sm:text-2xl">Cosa vuoi fare?</h2>
-          <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">Scrivi la domanda con parole tue. Puoi indicare anche dove ti sei fermato.</p>
+          <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">Scrivi la domanda con parole tue. Puoi indicare anche dove ti sei fermato. Le domande ci aiutano a migliorare le guide: non scrivere dati personali.</p>
         </div>}
         <div className="relative text-foreground">
           <Search aria-hidden className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
