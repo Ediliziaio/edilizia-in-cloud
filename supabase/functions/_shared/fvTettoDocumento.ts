@@ -72,7 +72,7 @@ export function geometriaTettoDocumento(piano: DisegnoCommercialeFv) {
 }
 
 type Geometria = NonNullable<ReturnType<typeof geometriaTettoDocumento>>;
-const colori = ["#d9e4e9", "#e7d9c9", "#d8e8de", "#e2dded"];
+const colori = ["#d9e4e9", "#e7d9c9", "#d8e8de", "#d7e6ea"];
 
 /** SVG incorporato: resta nitido nella stampa e non dipende da canvas/WebGL,
  * crediti AI, rete o fotografie del provider cartografico. */

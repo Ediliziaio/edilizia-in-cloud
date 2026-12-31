@@ -319,7 +319,7 @@ export interface DatiSquadra {
 }
 
 /** Colori delle squadre: si leggono bene su bianco, come pallino e come fascia. */
-export const COLORI_SQUADRA = ["#EA580C", "#2563EB", "#16A34A", "#9333EA", "#DB2777", "#0891B2", "#CA8A04", "#475569"] as const;
+export const COLORI_SQUADRA = ["#EA580C", "#2563EB", "#16A34A", "#0F766E", "#DB2777", "#0891B2", "#CA8A04", "#475569"] as const;
 
 type ArgsJson = Database["public"]["Functions"]["manodopera_salva_squadra"]["Args"]["p_dati"];
 

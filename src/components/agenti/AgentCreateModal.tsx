@@ -574,7 +574,7 @@ function StepComportamento({ state, update }: { state: WizardState; update: (p: 
 
 function StepChatConfig({ state, update }: { state: WizardState; update: (p: Partial<WizardState>) => void }) {
   const t = useT();
-  const colorPresets = ["#3B82F6", "#10B981", "#8B5CF6", "#F59E0B", "#EF4444", "#EC4899"];
+  const colorPresets = ["#3B82F6", "#10B981", "#0F766E", "#F59E0B", "#EF4444", "#EC4899"];
 
   return (
     <div className="space-y-4">

@@ -1085,7 +1085,7 @@ const RELIABILITY_COLORS: Record<string, string> = {
   CAUTION: "#D97706",
   NO: "#DC2626",
   ZERO: "#6B7280",
-  FORCED: "#9333EA",
+  FORCED: "#0F766E",
 };
 
 const RELIABILITY_LABELS: Record<string, string> = {
@@ -1167,7 +1167,7 @@ function SelezioniAnalytics({ candidates, reports }: { candidates: TalentCandida
 
   if (candidates.length === 0) return null;
 
-  const PIE_COLORS = ["#F97316", "#1E3A5F", "#16A34A", "#D97706", "#7C3AED", "#0891B2", "#DB2777", "#65A30D"];
+  const PIE_COLORS = ["#F97316", "#1E3A5F", "#16A34A", "#D97706", "#4D7C0F", "#0891B2", "#DB2777", "#65A30D"];
 
   return (
     <Card>

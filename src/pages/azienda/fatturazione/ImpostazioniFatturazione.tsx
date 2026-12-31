@@ -67,7 +67,7 @@ const sezioneValida = (s: string | null): string => (s && SEZIONI.includes(s) ? 
 const LOGO_MAX_BYTE = 2 * 1024 * 1024;
 
 const COLORI_PDF = [
-  ["#0ea5e9", "Azzurro"], ["#10b981", "Verde"], ["#8b5cf6", "Viola"], ["#ef4444", "Corallo"],
+  ["#0ea5e9", "Azzurro"], ["#10b981", "Verde"], ["#0f766e", "Verde acqua"], ["#ef4444", "Corallo"],
   ["#f59e0b", "Ambra"], ["#64748b", "Grigio"], ["#0f172a", "Antracite"], ["#dc2626", "Rosso"],
 ] as const;
 

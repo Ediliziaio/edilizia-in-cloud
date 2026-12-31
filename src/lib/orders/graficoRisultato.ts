@@ -19,7 +19,7 @@ export function graficoRisultato(v: ValoriRisultato, limite = false) {
   aggiungi("costi", limite ? "Costi già certi" : "Costi diretti", "#ed8936", v.ricavi ?? 0, true);
   aggiungi("margineDiretto", limite ? "Margine massimo" : "Margine diretto", "#0c9480");
   if (!limite && v.struttura != null) {
-    aggiungi("struttura", "Quota struttura", "#9175cc", v.margineDiretto ?? 0, true);
+    aggiungi("struttura", "Quota struttura", "#4f8fa8", v.margineDiretto ?? 0, true);
     aggiungi("margineDopo", "Dopo la struttura", "#087865");
   }
   const punti = righe.flatMap((r) => [r.inizio, r.inizio + r.valore]);

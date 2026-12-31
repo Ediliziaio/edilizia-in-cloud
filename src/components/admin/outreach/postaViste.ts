@@ -261,7 +261,7 @@ export function contaPerBrand(convs: ConversazionePosta[]): Map<string, { daLegg
 
 // ── Colore del brand ────────────────────────────────────────────────────────
 
-export type TintaBrand = "violet" | "rose" | "sky" | "emerald" | "amber" | "teal" | "fuchsia";
+export type TintaBrand = "violet" | "rose" | "sky" | "emerald" | "amber" | "teal" | "blue";
 
 /** I tre brand del freddo hanno un colore fisso, gli altri uno stabile dal nome. */
 const TINTA_NOTA: Record<string, TintaBrand> = {
@@ -269,7 +269,7 @@ const TINTA_NOTA: Record<string, TintaBrand> = {
   thermodmr: "rose",
   "edilizia in cloud": "sky",
 };
-const TINTE_LIBERE: TintaBrand[] = ["emerald", "amber", "teal", "fuchsia"];
+const TINTE_LIBERE: TintaBrand[] = ["emerald", "amber", "teal", "blue"];
 
 export function tintaBrand(nome: string | null | undefined): TintaBrand {
   const n = String(nome ?? "").trim().toLowerCase();

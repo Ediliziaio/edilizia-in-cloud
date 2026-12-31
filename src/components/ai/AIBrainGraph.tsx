@@ -157,7 +157,7 @@ const brainSupabase = supabase as unknown as LooseSupabaseClient;
 
 const MEMORY_TYPE_COLORS: Record<string, string> = {
   fact:       "#60a5fa", // blue-400
-  preference: "#a78bfa", // violet-400
+  preference: "#38a3b8", // violet-400
   decision:   "#34d399", // emerald-400
   pattern:    "#fbbf24", // amber-400
   avoid:      "#f87171", // rose-400
@@ -188,10 +188,10 @@ const PERSONA_CATEGORY_COLORS: Record<string, string> = {
   operations: "#3b82f6",
   sales:      "#10b981",
   marketing:  "#ec4899",
-  hr:         "#8b5cf6",
+  hr:         "#0f766e",
   strategy:   "#ef4444",
   support:    "#06b6d4",
-  tech:       "#6366f1",
+  tech:       "#1d4ed8",
   legal:      "#78716c",
   default:    "#f97316",
 };

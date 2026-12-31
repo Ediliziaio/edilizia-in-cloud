@@ -346,7 +346,7 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
                 const preso = trascina?.id === e.id, du = preso ? trascina.u - e.u : 0;
                 return (
                   <rect key={e.id} x={X(e.u1 + du)} y={Y(e.z2)} width={e.u2 - e.u1} height={Math.max(e.z2 - e.z1, 4)}
-                    fill={preso ? "#7c3aed" : "transparent"} fillOpacity={0.18} stroke={preso ? "#7c3aed" : "none"} strokeWidth={0.6}
+                    fill={preso ? "#0f766e" : "transparent"} fillOpacity={0.18} stroke={preso ? "#0f766e" : "none"} strokeWidth={0.6}
                     className="cursor-ew-resize touch-none" onPointerDown={ev => prendi(ev, e.id, e.u, e.z1, true)} onPointerMove={muovi} onPointerUp={() => lascia({ u: e.u, z: e.z1 })} onPointerCancel={() => setTrascina(null)}>
                     <title>{e.nome}</title>
                   </rect>

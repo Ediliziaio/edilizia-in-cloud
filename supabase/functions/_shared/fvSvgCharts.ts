@@ -494,7 +494,7 @@ export function svgVistaLayoutReale(
   const scale = Math.min(box.w / spanX, box.h / spanY);
   const offX = box.x + (box.w - spanX * scale) / 2;
   const offY = box.y + (box.h - spanY * scale) / 2;
-  const colors = ["#0F1A2E", "#1E3A5F", "#2C5184", "#F97316", "#16A34A", "#7C3AED"];
+  const colors = ["#0F1A2E", "#1E3A5F", "#2C5184", "#F97316", "#16A34A", "#0F766E"];
 
   const rects = pts
     .map((p) => {

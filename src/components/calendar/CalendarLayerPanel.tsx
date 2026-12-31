@@ -244,7 +244,7 @@ export function CalendarLayerPanel({
                   onCheckedChange={onToggleAppuntamentoCommerciale}
                   icon={<Target className="h-3 w-3 text-violet-600" />}
                   label={t("Appuntamenti commerciali (Marketing)")}
-                  color="#7c3aed"
+                  color="#0f766e"
                 />
               )}
 

@@ -35,7 +35,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const PRESET_COLORS = [
   "#ef4444", "#f97316", "#eab308", "#22c55e", "#06b6d4",
-  "#3b82f6", "#8b5cf6", "#ec4899", "#6b7280", "#78716c",
+  "#3b82f6", "#0f766e", "#ec4899", "#6b7280", "#78716c",
 ];
 
 type ZoneLayout = {

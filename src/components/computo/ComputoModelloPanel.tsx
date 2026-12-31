@@ -33,7 +33,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const COLORI = ["#1E3A5F", "#244C3A", "#8B4C36", "#252525", "#3746A0", "#A65A13"];
 /** Secondi colori proposti: toni vivi che stanno bene accanto ai principali qui sopra. */
-const COLORI_SECONDARI = ["#C2410C", "#B8860B", "#0E7490", "#B91C1C", "#15803D", "#6D28D9"];
+const COLORI_SECONDARI = ["#C2410C", "#B8860B", "#0E7490", "#B91C1C", "#15803D", "#4D7C0F"];
 
 function bozzaEsempio(m: ModelloComputo): BozzaComputo {
   const voce = (capitolo: string, descrizione: string, unita: string, quantita: string, prezzo: string) => ({ ...voceVuota(), capitolo, descrizione, unita, quantita, prezzo });

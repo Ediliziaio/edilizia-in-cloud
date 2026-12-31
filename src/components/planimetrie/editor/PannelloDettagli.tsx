@@ -422,7 +422,7 @@ function ElencoStanze({ pianta, dati, vista, azioni, daSistemare, onDaSistemare 
       {stimate > 0 && (
         <div className="rounded-md border border-primary/20 bg-primary/5 p-3 text-sm">
           <p className="text-foreground">
-            <strong>{stimate}</strong> {stimate === 1 ? t("misura è stimata: si vedono a righe viola e con «≈». Controllale sul posto, poi confermale.") : t("misure sono stimate: si vedono a righe viola e con «≈». Controllale sul posto, poi confermale.")}
+            <strong>{stimate}</strong> {stimate === 1 ? t("misura è stimata: si vedono a righe azzurre e con «≈». Controllale sul posto, poi confermale.") : t("misure sono stimate: si vedono a righe azzurre e con «≈». Controllale sul posto, poi confermale.")}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button size="sm" onClick={() => azioni.seleziona(prossimaStimata(pianta, vista))}>

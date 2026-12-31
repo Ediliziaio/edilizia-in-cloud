@@ -1047,7 +1047,7 @@ function PiantaGenerata({ companyId, generata, onAggiorna, per, onSalvata }: {
       onSalvata={onSalvata && (esito => onSalvata(esito.id))}
       bloccoSalvataggio={rileggendo ? "Rilettura in corso…" : undefined}
       avvisi={[
-        t("Le misure in viola con «≈» sono stimate: controllale e correggile toccandole."),
+        t("Le misure in azzurro con «≈» sono stimate: controllale e correggile toccandole."),
       ]}
       sopra={<div className="space-y-3"><EsitoLetturaPianta pianta={generata.planimetria} sorgente={generata.sorgente} avvisi={generata.planimetria.letturaDocumento ? [] : generata.generazione.avvisi} />
         {generata.sorgente && <div className="flex flex-wrap items-center justify-between gap-2"><Input aria-label={t("Indicazioni per la rilettura")} className="h-8 min-w-[200px] flex-1 text-xs" maxLength={250} disabled={rileggendo} value={indicazioniRilettura} onChange={(e) => setIndicazioniRilettura(e.target.value)} placeholder={t("Indicazioni facoltative per la nuova lettura dello stesso foglio")} /><Button type="button" size="sm" variant="outline" disabled={rileggendo} onClick={() => { void rileggi(); }}>{rileggendo ? <Loader2 className="mr-2 h-4 w-4 motion-safe:animate-spin" /> : <Wand2 className="mr-2 h-4 w-4" />}{rileggendo ? t("Rilettura in corso…") : t("Rileggi il documento · 1 credito")}</Button></div>}

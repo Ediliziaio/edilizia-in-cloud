@@ -132,7 +132,7 @@ interface Props extends Gestori {
   className?: string;
 }
 
-const STIMATA = "#7c3aed";
+const STIMATA = "#0f766e";
 
 interface Riquadro { minX: number; maxX: number; minY: number; maxY: number }
 
@@ -240,8 +240,8 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
             <path d="M0 10 H40 M0 30 H40" fill="none" stroke="#a0835a" strokeWidth={2} />
           </pattern>
           <pattern id="pl-stimata" width={12} height={12} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width={12} height={12} fill="#f5f3ff" />
-            <line x1={0} y1={0} x2={0} y2={12} stroke="#ddd6fe" strokeWidth={3} />
+            <rect width={12} height={12} fill="#f0f9ff" />
+            <line x1={0} y1={0} x2={0} y2={12} stroke="#bae6fd" strokeWidth={3} />
           </pattern>
         </defs>
         <rect width={larghezza} height={altezza} fill="#f8fafc" data-tipo="sfondo" />
@@ -374,7 +374,7 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
 
           {/* Pareti stimate: prima tutti i bordi, poi i pieni sopra. Resta il contorno dell'insieme, senza righe negli incroci. */}
           {muri.filter(m => m.origine === "stimata" && m.stato === "esistente").map(m => <polygon key={`bordo-${m.id}`} data-bordo-stimato={m.id}
-            points={punti(corpoParete(m, pianta))} fill="none" stroke="#a78bfa" strokeWidth={px(2.5)} strokeLinejoin="miter" pointerEvents="none" />)}
+            points={punti(corpoParete(m, pianta))} fill="none" stroke="#38a3b8" strokeWidth={px(2.5)} strokeLinejoin="miter" pointerEvents="none" />)}
           {/* pareti */}
           {muri.map((m) => {
             const c = colorePareti(m.stato, vista);
