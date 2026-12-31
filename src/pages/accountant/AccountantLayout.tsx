@@ -2,6 +2,7 @@
  * Cornice del portale commercialista: menu, testata e pagina, con le misure del gestionale.
  * Il menu sta in `StudioSidebar`, le voci in `lib/commercialista/menuStudio`.
  */
+import { useTemaPortale } from "@/components/layouts/useTemaPortale";
 import type { ReactNode } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Bell, Building2, ChevronRight, Loader2, LogOut } from "lucide-react";
@@ -14,9 +15,11 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useMyChangeRequests } from "@/hooks/accountant/useAccountantChangeRequests";
 import { useAccountantCompanies, useAccountantFirm, useAccountantNotifications } from "@/hooks/accountant/useAccountantPortalData";
 import { doveSonoStudio } from "@/lib/commercialista/menuStudio";
+import { BarreTabelle } from "@/components/common/BarreTabelle";
 import logo from "@/assets/edilizia-in-cloud-logo.webp";
 
 export default function AccountantLayout({ children }: { children?: ReactNode }) {
+  useTemaPortale("eic-studio");
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { signOut, user } = useAuth();
@@ -50,7 +53,7 @@ export default function AccountantLayout({ children }: { children?: ReactNode })
       <StudioSidebar firm={firm} conti={{ inbox, richieste: richieste.filter((r) => r.status === "pending").length }} onEsci={() => void esci()} />
       <div className="flex min-w-0 flex-1 flex-col">
         <QuickLoginReturnBanner />
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-3 print:hidden">
+        <header data-app-header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-3 print:hidden">
           <SidebarTrigger className="hidden md:flex" />
           <Link to="/commercialista" className="flex min-w-0 items-center gap-2 md:hidden"><img src={logo} alt="" className="size-7 shrink-0 object-cover object-left" /><span className="truncate text-sm font-semibold">{firm.name}</span></Link>
           {qui && Icona && (
@@ -65,7 +68,10 @@ export default function AccountantLayout({ children }: { children?: ReactNode })
             {inbox > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">{inbox > 9 ? "9+" : inbox}</span>}
           </Link></Button>
         </header>
-        <main id="main-content" className="min-w-0 flex-1 bg-muted/30 p-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:p-4 xl:p-6 print:bg-transparent print:p-0">{children ?? <Outlet />}</main>
+        <main id="main-content" aria-label="Contenuto principale" className="min-w-0 flex-1 bg-muted/30 p-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:p-4 xl:p-6 print:bg-transparent print:p-0">
+          {children ?? <Outlet />}
+          <BarreTabelle />
+        </main>
       </div>
       <StudioBarraTelefono inbox={inbox} />
     </SidebarProvider>

@@ -1,3 +1,4 @@
+import AgenziaReport from "@/pages/agenzia/AgenziaReport";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
@@ -34,7 +35,7 @@ function Dove() { const l = useLocation(); return <output aria-label="dove">{l.p
 const dove = () => screen.getByLabelText("dove").textContent;
 function apri(percorso: string) {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={[percorso]}><Dove /><Routes>
-    <Route path="/agenzia" element={<AgenziaLayout />}><Route index element={null} /><Route path="clienti/:companyId" element={null} /><Route path="lead" element={<AgenziaLead />} /><Route path="campagne" element={<AgenziaCampagne />} />
+    <Route path="/agenzia" element={<AgenziaLayout />}><Route index element={null} /><Route path="report" element={<AgenziaReport />} /><Route path="clienti/:companyId" element={null} /><Route path="lead" element={<AgenziaLead />} /><Route path="campagne" element={<AgenziaCampagne />} />
       <Route path="commerciale" element={<AgenziaCommerciale />} /><Route path="collegamenti" element={<AgenziaCollegamenti />} /><Route path="obiettivi" element={<AgenziaObiettivi />} /><Route path="attivita" element={<AgenziaAttivita />} /></Route>
     <Route path="*" element={null} />
   </Routes></MemoryRouter></QueryClientProvider>);
@@ -149,4 +150,38 @@ it("collegamenti: «Da sistemare» tiene solo chi ha un problema", async () => {
   await scegli("Impresa Alfa");
   expect(await screen.findByRole("heading", { name: "Impresa Alfa" })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Impresa Beta" })).toBeNull();
+});
+
+it("Oggi e arretrate esclude le scadenze future e le attività senza data", async () => {
+  const prima = risposte.agenzia_attivita_elenco as Riga[];
+  risposte.agenzia_attivita_elenco = [prima[0], { ...prima[0], id: "t2", titolo: "Programmare", scadenza: "2099-12-31" },
+    { ...prima[0], id: "t3", titolo: "Senza data di consegna", scadenza: null }];
+  try {
+    apri("/agenzia/attivita?vista=entro-oggi");
+    expect(await screen.findByText("Chiamare")).toBeTruthy();
+    expect(screen.queryByText("Programmare")).toBeNull();
+    expect(screen.queryByText("Senza data di consegna")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Da fare" }));
+    expect(await screen.findByText("Programmare")).toBeTruthy();
+    expect(screen.getByText("Senza data di consegna")).toBeTruthy();
+  } finally { risposte.agenzia_attivita_elenco = prima; }
+});
+
+it("filtra lo storico per anno e commento e permette di azzerare entrambi", async () => {
+  risposte.agenzia_report_elenco = ["2025", "2026"].map(anno => ({
+    id: anno, company_id: "a", azienda: "Impresa Alfa", dal: `${anno}-11-01`, al: `${anno}-11-30`,
+    salvato_il: `${anno}-12-01`, lead: 4, vendite: 1, valore: 100, commento: "Campagna " + anno,
+  }));
+  try {
+    apri("/agenzia/report");
+    fireEvent.change(await screen.findByLabelText("Anno del report"), { target: { value: "2026" } });
+    expect(screen.queryByText("Campagna 2025")).toBeNull();
+    expect(screen.getAllByText("Campagna 2026").length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText("Cerca nello storico"), { target: { value: "campagna 2025" } });
+    expect(screen.getByText("Nessun report con questi filtri.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Azzera filtri" }));
+    expect(screen.getAllByText("Campagna 2025").length).toBeGreaterThan(0);
+  } finally {
+    delete risposte.agenzia_report_elenco;
+  }
 });

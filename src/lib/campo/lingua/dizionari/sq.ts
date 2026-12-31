@@ -6079,6 +6079,7 @@ const dizionario: Dizionario = {
   "Appuntamenti e prenotazioni · Orari": "Takimet dhe rezervimet · Oraret",
   "Appuntamenti e prenotazioni · Spostamenti": "Takimet dhe rezervimet · Zhvendosjet",
   "Modelli di permessi": "Modelet e lejeve",
+  "Documenti e messaggi dello studio": "Dokumente dhe mesazhe nga zyra e kontabilitetit",
   "Commercialista": "Kontabilisti",
   "Venditori e provvigioni": "Shitësit dhe provizionet",
   "Dipendenti e operai": "Punonjësit dhe punëtorët",

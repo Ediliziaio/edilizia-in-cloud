@@ -1,0 +1,114 @@
+/* Le priorità sono filtri. Riprendono la selezione delle schede dell'area azienda. */
+.eic-studio .studio-priorita {
+  container-type: inline-size;
+  border-color: var(--filo-leggero);
+  color: var(--testo-titolo);
+  --tw-shadow: var(--ombra-pannello);
+  transition: background-color 140ms, border-color 140ms, box-shadow 140ms;
+}
+.eic-studio .studio-simbolo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: .625rem;
+  background: var(--pastello-blu);
+  color: var(--pastello-blu-segno);
+}
+@container (max-width: 7.5rem) {
+  .eic-studio .studio-simbolo { display: none; }
+}
+.eic-studio :is(.studio-priorita, .studio-filtri button)[aria-pressed="true"] {
+  border-color: var(--scelta-bordo);
+  background: var(--scelta-fondo);
+  color: var(--scelta-testo);
+}
+.eic-studio .studio-priorita[aria-pressed="true"] .studio-simbolo {
+  background: var(--pastello-arancio);
+  color: var(--scelta-testo);
+}
+@media (hover: hover) {
+  .eic-studio .studio-priorita:hover { border-color: rgb(var(--brand-accent, 249 115 22) / .7); }
+}
+:is(.eic-studio, .eic-agenzia) #main-content :is(a, button, select):focus-visible,
+:is(.eic-studio, .eic-agenzia) .studio-mobile :focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+@media (max-width: 767.98px) {
+  .eic-studio .studio-filtri button { min-height: var(--tel-tocco); }
+  .eic-studio .testata-pagina h1 { color: var(--testo-titolo); }
+  .eic-studio .testata-pagina > div { max-width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* I pannelli Radix vivono fuori da main. Resta la dissolvenza, senza spostamenti. */
+  :is(.eic-studio, .eic-agenzia) :is([role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"])[data-state] {
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+    --tw-enter-scale: 1 !important;
+    --tw-exit-scale: 1 !important;
+    animation-duration: 100ms !important;
+    transition-property: opacity !important;
+  }
+}
+
+/* Le etichette dell’agenzia includono il pulsante che spiega ciascun indicatore. */
+@container (max-width: 35rem) {
+  .eic-agenzia .fascia-dati .fascia-dati-voci:has(.dato-nome button) > .dato { grid-column: span 3; }
+  .eic-agenzia .fascia-dati .fascia-dati-voci:has(.dato-nome button) > .dato:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+  .eic-agenzia .dato-nome:has(button) { white-space: normal; overflow-wrap: anywhere; }
+}
+.eic-agenzia .agenzia-priorita section:has(#lead-nel-tempo) { box-shadow: var(--ombra-pannello); }
+
+:is(.eic-studio, .eic-agenzia) .report-portale > :first-child {
+  border-top: 3px solid hsl(var(--primary));
+  padding-top: .875rem;
+}
+@media screen and (max-width: 639px) {
+  .eic-studio #main-content .numeri-studio,
+  .eic-studio #main-content .numeri-studio :is(tbody, tr, th) {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .eic-studio #main-content .numeri-studio thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .eic-studio #main-content .numeri-studio tbody tr {
+    border: 1px solid var(--filo-leggero);
+    border-radius: .75rem;
+    margin-block: .5rem;
+    padding: .5rem .75rem;
+  }
+  .eic-studio #main-content .numeri-studio td[data-voce] {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .25rem;
+    padding: .375rem 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .numeri-studio td[data-voce]::before {
+    content: attr(data-voce);
+    font-weight: 400;
+    color: var(--testo-secondario);
+  }
+}
+@media print {
+  :is(.eic-studio, .eic-agenzia) #main-content .report-portale .overflow-x-auto { overflow: visible; }
+  :is(.eic-studio, .eic-agenzia) #main-content .report-portale tr { break-inside: avoid; }
+  :is(.eic-studio, .eic-agenzia) #main-content .report-portale :is(th, td) {
+    padding: 4pt;
+    font-size: 8pt;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

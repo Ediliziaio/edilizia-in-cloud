@@ -1,10 +1,11 @@
 /** La barra dell'area agenzia: stessa barra del gestionale (logo, scelta in alto, gruppi che si aprono, profilo in fondo). Sopra il lavoro dell'agenzia, sotto il menu del cliente scelto. */
 import { useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, Loader2, LogOut, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Loader2, LogOut, X, type LucideIcon } from "lucide-react";
 import { SceltaCliente } from "@/components/agenzia/SceltaCliente";
 import { CorniceMenu, GruppoMenu, RiquadroProfilo, TestataMenu, VoceMenu } from "@/components/layouts/MenuArea";
-import { SheetTitle } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { SheetDescription } from "@/components/ui/sheet";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarMenu, useSidebar } from "@/components/ui/sidebar";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApriCliente } from "@/hooks/agenzia/useApriCliente";
@@ -37,9 +38,14 @@ export function BarraLaterale({ daFare, scelta, onScelta }: { daFare: number; sc
 
   return (
     <Sidebar className="border-r print:hidden" pagina={pathname}>
-      {pannello && <SheetTitle className="sr-only">Menu dell’area agenzia</SheetTitle>}
       <CorniceMenu>
         <TestataMenu a="/agenzia" nome="Edilizia in Cloud, area agenzia" onClick={chiudi}>
+          {pannello && <>
+            <SheetDescription className="sr-only">Scegli un cliente o una sezione dell’agenzia.</SheetDescription>
+            <Button type="button" variant="ghost" size="icon" aria-label="Chiudi il menu dell’agenzia" onClick={chiudi} className="absolute right-2 top-1 size-11">
+              <X aria-hidden="true" className="size-5" />
+            </Button>
+          </>}
           {aziende.length > 0 && <SceltaCliente aperta={scelta} onAperta={onScelta} onScelto={chiudi} className="overflow-hidden px-[3px]" />}
         </TestataMenu>
         <SidebarContent className="gap-1 pt-2">
@@ -49,14 +55,12 @@ export function BarraLaterale({ daFare, scelta, onScelta }: { daFare: number; sc
             <div className="mx-4 border-t border-sidebar-border/60" />
             {GRUPPI.map((g) => <Gruppo key={g.nome} nome={g.nome} icona={g.icona} attivo={g.voci.some((v) => sezioneAttiva(pathname, v.a))}>{g.voci.map(sezione)}</Gruppo>)}
           </nav>
-          {aziende.length > 0 && <section aria-label="Menu del cliente" className="shrink-0 space-y-1 pb-2">
+          {scelto && <section aria-label="Menu del cliente" className="shrink-0 space-y-1 pb-2">
             <div className="mx-4 border-t border-sidebar-border/60" />
-            {scelto ? <>
+
               <p className="menu-sfuma flex items-center gap-2 px-4 pt-1.5 text-xs text-sidebar-foreground/70"><span className="min-w-0 truncate">Dentro <b className="font-semibold text-sidebar-foreground">{scelto.nome}</b></span>{inApertura && <Loader2 role="status" aria-label={`Apro ${scelto.nome}`} className="size-3.5 shrink-0 animate-spin" />}</p>
               {STRUMENTI.map((g) => <Gruppo key={g.gruppo} nome={g.gruppo} icona={g.icona}>{g.voci.map(({ nome: n, pagina, icona }) =>
                 <VoceMenu key={n} nome={n} icona={icona} disabled={inApertura !== null} onClick={() => void apri(scelto.id, pagina).then(chiudi)} />)}</Gruppo>)}
-            </> : <div className="menu-sfuma menu-nota px-4 pt-1.5 text-xs text-sidebar-foreground/70"><p>Scegli un cliente per aprire contatti, opportunità, campagne ed email nella sua azienda.</p>
-              <button type="button" className="mt-1 min-h-8 font-semibold text-sidebar-primary underline-offset-2 hover:underline" onClick={() => onScelta(true)}>Scegli il cliente</button></div>}
           </section>}
           <RiquadroProfilo nome={nome} ruolo="Area agenzia" iniziali={(nome || "?").split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()} foto={profile?.avatar_url}
             azioni={[{ nome: "Torna al gestionale", icona: ArrowLeft, a: "/azienda", onClick: chiudi }, { nome: "Esci", icona: LogOut, onClick: () => void esci() }]} />

@@ -1,3 +1,4 @@
+import { StatoStudio } from "@/components/portali/Stato";
 /**
  * /commercialista/clienti — il portafoglio dello studio: per ogni azienda chi la segue, lo stato del mese,
  * la priorità con il suo perché, la prossima scadenza e l'azione. Le viste pronte, la ricerca, i filtri e
@@ -273,6 +274,7 @@ export default function AccountantClients() {
                           <h3 className="break-words text-sm font-semibold">{active ? <Link className="hover:underline" to={`/commercialista/clienti/${access.company_id}`}>{name}</Link> : name}</h3>
                           {!active && <Badge variant="outline" className={cn("font-medium", STATUS_BADGES[access.status])}>{STATUS_LABELS[access.status]}</Badge>}
                         </div>
+                        {active && q && <StatoStudio r={q} />}
                         {metadata && <p className="break-words text-xs text-muted-foreground">{metadata}
                           {active && access.access_mode === "approval_required" && <> · <Link className={collegamento} to={`/commercialista/richieste?azienda=${encodeURIComponent(access.company_id)}`}>Proponi modifica</Link></>}</p>}
                       </div>

@@ -17381,6 +17381,7 @@ const dizionario: Dizionario = {
   "Appuntamenti e prenotazioni · Orari": "Termine und Buchungen · Zeiten",
   "Appuntamenti e prenotazioni · Spostamenti": "Termine und Buchungen · Anfahrten",
   "Modelli di permessi": "Berechtigungsvorlagen",
+  "Documenti e messaggi dello studio": "Dokumente und Nachrichten der Steuerkanzlei",
   "Commercialista": "Steuerberater",
   "Venditori e provvigioni": "Verkäufer und Provisionen",
   "Dipendenti e operai": "Angestellte und Arbeiter",

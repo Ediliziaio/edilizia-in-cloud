@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Download, Loader2 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { GRUPPI, PRIME, sezioneAttiva } from "@/lib/agenzia/sezioni";
+import { Link, useLocation } from "react-router-dom";
 import { PillolaVariazione } from "@/components/charts/grafici/comune";
 import { BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
 import { OperationalSummary } from "@/components/shared/OperationalSummary";
@@ -35,7 +36,9 @@ export function NessunCliente() {
 
 /** La testata del gestionale. Il nome si legge anche su telefono: qui non ci sono le pillole che lo direbbero. */
 export function Testata({ titolo, azioni, nuovo }: { titolo: ReactNode; azioni?: ReactNode; nuovo?: Parameters<typeof TestataScheda>[0]["nuovo"] }) {
-  return <TestataScheda titolo={titolo} azioni={azioni} nuovo={nuovo} className="[&>div]:max-sm:w-auto [&>h1]:not-sr-only [&>h1]:min-w-0 [&>h1]:break-words [&>h1]:text-foreground" />;
+  const { pathname } = useLocation();
+  const icona = [...PRIME, ...GRUPPI.flatMap(g => g.voci)].find(v => sezioneAttiva(pathname, v.a))?.icona;
+  return <TestataScheda icona={icona} titolo={titolo} azioni={azioni} nuovo={nuovo} className="[&>div]:max-sm:w-auto [&>h1]:not-sr-only [&>h1]:min-w-0 [&>h1]:break-words [&>h1]:text-foreground" />;
 }
 export function Esporta({ disabled, onClick, children = "Esporta per Excel" }: { disabled?: boolean; onClick: () => void; children?: ReactNode }) {
   return <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={disabled} onClick={onClick}><Download aria-hidden="true" /> {children}</Button>;
@@ -62,7 +65,7 @@ export function Fascia(props: Omit<Parameters<typeof OperationalSummary>[0], "co
 export function Riquadro({ titolo, conto, destra, nota, children, className }: { titolo: string; conto?: string; destra?: ReactNode; nota?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section aria-label={titolo} className={cn("min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm", className)}>
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5 sm:px-4"><h2 className="text-sm font-semibold">{titolo}{conto && <span className="ml-1.5 text-xs font-normal tabular-nums text-muted-foreground">{conto}</span>}</h2>{destra}</div>
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5 sm:px-4"><h2 className="titolo-pannello text-sm font-semibold">{titolo}{conto && <span className="ml-1.5 text-xs font-normal tabular-nums text-muted-foreground">{conto}</span>}</h2>{destra}</div>
       {children}
       {nota && <p className="border-t px-3 py-2 text-xs text-muted-foreground sm:px-4">{nota}</p>}
     </section>
@@ -81,10 +84,10 @@ export function Tagliato({ mostrate, totale, cosa, nota }: { mostrate: number; t
 /** Linguette con il conto accanto, come le viste del gestionale. La prima è sempre «tutti». */
 export function Pillole({ etichetta, voci, scelta, onChange }: { etichetta: string; voci: { value: string; label: string; n?: number }[]; scelta: string; onChange: (v: string) => void }) {
   return (
-    <div role="group" aria-label={etichetta} className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border bg-card p-1 [scrollbar-width:none]">
+    <div role="group" aria-label={etichetta} className="flex max-w-full flex-wrap gap-1">
       {voci.map((v) => (
         <button key={v.value} type="button" aria-pressed={scelta === v.value} onClick={() => onChange(v.value)}
-          className={cn("min-h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-7 lg:text-xs", scelta === v.value ? "bg-primary font-medium text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+          className={cn("min-h-10 max-w-full rounded-lg border px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-8 lg:text-[13px]", scelta === v.value ? "border-[var(--scelta-bordo)] bg-[var(--scelta-fondo)] font-semibold text-[var(--scelta-testo)]" : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground")}>
           {v.label}{v.n !== undefined && <span className="ml-1.5 tabular-nums opacity-70">{v.n.toLocaleString("it-IT")}</span>}
         </button>
       ))}

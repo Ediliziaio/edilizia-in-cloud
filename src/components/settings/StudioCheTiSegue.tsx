@@ -1,3 +1,5 @@
+import { MeseImpresa } from "@/components/portali/MeseImpresa";
+import { Fascicolo } from "@/components/portali/Condivisione";
 /**
  * Lato impresa, scheda «Commercialista»: chi dello studio lavora sull'azienda, chi può operare, e i messaggi con lo studio.
  * Solo l'amministratore (il database lo ricontrolla con e_amministratore_di). Le note interne dello studio qui non arrivano:
@@ -53,6 +55,8 @@ function Conversazione({ azienda, studio }: { azienda: string; studio: StudioAzi
   if (messaggi.isError) return <p role="alert" className="text-sm">{t("Non è stato possibile leggere i messaggi.")} <Button size="sm" variant="outline" onClick={() => void messaggi.refetch()}>{t("Riprova")}</Button></p>;
   return (
     <div className="space-y-2">
+      <MeseImpresa azienda={azienda} studio={studio.firm_id} />
+      <Fascicolo key={azienda+studio.firm_id} studio={studio.firm_id} azienda={azienda} impresa />
       {messaggi.isPending ? <p className="text-sm text-muted-foreground">{t("Caricamento…")}</p>
         : elenco.length === 0 ? <p className="text-sm text-muted-foreground">{t("Nessun messaggio con lo studio.")}</p> : (
           <ol aria-label={t("Messaggi con {studio}", { studio: studio.studio })} className="max-h-80 space-y-2 overflow-y-auto pr-1">

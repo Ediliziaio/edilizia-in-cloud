@@ -1,3 +1,4 @@
+import { noteGrafico } from "@/lib/portali/lettura";
 /** Il report di un cliente: lo stesso sullo schermo, in stampa e nello storico. Riceve i numeri, non li chiede. */
 import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { Avanzamento } from "@/components/agenzia/Avanzamento";
@@ -61,7 +62,7 @@ export function ReportCliente({ dati, dal, al, marchio, commento, storico, spesa
   const campagne = dati.campagne.map((c) => ({ c, celle: [["Spesa", euro(c.spesa)], ["Lead", formatCount(c.lead)], ["Costo per lead", euro(costoLead(c.spesa, c.lead))], ["Vendite", formatCount(c.vendite)], ["Valore", euro(c.valore)]] as const }));
 
   return (
-    <article className="space-y-4 print:space-y-3" aria-label={`Report di ${cliente.nome}`}>
+    <article className="report-portale space-y-4 print:space-y-3" aria-label={`Report di ${cliente.nome}`}>
       {/* Un div e non <header>: in stampa il CSS dell'app nasconde le testate. */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3 sm:p-4 print:rounded-none print:border-0 print:border-b print:px-0">
         <div className="flex min-w-0 items-center gap-3">
@@ -115,16 +116,16 @@ export function ReportCliente({ dati, dal, al, marchio, commento, storico, spesa
 
         <section aria-labelledby="report-confronto" className="break-inside-avoid rounded-xl border bg-card p-3 sm:p-4">
           <h2 id="report-confronto" className="text-sm font-semibold">Confronto col periodo prima</h2>
-          <table className="mt-2 w-full text-[13px] sm:text-sm print:text-[11px]"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th scope="col" className="py-1.5 pr-2 font-medium"><span className="sr-only">Misura</span></th><th scope="col" className="py-1.5 pl-2 text-right font-medium">Adesso</th><th scope="col" className="py-1.5 pl-2 text-right font-medium">Prima</th><th scope="col" className="py-1.5 pl-2 text-right font-medium"><span className="sr-only">Variazione</span></th></tr></thead>
+          <div className="relative overflow-x-auto print:overflow-visible" role="region" aria-labelledby="report-confronto" tabIndex={0}><table className="mt-2 w-full text-[13px] sm:text-sm print:text-[11px]"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th scope="col" className="py-1.5 pr-2 font-medium"><span className="sr-only">Misura</span></th><th scope="col" className="py-1.5 pl-2 text-right font-medium">Adesso</th><th scope="col" className="py-1.5 pl-2 text-right font-medium">Prima</th><th scope="col" className="py-1.5 pl-2 text-right font-medium"><span className="sr-only">Variazione</span></th></tr></thead>
             <tbody className="divide-y">{confronti(dati).map((c) => { const v = (n: number | null) => (n === null ? "—" : c.euro ? formatCurrency(n) : formatCount(n)); return (
               <tr key={c.titolo}><th scope="row" className="py-1.5 pr-2 text-left font-normal">{c.titolo}</th><td className="whitespace-nowrap py-1.5 pl-2 text-right font-medium tabular-nums">{v(c.adesso)}</td><td className="whitespace-nowrap py-1.5 pl-2 text-right tabular-nums text-muted-foreground">{v(c.prima)}</td>
-                <td className={cn("whitespace-nowrap py-1.5 pl-2 text-right tabular-nums", c.meglio === null ? "text-muted-foreground" : c.meglio ? BENE : GRAVE)}>{c.delta === null ? "" : `${c.delta > 0 ? "+" : ""}${c.delta}%`}</td></tr>); })}</tbody></table>
+                <td className={cn("whitespace-nowrap py-1.5 pl-2 text-right tabular-nums", c.meglio === null ? "text-muted-foreground" : c.meglio ? BENE : GRAVE)}>{c.delta === null ? "" : `${c.delta > 0 ? "+" : ""}${c.delta}%`}</td></tr>); })}</tbody></table></div>
           <p className="mt-2 text-xs text-muted-foreground">Prima: {periodoPrima}, {giorni} giorni come questo.</p>
         </section>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] print:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] print:gap-3">
-        <LeadAlGiorno serie={cliente.lead_giorni} />
+        <LeadAlGiorno serie={cliente.lead_giorni} note={noteGrafico(commento)} />
         <section aria-labelledby="report-canali" className="break-inside-avoid rounded-xl border bg-card p-3 sm:p-4">
           <h2 id="report-canali" className="text-sm font-semibold">Da dove arrivano</h2>
           <ul className="mt-3 space-y-3">{canali.map(([nome, n]) => (

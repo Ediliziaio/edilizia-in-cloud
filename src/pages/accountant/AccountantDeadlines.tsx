@@ -28,14 +28,16 @@ export default function AccountantDeadlines() {
   const [nuova, setNuova] = useState(false), [modelli, setModelli] = useState(false);
   const [scelte, setScelte] = useState<ReadonlySet<string>>(new Set());
 
-  const filtri = { cerca: valore("q"), cliente: valore("cliente"), chi: valore("chi"), tipo: valore("tipo"), stato: valore("stato"), io: colleghi.miei, oggi };
+  const data = /^\d{4}-\d{2}-\d{2}$/.test(valore("data")) ? valore("data") : "";
+  const titolo = valore("titolo");
+  const filtri = { data, titolo, cerca: valore("q"), cliente: valore("cliente"), chi: valore("chi"), tipo: valore("tipo"), stato: valore("stato"), io: colleghi.miei, oggi };
   const base = filtraScadenze(q.voci, { ...filtri, stato: "tutte" }), voci = filtraScadenze(q.voci, filtri);
   // Si agisce solo su ciò che si vede: una scelta nascosta da un filtro non conta.
   const agisci = voci.filter((v) => scelte.has(v.k)), bloccate = agisci.filter((v) => v.statoDaAzienda).length;
-  const GRUPPI = [["", "Da chiudere"], ["ritardo", "In ritardo"], ["settimana", "Entro 7 giorni"], ["in_corso", "In corso"], ["senza", "Senza incaricato"], ["chiuse", "Chiuse"], ["tutte", "Tutte"]] as const;
+  const GRUPPI = [["", "Da chiudere"], ["ritardo", "In ritardo"], ["oggi", "Oggi"], ["settimana", "Entro 7 giorni"], ["in_corso", "In corso"], ["senza", "Senza incaricato"], ["chiuse", "Chiuse"], ["tutte", "Tutte"]] as const;
   const nomi = useMemo(() => new Map(colleghi.colleghi.map((c) => [c.user_id, c.nome])), [colleghi.colleghi]);
   const senzaRegime = q.clienti.filter((c) => !c.iva_periodicita);
-  const attivi = ["q", "cliente", "chi", "tipo", "stato"].some((k) => valore(k));
+  const attivi = !!(data || titolo) || ["q", "cliente", "chi", "tipo", "stato"].some((k) => valore(k));
 
   function applica(cambi: Record<string, unknown>) {
     const righe = "stato" in cambi ? agisci.filter((v) => !v.statoDaAzienda) : agisci;
@@ -52,7 +54,7 @@ export default function AccountantDeadlines() {
     <div className="space-y-4">
       <StudioPageHeader title="Scadenzario" icon={CalendarClock} description={`Fino al ${dataBreve(al)}, con quelle degli ultimi ${GIORNI_INDIETRO} giorni`} action={
         <div className="flex flex-wrap gap-2 print:hidden">
-          <Button variant="outline" className="gap-1.5" disabled={!voci.length} onClick={esporta}><Download aria-hidden="true" className="size-4" /> Excel</Button>
+          <Button variant="outline" className="gap-1.5" disabled={!voci.length} onClick={esporta}><Download aria-hidden="true" className="size-4" /> CSV per Excel</Button>
           <Button variant="outline" className="gap-1.5" disabled={!voci.length} onClick={() => window.print()}><Printer aria-hidden="true" className="size-4" /> Stampa</Button>
           {colleghi.puoScrivere && <Button variant="outline" className="gap-1.5" disabled={!q.clienti.length} onClick={() => setModelli(true)}><CalendarPlus aria-hidden="true" className="size-4" /> Adempimenti dell’anno</Button>}
           {colleghi.puoScrivere && <Button className="gap-1.5" disabled={!q.clienti.length} onClick={() => setNuova(true)}><Plus aria-hidden="true" className="size-4" /> Nuova attività</Button>}
@@ -60,13 +62,17 @@ export default function AccountantDeadlines() {
       {modelli && <AdempimentiModello onChiudi={() => setModelli(false)} clienti={q.clienti} iniziali={valore("cliente") ? [valore("cliente")] : []} oggi={oggi} />}
       {nuova && <NuovaAttivita onChiudi={() => setNuova(false)} clienti={q.clienti} colleghi={colleghi.incaricabili} iniziali={valore("cliente") ? [valore("cliente")] : []} data={oggi} />}
       <StatoLettura q={q}>
+        {(data || titolo) && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+          <span className="min-w-0 break-words font-medium">{[data && data.split("-").reverse().join("/"), titolo].filter(Boolean).join(" · ")}</span>
+          <Button size="sm" variant="outline" className="print:hidden" onClick={() => cambia({ data: "", titolo: "" })}>Rimuovi filtro scadenza</Button>
+        </div>}
         <div className={rigaFiltri}>
           <CercaStudio etichetta="Cerca cliente o scadenza" valore={valore("q")} onChange={(v) => cambia({ q: v })} />
           <Scelta aria-label="Periodo" value={finestra} onChange={(e) => cambia({ giorni: e.target.value === "30" ? "" : e.target.value })}>{FINESTRE.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}</Scelta>
           <FiltroPersona valore={valore("chi")} onChange={(v) => cambia({ chi: v })} colleghi={colleghi.colleghi} />
           <Scelta aria-label="Tipo" value={valore("tipo")} onChange={(e) => cambia({ tipo: e.target.value })}><option value="">Tutti i tipi</option>{TIPI_SCADENZA.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</Scelta>
           <Scelta aria-label="Cliente" className="w-44" value={valore("cliente")} onChange={(e) => cambia({ cliente: e.target.value })}><option value="">Tutti i clienti</option>{q.clienti.map((c) => <option key={c.company_id} value={c.company_id}>{c.nome}</option>)}</Scelta>
-          {attivi && <Button size="sm" variant="ghost" onClick={() => cambia({ q: "", cliente: "", chi: "", tipo: "", stato: "" })}>Azzera filtri</Button>}
+          {attivi && <Button size="sm" variant="ghost" onClick={() => cambia({ data: "", titolo: "", q: "", cliente: "", chi: "", tipo: "", stato: "" })}>Azzera filtri</Button>}
         </div>
         <Gruppi etichetta="Quali scadenze" valore={valore("stato")} onChange={(v) => cambia({ stato: v })} gruppi={GRUPPI.map(([value, label]) => ({ value, label, n: base.filter((v) => nelGruppo(v, value, oggi)).length, grave: value === "ritardo" }))} />
         {agisci.length > 0 && (

@@ -17381,6 +17381,7 @@ const dizionario: Dizionario = {
   "Appuntamenti e prenotazioni · Orari": "المواعيد والحجوزات · الأوقات",
   "Appuntamenti e prenotazioni · Spostamenti": "المواعيد والحجوزات · التنقلات",
   "Modelli di permessi": "نماذج الصلاحيات",
+  "Documenti e messaggi dello studio": "وثائق ورسائل مكتب المحاسبة",
   "Commercialista": "الكونطابل",
   "Venditori e provvigioni": "البايعين والعمولات",
   "Dipendenti e operai": "المستخدمين والخدامة",

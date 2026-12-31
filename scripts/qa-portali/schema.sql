@@ -1,0 +1,25 @@
+-- Solo fixture per un cluster vuoto. Le dipendenze esterne di autenticazione sono simulate. Non usare nei database Supabase.
+create role anon;
+create role authenticated;
+create schema private;
+create schema auth;
+create function auth.uid() returns uuid language sql as $$select '00000000-0000-0000-0000-000000000001'::uuid$$;
+create table public.accountant_firms(id uuid primary key,status text);
+create table public.companies(id uuid primary key);
+create table public.agenzie(id uuid primary key,nome text);
+create table public.agenzia_deleghe(company_id uuid,agenzia_id uuid,revocata_il timestamptz,concessa_il timestamptz);
+create table public.agenzia_report(id uuid primary key,agenzia_id uuid,company_id uuid,salvato_il timestamptz,commento text,dal date,al date,dati jsonb);
+create table public.accountant_company_access(firm_id uuid, company_id uuid,status text);
+create table public.accountant_firm_members(firm_id uuid,user_id uuid,role text,status text);
+create table public.studio_messaggi(firm_id uuid,company_id uuid,da_studio boolean,autore uuid,testo text);
+create function private.azienda_solo_amministratore(uuid) returns void language sql as $$ select $$;
+create function private.azienda_verifica_studio(uuid,uuid) returns void language sql as $$ select $$;
+create function private.studio_ruolo(uuid) returns text language sql as $$ select 'admin' $$;
+create function private.studio_puo_scrivere(uuid) returns text language sql as $$ select 'admin' $$;
+create function private.studio_verifica_azienda(uuid,uuid) returns void language sql as $$ select $$;
+create function public.studio_scrivi_messaggio(uuid,uuid,text) returns uuid language sql as $$ select auth.uid() $$;
+create function public.azienda_scrivi_allo_studio(p_azienda uuid,p_studio uuid,p_testo text) returns uuid language sql as $$ select auth.uid() $$;
+create function private.agenzia_report_mio(uuid) returns uuid language sql as $$ select $1 $$;
+create function private.agenzia_titolare() returns uuid language sql as $$ select auth.uid() $$;
+create table private.cg_fatture_vendite_iva_fonti(company_id uuid,deleted_at date,data_emissione date,tipo text,stato text,imponibile_totale numeric);
+create table public.fatture_ricevute(company_id uuid,data_fattura date,tipo_documento text,stato text,imponibile_totale numeric);

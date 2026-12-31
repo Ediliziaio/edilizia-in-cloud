@@ -1,3 +1,4 @@
+import { Ricevuti } from "@/components/portali/Condivisione";
 /**
  * Cruscotto → Marketing (/azienda/marketing): quanti lead arrivano, quanti diventano contratti, cosa
  * aspetta una mossa e chi la deve fare.
@@ -181,7 +182,7 @@ function CruscottoMarketing({ companyId, incorporata, children }: PropsArea & { 
   return (
     <>
       {children({
-        sopra: !incorporata && <AvvisiNuoviLead />,
+        sopra: !incorporata && <><AvvisiNuoviLead />{p.isAdmin && <Ricevuti azienda={companyId} />}</>,
         filtri: <DashboardFilters companyId={companyId} filters={filters} onUpdate={updateFilters} persone={p.onlyAssigned ? [] : nomiStaff} fonti={fonti} />,
         avviso: letture.length > 0 && (
           <AvvisoDati grave onRiprova={() => { for (const { q } of letture) void q.refetch(); }}>
