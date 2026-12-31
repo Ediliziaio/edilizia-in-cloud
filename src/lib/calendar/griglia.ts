@@ -94,10 +94,10 @@ export function oreGriglia(blocchi: Pick<Blocco, "da" | "a">[]) {
 }
 
 /** Il nuovo orario dopo un trascinamento, a scatti di 15 minuti e senza uscire dal giorno. La durata non cambia. */
-export function orarioSpostato(inizio: string, fine: string | null | undefined, spostamento: number) {
+export function orarioSpostato(inizio: string, fine: string | null | undefined, spostamento: number, preciso = false) {
   const da = minutiOra(inizio) ?? 0, a = minutiOra(fine);
   const durata = a != null && a > da ? a - da : null;
-  const scatti = Math.round(spostamento / SCATTO) * SCATTO;
+  const scatti = preciso ? spostamento : Math.round(spostamento / SCATTO) * SCATTO;
   const nuovo = Math.max(0, Math.min(FINE_GIORNO - (durata ?? SCATTO) - (durata ? 1 : 0), da + scatti));
   return { inizio: oraMinuti(nuovo), fine: durata ? oraMinuti(nuovo + durata) : (fine?.slice(0, 5) ?? null) };
 }

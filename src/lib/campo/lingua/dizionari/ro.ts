@@ -2,6 +2,18 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Escludi la pausa": "Exclude pauza",
+  "Confronta fasce": "Compară intervalele",
+  "Scegli un orario successivo a quello attuale.": "Alege o oră ulterioară.",
+  "Nessuna proposta verificata": "Nicio propunere verificată",
+  "Cerca alternative sulla mappa": "Caută alternative pe hartă",
+  "Ingrandisci gruppo": "Mărește grupul",
+  "Inquadra tutti": "Afișează toate punctele",
+  "Centra selezione": "Centrează selecția",
+  "Cerca luogo, cliente o persona": "Caută loc, client sau persoană",
+  "Raggio in linea d’aria": "Rază în linie dreaptă",
+  "Disponibilità esterna incompleta. Verifica prima di assegnare.": "Disponibilitate externă incompletă. Verifică înainte de alocare.",
+  "La durata supera la giornata. Scegli un altro orario.": "Durata depășește ziua. Alege altă oră.",
   "Competenza per le sostituzioni": "Competență pentru înlocuitori",
   "Competenze non disponibili. Verificale prima di assegnare.": "Competențe indisponibile. Verifică-le înainte de alocare.",
   "Simulazione attiva · Ripristina ore": "Simulare activă · Restabilește orele",

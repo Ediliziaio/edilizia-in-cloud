@@ -1,3 +1,6 @@
+import { useCollegamentiGoogle, useImpegniEsterni } from "@/hooks/useImpegniEsterni";
+import type { AmbitoImpegni } from "@/lib/calendar/disponibilita";
+import { firmaTappe, perPersona, ripristinaOrari } from "@/lib/calendar/disponibilita";
 import { campiAppuntamentoCommessa } from "@/lib/campiAppuntamentoCommessa";
 import { useViewPreference } from "@/hooks/useViewPreference";
 import { useMarketingSelection } from "@/hooks/useMarketingSelection";
@@ -119,97 +122,6 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
   const calendarSettingsPath = isAdminContext
     ? "/admin/impostazioni/calendari"
     : "/azienda/impostazioni/calendari";
-
-  // Fetch Google busy slots for marketing calendar overlay.
-  // 2026-05-26: enabled allargato a `hasGoogleConnection` (era isGoogleConnected
-  // che richiedeva anche primary_calendar_id != null). Adesso il sync function
-  // setta automaticamente "primary" come default, ma se la query partiva prima
-  // del sync iniziale, restava disabilitata fino a hard refresh.
-  const { data: googleBusySlots = [], error: googleBusyError, refetch: refetchGoogleBusySlots } = useQuery({
-    queryKey: ["gcal-busy-slots", companyId, permissions.onlyAssigned, user?.id],
-    queryFn: async () => {
-      if (!companyId) return [];
-      let q = supabase
-        .from("google_calendar_busy_slots")
-        .select("id, start_at, end_at, summary, is_all_day, user_id, google_calendar_id, google_event_id")
-        .eq("company_id", companyId);
-      // Ruolo ristretto (es. commerciale, only_assigned): vede SOLO il proprio
-      // calendario Google. I ruoli con accesso pieno (admin / call center) vedono tutto.
-      if (permissions.onlyAssigned && user?.id) q = q.eq("user_id", user.id);
-      const { data, error } = await q;
-      if (error) throw error;
-      return data || [];
-    },
-    enabled: !!companyId && (googleSync.hasGoogleConnection || googleSync.hasAnyCompanyGoogleConnection),
-    staleTime: 2 * 60 * 1000,
-  });
-
-  // Gli appuntamenti CRM esportati su Google tornano indietro come "busy slot"
-  // (webhook Google → google_calendar_busy_slots). Senza questo, ogni
-  // appuntamento compariva DUE volte nel calendario: una come appuntamento e
-  // una come impegno Google. Qui gli id degli eventi Google che sono un nostro
-  // appuntamento, per non ridisegnarli come impegno esterno.
-  const { data: crmGoogleEventIds = [] } = useQuery({
-    queryKey: ["gcal-crm-event-ids", companyId, user?.id, permissions.onlyAssigned],
-    queryFn: async () => {
-      if (!companyId) return [];
-      const { data, error } = await supabase
-        .from("google_calendar_event_map")
-        .select("google_event_id,appointment_id")
-        .eq("company_id", companyId);
-      if (error) throw error;
-      return data ?? [];
-    },
-    enabled: !!companyId && (googleSync.hasGoogleConnection || googleSync.hasAnyCompanyGoogleConnection),
-    staleTime: 2 * 60 * 1000,
-  });
-
-  // Fetch Apple Calendar busy slots for marketing calendar overlay
-  const { data: appleBusySlots = [], error: appleBusyError, refetch: refetchAppleBusySlots } = useQuery({
-    queryKey: ["apple-busy-slots", companyId, permissions.onlyAssigned, user?.id],
-    queryFn: async () => {
-      if (!companyId) return [];
-      let q = supabase
-        .from("apple_calendar_busy_slots")
-        .select("id, start_at, end_at, summary, is_all_day, user_id, caldav_calendar_url")
-        .eq("company_id", companyId);
-      // Ruolo ristretto: solo il proprio calendario Apple (vedi nota busy Google).
-      if (permissions.onlyAssigned && user?.id) q = q.eq("user_id", user.id);
-      const { data, error } = await q;
-      if (error) throw error;
-      return (data || []).map((s: any) => ({
-        ...s,
-        google_calendar_id: s.caldav_calendar_url,
-        provider: "apple",
-      }));
-    },
-    enabled: !!companyId && isAppleConnected,
-    staleTime: 2 * 60 * 1000,
-  });
-
-  // Outlook (Microsoft 365): la sync scrive in outlook_calendar_busy_slots, ma
-  // fino al 2026-09-08 li leggeva solo la prenotazione pubblica — nel
-  // calendario interno gli impegni Outlook non comparivano.
-  const { data: outlookBusySlots = [], error: outlookBusyError, refetch: refetchOutlookBusySlots } = useQuery({
-    queryKey: ["outlook-busy-slots", companyId, permissions.onlyAssigned, user?.id],
-    queryFn: async () => {
-      if (!companyId) return [];
-      let q = supabase
-        .from("outlook_calendar_busy_slots")
-        .select("id, start_at, end_at, summary, is_all_day, user_id, outlook_event_id")
-        .eq("company_id", companyId);
-      if (permissions.onlyAssigned && user?.id) q = q.eq("user_id", user.id);
-      const { data, error } = await q;
-      if (error) throw error;
-      return (data || []).map((s: { id: string; start_at: string; end_at: string; summary: string | null; is_all_day: boolean; user_id: string; outlook_event_id: string | null }) => ({
-        ...s,
-        google_calendar_id: s.outlook_event_id,
-        provider: "outlook" as const,
-      }));
-    },
-    enabled: !!companyId && isOutlookConnected,
-    staleTime: 2 * 60 * 1000,
-  });
 
   const [searchParams, setSearchParams] = useSearchParams();
   const [wide, setWide] = useState(false);
@@ -462,6 +374,17 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
     gcTime: 10 * 60 * 1000,
   });
 
+  const ambitoEsterno: AmbitoImpegni = {
+    azienda: permissions.isLoading ? undefined : companyId, utente: user?.id,
+    visibilita: permissions.onlyAssigned ? "personale" : "squadra",
+    dal: dateRange.start, al: dateRange.end,
+  };
+  const googleAttivo = googleSync.hasGoogleConnection || googleSync.hasAnyCompanyGoogleConnection;
+  const { data: googleBusySlots, error: googleBusyError, refetch: refetchGoogleBusySlots, updatedAt: ultimoGoogle } = useImpegniEsterni("google", ambitoEsterno, googleAttivo);
+  const { data: appleBusySlots, error: appleBusyError, refetch: refetchAppleBusySlots, updatedAt: ultimoApple } = useImpegniEsterni("apple", ambitoEsterno, isAppleConnected);
+  const { data: outlookBusySlots, error: outlookBusyError, refetch: refetchOutlookBusySlots, updatedAt: ultimoOutlook } = useImpegniEsterni("outlook", ambitoEsterno, isOutlookConnected);
+  const { data: crmGoogleEventIds = [], error: mappingError, refetch: refetchMapping } =
+    useCollegamentiGoogle(ambitoEsterno, rawAppointments.map(a => a.id), googleAttivo);
   const busySlots = useMemo(
     () => {
       const visible = new Set(rawAppointments.map((a) => a.id));
@@ -592,7 +515,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
     return busySlots.filter((s: any) => s.user_id && selectedUserIds.includes(s.user_id));
   }, [busySlots, selectedUserIds, users.length]);
 
-  const calendarLoadError = calendarsError || appointmentsError || contactsError || googleBusyError || appleBusyError || outlookBusyError;
+  const calendarLoadError = calendarsError || appointmentsError || contactsError || googleBusyError || appleBusyError || outlookBusyError || mappingError;
   const calendarLoadErrorMessage =
     calendarLoadError instanceof Error
       ? calendarLoadError.message
@@ -633,7 +556,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
           isSameDay(parseISO(a.appointment_date), targetDate) &&
           a.lat != null &&
           a.lng != null &&
-          !a.is_blocked_slot && a.status !== "annullato" && !a.meeting_url
+          !a.is_blocked_slot && !a.cancelled_at && a.status !== "annullato" && !a.meeting_url
       )
       .sort((a: any, b: any) => (a.appointment_time || "09:00").localeCompare(b.appointment_time || "09:00"));
   }, [filteredAppointments]);
@@ -642,7 +565,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
   // 2026-06-11: passato da maps-proxy (Google Directions — chiave mai
   // configurata, tornava sempre []) a getRoute() → HERE con traffico reale
   // e fallback OSRM. I legs HERE sono per-tratta nello stesso ordine.
-  const computeTravelLegsForDate = useCallback(async (aptsWithCoords: any[]): Promise<TravelLeg[]> => {
+  const computeTravelLegsForPerson = useCallback(async (aptsWithCoords: any[]): Promise<TravelLeg[]> => {
     const waypoints: { lat: number; lng: number }[] = [];
     if (baseCalendarWaypoint) waypoints.push(baseCalendarWaypoint);
     waypoints.push(...aptsWithCoords.map((a: any) => ({ lat: a.lat, lng: a.lng })));
@@ -686,18 +609,15 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
     return getApptsWithCoordsForDate(currentDate);
   }, [calendarView, currentDate, getApptsWithCoordsForDate]);
 
-  // 2026-05-27 (perf fix 3): queryKey stabilizzata.
-  // Prima `dayAppointmentsWithCoords.map(a => a.id).join(",")` veniva ricalcolata
-  // ad ogni render con potenziale ordine diverso → cache miss continui → raffica
-  // di chiamate al geocoding/directions API esterno. Ora memoizziamo l'id-string
-  // ordinata in `useMemo` così la query key è veramente stabile tra render.
-  const dayTravelKey = useMemo(
-    () => dayAppointmentsWithCoords.map((a: any) => a.id).sort().join(","),
-    [dayAppointmentsWithCoords]
-  );
+  const computeTravelLegsForDate = useCallback(async (tappe: typeof dayAppointmentsWithCoords) => {
+    const tratte: TravelLeg[] = [];
+    for (const gruppo of perPersona(tappe)) tratte.push(...await computeTravelLegsForPerson(gruppo));
+    return tratte;
+  }, [computeTravelLegsForPerson]);
+  const dayTravelKey = useMemo(() => firmaTappe(dayAppointmentsWithCoords), [dayAppointmentsWithCoords]);
 
   const { data: travelLegs = [] } = useQuery({
-    queryKey: ["travel-legs-day", baseCalendarWaypoint?.lat, dayTravelKey],
+    queryKey: ["travel-legs-day", companyId, user?.id, baseCalendarWaypoint?.lat, baseCalendarWaypoint?.lng, dayTravelKey],
     queryFn: () => computeTravelLegsForDate(dayAppointmentsWithCoords),
     enabled: activeTab === "calendar" && calendarView === "day" && (dayAppointmentsWithCoords.length >= 2 || (dayAppointmentsWithCoords.length >= 1 && !!baseCalendarWaypoint)),
     staleTime: 5 * 60 * 1000,
@@ -719,17 +639,11 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
       .filter((d) => d.aptsWithCoords.length >= 2 || (d.aptsWithCoords.length >= 1 && !!baseCalendarWaypoint));
   }, [calendarView, weekDays, getApptsWithCoordsForDate, baseCalendarWaypoint]);
 
-  // 2026-05-27 (perf): stesso pattern del dayTravelKey — ordina gli id per
-  // garantire stabilità della string anche se l'ordine degli appuntamenti
-  // dentro `aptsWithCoords` oscilla tra render (refetch / re-enrichment).
-  const weekTravelQueryKey = useMemo(() => {
-    return weekDaysWithAppts
-      .map((d) => `${d.dateKey}:${d.aptsWithCoords.map((a: any) => a.id).sort().join(",")}`)
-      .join("|");
-  }, [weekDaysWithAppts]);
+  const weekTravelQueryKey = useMemo(() => weekDaysWithAppts.map(d =>
+    [d.dateKey, firmaTappe(d.aptsWithCoords)]), [weekDaysWithAppts]);
 
   const { data: weekTravelLegs = {} } = useQuery({
-    queryKey: ["travel-legs-week", baseCalendarWaypoint?.lat, weekTravelQueryKey],
+    queryKey: ["travel-legs-week", companyId, user?.id, baseCalendarWaypoint?.lat, baseCalendarWaypoint?.lng, weekTravelQueryKey],
     queryFn: async (): Promise<Record<string, TravelLeg[]>> => {
       const result: Record<string, TravelLeg[]> = {};
       const entries = await Promise.all(
@@ -1005,18 +919,21 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
       if (sameDate && sameTime) return;
     }
 
-    const oldDate = current?.appointment_date;
-    const oldTime = current?.appointment_time;
-    const oldEndTime = current?.appointment_end_time;
-
+    if (!current?.updated_at) {
+      toast.error(tr("Appuntamento non modificabile. Ricarica e riprova."));
+      void refetchAppointments();
+      return;
+    }
     const updateData: TablesUpdate<"appointments"> = { appointment_date: newDate };
     if (newTime) {
       updateData.appointment_time = newTime;
       if (current?.appointment_time && current?.appointment_end_time) {
         const durationMin = timeToMin(current.appointment_end_time) - timeToMin(current.appointment_time);
-        if (durationMin > 0) {
-          updateData.appointment_end_time = addMinutesToTimeStr(newTime, durationMin);
+        if (durationMin <= 0 || timeToMin(newTime) + durationMin >= 1440) {
+          toast.error(tr("La durata supera la giornata. Scegli un altro orario."));
+          return;
         }
+        updateData.appointment_end_time = addMinutesToTimeStr(newTime, durationMin);
       }
     }
 
@@ -1053,7 +970,8 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
       .from("appointments")
       .update(updateData)
       .eq("id", appointmentId)
-      .eq("company_id", companyId).select("id,booking_outbox_managed").single();
+      .eq("company_id", companyId).eq("updated_at", current.updated_at)
+      .select("id,booking_outbox_managed,updated_at").maybeSingle();
 
     if (error || !moved?.id) {
       // Rollback optimistic update.
@@ -1068,19 +986,17 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
       action: {
         label: tr("Annulla"),
         onClick: async () => {
-          const rollback: TablesUpdate<"appointments"> = {};
-          if (oldDate) rollback.appointment_date = oldDate;
-          if (updateData.appointment_time && oldTime) rollback.appointment_time = oldTime;
-          if (updateData.appointment_end_time && oldEndTime !== undefined) rollback.appointment_end_time = oldEndTime;
+          const rollback = ripristinaOrari(current, updateData);
           let undoQuery = supabase
             .from("appointments")
             .update(rollback)
             .eq("id", appointmentId)
-            .eq("company_id", companyId!).eq("appointment_date", newDate);
+            .eq("company_id", companyId!).eq("updated_at", moved.updated_at).eq("appointment_date", newDate);
           if (updateData.appointment_time) undoQuery = undoQuery.eq("appointment_time", updateData.appointment_time);
           if (updateData.appointment_end_time) undoQuery = undoQuery.eq("appointment_end_time", updateData.appointment_end_time);
           const { data: undone, error: undoError } = await undoQuery.select("id,booking_outbox_managed").single();
           if (undoError || !undone?.id) {
+            void refetchAppointments();
             toast.error(tr("Errore nell'annullamento"));
           } else {
             toast.info(tr("Spostamento annullato"));
@@ -1092,6 +1008,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
             queryClient.invalidateQueries({ queryKey: ["marketing_opportunities"] });
             queryClient.invalidateQueries({ queryKey: ["contact_future_appointment"] });
             queryClient.invalidateQueries({ queryKey: ["appointments_for_slot"] });
+            queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
           }
         },
       },
@@ -1102,6 +1019,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
     queryClient.invalidateQueries({ queryKey: ["marketing_opportunities"] });
     queryClient.invalidateQueries({ queryKey: ["contact_future_appointment"] });
     queryClient.invalidateQueries({ queryKey: ["appointments_for_slot"] });
+    queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
     // showOperativi nei deps: la queryKey dell'optimistic update lo contiene —
     // senza, dopo un toggle il drop scriveva sulla cache key VECCHIA e l'item
     // "rimbalzava" alla posizione precedente fino al refetch.
@@ -1138,10 +1056,24 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
     // Guard: il drag-resize bypassa la validazione del dialog → evita di salvare
     // un orario di fine ≤ inizio (range non valido).
     const currentAppt = previousData?.find((a) => a.id === appointmentId);
-    const startHHMM = currentAppt?.appointment_time?.slice(0, 5);
+    if (!currentAppt?.updated_at) {
+      toast.error(tr("Appuntamento non modificabile. Ricarica e riprova."));
+      void refetchAppointments();
+      return;
+    }
+    const startHHMM = currentAppt.appointment_time?.slice(0, 5);
     if (startHHMM && newEndTime <= startHHMM) {
       toast.error(tr("L'orario di fine deve essere successivo all'inizio"));
       return;
+    }
+    if (!currentAppt.is_blocked_slot && startHHMM) {
+      try {
+        if (!(await via({companyId, persona: currentAppt.assigned_to, giorno: currentAppt.appointment_date,
+          inizio: startHHMM, fine: newEndTime, escludi: appointmentId}))) return;
+      } catch (e) {
+        toast.error(tr("Errore nel ridimensionamento"), {description: messaggioErrore(e)});
+        return;
+      }
     }
     queryClient.setQueryData<any[]>(queryKey, (old) => {
       if (!old) return old;
@@ -1156,7 +1088,8 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
       .from("appointments")
       .update({ appointment_end_time: newEndTime })
       .eq("id", appointmentId)
-      .eq("company_id", companyId).select("id,booking_outbox_managed").single();
+      .eq("company_id", companyId).eq("updated_at", currentAppt.updated_at)
+      .select("id,booking_outbox_managed").maybeSingle();
 
     if (error || !resized?.id) {
       queryClient.setQueryData(queryKey, (rows: typeof previousData) => rollbackAppointmentTiming(rows, previousData, appointmentId, { appointment_end_time: newEndTime }));
@@ -1170,8 +1103,9 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
     queryClient.invalidateQueries({ queryKey: ["marketing_opportunities"] });
     queryClient.invalidateQueries({ queryKey: ["contact_future_appointment"] });
     queryClient.invalidateQueries({ queryKey: ["appointments_for_slot"] });
+    queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
     // showOperativi nei deps per lo stesso motivo del drop (queryKey optimistic).
-  }, [refetchAppointments, queryClient, companyId, dateRange.start, dateRange.end, permissions.solaLettura, permissions.onlyAssigned, user?.id, showOperativi, sharedCalendarIds, syncExternalCalendarsForAppointment, tr]);
+  }, [via, refetchAppointments, queryClient, companyId, dateRange.start, dateRange.end, permissions.solaLettura, permissions.onlyAssigned, user?.id, showOperativi, sharedCalendarIds, syncExternalCalendarsForAppointment, tr]);
 
   // 2026-05-26: il sync resta INLINE — niente più navigate. Se non c'è
   // connessione mostriamo solo toast con CTA "Apri impostazioni" che apre
@@ -1207,14 +1141,17 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
       const results = await Promise.allSettled(tasks);
       const failed = results.filter((r) => r.status === "rejected").length;
 
-      await Promise.allSettled([
+      const letture = await Promise.allSettled([
+        refetchMapping(),
         refetchGoogleBusySlots(),
         refetchAppleBusySlots(),
         refetchOutlookBusySlots(),
         refetchAppointments(),
       ]);
 
-      if (failed === 0) {
+      if (letture.some(r => r.status === "rejected" || r.value.error)) {
+        toast.warning(tr("Disponibilità esterna incompleta. Verifica prima di assegnare."));
+      } else if (failed === 0) {
         toast.success(tr("Sincronizzazione completata"), {
           description: tr("Calendari esterni aggiornati."),
         });
@@ -1239,7 +1176,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
     outlookSync,
     refetchAppleBusySlots,
     refetchAppointments,
-    refetchGoogleBusySlots,
+    refetchGoogleBusySlots, refetchMapping,
     refetchOutlookBusySlots,
     tr,
   ]);
@@ -1393,7 +1330,12 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
-              <p className="font-semibold">{tr("Alcuni dati del calendario non sono stati caricati.")}</p>
+              <p className="font-semibold" role="alert">{googleBusyError || appleBusyError || outlookBusyError || mappingError
+                ? tr("Disponibilità esterna incompleta. Verifica prima di assegnare.")
+                : tr("Alcuni dati del calendario non sono stati caricati.")}</p>
+              {[[googleBusyError,"Google",ultimoGoogle],[appleBusyError,"Apple",ultimoApple],[outlookBusyError,"Outlook",ultimoOutlook]].map(([errore,nome,ultimo] ) =>
+                errore ? <p key={String(nome)}>{String(nome)} {ultimo ? tr("Ultimo aggiornamento: {data}", {data: new Date(Number(ultimo)).toLocaleString()}) : ""}</p> : null)}
+              {mappingError && <p>Google CRM</p>}
               <p className="mt-0.5 text-xs text-red-700">{calendarLoadErrorMessage}</p>
             </div>
           </div>
@@ -1405,6 +1347,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
             onClick={() => {
               void refetchCalendars();
               void refetchAppointments();
+              void refetchMapping();
               void refetchGoogleBusySlots();
               void refetchAppleBusySlots();
               void refetchOutlookBusySlots();
@@ -1712,6 +1655,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
           queryClient.invalidateQueries({ queryKey: ["marketing_opportunities"] });
           queryClient.invalidateQueries({ queryKey: ["contact_future_appointment"] });
           queryClient.invalidateQueries({ queryKey: ["appointments_for_slot"] });
+          queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
           queryClient.invalidateQueries({ queryKey: ["contact_appointments"] });
           queryClient.invalidateQueries({ queryKey: queryKeys.marketing.all });
         }}

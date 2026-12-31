@@ -2,6 +2,18 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Escludi la pausa": "Përjashto pushimin",
+  "Confronta fasce": "Krahaso oraret",
+  "Scegli un orario successivo a quello attuale.": "Zgjidh një orë më të vonë.",
+  "Nessuna proposta verificata": "Asnjë propozim i verifikuar",
+  "Cerca alternative sulla mappa": "Kërko alternativa në hartë",
+  "Ingrandisci gruppo": "Zmadho grupin",
+  "Inquadra tutti": "Shfaq të gjitha pikat",
+  "Centra selezione": "Qendërzo përzgjedhjen",
+  "Cerca luogo, cliente o persona": "Kërko vend, klient ose person",
+  "Raggio in linea d’aria": "Rrezja në vijë të drejtë",
+  "Disponibilità esterna incompleta. Verifica prima di assegnare.": "Disponueshmëria e jashtme është e paplotë. Verifiko para caktimit.",
+  "La durata supera la giornata. Scegli un altro orario.": "Kohëzgjatja kalon mesnatën. Zgjidh një orar tjetër.",
   "Competenza per le sostituzioni": "Aftësia për zëvendësime",
   "Competenze non disponibili. Verificale prima di assegnare.": "Aftësitë nuk janë të disponueshme. Verifikoji para caktimit.",
   "Simulazione attiva · Ripristina ore": "Simulim aktiv · Rikthe orët",

@@ -2,6 +2,18 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Escludi la pausa": "Exclure la pause",
+  "Confronta fasce": "Comparer les créneaux",
+  "Scegli un orario successivo a quello attuale.": "Choisissez une heure ultérieure.",
+  "Nessuna proposta verificata": "Aucune proposition vérifiée",
+  "Cerca alternative sulla mappa": "Chercher des alternatives sur la carte",
+  "Ingrandisci gruppo": "Agrandir le groupe",
+  "Inquadra tutti": "Afficher tous les points",
+  "Centra selezione": "Centrer la sélection",
+  "Cerca luogo, cliente o persona": "Rechercher un lieu, un client ou une personne",
+  "Raggio in linea d’aria": "Rayon à vol d’oiseau",
+  "Disponibilità esterna incompleta. Verifica prima di assegnare.": "Disponibilités externes incomplètes. Vérifiez avant d’affecter.",
+  "La durata supera la giornata. Scegli un altro orario.": "La durée dépasse la journée. Choisissez une autre heure.",
   "Competenza per le sostituzioni": "Compétence des remplaçants",
   "Competenze non disponibili. Verificale prima di assegnare.": "Compétences indisponibles. Vérifiez-les avant l’affectation.",
   "Simulazione attiva · Ripristina ore": "Simulation active · Rétablir les heures",

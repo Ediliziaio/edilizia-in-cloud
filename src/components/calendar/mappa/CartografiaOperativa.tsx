@@ -15,6 +15,7 @@ export type Pin = { id: string; titolo: string; punto: Coordinate; numero?: numb
 export type InquadraturaMappa = Coordinate & { zoom: number; firma: string };
 
 interface Props {
+  strumenti?: boolean; zona?: {punto: Coordinate; km: number};
   pin: Pin[];
   selezionato: string | null;
   percorso?: LineaPercorso[];
@@ -107,7 +108,7 @@ function evidenziaPin(livello: LivelloPin | undefined, id: string | null) {
 
 export default function CartografiaOperativa({
   pin, selezionato, percorso = nessunPercorso, trattaSelezionata, onTratta, nomiPin, bozza, tileConsentito, erroreTiles,
-  attesaPunti, contesto = "", inquadratura, onInquadratura, onSeleziona, onPunto, fuoco, rotellinaAlClic, classeAltezza,
+  attesaPunti, contesto = "", inquadratura, onInquadratura, onSeleziona, onPunto, fuoco, rotellinaAlClic, classeAltezza, strumenti, zona,
 }: Props) {
   const t = useT();
   const contenitore = useRef<HTMLDivElement>(null);
@@ -126,6 +127,7 @@ export default function CartografiaOperativa({
   const azioni = useRef({ onSeleziona, onInquadratura, onTratta });
   const [errore, setErrore] = useState(false);
   const [mappaPronta, setMappaPronta] = useState(false);
+  const [ampia, setAmpia] = useState(false);
   const [zoom, setZoom] = useState(inquadratura?.zoom ?? 6);
 
   useLayoutEffect(() => { azioni.current = { onSeleziona, onInquadratura, onTratta }; }, [onSeleziona, onInquadratura, onTratta]);
@@ -330,10 +332,22 @@ export default function CartografiaOperativa({
       else marker.bindPopup(() => {
         const elenco = document.createElement("div");
         elenco.className = "grid max-h-48 max-w-64 gap-0.5 overflow-auto text-[11px] leading-4";
+        const bounds = L.latLngBounds(g.pin.map(p => L.latLng(p.punto.lat, p.punto.lng)));
+        if (!bounds.getNorthEast().equals(bounds.getSouthWest()) && zoom < istanza.getMaxZoom()) {
+          const apri = document.createElement("button");
+          apri.type = "button";
+          apri.className = "min-h-10 rounded bg-slate-100 px-2 font-semibold text-slate-900";
+          apri.textContent = t("Ingrandisci gruppo");
+          apri.onclick = () => {
+            marker.closePopup();
+            istanza.fitBounds(bounds, {padding:[36,36], maxZoom:19, animate:false});
+          };
+          elenco.append(apri);
+        }
         g.pin.forEach(p => {
           const b = document.createElement("button");
           b.type = "button";
-          b.className = "min-h-0 truncate rounded px-1.5 py-1 text-left hover:bg-slate-100";
+          b.className = "min-h-10 truncate rounded px-1.5 py-1 text-left hover:bg-slate-100";
           b.textContent = `${p.numero != null ? `${p.numero}. ` : ""}${p.titolo}${p.avviso ? ` · ${t("fuori copertura")}` : ""}`;
           b.onclick = () => { marker.closePopup(); azioni.current.onSeleziona(p.id); };
           elenco.append(b);
@@ -428,11 +442,35 @@ export default function CartografiaOperativa({
     selezionata?.bringToFront();
   }, [percorso, trattaSelezionata, modificaPin, t]);
 
+  const lat = zona?.punto.lat, lng = zona?.punto.lng, km = zona?.km;
+  useEffect(() => {
+    if (lat == null || lng == null || !km || !mappa.current) return;
+    const area = L.circle([lat,lng], { radius:km*1000, interactive:false, weight:2,
+      color:"#0369a1", fillOpacity:0.06, dashArray:"6 5" }).addTo(mappa.current);
+    const bounds = area.getBounds();
+    mappa.current.fitBounds(bounds, { padding:[20,20], animate:false });
+    limiteAutomatico.current = bounds;
+    return () => { area.remove(); };
+  }, [lat,lng,km]);
+  const scelto = pin.find(p => p.id === selezionato);
+  const pulsante = "min-h-10 rounded-md border bg-background px-3 text-xs font-medium hover:bg-muted disabled:opacity-50";
   return <div className="min-w-0 space-y-2">
+    {strumenti && <div className="flex flex-wrap gap-1">
+      <button type="button" className={pulsante} disabled={!pin.length} onClick={() => {
+        const bounds = L.latLngBounds(pin.map(p => L.latLng(p.punto.lat, p.punto.lng)));
+        mappa.current?.fitBounds(bounds, {padding:[32,32], maxZoom:16, animate:false});
+        limiteAutomatico.current = bounds;
+      }}>{t("Inquadra tutti")}</button>
+      {scelto && <button type="button" className={pulsante} onClick={() => {
+        mappa.current?.setView([scelto.punto.lat, scelto.punto.lng], Math.max(16, zoom), {animate:false});
+      }}>{t("Centra selezione")}</button>}
+      <button type="button" className={pulsante + " ms-auto"} aria-pressed={ampia}
+        onClick={() => setAmpia(v => !v)}>{ampia ? t("Riduci") : t("Espandi")}</button>
+    </div>}
     {/* L'altezza sta sul contenitore esterno: il className del div della mappa non
         deve mai cambiare, perché React lo riscrive e cancella le classi che Leaflet
         ci aggiunge (leaflet-container…): senza, le linee finivano larghe zero. */}
-    <div className={cn("relative", classeAltezza ?? "h-[40dvh] min-h-64 lg:h-[34rem]")}>
+    <div className={cn("relative", ampia ? "h-[75dvh] min-h-72" : classeAltezza ?? "h-[40dvh] min-h-64 lg:h-[34rem]")}>
       <div ref={contenitore} role="region" aria-label={t("Mappa operativa")} data-livello-zoom={zoom} data-cartografia={mappaPronta ? "pronta" : "in-attesa"} className="absolute inset-0 isolate overflow-hidden rounded-lg border bg-slate-100" />
     </div>
     {stileMappa && tileConsentito && !mappaPronta && !errore && <p role="status" className="px-1 text-xs text-muted-foreground">{t("Caricamento mappa stradale…")}</p>}

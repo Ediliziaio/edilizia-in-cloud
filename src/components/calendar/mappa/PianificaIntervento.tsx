@@ -1,3 +1,4 @@
+import { ConfrontoFasce } from "./ConfrontoFasce";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,6 +48,7 @@ export default function PianificaIntervento({ company, ambito, giorno, nomeDesti
   const [tipo, setTipo] = useState<TipoCandidato>(ambito === "vendite" && vendite ? "vendite" : lavori ? "squadre" : "vendite");
   const [qualifica, setQualifica] = useState("");
   const [esito, setEsito] = useState<EsitoVicini>();
+  const [confrontando, setConfrontando] = useState(false);
   const [attesa, setAttesa] = useState(false);
   const [errore, setErrore] = useState("");
 
@@ -60,7 +62,7 @@ export default function PianificaIntervento({ company, ambito, giorno, nomeDesti
   const durata = inizioMinuti == null ? null : (minuti(fine) ?? 0) - inizioMinuti;
   const cerca = async () => {
     const messaggio = erroreFasciaVicini(data, inizio, fine, new Date());
-    if (attesa || messaggio) {
+    if (attesa || confrontando || messaggio) {
       if (messaggio) { setErrore(messaggio); setEsito(undefined); }
       return;
     }
@@ -104,8 +106,15 @@ export default function PianificaIntervento({ company, ambito, giorno, nomeDesti
           onClick={() => cambiaFascia(fasciaInizialeVicini(data >= oggi && data <= ultimaData ? data : oggi, new Date()))}>{t("Prima fascia utile")}</Button>}
       </div>
       {validazione && !errore && <p className="text-sm text-destructive">{t(validazione)}</p>}
-      <Button type="button" onClick={() => void cerca()} disabled={attesa || !!validazione}>{attesa ? t("Controllo disponibilità…") : t("Valuta candidati")}</Button>
+      <Button type="button" onClick={() => void cerca()} disabled={confrontando || attesa || !!validazione}>{attesa ? t("Controllo disponibilità…") : t("Valuta candidati")}</Button>
     </div>
+    <ConfrontoFasce key={JSON.stringify([company, ambito, data, inizio, fine, tipo, qualifica, escludi, meta])}
+      fascia={fascia} company={company} ambito={ambito} tipo={tipo} meta={meta} qualifica={qualifica}
+      occupato={setConfrontando} azzera={() => {setEsito(undefined); setErrore("");}}
+      escludi={escludi} disabilitato={attesa || !!validazione} scegli={opzione => {
+        cambiaFascia(opzione.fascia);
+        setEsito(opzione.esito);
+      }}/>
     {errore && <p role="alert" className="text-sm text-destructive">{t(errore)}</p>}
     {esito && <div aria-live="polite" className="space-y-2 text-sm">
       <p className="font-medium">{esito.metodo === "linea" ? t("Distanza in linea d’aria") : t("Tra i candidati valutati · {n} su {totale}", { n: esito.valutati, totale: esito.totale })}</p>
@@ -126,7 +135,11 @@ export default function PianificaIntervento({ company, ambito, giorno, nomeDesti
           </p>}
           {esito.metodo === "strada" && r.secondi != null && onProposta && puoProporre?.(tipo, r.id) &&
             <Button className="mt-1" type="button" size="sm" variant="outline"
-              onClick={() => onProposta({ tipo, id: r.id, nome: r.nome, giorno: data, inizio, fine })}>{t("Rivedi assegnazione")}</Button>}
+              disabled={!!validazione} onClick={() => {
+                const errore = erroreFasciaVicini(data, inizio, fine, new Date());
+                if (errore) { setErrore(errore); setEsito(undefined); return; }
+                onProposta({ tipo, id: r.id, nome: r.nome, giorno: data, inizio, fine });
+              }}>{t("Rivedi assegnazione")}</Button>}
         </li>)}
       </ol>
       {!!esito.esclusi?.length && <div className="space-y-1.5">

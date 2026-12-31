@@ -2,6 +2,18 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Escludi la pausa": "استبعاد الاستراحة",
+  "Confronta fasce": "مقارنة الفترات",
+  "Scegli un orario successivo a quello attuale.": "اختر وقتاً لاحقاً.",
+  "Nessuna proposta verificata": "لا يوجد اقتراح تم التحقق منه",
+  "Cerca alternative sulla mappa": "البحث عن بدائل على الخريطة",
+  "Ingrandisci gruppo": "تكبير المجموعة",
+  "Inquadra tutti": "إظهار جميع النقاط",
+  "Centra selezione": "توسيط التحديد",
+  "Cerca luogo, cliente o persona": "البحث عن مكان أو عميل أو شخص",
+  "Raggio in linea d’aria": "نصف القطر بخط مستقيم",
+  "Disponibilità esterna incompleta. Verifica prima di assegnare.": "بيانات التوفر الخارجية غير مكتملة. تحقق قبل إسناد المهمة.",
+  "La durata supera la giornata. Scegli un altro orario.": "المدة تتجاوز نهاية اليوم. اختر وقتاً آخر.",
   "Competenza per le sostituzioni": "مهارة البدلاء",
   "Competenze non disponibili. Verificale prima di assegnare.": "المهارات غير متاحة. تحقق منها قبل إسناد المهمة.",
   "Simulazione attiva · Ripristina ore": "المحاكاة نشطة · استعادة الساعات",
