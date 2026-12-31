@@ -45,15 +45,15 @@ export function StatoLettura({ q, children }: { q: { isPending: boolean; isError
 /** Riga dei filtri: sul telefono la ricerca sta da sola e le tendine a due a due. */
 export const rigaFiltri = "grid grid-cols-2 items-center gap-2 print:hidden sm:flex sm:flex-wrap [&>div:first-child]:col-span-2";
 export const collegamento = "font-medium text-blue-700 hover:underline dark:text-blue-300";
-export const riquadro = "min-w-0 rounded-xl border bg-card";
+export const riquadro = "min-w-0 rounded-xl border bg-card shadow-sm";
 
 /** I gruppi dell'elenco con quanti sono: un clic filtra. In stampa resta solo il gruppo scelto, come titolo dell'elenco. */
 export function Gruppi({ etichetta, valore, onChange, gruppi }: { etichetta: string; valore: string; onChange: (v: string) => void; gruppi: { value: string; label: string; n: number | string; grave?: boolean }[] }) {
   return (
-    <div role="group" aria-label={etichetta} className="flex flex-wrap gap-1">
+    <div role="group" aria-label={etichetta} className="studio-filtri flex flex-wrap gap-1">
       {gruppi.map((g) => (
         <button key={g.value} type="button" aria-pressed={valore === g.value} onClick={() => onChange(g.value)}
-          className={cn("h-9 shrink-0 whitespace-nowrap rounded-md px-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3", valore === g.value ? "bg-primary/10 font-medium text-primary print:h-auto print:bg-transparent print:px-0" : "text-muted-foreground hover:bg-muted print:hidden")}>
+          className={cn("h-9 shrink-0 whitespace-nowrap rounded-lg border border-transparent transition-colors px-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3", valore === g.value ? "font-semibold text-primary print:h-auto print:bg-transparent print:px-0" : "text-muted-foreground hover:bg-muted print:hidden")}>
           {g.label} <span className={cn("tabular-nums", g.grave && Number(g.n) > 0 && "font-medium text-red-700 dark:text-red-300")}>{g.n}</span>
         </button>
       ))}
@@ -65,7 +65,7 @@ export function Gruppi({ etichetta, valore, onChange, gruppi }: { etichetta: str
 export function Barra({ etichetta, fatti, totale, className }: { etichetta: string; fatti: number; totale: number; className?: string }) {
   return (
     <span role="progressbar" aria-label={etichetta} aria-valuemin={0} aria-valuemax={totale} aria-valuenow={fatti} className={cn("block h-2 overflow-hidden rounded-full bg-blue-100 [print-color-adjust:exact] dark:bg-blue-950", className)}>
-      <span className="block h-full rounded-full bg-blue-600" style={{ width: `${totale ? (fatti / totale) * 100 : 0}%` }} />
+      <span className="block h-full rounded-full bg-primary motion-safe:transition-[width] motion-safe:duration-200" style={{ width: `${totale ? (fatti / totale) * 100 : 0}%` }} />
     </span>
   );
 }

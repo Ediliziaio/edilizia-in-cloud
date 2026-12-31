@@ -11,14 +11,14 @@ export function StudioPageHeader({
 }) {
   // In stampa il foglio deve dire di chi è: la regola generale nasconde ogni <header>.
   return (
-    <header className="print:!flex flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <header className="testata-pagina print:!flex flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className="flex min-w-0 items-center gap-2.5">
-        <div className="hidden size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary sm:grid">
-          <Icon aria-hidden="true" className="size-4" />
+        <div className="eic-icona-pagina eic-workspace-icon flex size-7 shrink-0 items-center justify-center text-[rgb(var(--brand-accent,249_115_22))]">
+          <Icon aria-hidden="true" className="size-6" />
         </div>
         <div className="min-w-0">
           <h1 className="break-words text-lg font-bold leading-tight sm:text-xl">{title}</h1>
-          {description && <p className="break-words text-xs sm:text-sm text-muted-foreground">{description}</p>}
+          {description && <div className="break-words text-xs sm:text-sm text-muted-foreground">{description}</div>}
         </div>
       </div>
       {action && <div className="max-w-full">{action}</div>}

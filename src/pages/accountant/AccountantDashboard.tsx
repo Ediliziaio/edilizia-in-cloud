@@ -25,7 +25,7 @@ function Riquadro({ id, titolo, vai, testoVai, children }: { id: string; titolo:
   return (
     <section aria-labelledby={id} className={riquadro}>
       <div className="flex items-center justify-between gap-2 border-b px-3 py-2.5 sm:px-4">
-        <h2 id={id} className="text-sm font-semibold">{titolo}</h2>
+        <h2 id={id} className="titolo-pannello text-sm font-semibold">{titolo}</h2>
         <Link to={vai} className={cn(collegamento, "shrink-0 text-xs")}>{testoVai}</Link>
       </div>
       {children}
@@ -85,7 +85,7 @@ export default function AccountantDashboard() {
                   const numero = voci.filter((v) => nelGruppo(v, stato, iso)).length;
                   return (
                     <Link key={stato} to={`/commercialista/scadenzario?stato=${stato}${chi ? `&chi=${encodeURIComponent(chi)}` : ""}`}
-                      className="rounded-md px-1 py-2 text-center text-xs hover:bg-background hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                      className="rounded-lg px-1 py-2 text-center text-xs transition-colors hover:bg-[var(--scelta-fondo)] hover:underline focus-visible:ring-2 focus-visible:ring-ring">
                       <span className={cn("block text-xl font-semibold tabular-nums", stato === "ritardo" && numero > 0 && "text-red-700 dark:text-red-300")}>{numero}</span>
                       {label}
                     </Link>
