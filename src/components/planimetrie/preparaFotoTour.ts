@@ -1,5 +1,5 @@
 export type Foto = { src: string; blob: Blob; formato: "16:9" | "9:16" };
-export async function preparaFoto(blob: Blob): Promise<Foto> {
+export async function preparaFoto(blob: Blob, hd = false): Promise<Foto> {
   if (!/^image\/(png|jpeg|webp)$/.test(blob.type) || !blob.size || blob.size > 16 * 1024 ** 2) throw Error();
   const img = await createImageBitmap(blob);
   try {
@@ -12,13 +12,13 @@ export async function preparaFoto(blob: Blob): Promise<Foto> {
     if (
       blob.type !== "image/png" ||
       blob.size > 2280000 ||
-      Math.max(w, h) > 2400 ||
+      Math.max(w, h) > (hd ? 1280 : 2400) ||
       Math.abs(w / h - (oriz ? 16 / 9 : 9 / 16)) > 0.003
     ) {
       const tela = document.createElement("canvas");
       const ctx = tela.getContext("2d");
       if (!ctx) throw Error();
-      let lato = Math.min(100, Math.floor(Math.min(w, h) / 9), Math.floor(Math.max(w, h) / 16));
+      let lato = Math.min(hd ? 80 : 100, Math.floor(Math.min(w, h) / 9), Math.floor(Math.max(w, h) / 16));
       if (lato < 40) throw Error();
       do {
         tela.width = lato * (oriz ? 16 : 9);
