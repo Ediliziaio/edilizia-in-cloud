@@ -30,7 +30,11 @@ try:
     patch = (here/'verifica.sql').read_text()
     for _ in range(2):
         sql(patch)
-    print('Proposta applicata due volte',flush=True)
+        sql((here/"controlli.sql").read_text())
+    if sql('show cron.launch_active_jobs') != 'off':
+        sys.exit('Disattivare cron nel laboratorio')
+    sql("begin;\n"+(here/'pianificazione.sql').read_text()+"\nrollback;")
+    print('Proposta applicata due volte, pianificazione verificata e annullata',flush=True)
     # Stesse asserzioni e stesso tentativo di eccedenza del test contabile.
     # Per la sola quota valida forniamo la nuova attestazione obbligatoria.
     budget = (repo/'scripts/fixtures/master-bank-imported-budget-contracts.sql').read_text()

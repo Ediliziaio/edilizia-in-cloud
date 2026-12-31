@@ -66,7 +66,7 @@ end $$;
 -- La ricerca precedente continua a ordinare. Questa decisione è indipendente dai punteggi.
 create or replace function private.tes_decidi_v3(azienda uuid,mov uuid,doc uuid,quota numeric,indiretto boolean default false)
 returns text language plpgsql stable security definer set search_path='' as $$
-declare t public.bank_transactions; d record; k text; n int; iban_tx text; nome_tx text; testo text; rif text; prova private.tes_riscontri;
+declare t public.bank_transactions; d record; k text; n int; iban_tx text; nome_tx text; testo text; rif text; terzo boolean:=false; prova private.tes_riscontri;
 begin
  select * into t from public.bank_transactions where company_id=azienda and id=mov;
  if not found or t.status is distinct from 'booked' or t.currency is distinct from 'EUR' or t.booking_date is null
@@ -86,6 +86,7 @@ begin
  rif:=upper(btrim(t.reference));
  select * into prova from private.tes_riscontri where company_id=azienda and riferimento=rif and revocato_il is null;
  if found and (prova.documento<>doc or prova.soggetto is distinct from d.soggetto) then return 'conflitto'; end if;
+ if testo ~ '\m(factoring|anticipo fatture|anticipo su fatture|cessione credito|cessione del credito)\M' then return 'escluso';end if;
  if iban_tx is not null then
   if exists(select 1 from public.bank_accounts where company_id=azienda and private.tes_iban(iban)=iban_tx) then return 'escluso';end if;
   select count(distinct chiave),min(chiave) into n,k from (
@@ -96,12 +97,21 @@ begin
   ) identita;
   if n=1 and k is distinct from d.soggetto then return 'conflitto';end if;
  end if;
- if nome_tx is not null and nome_tx is distinct from nullif(private.tes_nome_norm(d.nome),'')
+ if t.amount>0 and iban_tx is not null and nome_tx is not null and coalesce(n,0)<=1 then
+   terzo:=exists(select from public.tesoreria_paganti_autorizzati pa
+    where pa.company_id=azienda and pa.revocato_at is null and pa.created_at::date<=t.booking_date
+    and nullif(btrim(pa.prova),'') is not null
+    and private.tes_nome_norm(pa.soggetto_nome)=private.tes_nome_norm(d.nome)
+    and private.tes_nome_norm(pa.pagante_nome)=nome_tx and private.tes_iban(pa.pagante_iban)=iban_tx);
+ end if;
+ if not terzo and nome_tx is not null and nome_tx is distinct from nullif(private.tes_nome_norm(d.nome),'')
     and not exists(select 1 from private.tes_riscontri a where a.company_id=azienda and a.soggetto=d.soggetto
       and a.alias_nome=nome_tx and a.revocato_il is null and a.valido_dal<=t.booking_date)
  then return 'conflitto'; end if;
  if testo ~ '\m(distinta|effetti|ri ba|riba|s b f|sbf)\M' then return 'distinta';end if;
+ if terzo then return 'terzo_documentato'; end if;
  if n>1 then return 'ambiguo';end if;
+ if testo ~ '\m(ritenuta|trattenuta|garanzia|parlante|compensazione|detrazione)\M' then return 'da_verificare';end if;
  if indiretto then return 'da_verificare';end if;
  if testo ~ '\m(pos|carta|carte|commissione|commissioni|saldo carta|factoring|finanziamento|mutuo|sdd)\M' then return 'da_verificare'; end if;
  if iban_tx is null and nome_tx is null then return 'da_identificare';end if;

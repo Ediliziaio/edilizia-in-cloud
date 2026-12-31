@@ -107,8 +107,10 @@ Deno.serve(async (req) => {
     if (mime.startsWith("image/")) contenuto.push({ type: "image_url", image_url: { url: dataUrl } });
     else contenuto.push({ type: "file", file: { filename: nome, file_data: dataUrl } });
 
+    const entrata = body.verso === "credit";
+    const istruzioni = entrata ? PROMPT_VISIONE.replace("ragione sociale del beneficiario", "ragione sociale del debitore della singola Ri.Ba. o null se non indicato") : PROMPT_VISIONE;
     const idempotencyKey = await buildStableAiIdempotencyKey(
-      "distinta_leggi_documento", [company_id, userId, impronta, mime],
+      "distinta_leggi_documento", [company_id, userId, impronta, mime, ...(entrata ? ["credit"] : [])],
     );
     const t0 = Date.now();
     const ai = await aiRouterComplete({
@@ -116,7 +118,7 @@ Deno.serve(async (req) => {
       supabase: supabaseAdmin as any,
       taskKey: "pdf_vision_extract",
       messages: [
-        { role: "system", content: conRegoleDocumento(PROMPT_VISIONE) },
+        { role: "system", content: conRegoleDocumento(istruzioni) },
         { role: "user", content: contenuto },
       ],
       params: { temperature: 0.0, max_tokens: 12000, timeoutMs: 120_000 },

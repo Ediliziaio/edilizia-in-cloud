@@ -44,6 +44,8 @@ insert into public.tesoreria_esiti(transaction_id,company_id,esito,natura,regola
 insert into public.invoices(company_id,client_company_name,invoice_number,issue_date,document_type,status,total,paid_amount,external_provider)
 select a.company_id,'Cliente '||(i%350),'LAB-'||i,current_date-(i%730),'invoice','issued',case when i%100=0 then 100 else 1+(i*137%99999)::numeric/100 end,0,'xml_import'
  from public.bank_accounts a cross join generate_series(1,5000) i where external_account_id like 'lab-af310000-%';
+insert into public.orders(id,company_id,description) values('af310000-0000-4000-a000-000000000081','af310000-0000-4000-a000-000000000001','Cantiere sintetico Z89');
+insert into public.fattura_ordine(company_id,fattura_id,ordine_id,importo_associato) values('af310000-0000-4000-a000-000000000001','af310000-0000-4000-a000-000000000030','af310000-0000-4000-a000-000000000081',100);
 set local session_replication_role=origin;
 analyze public.bank_transactions;
 analyze public.tesoreria_esiti;
@@ -83,6 +85,12 @@ do $$declare es jsonb;begin
  if es->>'esito' is distinct from 'proposta' or not exists(select from jsonb_array_elements(es->'candidati') c where c#>>'{righe,0,id}'='af310000-0000-4000-a000-000000000030')
  then raise exception 'La fattura nominata deve restare una proposta, esito %',es->>'esito';end if;
 end$$;
+set local request.headers='{"x-azienda-scheda":"af310000-0000-4000-a000-000000000001"}';
+set local request.jwt.claim.role='authenticated';
+set local request.jwt.claim.sub='af310000-0000-4000-a000-000000000010';
+set local request.jwt.claims='{"sub":"af310000-0000-4000-a000-000000000010","role":"authenticated"}';
+set local role authenticated;
+select public.tes_precedenti('af310000-0000-4000-a000-000000000001','af310000-0000-4000-a000-000000000044','af310000-0000-4000-a000-000000000030');
 rollback to con_nome;
 set local request.headers='{"x-azienda-scheda":"af310000-0000-4000-a000-000000000001"}';
 set local request.jwt.claim.role='authenticated';
@@ -91,6 +99,10 @@ set local request.jwt.claims='{"sub":"af310000-0000-4000-a000-000000000011","rol
 set local role authenticated;
 do $$
 begin
+ begin
+ perform public.tes_quadro('af310000-0000-4000-a000-000000000001',true);
+ raise exception 'Cruscotto accessibile allo staff';
+ exception when insufficient_privilege then null;end;
  begin
  perform public.tes_conferma_verificata('af310000-0000-4000-a000-000000000001','af310000-0000-4000-a000-000000000044',
  '[{"tipo":"invoice","id":"af310000-0000-4000-a000-000000000030","importo":100}]',null,'distinta','23456','Riga 3 fattura PAYMENTS-XML',100);
@@ -103,6 +115,16 @@ do $$
 declare c uuid:='af310000-0000-4000-a000-000000000001'; m uuid:='af310000-0000-4000-a000-000000000044';
  righe jsonb:='[{"tipo":"invoice","id":"af310000-0000-4000-a000-000000000030","importo":100}]';
 begin
+ perform public.tes_precedenti(c,m,'af310000-0000-4000-a000-000000000030');
+ if public.tes_ricerca_commessa(c,'Z89')#>>'{0,id}' is distinct from 'af310000-0000-4000-a000-000000000030' then raise exception 'Documento commessa assente';end if;
+ perform public.tes_bozza(c,m,'salva',(public.bank_movimento_dettaglio(c,m)#>>'{links,revision}')::int,righe);
+ if public.tes_bozza(c,m,'leggi',(public.bank_movimento_dettaglio(c,m)#>>'{links,revision}')::int)<>righe then raise exception 'Bozza non ripristinata';end if;
+ begin
+  perform public.tes_bozza(c,m,'leggi',-1);
+  raise exception 'Bozza obsoleta accettata';
+ exception when raise_exception then if sqlerrm not like 'Movimento cambiato%' then raise;end if;end;
+ perform public.tes_bozza(c,m,'elimina',(public.bank_movimento_dettaglio(c,m)#>>'{links,revision}')::int);
+ if (public.tes_quadro(c,true)->>'totale')::int is distinct from 25001 then raise exception 'Totale fuori azienda';end if;
  if exists(select from public.bank_transactions where company_id='af310000-0000-4000-a000-000000000002') then raise exception 'RLS altra azienda';end if;
  begin
  perform public.tes_conferma_verificata('af310000-0000-4000-a000-000000000002',m,righe,null,'distinta','23456','Riga 3 fattura PAYMENTS-XML',100);
@@ -136,6 +158,14 @@ do $$begin
     (select sum(matched_amount) from public.bank_reconciliations) is distinct from 100::numeric or
     (select paid_amount from public.invoices where id='af310000-0000-4000-a000-000000000030') is distinct from 100::numeric
  then raise exception 'Contabilità non quadrata'; end if;
+end$$;
+INSERT INTO public.bank_transactions(company_id,account_id,external_transaction_id,amount,transaction_type,booking_date,description,status,currency,reconciliation_status,reference)
+ select company_id,id, 'CONTROL-'||i,210,'credit',current_date,'Bonifico test','booked','EUR','pending','TEST-DUPLICATO'
+ from public.bank_accounts cross join generate_series(1,2)i where external_account_id='lab-af310000-0000-4000-a000-000000000001';
+select private.tes_giornaliero();
+do $$begin
+ if (select count(*) from private.tes_controlli where codice='possibile_duplicato' and azienda='af310000-0000-4000-a000-000000000001')<>2 then raise exception 'Duplicati errati';end if;
+ if exists(select from private.tes_controlli where movimento='af310000-0000-4000-a000-000000000044') then raise exception 'Falso positivo sul pagamento verificato';end if;
 end$$;
 rollback;
 \echo OK_INTEGRALE

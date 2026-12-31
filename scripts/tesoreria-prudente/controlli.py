@@ -68,6 +68,16 @@ def verifica(run,fn,race,rows,old,C,T,I,J,B,U,here):
     decision('da_verificare')
     run(f"delete from bank_transactions where id='{second}'")
     decision('verificato')
+    run("update bank_transactions set description='Anticipo fatture'")
+    decision('escluso')
+    run("update bank_transactions set description='Saldo SAL trattenuta garanzia'")
+    decision('da_verificare')
+    run(f"""update bank_transactions set description='Bonifico SEPA',debtor_name='Amministratore';
+    insert into tesoreria_paganti_autorizzati values('{C}',null,now(),'Mandato 12','Alfa','Amministratore','IT00X0000000000000000000000')""")
+    decision('terzo_documentato')
+    run("update tesoreria_paganti_autorizzati set revocato_at=now()")
+    decision('conflitto')
+    run("update bank_transactions set debtor_name=null")
     certo=f'''select private.tes_esito_v3('{C}','{T}','{{"esito":"automatico","natura":"documento","conflitti":[],"candidati":[{{"forza":"forte","righe":[{{"id":"{I}","quota":732,"tipo":"invoice"}}]}}]}}')'''
     check(certo+"->>'verificato'",'true')
     run("update bank_transactions set debtor_name='Beta'")

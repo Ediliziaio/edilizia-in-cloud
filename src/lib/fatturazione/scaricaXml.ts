@@ -84,7 +84,7 @@ export async function leggiXmlFattura(
 
 type RigaXml = { id: string; numero: string; origine?: string; data_emissione?: string; senzaFile?: boolean };
 
-async function originalePerZip(d: RigaXml, companyId: string) {
+export async function originalePerZip(d: RigaXml, companyId: string) {
   if (d.origine !== "importata") return originaleSdi(d.id, companyId);
   if (d.senzaFile) throw new Error(errore);
   const { data, error } = await supabase.from("invoices")

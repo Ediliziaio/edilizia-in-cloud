@@ -1,3 +1,6 @@
+import { confronto, simula } from "@/lib/finance/controlliTesoreria";
+import { AnteprimaBanca, MemoriaDocumento, GuidaEdile } from "./ControlliBanca";
+import { StrumentiQuote, type ContestoQuote } from "./StrumentiQuote";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Loader2, Sparkles, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +48,8 @@ const inTesto = (n: number) => n.toFixed(2).replace(".", ",");
  */
 export function RipartizioneMovimento({
   resto,
-  candidati,
+  candidati: iniziali,
+  contesto,
   inCorso,
   bloccato = false,
   etichettaDocumenti,
@@ -59,6 +63,7 @@ export function RipartizioneMovimento({
   /** Quanto del movimento è ancora da abbinare. */
   resto: number;
   candidati: CandidatoRipartizione[];
+  contesto?: ContestoQuote;
   inCorso: boolean;
   bloccato?: boolean;
   etichettaDocumenti: string;
@@ -74,6 +79,9 @@ export function RipartizioneMovimento({
 }) {
   const tr = useT();
   const [importi, setImporti] = useState<Record<string, { candidato: CandidatoRipartizione; testo: string }>>({});
+  const [commessa, setCommessa] = useState<CandidatoRipartizione[]>([]);
+  const [compatibili,setCompatibili]=useState(false);
+  const candidati=commessa.length?commessa:iniziali;
   const [cerca, setCerca] = useState("");
   const [nota, setNota] = useState("");
 
@@ -101,11 +109,12 @@ export function RipartizioneMovimento({
 
   const visibili = useMemo(() => {
     const q = onSearch ? "" : cerca.trim().toLowerCase();
-    if (!q) return candidati;
-    return candidati.filter((c) =>
+    const elenco=compatibili?candidati.filter(d=>Math.round(d.residuo*100)===Math.round(resto*100)):candidati;
+    if (!q) return elenco;
+    return elenco.filter((c) =>
       c.titolo.toLowerCase().includes(q) || (c.sottotitolo ?? "").toLowerCase().includes(q)
       || coincideImporto(q, c.residuo));
-  }, [candidati, cerca, onSearch]);
+  }, [candidati, cerca, onSearch, compatibili, resto]);
   // Una scelta che la nuova ricerca non trova resta in cima alla tendina, con la sua spunta.
   const inTendina = [...scelti.filter((k) => !visibili.some((c) => c.key === k)).map((k) => perChiave.get(k)!).filter(Boolean), ...visibili];
 
@@ -130,6 +139,21 @@ export function RipartizioneMovimento({
     })));
   };
 
+  const anteprima = valido ? simula(resto, righe.map(({candidato:c,valore})=>({
+    importo:valore!,residuo:c.residuo,prova:c.tipo==="prova_fattura",
+  }))) : null;
+  const applica = (scelte:RigaRipartizione[])=>{
+    if(inCorso||bloccato||scelti.length)return;
+    const voci:typeof importi={};
+    for (const r of scelte) {
+      const c=candidati.find(d=>d.tipo===r.tipo&&d.id===r.id);
+      if(!c||!Number.isFinite(r.importo)||r.importo<=0||r.importo>c.residuo||voci[c.key]){
+        throw new Error(tr("Controlla importi e documenti. Carica anche le pagine mancanti prima di riprovare."));
+      }
+      voci[c.key]={candidato:c,testo:inTesto(r.importo)};
+    }
+    setImporti(prima=>Object.keys(prima).length?prima:voci);
+  };
   const conferma = () => {
     if (!valido || inCorso || bloccato) return;
     onConferma(righe.map((r) => ({ tipo: r.candidato.tipo, id: r.candidato.id, importo: r.valore! })), nota.trim(), righe.map(r => r.candidato.titolo));
@@ -137,6 +161,11 @@ export function RipartizioneMovimento({
 
   return (
     <div className="space-y-3">
+      {contesto && <StrumentiQuote ctx={contesto} docs={candidati} applica={applica}
+        aggiungi={setCommessa} compatibili={compatibili} filtra={setCompatibili} bloccato={inCorso||bloccato||!!scelti.length&&!valido}
+        scelte={righe.map(({candidato:c,valore})=>({id:c.id,tipo:c.tipo,importo:valore??0}))}/>}
+      <div className={cn("grid min-w-0 gap-4",contesto&&"lg:grid-cols-2")}>
+      <div className="min-w-0 space-y-3">
       {combinazione && !scelti.length && !inCorso && !bloccato && (
         <button
           type="button"
@@ -152,7 +181,7 @@ export function RipartizioneMovimento({
       )}
 
       <TendinaRicerca testo={tr("Cerca numero, nome o importo…")} etichettaCampo={tr("Cerca documenti da collegare")} segnaposto={tr("Cerca numero, nome o importo…")}
-        cerca={cerca} onCerca={(v) => { setCerca(v); onSearch?.(v); }} caricando={caricando}
+        cerca={cerca} onCerca={(v) => { setCommessa([]); setCerca(v); onSearch?.(v); }} caricando={caricando}
         piede={righe.length > 0 && <p className={cn("text-xs tabular-nums", troppo ? "text-destructive" : "text-muted-foreground")}>{tr("{n} selezionati", { n: righe.length })} · {fmtEur(somma)} / {fmtEur(resto)}</p>}>
         {!caricando && inTendina.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">{tr("Nessun risultato.")}</p>}
         {inTendina.map((c) => {
@@ -181,12 +210,17 @@ export function RipartizioneMovimento({
             </div>
           );
         })}
-        {altre && <div className="p-2">{altre}</div>}
+        {!commessa.length && altre && <div className="p-2">{altre}</div>}
       </TendinaRicerca>
+      </div>
+      <div className="min-w-0 space-y-3">
+      {contesto && <GuidaEdile m={contesto.m} n={righe.length}/>}
+      {contesto && !righe.length && <p className="text-sm text-muted-foreground">{tr("Seleziona i documenti per simulare pagamenti e residui.")}</p>}
 
       {righe.length > 0 && (
         <ul className="divide-y rounded-lg border bg-background">
           {righe.map(({ candidato: c, valore }) => {
+            const prove=contesto?confronto(contesto.m,c):null;
             const disponibile = Math.max(0, Math.min(Math.round(c.residuo * 100),
               Math.round(avanza * 100) + Math.round((valore ?? 0) * 100))) / 100;
             const dopo = Math.round((c.residuo - (valore ?? 0)) * 100) / 100;
@@ -214,12 +248,24 @@ export function RipartizioneMovimento({
                   <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-muted-foreground" disabled={inCorso} onClick={() => attiva(c)}
                     aria-label={tr("Rimuovi {nome}", { nome: String(c.titolo ?? "") })}><X className="h-4 w-4" /></Button>
                 </div>
+                {contesto&&prove&&<div className="w-full min-w-0 space-y-2">
+                  <p className="text-xs">{prove.soggetto==="uguale"?tr("Nome coincidente"):prove.soggetto==="diverso"?tr("Intestatario diverso"):tr("Nome da verificare")} · {prove.citato?tr("Numero citato"):tr("Numero non rilevato")} · {prove.importo?tr("Importo coincidente"):tr("Importi diversi")}</p>
+                  <AnteprimaBanca company={contesto.company} doc={c}/>
+                  <MemoriaDocumento company={contesto.company} doc={c} m={contesto.m}/>
+                </div>}
               </li>
             );
           })}
         </ul>
       )}
 
+      {contesto&&anteprima&&<section aria-label={tr("Simulazione")} className="rounded-lg border bg-muted/40 p-3 text-sm">
+        <h4 className="font-semibold">{tr("Dopo la conferma")}</h4>
+        <dl>{[[contesto.m.amount>0?tr("Nuovi incassi"):tr("Nuovi pagamenti"),anteprima.pagamenti],[tr("Prove di pagamenti esistenti"),anteprima.prove],[tr("Residuo documenti selezionati"),anteprima.aperto],[tr("Residuo in banca"),anteprima.banca]].map(([k,v])=>
+          <div className="flex justify-between gap-2" key={k}><dt>{k}</dt><dd className="tabular-nums">{fmtEur(Number(v))}</dd></div>)}</dl>
+        <small>{tr("Simulazione delle quote, senza registrazioni.")}</small>
+      </section>}
+      </div></div>
       {righe.length > 0 && avvisi?.(righe.map((r) => r.candidato))}
 
       {modificata && <div>

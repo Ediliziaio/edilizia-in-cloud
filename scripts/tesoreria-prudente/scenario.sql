@@ -31,3 +31,5 @@ create table public.company_costs(id uuid,company_id uuid,is_paid boolean,paid_d
 create function public.e_nota_credito_ricevuta(text) returns boolean language sql as $$select $1='TD04'$$;
 create function public.e_autofattura_ricevuta(text) returns boolean language sql as $$select $1='TD17'$$;
 create function private.fornitore_residuo_rata(public.rate_fornitori) returns numeric language sql as $$select $1.importo$$;
+
+create table tesoreria_paganti_autorizzati(company_id uuid,revocato_at timestamptz,created_at timestamptz,prova text,soggetto_nome text,pagante_nome text,pagante_iban text);

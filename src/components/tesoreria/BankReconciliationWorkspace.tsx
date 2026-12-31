@@ -1,3 +1,4 @@
+import { QualitaBanca } from "./ControlliBanca";
 import { AvvisiAbbinamento } from "@/components/tesoreria/AvvisiAbbinamento";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -172,6 +173,8 @@ export function BankReconciliationWorkspace({
     retry: false,
   });
   const rows = movements.data?.rows ?? [];
+  const indiceDettaglio=rows.findIndex(r=>r.id===detail);
+  const successivo=indiceDettaglio<0?undefined:rows.slice(indiceDettaglio+1).find(r=>r.status==="booked"&&r.links.remaining>0&&!drafts[r.id]&&!r.chiuso_senza_documento);
   const focused = focus
     ? (drafts[focus]?.movement ?? rows.find((m) => m.id === focus))
     : undefined;
@@ -384,6 +387,7 @@ export function BankReconciliationWorkspace({
               ? tr("Movimenti simili a quello appena riconciliato: le proposte forti sono già selezionate. Controllale e conferma.")
               : tr("Confronta documenti e movimenti, prepara le quote e conferma insieme. Le selezioni restano quando cambi conto, sezione o filtri.")}
           </DialogDescription>
+          <QualitaBanca key={company} company={company} apri={setDetail} write={perms.canReconcileBankTransactions}/>
           <fieldset
             disabled={busy}
             className="mt-3 flex min-w-0 flex-wrap items-end gap-3"
@@ -1006,6 +1010,7 @@ export function BankReconciliationWorkspace({
           <BankMovementDetail
             company={company}
             id={detail}
+            onSuccessivo={successivo?()=>setDetail(successivo.id):undefined}
             onClose={() => {
               setDetail(null);
               void movements.refetch();
