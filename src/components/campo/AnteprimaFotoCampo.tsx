@@ -11,7 +11,8 @@ export function AnteprimaFotoCampo({ foto, etichetta, className }: {
   className?: string;
 }) {
   const t = useT();
-  const firmata = useFileRiservato(typeof foto === "string" ? foto : null);
+  const incorporata = typeof foto === "string" && foto.startsWith("data:image/");
+  const firmata = useFileRiservato(typeof foto === "string" && !incorporata ? foto : null);
   const [locale, setLocale] = useState<{ foto: Blob; url: string } | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
 
@@ -28,7 +29,7 @@ export function AnteprimaFotoCampo({ foto, etichetta, className }: {
     };
   }, [foto]);
 
-  const url = typeof foto === "string" ? firmata : locale?.foto === foto ? locale.url : null;
+  const url = typeof foto === "string" ? (incorporata ? foto : firmata) : locale?.foto === foto ? locale.url : null;
   const disponibile = !!url && errore !== url;
 
   return (

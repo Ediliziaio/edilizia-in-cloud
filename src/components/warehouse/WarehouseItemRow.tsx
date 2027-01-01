@@ -69,8 +69,8 @@ function ItemNotePopover({
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) setNoteText(item.notes || ""); }}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0">
-          <StickyNote className={cn("h-3.5 w-3.5", item.notes ? "text-orange-500" : "text-muted-foreground/40")} />
+        <Button variant="ghost" size="icon" aria-label={t("Nota per {nome}", { nome: item.name })} className="size-11 shrink-0 sm:size-6">
+          <StickyNote className={cn("size-4", item.notes ? "text-orange-700 dark:text-orange-300" : "text-muted-foreground")} />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-64 p-3" align="end">
@@ -78,15 +78,15 @@ function ItemNotePopover({
           value={noteText}
           onChange={(e) => setNoteText(e.target.value)}
           placeholder={t("Aggiungi nota...")}
-          className="text-sm min-h-[60px]"
+          aria-label={t("Nota")} className="min-h-[60px] text-base md:text-sm"
         />
         <div className="flex justify-end gap-2 mt-2">
           {item.notes && (
-            <Button variant="ghost" size="sm" onClick={() => { onUpdateNotes?.(item.id, null); setOpen(false); }}>
+            <Button variant="ghost" size="sm" className="max-sm:min-h-11" onClick={() => { onUpdateNotes?.(item.id, null); setOpen(false); }}>
               {t("Cancella")}
             </Button>
           )}
-          <Button size="sm" onClick={handleSave}>{t("Salva")}</Button>
+          <Button size="sm" className="max-sm:min-h-11" onClick={handleSave}>{t("Salva")}</Button>
         </div>
       </PopoverContent>
     </Popover>
@@ -174,14 +174,14 @@ const WarehouseItemRow = React.memo(function WarehouseItemRow({
 
       {/* Mobile: zona e stato sulla stessa riga (prima due righe, con la zona
           sotto il nome): ogni articolo passava da ~145 a ~90px. */}
-      <div className="flex w-full items-center justify-between gap-2 pl-8 sm:w-auto sm:justify-end sm:pl-0 sm:shrink-0 max-sm:pl-0" onClick={(e) => e.stopPropagation()}>
+      <div className="flex w-full flex-wrap items-center justify-between gap-2 pl-8 sm:flex-nowrap sm:w-auto sm:justify-end sm:pl-0 sm:shrink-0 max-sm:pl-0" onClick={(e) => e.stopPropagation()}>
         {!readOnly && <ItemNotePopover item={item} onUpdateNotes={onUpdateNotes} />}
         {!readOnly && onSectionChange && sections.length > 0 && (
           <Select
             value={item.section_id || "__none__"}
             onValueChange={(val) => onSectionChange(item.id, val === "__none__" ? null : val)}
           >
-            <SelectTrigger className="tap-compact h-8 w-[38%] shrink-0 gap-1 border-dashed text-xs sm:hidden">
+            <SelectTrigger aria-label={t("Zona")} className="h-11 min-w-0 flex-1 gap-1 border-dashed text-sm sm:hidden">
               <MapPin className="h-3 w-3 shrink-0 text-muted-foreground" />
               <span className="truncate">{sections.find((z) => z.id === item.section_id)?.name ?? t("Zona")}</span>
             </SelectTrigger>
@@ -211,8 +211,10 @@ const WarehouseItemRow = React.memo(function WarehouseItemRow({
             disabled={isUpdating}
           >
             <SelectTrigger
+              aria-label={t("Stato di {nome}", { nome: item.name })}
               className={cn(
-                "tap-compact h-8 min-w-[150px] flex-1 border text-xs font-semibold sm:w-[156px] sm:flex-none [&>span]:line-clamp-1",
+                "h-11 min-w-[150px] flex-1 border text-sm font-semibold sm:h-8 sm:w-[156px] sm:flex-none sm:text-xs [&>span]:line-clamp-1",
+                onSectionChange && sections.length > 0 && "max-sm:basis-full",
                 statusConfig.bgColor,
                 statusConfig.color
               )}

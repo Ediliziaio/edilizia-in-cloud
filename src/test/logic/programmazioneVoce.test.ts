@@ -1,7 +1,7 @@
 /** Programmare a voce dal telefono: quello che si dice diventa un lavoro compilato, senza indovinare. */
 import { describe, expect, it } from "vitest";
 import type { PersonaGiorno } from "@/lib/programmazione/giornata";
-import { capisci } from "@/lib/programmazione/voce";
+import { correggiPersone, capisci } from "@/lib/programmazione/voce";
 
 const p = (id: string, nome: string, cognome: string): PersonaGiorno => ({ id, nome, cognome, colore: null, mansione: null, operaio: true, ruolo: "operaio" as const, squadraId: null, previstoOrderId: null, assenza: null });
 const c = (id: string, cliente: string, indirizzo = "", descrizione = "", chiusa = false) => ({ id, codice: null as string | null, cliente, descrizione, indirizzo, inizio: null as string | null, chiusa });
@@ -65,4 +65,47 @@ describe("programmare a voce", () => {
   it("un nome somigliante non manda nessuno in cantiere", () => {
     expect(di("domani Lucia da Mariani").persone).toEqual([]);
   });
+});
+
+describe("cantiere giusto, o si chiede (31/12/2026)", () => {
+  const con = (...x: [string, string, string, string][]) => ({ ...catalogo, commesse: x.map(([codice, cliente, indirizzo, descrizione]) => ({ ...c(codice, cliente, indirizzo, descrizione), codice })) });
+  const verdi = con(["C-455", "Famiglia Verdi", "Via Roma 5, Bergamo", "Rifacimento bagno"], ["C-456", "Famiglia Verdi", "Via Roma 5, Bergamo", "Sostituzione serramenti"], ["DEMO2-0147", "Stefano Verdi", "Via Garibaldi 103", "Tetto"], ["D-0312", "Roberto Rossi", "Via Verdi 67", "Tetto"]);
+  const v = (t: string) => capisci(t, verdi, oggi, lavorativo);
+  it.each([["domani Andrea al cantiere C-456 dalle 8 alle 12", "C-456"], ["domani Andrea commessa C 455", "C-455"], ["domani Andrea, c456", "C-456"], ["domani Andrea al cantiere 147", "DEMO2-0147"], ["domani Andrea demo2 0147", "DEMO2-0147"], ["domani Andrea alla commessa numero 312", "D-0312"]])("«%s» è %s", (t, atteso) => {
+    const r = v(t);
+    expect(id(r.cantieri)).toEqual([atteso]); expect(r).toMatchObject({ giorni: ["2026-12-26"], persone: ["andrea"], dubbio: false });
+  });
+  it("il numero non mangia orario e giorno, e l'orario non diventa un numero", () => {
+    expect(v("il 7 gennaio Andrea cantiere C-456 dalle 8 alle 12")).toMatchObject({ giorni: ["2027-01-07"], inizio: "08:00", fine: "12:00", codice: "456" });
+    expect(v("domani Andrea da Rossi dalle 14 alle 17")).toMatchObject({ codice: null, inizio: "14:00", fine: "17:00" });
+    expect(v("domani Andrea in via Roma 123").codice).toBeNull();
+  });
+  it("un numero che non c'è non diventa un altro cantiere", () => {
+    expect(v("domani Andrea al cantiere C-999 da Verdi")).toMatchObject({ cantieri: [], cerca: "999", parola: "999" });
+  });
+  it("tre Verdi: si chiede quale; con la descrizione detta si trova", () => {
+    expect(id(v("domani Andrea alla famiglia Verdi").cantieri).sort()).toEqual(["C-455", "C-456", "DEMO2-0147"]);
+    expect(id(v("domani Andrea a fare i serramenti da Verdi").cantieri)).toEqual(["C-456"]);
+    expect(v("domani Andrea alla famiglia Verdi").parola).toBe("verdi");
+  });
+  it("il cognome c'è ma il nome no: è un dubbio, non una certezza", () => {
+    const r = v("domani Andrea da Stefano Rossi");
+    expect(id(r.cantieri).sort()).toEqual(["D-0312", "DEMO2-0147"]); expect(r.dubbio).toBe(true); expect(r.persone).toEqual(["andrea"]);
+    expect(di("domani Luca da Stefano Mariani")).toMatchObject({ dubbio: true, cantieri: [{ id: "mariani" }] });
+    expect(v("domani Andrea da Roberto Rossi").dubbio).toBe(false);
+    expect(v("domani Andrea da Rossi").dubbio).toBe(false);
+  });
+});
+
+describe("correggere le persone a voce", () => {
+  const leggi = (p: string) => ["andrea", "sara", "luca"].filter((n) => p.toLowerCase().includes(n));
+  it.each([
+    ["Andrea e Sara", ["luca"], ["andrea", "sara"]],
+    ["aggiungi Sara", ["andrea"], ["andrea", "sara"]],
+    ["anche Sara", ["andrea"], ["andrea", "sara"]],
+    ["togli Andrea", ["andrea", "sara"], ["sara"]],
+    ["Togli Andrea e metti Luca", ["andrea", "sara"], ["sara", "luca"]],
+    ["Luca al posto di Andrea", ["andrea", "sara"], ["sara", "luca"]],
+    ["dalle 14 alle 17", ["andrea"], ["andrea"]],
+  ])("«%s»", (detto, prima, dopo) => expect(correggiPersone(prima, detto, leggi)).toEqual(dopo));
 });

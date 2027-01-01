@@ -179,7 +179,8 @@ export function Pannello({
           <NumeriPagina
             numeri={[
               {
-                nome: "Da prendere in carico",
+                nome: "Ricevute",
+                spiega: "Richieste da prendere in carico",
                 valore: richieste.filter((r) => r.stato === "Ricevuta").length,
                 icona: ClipboardList,
               },

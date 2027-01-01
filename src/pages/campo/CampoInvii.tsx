@@ -15,6 +15,7 @@ import { bozzeCantieriPrelievo } from "@/lib/campo/bozzaPrelievo";
 import { idBozzaTecnica, nomeBozzaTecnica, type BozzaTecnica, type DatiBozzaTecnica } from "@/lib/campo/bozzaTecnica";
 import { isInvioTecnico, syncItemScope, syncQueue, type RicevutaCampo, type SyncItem, type SyncItemType } from "@/lib/campo/sync-queue";
 import { percorsoCantiereTecnico } from "@/lib/campo/schedaCantiere";
+import { oreInTesto } from "@/lib/campo/regoleCampo";
 import { validWorkDay } from "@/lib/campo/workDay";
 import { campoReportUrl, isClientReport } from "@/lib/campo/reportKind";
 
@@ -26,7 +27,9 @@ type Riga = {
   orderId: string | null;
   cantiere?: string;
   dettaglio?: string;
+  rapporto?: { giorno: string; ore?: number; foto?: number };
   nome?: string;
+  oggetto?: string;
   href?: string;
   daRileggere?: SyncItem<DatiBozzaTecnica>;
 };
@@ -63,28 +66,37 @@ function righeLocali(coda: SyncItem[], ricevute: RicevutaCampo[], bozze: BozzaTe
     }
     if (soloTecniche) continue;
     const p = voce.payload as { order_id?: string | null; giorno?: string; fileNames?: string[]; source?: string; nomeCantiere?: string;
-      riga?: { order_id?: string | null }; locale?: { bozza?: { nomeCantiere?: string } } };
+      campi?: { ore_lavorate?: number | null; foto_urls?: string[] | null };
+      riga?: { order_id?: string | null; subject?: string }; locale?: { bozza?: { nomeCantiere?: string } } };
     if (p.source === "desktop") continue;
     const orderId = p.order_id ?? p.riga?.order_id ?? null;
     const query = new URLSearchParams();
     if (orderId) query.set("order", orderId);
     query.set("invio", voce.id);
     let href: string | undefined;
+    let rapporto: Riga["rapporto"];
     if (voce.type === "rapportino" && orderId && p.giorno && validWorkDay(p.giorno)) {
       href = campoReportUrl(orderId, "daily", p.giorno);
+      const ore = p.campi?.ore_lavorate;
+      rapporto = {
+        giorno: giornoBreve(p.giorno),
+        ore: typeof ore === "number" && Number.isFinite(ore) ? ore : undefined,
+        foto: Array.isArray(p.campi?.foto_urls) ? p.campi.foto_urls.length : undefined,
+      };
       rapportiniAccodati.add(`${orderId}:${p.giorno}`);
     } else if (voce.type === "prelievo" || voce.type === "reso") href = "/campo/magazzino?tab=prelievi";
     else if (voce.type === "documento_ddt") href = `/campo/ddt?${query.toString()}`;
     else if (voce.type === "timbratura") href = "/campo/timbratura";
     else if (voce.type === "checklist") href = "/campo/sicurezza";
     else if (voce.type === "spesa") href = "/campo/spese";
-    else if (voce.type === "segnalazione") href = "/campo/ticket/nuovo";
+    // Una segnalazione in coda non deve aprire un nuovo modulo vuoto.
     else if (voce.type === "sicurezza") href = "/campo/sicurezza/segnala";
     else if (voce.type === "segnalazione_mezzo") href = "/campo/mezzi";
     else if (voce.type === "foto" && orderId) href = `/campo/lavoro/${encodeURIComponent(orderId)}/foto`;
     else if (voce.type === "rapportino_vocale" || scope.legacyAudio) href = "/campo/rapportino-vocale";
     righe.push({ id: voce.id, tipo: voce.type, stato: voce.status === "failed" ? "daCorreggere" : "inCoda",
-      orderId, cantiere: p.locale?.bozza?.nomeCantiere ?? p.nomeCantiere, nome: p.fileNames?.[0], href,
+      orderId, rapporto, cantiere: p.locale?.bozza?.nomeCantiere ?? p.nomeCantiere, nome: p.fileNames?.[0], href,
+      oggetto: voce.type === "segnalazione" ? p.riga?.subject : undefined,
       dettaglio: voce.status === "failed" ? voce.lastError : voce.status === "syncing" ? "Invio in corso" : undefined });
   }
   const prefisso = `rapportino:${companyId}:${userId}:`;
@@ -136,7 +148,7 @@ function Invii({ companyId, userId }: { companyId: string; userId: string }) {
   const t = useT();
   const { isTecnico } = useIsCampo();
   const online = useNetworkStatus();
-  const assegnazioni = useCampoAssignments(!isTecnico);
+  const assegnazioni = useCampoAssignments(!isTecnico, companyId);
   const sospesi = useRapportiniSospesi(true, !isTecnico);
   const [params, setParams] = useSearchParams();
   const [locali, setLocali] = useState<{ righe: Riga[]; bozze: BozzaTecnica[] } | null>(null);
@@ -144,7 +156,22 @@ function Invii({ companyId, userId }: { companyId: string; userId: string }) {
   const [erroreRecupero, setErroreRecupero] = useState("");
   const [recupero, setRecupero] = useState(false);
   const [tentativo, setTentativo] = useState(0);
-  const [filtro, setFiltro] = useState("");
+  const chiaveFiltro = `campo:invii:filtro:${companyId}:${userId}:${isTecnico ? "tecnico" : "campo"}`;
+  const [filtro, setFiltro] = useState(() => {
+    try { return sessionStorage.getItem(chiaveFiltro) ?? ""; } catch { return ""; }
+  });
+  const cambiaFiltro = (id: string) => {
+    setFiltro(id);
+    if (params.get("vista") === "tutti") {
+      const successivi = new URLSearchParams(params);
+      successivi.delete("vista");
+      setParams(successivi, { replace: true });
+    }
+    try {
+      if (id) sessionStorage.setItem(chiaveFiltro, id);
+      else sessionStorage.removeItem(chiaveFiltro);
+    } catch { /* Il filtro resta utilizzabile anche senza memoria di sessione. */ }
+  };
   useEffect(() => {
     let lettura = 0;
     const carica = () => {
@@ -197,7 +224,8 @@ function Invii({ companyId, userId }: { companyId: string; userId: string }) {
     : r.tipo === "merce" || r.tipo === "documento_ddt" ? t("Magazzino") : t("Senza cantiere"));
   const idFiltro = (r: Riga) => r.orderId ?? nomeCantiere(r);
   const filtri = [...new Map(voci.map(r => [idFiltro(r), nomeCantiere(r)]))];
-  const filtroAttivo = filtri.some(([id]) => id === filtro) ? filtro : "";
+  // Un contatore globale include anche gli invii fuori dal filtro precedente.
+  const filtroAttivo = params.get("vista") !== "tutti" && filtri.length > 1 && filtri.some(([id]) => id === filtro) ? filtro : "";
 
   return <div className="mx-auto max-w-2xl space-y-4 pb-4">
     <h1 className="text-xl font-bold">{t("Invii e bozze")}</h1>
@@ -207,10 +235,12 @@ function Invii({ companyId, userId }: { companyId: string; userId: string }) {
       <button type="button" className="min-h-11 font-semibold text-primary underline" onClick={() => setTentativo(n => n + 1)}>{t("Riprova")}</button></p>}
     {!locali && !errore && <p role="status" className="text-sm text-muted-foreground">{t("Carico gli invii…")}</p>}
     {filtri.length > 1 && <UniformSelect aria-label={t("Filtra per cantiere")} value={filtroAttivo}
-      onChange={event => setFiltro(event.target.value)} className="min-h-11 w-full bg-card">
+      onChange={event => cambiaFiltro(event.target.value)} className="h-11 w-full bg-card text-base">
       <option value="">{t("Tutti i cantieri")}</option>
       {filtri.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
     </UniformSelect>}
+    {filtroAttivo && <button type="button" className="min-h-11 rounded-lg border px-3 text-sm font-semibold"
+      onClick={() => cambiaFiltro("")}>{t("Tutti i cantieri")} ({filtri.length})</button>}
     {locali && voci.length === 0 && <div className="flex items-center gap-2 rounded-xl border bg-card p-3 text-sm text-muted-foreground">
       <CloudUpload className="size-5 shrink-0" aria-hidden="true" /> {t("Nessuna bozza o invio da mostrare.")}
     </div>}
@@ -223,9 +253,18 @@ function Invii({ companyId, userId }: { companyId: string; userId: string }) {
           {gruppo.map(r => {
             const nome = r.tipo === "documento_ddt" && r.nome ? t("Bolla · {nome}", { nome: r.nome }) : r.nome ? t(r.nome) : t(NOME[r.tipo]);
             const dettaglio = <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{nome}</p>
-                <p className="truncate text-xs text-muted-foreground">{nomeCantiere(r)}</p>
-                {r.dettaglio && <p className="line-clamp-2 text-xs text-muted-foreground">{t(r.dettaglio)}</p>}
+                <p className="break-words font-semibold">{nome}{r.rapporto && ` · ${r.rapporto.giorno}`}</p>
+                <p className="break-words text-sm text-muted-foreground">{nomeCantiere(r)}</p>
+                {r.rapporto && (r.rapporto.ore != null || r.rapporto.foto != null) && (
+                  <p className="mt-1 text-sm font-medium tabular-nums">
+                    {[
+                      r.rapporto.ore != null && t("{ore} ordinarie", { ore: oreInTesto(r.rapporto.ore) }),
+                      r.rapporto.foto != null && t("{n} foto", { n: r.rapporto.foto }),
+                    ].filter(Boolean).join(" · ")}
+                  </p>
+                )}
+                {r.oggetto && <p className="break-words text-sm">{r.oggetto}</p>}
+                {r.dettaglio && <p className="break-words text-sm text-muted-foreground">{t(r.dettaglio)}</p>}
               </div>;
             return <li key={r.id}>
               {r.href ? <Link to={r.href} className="flex min-h-14 items-center gap-2 px-3 py-2 text-sm hover:bg-muted">

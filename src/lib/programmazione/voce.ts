@@ -19,6 +19,12 @@ export interface Capito {
   nota: string | null;
   /** Nomi detti che corrispondono a più persone o a più mezzi. */
   incerti: string[];
+  /** Il cantiere trovato somiglia soltanto: è stato detto anche un nome che lì non c'è («Stefano Rossi» e c'è solo Roberto). */
+  dubbio: boolean;
+  /** Il numero di commessa detto a voce, se c'è. */
+  codice: string | null;
+  /** La parola con cui cercare tra tutti i cantieri aperti, non solo tra quelli già a schermo. */
+  parola: string;
 }
 
 const pulisci = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/['’]/g, " ").replace(/[^a-z0-9:./]+/g, " ").replace(/[.:/](?!\d)/g, " ").replace(/\s+/g, " ").trim();
@@ -114,11 +120,30 @@ function leggiGiorni(s: string, oggi: string, lavorativo: (g: string) => boolean
   return { giorni: [...giorni].sort(), resto };
 }
 
+const soloCifre = (s: string) => s.replace(/^0+(?=\d)/, "");
+/**
+ * «Cantiere C-456», «commessa 147», «DEMO2 0147»: il numero di commessa. Si legge prima di date e orari, che di numeri ne usano tanti.
+ * Senza la parola davanti servono tre cifre e una sigla, e mai dopo «via»: «via Roma 123» è un indirizzo.
+ */
+function leggiCodice(s: string): { sigla: string; numero: string; resto: string } | null {
+  const prova = (r: RegExp) => { const m = r.exec(s); return m ? { sigla: m[1] ?? "", numero: m[2], resto: s.replace(m[0], " ") } : null; };
+  const detto = prova(/\b(?:commessa|cantiere|codice)(?: numero| n| codice| commessa)? ([a-z]{1,6}\d{0,4} ?)?(\d{2,6})\b(?![:/])/);
+  if (detto && !VUOTE.has(detto.sigla.trim()) && !MESI.includes(detto.sigla.trim())) return { ...detto, sigla: detto.sigla.trim() };
+  const sigla = prova(/(?<!\b(?:via|viale|piazza|corso|largo|vicolo|strada) (?:[a-z]+ )*)\b([a-z]{1,6}\d{0,4}) ?(\d{3,6})\b(?![:/])/);
+  return sigla && !VUOTE.has(sigla.sigla) && !["alle", "dalle", "ore", "giorno", ...MESI].includes(sigla.sigla) ? sigla : null;
+}
+/** Prima il codice intero; se la sigla è stata capita male vale il numero, e se sono più d'uno si chiede. */
+function perCodice<T extends { codice: string | null }>(tutte: readonly T[], c: { sigla: string; numero: string }): T[] {
+  const intero = tutte.filter((x) => c.sigla && parole(x.codice).join("") === c.sigla + c.numero);
+  return intero.length ? intero : tutte.filter((x) => { const n = /(\d+)$/.exec(parole(x.codice).join(" ")); return !!n && soloCifre(n[1]) === soloCifre(c.numero); });
+}
+
 export function capisci(testo: string, c: { persone: readonly PersonaGiorno[]; squadre: readonly SquadraGiorno[]; mezzi: readonly MezzoGiorno[]; commesse: readonly CommessaGiorno[] }, oggi: string, lavorativo: (g: string) => boolean): Capito {
   // La nota resta com'è stata detta, e i nomi che contiene non mandano nessuno in cantiere.
   const nota = /(?:^|[\s,.;])(?:(?:nota|ricorda(?:rsi|ti|tevi|re)?|avvisa(?:li|lo)?)[\s:,]+(?:di\s+|che\s+)?(.+)|((?:portar[ei]|portate|passar[ei]|passate|prendere|prendete)\s.+))$/is.exec(testo);
   const detto = nota ? testo.slice(0, nota.index) : testo;
   let s = pulisci(detto).split(" ").map((p, n, tutte) => NUMERI[p] && !["un", "uno", "una"].includes(p) ? String(NUMERI[p]) : p === "uno" && !tutte[n + 1] ? "1" : p).join(" ");
+  const codice = leggiCodice(s); if (codice) s = codice.resto;
   const g = leggiGiorni(s, oggi, lavorativo); s = g.resto;
   const o = leggiOrario(s); s = o?.resto ?? s;
 
@@ -167,11 +192,40 @@ export function capisci(testo: string, c: { persone: readonly PersonaGiorno[]; s
   const quante = new Map(libere.map(({ p }) => [p, aperte.filter((a) => a.k.has(p)).length]));
   const punti = aperte.map((a) => ({ x: a.x, n: libere.reduce((t, { p, i }) => t + (a.k.has(p) ? (1 + (a.cliente.has(p) ? .5 : 0) + (dopoLuogo(i) ? .5 : 0)) / Math.sqrt(quante.get(p)!) : 0), 0) })).filter((a) => a.n > 0);
   const massimo = Math.max(0, ...punti.map((a) => a.n));
-  const cantieri = punti.filter((a) => a.n > massimo - 1e-9).map((a) => a.x);
+  // Il numero detto vince sulle parole; se non esiste non si ripiega su un altro cantiere.
+  const cantieri = codice ? perCodice(aperte.map((a) => a.x), codice) : punti.filter((a) => a.n > massimo - 1e-9).map((a) => a.x);
   const delCantiere = new Set(cantieri.length ? [...aperte.find((a) => a.x === cantieri[0])!.k] : []);
+  // «Da Stefano Rossi», ma ci sono Stefano Verdi e Roberto Rossi: nessuno dei due ha tutto il nome detto, quindi si propongono entrambi.
+  const mezzo = codice || !cantieri.length ? undefined : libere.find(({ i }) => {
+    const p = w[i], q = w[i + 1];
+    if (!dopoLuogo(i) || usata[i] || !q || usata[i + 1] || q.length < 3 || VUOTE.has(q) || /^\d+$/.test(q)) return false;
+    return (delCantiere.has(q) && !delCantiere.has(p)) || (delCantiere.has(p) && !delCantiere.has(q) && aperte.some((a) => a.cliente.has(q)));
+  });
+  if (mezzo) for (const a of aperte) if ((a.cliente.has(w[mezzo.i]) || a.cliente.has(w[mezzo.i + 1])) && !cantieri.includes(a.x)) cantieri.push(a.x);
+  const dubbio = !!mezzo;
+  // Quel secondo nome è del cliente: non deve mandare in cantiere l'operaio che si chiama uguale.
+  const delCliente = mezzo ? mezzo.i + 1 : -1;
   // Quel che resta può essere un cognome: «Mariani va da Verdi».
-  libere.forEach(({ p, i }) => { if (!delCantiere.has(p) && !dopoLuogo(i)) singolo(i, "cognome"); });
+  libere.forEach(({ p, i }) => { if (!delCantiere.has(p) && !dopoLuogo(i) && i !== delCliente) singolo(i, "cognome"); });
   fuori.forEach((id) => persone.delete(id));
   const cerca = libere.filter(({ p, i }) => !usata[i] && (delCantiere.size ? delCantiere.has(p) : dopoLuogo(i) || (i > 0 && dopoLuogo(i - 1)))).map(({ p }) => p).join(" ");
-  return { testo: testo.trim(), giorni: g.giorni, inizio: o?.inizio ?? null, fine: o?.fine ?? null, cantieri: cantieri.length > 6 ? [] : cantieri, cerca, persone: [...persone], mezzi: [...mezzi], nota: (nota?.[1] ?? nota?.[2])?.trim().replace(/[.\s]+$/, "") || null, incerti: [...new Set(incerti)] };
+  // La parola che distingue di più: meglio il nome del cliente, che sta in fondo («famiglia Verdi», «Stefano Rossi»).
+  const luogo = libere.filter(({ p, i }) => !usata[i] && (delCantiere.has(p) || dopoLuogo(i) || (i > 0 && dopoLuogo(i - 1))));
+  const nelCliente = luogo.filter(({ p }) => aperte.some((a) => a.cliente.has(p)));
+  const parola = codice ? codice.numero : (nelCliente.at(-1) ?? luogo.at(-1))?.p ?? "";
+  return { testo: testo.trim(), giorni: g.giorni, inizio: o?.inizio ?? null, fine: o?.fine ?? null, cantieri: cantieri.length > 6 ? [] : cantieri, cerca: codice && !cantieri.length ? codice.numero : cerca, persone: [...persone], mezzi: [...mezzi], nota: (nota?.[1] ?? nota?.[2])?.trim().replace(/[.\s]+$/, "") || null, incerti: [...new Set(incerti)], dubbio, codice: codice ? codice.numero : null, parola };
+}
+
+const TOGLI = /^(?:togli|leva|senza|al posto|invece)/i;
+/**
+ * Le persone dopo una correzione a voce. «Andrea e Sara» sono quelle che ci vanno; «aggiungi Sara», «anche Sara» si sommano a
+ * chi c'è; «togli Andrea», «Sara al posto di Andrea» levano. `leggi` riconosce i nomi in un pezzo di frase.
+ */
+export function correggiPersone(prima: readonly string[], detto: string, leggi: (pezzo: string) => readonly string[]): string[] {
+  const pezzi = detto.split(/(?<![\p{L}\p{N}])(?=(?:togli\p{L}*|leva(?:re|te)?|senza|al posto d\p{L}*|invece d\p{L}*|aggiung\p{L}*|mett\p{L}*|anche|pure)(?![\p{L}\p{N}]))/iu)
+    .map((testo) => ({ togli: TOGLI.test(testo), aggiungi: /^(?:aggiung|mett|anche|pure)/i.test(testo), persone: leggi(testo) })).filter((p) => p.persone.length);
+  if (!pezzi.length) return [...prima];
+  const via = new Set(pezzi.filter((p) => p.togli).flatMap((p) => p.persone)), dentro = pezzi.filter((p) => !p.togli).flatMap((p) => p.persone);
+  const base = via.size || pezzi.some((p) => p.aggiungi) ? prima : [];
+  return [...new Set([...base, ...dentro])].filter((id) => !via.has(id) || dentro.includes(id));
 }

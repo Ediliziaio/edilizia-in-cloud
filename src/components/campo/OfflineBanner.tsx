@@ -67,7 +67,7 @@ export default function OfflineBanner(): JSX.Element | null {
       toast.success(inviato, { id: TOAST_INVIO_RAPPORTINO });
     }
     if (esito.id && esito.pdf) void notifyRapportinoPdf(esito.id, esito.orderId, queryClient);
-  }), [companyId, queryClient, user?.id]);
+  }), [companyId, queryClient, user?.id, t]);
 
   // Conta bozze salvate
   useEffect(() => {
@@ -105,13 +105,13 @@ export default function OfflineBanner(): JSX.Element | null {
         </span>
         <span className="flex items-center gap-1.5 shrink-0">
           {draftCount > 0 && (
-            <Link to="/campo/invii" className="flex min-h-9 items-center gap-1 rounded-full bg-amber-900/90 px-2 text-[11px] font-bold text-amber-100">
+            <Link to="/campo/invii?vista=tutti" className="flex min-h-11 items-center gap-1 rounded-full bg-amber-900/90 px-2 text-sm font-bold text-amber-100">
               <Save className="w-3 h-3" />
               {draftCount} {t(draftCount === 1 ? "bozza" : "bozze")}
             </Link>
           )}
           {queueCount > 0 && (
-            <Link to="/campo/invii" className="inline-flex min-h-9 items-center rounded-full bg-amber-900/90 px-2 text-[11px] font-bold text-amber-100">
+            <Link to="/campo/invii?vista=tutti" onClick={() => toast.dismiss(TOAST_INVIO_RAPPORTINO)} className="inline-flex min-h-11 items-center rounded-full bg-amber-900/90 px-2 text-sm font-bold text-amber-100">
               {t("{n} in coda", { n: queueCount })}
             </Link>
           )}
@@ -123,7 +123,7 @@ export default function OfflineBanner(): JSX.Element | null {
   if (lastError || failedCount > 0) return <div role="alert" className="flex flex-wrap items-center gap-2 border-b bg-amber-100 px-4 py-2 text-sm text-amber-950">
     <span className="flex-1">{failedCount > 0 ? `${failedCount === 1 ? t("1 operazione da verificare.") : t("{n} operazioni da verificare.", { n: failedCount })} ` : ""}
       {lastError || t("I dati sono conservati sul telefono.")}</span>
-    <Link to="/campo/invii" className="inline-flex min-h-11 items-center font-semibold underline">{t("Apri invii")}</Link>
+    <Link to="/campo/invii?vista=tutti" className="inline-flex min-h-11 items-center font-semibold underline">{t("Apri invii")}</Link>
     {(puoRitentare || failedCount === 0) && <button type="button" disabled={isSyncing} className="min-h-11 underline"
       onClick={() => void retry()}>{t("Riprova invio")}</button>}
   </div>;
@@ -142,7 +142,7 @@ export default function OfflineBanner(): JSX.Element | null {
           {t(isSyncing ? "Invio all’ufficio in corso…" : "Da inviare: restano sul telefono e partono da soli")}
         </span>
         {queueCount > 0 && (
-          <Link to="/campo/invii" className="inline-flex min-h-9 items-center rounded-full bg-emerald-900/90 px-2 text-[11px] font-bold">
+          <Link to="/campo/invii?vista=tutti" className="inline-flex min-h-11 items-center rounded-full bg-emerald-900/90 px-2 text-sm font-bold">
             {t("{n} da inviare", { n: queueCount })}
           </Link>
         )}

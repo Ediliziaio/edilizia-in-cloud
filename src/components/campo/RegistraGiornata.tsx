@@ -205,11 +205,13 @@ function RegistratoreGiornata({ orderId, workDay, companyId, userId, disabilitat
 
   const registra = stato === "registra";
   const compilando = stato === "compila";
+  const compatto = stato === "pronto" && online && !inAttesa && !erroreArchivio && !avviso && !error;
   const scala = 1 + livello * 0.35;
 
   return (
-    <section aria-label={t("Racconta la giornata")} className="flex flex-col items-center gap-2 rounded-2xl border border-primary/20 bg-primary/10 px-3 py-4 text-center">
-      <div className="relative flex size-28 items-center justify-center">
+    <section aria-label={t("Racconta la giornata")} className={cn("flex flex-col items-center gap-2 rounded-2xl border border-primary/20 bg-primary/10 px-3 py-4 text-center",
+      compatto && "grid grid-cols-[3rem_minmax(0,1fr)] gap-y-0 py-2 text-left")}>
+      <div className={cn("relative flex size-28 items-center justify-center", compatto && "row-span-2 size-12")}>
         {registra && <>
           <span aria-hidden="true" className="absolute inset-0 rounded-full bg-red-500/20 motion-safe:animate-ping" />
           <span aria-hidden="true" className="absolute inset-2 rounded-full bg-red-500/25 transition-transform duration-75" style={{ transform: `scale(${scala})` }} />
@@ -219,11 +221,12 @@ function RegistratoreGiornata({ orderId, workDay, companyId, userId, disabilitat
           disabled={disabilitato || !sessioneValida || !archivioPronto || !!inAttesa || compilando || stato === "permesso"}
           aria-label={registra ? t("Ferma e compila il rapportino") : t("Racconta la giornata a voce")}
           className={cn("relative flex size-20 items-center justify-center rounded-full text-white shadow-lg transition-colors disabled:opacity-60",
+            compatto && "size-12",
             registra ? "bg-red-600" : "bg-primary motion-safe:hover:scale-105")}>
           {compilando ? <Sparkles className="size-8" aria-hidden="true" />
             : stato === "permesso" ? <Loader2 className="size-8 motion-safe:animate-spin" aria-hidden="true" />
             : registra ? <Square className="size-7 fill-current" aria-hidden="true" />
-            : <Mic className="size-9" aria-hidden="true" />}
+            : <Mic className="size-6" aria-hidden="true" />}
         </button>
       </div>
       <p role="status" className="text-[15px] font-bold">
@@ -231,7 +234,7 @@ function RegistratoreGiornata({ orderId, workDay, companyId, userId, disabilitat
           : compilando ? t("Sto compilando il rapportino…")
           : t("Racconta la giornata")}
       </p>
-      <p className="max-w-xs text-[13px] text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {registra ? t("Tocca di nuovo quando hai finito.")
           : compilando ? t("Ci vuole qualche secondo.")
           : suggerimento ?? t("Tocca e parla: cosa avete fatto, chi c'era, quante ore, i materiali. Compilo io.")}

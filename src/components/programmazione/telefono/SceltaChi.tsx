@@ -2,6 +2,7 @@
  * Chi ci va: prima le squadre, poi chi è libero a quell'ora. Chi è già altrove si vede con il perché, e si risolve qui:
  * lo si porta su questo lavoro o si prende l'orario in cui è libero. Il server non accetta due lavori alla stessa ora.
  */
+import { titoloLavoro } from "./titoloLavoro";
 import { useState } from "react";
 import { Check, ChevronDown, Search, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -55,7 +56,7 @@ export function SceltaChi({ persone, squadre, giornate, lavoro, scelte, sposta, 
   const dove = (d: Disponibilita): string[] => {
     if (d.stato !== "occupato") return [];
     const righe = new Map<string, string[]>();
-    for (const { giorno, lavoro: l } of d.dove) { const k = `${l.titolo}, ${testoOrario(l) || t("tutto il giorno")}`; righe.set(k, [...(righe.get(k) ?? []), giorno]); }
+    for (const { giorno, lavoro: l } of d.dove) { const k = `${titoloLavoro(l.titolo, l.codice)}, ${testoOrario(l) || t("tutto il giorno")}`; righe.set(k, [...(righe.get(k) ?? []), giorno]); }
     return [...righe].map(([k, g]) => giornate.length < 2 || g.length === giornate.length ? k : `${k} (${g.map(giornoBreve).join(", ")})`);
   };
   const segno = (acceso: boolean) => <span aria-hidden="true" className={cn("flex size-6 shrink-0 items-center justify-center rounded-full border", acceso ? "border-primary bg-primary text-primary-foreground" : "border-input")}>{acceso && <Check className="size-4" />}</span>;

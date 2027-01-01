@@ -110,7 +110,8 @@ export interface SegnalazioneInCoda {
   company_id: string;
   user_id: string;
   riga: Record<string, unknown> & { id: string };
-  foto: Array<{ path: string; blob: Blob; contentType: string; nome: string }>;
+  // Le code già presenti sul dispositivo contengono ancora Blob.
+  foto: Array<{ path: string; contentType: string; nome: string } & ({ bytes: ArrayBuffer } | { blob: Blob })>;
 }
 
 /** Una riga con le foto da caricare prima, fatta senza rete (sicurezza e mezzi, piano campo completo 1.7).

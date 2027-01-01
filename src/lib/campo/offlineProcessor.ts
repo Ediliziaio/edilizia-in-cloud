@@ -153,7 +153,8 @@ export async function processCampoOffline(item: SyncItem) {
     const { error } = await supabase.from("tickets").insert(s.riga as never);
     if (error && error.code !== "23505") throw databaseError(error);
     for (const f of s.foto) {
-      const { error: up } = await supabase.storage.from("ticket-attachments").upload(f.path, f.blob, { contentType: f.contentType, upsert: false });
+      const file = "bytes" in f ? new Blob([f.bytes], { type: f.contentType }) : f.blob;
+      const { error: up } = await supabase.storage.from("ticket-attachments").upload(f.path, file, { contentType: f.contentType, upsert: false });
       const esiste = up && ((up as { statusCode?: string }).statusCode === "409" || up.message.toLowerCase().includes("already exists"));
       if (up && !esiste) throw new Error(up.message);
       const { data: gia } = await supabase.from("ticket_messages").select("id").eq("ticket_id", s.riga.id).eq("attachment_url", f.path).maybeSingle();

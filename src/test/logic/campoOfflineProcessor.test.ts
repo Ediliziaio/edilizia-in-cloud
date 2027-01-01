@@ -40,6 +40,12 @@ describe("Sincronizzazione con API simulate", () => {
     expect(state.upload).toHaveBeenCalledWith(`c/${id}/a.jpg`, expect.anything(), expect.objectContaining({ upsert: false }));
     expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({ id, descrizione: "Caduta", foto: [`c/${id}/a.jpg`] }));
   });
+  it("ricostruisce il file dai byte della segnalazione WebKit", async () => {
+    const foto = { path: id + "/foto.png", bytes: new Uint8Array([5, 6, 7]).buffer, contentType: "image/png", nome: "foto.png" };
+    const payload = { company_id: "c", user_id: "u", riga: { id, company_id: "c", created_by: "u" }, foto: [foto] };
+    await processCampoOffline(item({ type: "segnalazione", payload }));
+    expect(state.upload).toHaveBeenCalledWith(foto.path, expect.objectContaining({ type: "image/png", size: 3 }), { contentType: "image/png", upsert: false });
+  });
   it("segnalazione in coda: ticket e foto, e il ripetersi non raddoppia", async () => {
     const segnalazione = { company_id: "c", user_id: "u", riga: { id, company_id: "c", created_by: "u", subject: "Manca la colla", fonte: "campo" },
       foto: [{ path: `${id}/f.jpg`, blob: new BlobNode(["f"]) as unknown as Blob, contentType: "image/jpeg", nome: "f.jpg" }] };

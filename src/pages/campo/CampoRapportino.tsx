@@ -105,6 +105,20 @@ const TOTAL_STEPS = 2;
 const fotoBozze = createStore("campo-rapportino-allegati", "bozze");
 type FotoLocali = Record<string, AllegatoRapportino>;
 
+// WebKit offline può bloccare sia blob: sia FileReader. I byte sono già
+// disponibili dalla coda. Limita la conversione alle foto locali senza rete.
+function anteprimaRapportino(foto: AllegatoRapportino, online: boolean): Blob | string {
+  if (online || !/^image\/(jpeg|png|webp|gif|avif|heic)$/i.test(foto.contentType)) {
+    return new Blob([foto.bytes], { type: foto.contentType });
+  }
+  const bytes = new Uint8Array(foto.bytes);
+  const parti: string[] = [];
+  for (let i = 0; i < bytes.length; i += 8192) {
+    parti.push(String.fromCharCode(...bytes.subarray(i, i + 8192)));
+  }
+  return `data:${foto.contentType};base64,${btoa(parti.join(""))}`;
+}
+
 // Fase della commessa su cui l'operaio può dichiarare l'avanzamento
 type FaseCommessa = FaseCommessaCampo;
 
@@ -149,13 +163,14 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   const inCoda = tipo === "daily" ? codaRapportini.find(voce => voce.payload.order_id === orderId && voce.payload.giorno === workDay) : undefined;
   const [modificaCoda, setModificaCoda] = useState<SyncItem<RapportoInCoda> | null>(null);
   const [verificaCoda, setVerificaCoda] = useState(false);
+  const online = useNetworkStatus();
   const fotoInCoda = useMemo(() => {
     const locali = new Map((inCoda?.payload.allegati ?? []).map(f => [riferimentoAllegatoRapportino(f.percorso), f]));
     return (inCoda?.payload.campi.foto_urls ?? []).map(url => {
       const f = locali.get(url);
-      return { url, file: f ? new Blob([f.bytes], { type: f.contentType }) : url };
+      return { url, file: f ? anteprimaRapportino(f, online) : url };
     });
-  }, [inCoda]);
+  }, [inCoda, online]);
   const [params, setParams] = useSearchParams();
   const today = useCampoWorkDay();
   const yesterday = shiftWorkDay(today, -1);
@@ -165,7 +180,6 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   const inizioRapportino = useRef<HTMLDivElement>(null);
   const campoDescrizione = useRef<HTMLTextAreaElement>(null);
   const campoOre = useRef<HTMLInputElement>(null);
-  const online = useNetworkStatus();
   const [controllaOre, setControllaOre] = useState(false);
 
   // Step 1
@@ -192,8 +206,8 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   const [materialeLibero, setMaterialeLibero] = useState("");
   const [fotoLocali, setFotoLocali] = useState<FotoLocali>({});
   const anteprimeLocali = useMemo(() => Object.fromEntries(Object.entries(fotoLocali).map(([url, foto]) => [
-    url, new Blob([foto.bytes], { type: foto.contentType }),
-  ])), [fotoLocali]);
+    url, anteprimaRapportino(foto, online),
+  ])), [fotoLocali, online]);
   const [fotoPronte, setFotoPronte] = useState(false);
   const [fotoUrls, setFotoUrls] = useState<string[]>([]);
   // Foto → fase, solo se l'operaio l'ha scelta (con più fasi). Con una fase sola si collega da sé al salvataggio.
@@ -884,7 +898,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   const handleFotoChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
     const files = Array.from(input.files ?? []);
-    if (!files.length || fotoAlCompleto || bloccoFoto.current || !fotoPronte || !companyId || !orderId) return;
+    if (!bozza.isCurrent() || !files.length || fotoAlCompleto || bloccoFoto.current || !fotoPronte || !companyId || !orderId) return;
     if (!giornoOk()) { toast.error(msgScadenza); return; }
     bloccoFoto.current = true;
     setUploadingFoto(true);
@@ -925,7 +939,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   };
 
   const togliFoto = async (url: string) => {
-    if (bloccoFoto.current) return;
+    if (bloccoFoto.current || !bozza.isCurrent()) return;
     bloccoFoto.current = true;
     setUploadingFoto(true);
     try {
@@ -1158,8 +1172,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     onSuccess: ({ esito }) => {
       bozzaAccodata.current = true;
       bozzaAttivata.current = false;
-      bozza.clearDraft();
-      void Promise.resolve().then(() => del(chiaveBozza, fotoBozze)).catch(() => {});
+      if (bozza.clearDraft()) void Promise.resolve().then(() => del(chiaveBozza, fotoBozze)).catch(() => {});
       navigator.vibrate?.([10, 50, 10]);
       if (!esito) {
         // Sempre, non solo da offline: col campo debole il telefono si crede online e prima taceva.
@@ -1195,7 +1208,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   };
 
   const goNext = () => {
-    if (vocaleVisibile || verificaInCorso || verificaFallita || clienteNonConsentito) return;
+    if (!bozza.isCurrent() || vocaleVisibile || verificaInCorso || verificaFallita || clienteNonConsentito) return;
     if (!giornoOk()) { toast.error(msgScadenza); return; }
     // Quelli per fase stanno più avanti, per chi ha due passi: si chiedono all'invio.
     const mancaOra = isUltimoStep ? campiMancanti : step === 1 ? mancantiRapportino : [];
@@ -1209,6 +1222,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
       oreDaInviare();
     } catch {
       setControllaOre(true);
+      campoOre.current?.focus({ preventScroll: true });
       campoOre.current?.scrollIntoView?.({ block: "center" });
       return;
     }
@@ -2193,12 +2207,17 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     return (
       <section className="mx-auto max-w-2xl space-y-2 rounded-xl border bg-background p-4">
         <h1 className="text-lg font-bold">{t(inCoda.status === "failed" ? "Rapportino da verificare" : "Rapportino in coda")}</h1>
-        <RapportinoSiteContext orderId={orderId} companyId={companyId} />
+        <RapportinoSiteContext orderId={orderId} companyId={companyId} dettagli />
         <p role="status" className="text-sm text-muted-foreground">
-          {dayLabel}{foto > 0 && " · " + t("{n} foto", { n: foto })}
+          {dayLabel}
+          {inCoda.payload.campi.ore_lavorate != null && Number.isFinite(Number(inCoda.payload.campi.ore_lavorate)) &&
+            " · " + t("{ore} ordinarie", { ore: oreInTesto(Number(inCoda.payload.campi.ore_lavorate)) })}
+          {foto > 0 && " · " + t("{n} foto", { n: foto })}
         </p>
         <p className="text-sm">{inCoda.status === "failed" ? inCoda.lastError
-          : t(online ? "Il telefono sta inviando il rapportino e le foto." : "Il rapportino e le foto partono quando torna la rete.")}</p>
+          : t(!online ? "Il rapportino e le foto partono quando torna la rete."
+            : inCoda.status === "syncing" ? "Il telefono sta inviando il rapportino e le foto."
+            : "Salvato sul dispositivo. In attesa di invio all’ufficio.")}</p>
         {inCoda.payload.campi.descrizione_lavori && <p dir="auto" className="whitespace-pre-wrap break-words rounded-xl bg-muted p-2.5 text-sm">{inCoda.payload.campi.descrizione_lavori}</p>}
         {!!fotoInCoda.length && <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-5" aria-label={t("Foto del rapportino in coda")}>
           {fotoInCoda.map(({ url, file }, i) => <li key={url}><AnteprimaFotoCampo foto={file} etichetta={t("foto in coda {n}", { n: i + 1 })} className="aspect-square h-auto" /></li>)}
@@ -2234,7 +2253,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
           <ArrowLeft className="size-5 text-foreground" aria-hidden="true" />
         </button>
         <div className="min-w-0 flex-1">
-          <h1 className="text-[17px] font-bold leading-tight text-foreground md:text-lg">{titoloRapportino}</h1>
+          <h1 className="text-xl font-bold leading-tight text-foreground">{titoloRapportino}</h1>
           <RapportinoSiteContext orderId={orderId} companyId={companyId} />
           {totalSteps > 1 && <>
             <p className="mt-2 text-xs font-semibold text-muted-foreground">{t("{step} di {totale}", { step, totale: totalSteps })} · {titoloPasso}</p>
@@ -2248,7 +2267,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
       </div>
 
       {/* Contenuto — spacing denso su mobile (regola no-spazio-vuoto) */}
-      <div className="space-y-3 px-3 py-3 md:space-y-4 md:px-4 md:py-5">
+      <div className="space-y-3 px-3 py-3 md:space-y-4 md:px-4 md:py-5 [@media(max-height:800px)]:py-2">
         {!lavoro_completato && progressPermissions.guardRequired && (
           <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" role="status">
             <p>{t("L’avanzamento segue i permessi delle singole fasi. Puoi continuare a compilare le ore.")}</p>
@@ -2264,16 +2283,16 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
           <div className="flex flex-wrap gap-x-3">
             <button type="button" className="min-h-11 rounded-full bg-primary px-4 font-semibold text-primary-foreground" onClick={riprendiBozza}>{t("Riprendi la bozza")}</button>
             <button type="button" className="min-h-11 font-semibold text-primary" onClick={() => {
+              if (!bozza.isCurrent()) return;
               void Promise.resolve().then(() => del(chiaveBozza, fotoBozze)).then(() => {
                 setFotoLocali({});
                 setFotoUrls([]);
-                bozza.clearDraft();
-                setRipresaDecisa(true);
+                if (bozza.clearDraft()) setRipresaDecisa(true);
               }).catch(() => toast.error(t("Non riesco a svuotare la bozza sul telefono.")));
             }}>{t("Parti da un modulo vuoto")}</button>
           </div>
         </div>}
-        {bozza.saveError && <p role="alert" className="text-sm text-destructive">{bozza.saveError}</p>}
+        {!bozza.conflict && bozza.saveError && <p role="alert" className="text-sm text-destructive">{bozza.saveError}</p>}
         {ripresaDecisa && bozza.lastSaved && <p role="status" className="text-xs text-muted-foreground">{t("Bozza salvata sul telefono · non ancora inviata all’ufficio")}{tipo === "client" ? `. ${t("La firma del cliente va raccolta di nuovo.")}` : ""}</p>}
         {verificaFallita && <div role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm">
           <p>{t("Non riesco a verificare i rapporti o il tuo ruolo. I dati inseriti restano qui; l’invio è sospeso per evitare doppioni.")}</p>
@@ -2292,14 +2311,14 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
         </div>}
 
         {/* ── Step 1: Descrizione ── */}
-        <fieldset disabled={saving || (!ripresaDecisa && !daRifare)} className="min-w-0 space-y-3 border-0 p-0 md:space-y-4">
+        <fieldset disabled={saving || (!ripresaDecisa && !daRifare)} className="min-w-0 space-y-3 border-0 p-0 md:space-y-4 [@media(max-height:800px)]:!space-y-2">
         {step === 1 && (
           <>
             <div className="flex items-center gap-2 rounded-xl border bg-muted/25 px-2.5 py-1.5">
               <label htmlFor="rapportino-giornata" className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-semibold">
                 <CalendarDays className="size-4 shrink-0 text-primary" aria-hidden="true" /> {t("Giornata di lavoro")}
               </label>
-              <UniformSelect id="rapportino-giornata" value={workDay} disabled={saving || uploadingFoto || vocaleVisibile}
+              <UniformSelect id="rapportino-giornata" value={workDay} disabled={bozza.conflict || saving || uploadingFoto || vocaleVisibile}
                 onChange={async e => {
                   const giorno = e.target.value;
                   if (datiInseriti && !(await conferma({ title: t("Cambiare giornata?"), description: t("Si apre il rapportino di un altro giorno. Questa bozza e le foto restano sul telefono; le firme vanno raccolte di nuovo."), confirmLabel: t("Cambia giornata"), cancelLabel: t("Resta") }))) return;
@@ -2316,7 +2335,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
             {/* La scadenza si dice solo quando conta: oggi per oggi non serve leggerla. */}
             {(daRifare || workDay !== today) && <p className="text-xs text-muted-foreground">{daRifare ? t("Correzione richiesta dall’ufficio: puoi rimandarla anche dopo la scadenza originale.") : dayAllowed ? ultimoGiornoInvio === today ? t("Da inviare entro oggi alle 23:59.") : ultimoGiornoInvio === shiftWorkDay(today, 1) ? t("Da inviare entro domani alle 23:59.") : t("Da inviare entro il {data} alle 23:59.", { data: format(new Date(`${ultimoGiornoInvio}T12:00:00`), "dd/MM") }) : t("Giornata fuori termine.")}</p>}
             {/* Ogni nuovo invio ha una propria ricevuta, anche nella stessa giornata. */}
-            <fieldset className="min-w-0 space-y-3 border-0 p-0 md:space-y-4">
+            <fieldset className="min-w-0 space-y-3 border-0 p-0 md:space-y-4 [@media(max-height:800px)]:!space-y-2">
             {/* Titolo e «Compila parlando» su una riga: la descrizione sotto non ripete il titolo (collaudo 23/11). */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-[15px] font-bold text-foreground md:text-xl">
@@ -2361,7 +2380,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
               <p className="text-sm text-muted-foreground">{t("Qui segni solo le tue ore. Il racconto del cantiere, le foto e i materiali li scrive il capocantiere.")}</p>
             ) : !vocaleVisibile && (
               <div className="space-y-2 rounded-2xl border border-primary/15 bg-background p-3 shadow-sm">
-                <label htmlFor="rapportino-lavori" className="flex items-center gap-2 text-sm font-semibold max-md:sr-only">
+                <label htmlFor="rapportino-lavori" className="flex items-center gap-2 text-sm font-semibold">
                   <ClipboardPenLine className="size-4 text-primary" aria-hidden="true" /> {t("Descrizione dei lavori")}
                 </label>
                 <textarea
@@ -2369,7 +2388,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                   dir="auto"
                   id="rapportino-lavori"
                   aria-label={t(lavoro_completato ? "Lavori da confermare con il cliente" : "Lavori svolti nella giornata")}
-                  className="block w-full resize-y rounded-xl border border-border bg-muted/35 px-3 py-2.5 text-base leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 md:text-sm"
+                  className="block w-full max-md:h-20 [@media(max-height:800px)]:h-20 resize-y rounded-xl border border-border bg-muted/35 px-3 py-2.5 text-base leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 md:text-sm"
                   rows={4}
                   placeholder={t(lavoro_completato ? "Descrivi i lavori conclusi e le note concordate." : "Es. Installati i telai delle finestre al primo piano.")}
                   value={descrizione}
@@ -2733,6 +2752,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
           outer page and main have different scroll heights. The pb-24 above
           keeps the last field visible; CampoLayout hides the app bottom nav. */}
       <div ref={barraInBasso} className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] md:sticky md:inset-x-auto md:z-20 md:px-4 md:pb-3">
+        {bozza.conflict && <p role="alert" className="mb-1 text-sm font-semibold text-red-800 dark:text-red-200">{bozza.saveError}</p>}
         {!reportAuthorization.send && <p role="status" className="mb-1.5 text-xs text-muted-foreground">{t("Non puoi inviare questo rapportino. La bozza resta sul dispositivo.")}</p>}
         {/* Avanti grigio senza spiegazione (collaudo 24/11): ora si dice cosa manca. */}
         {!saving && !ripresaDecisa && !daRifare && (
@@ -2742,7 +2762,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
           <p role="status" className="mb-1.5 text-xs font-semibold text-amber-700">{t("Questa giornata non si può più inviare: scegline un'altra.")}</p>
         )}
         <div className="mb-1.5 flex min-w-0 items-center gap-2">
-          <RapportinoSiteContext orderId={orderId} companyId={companyId} compatto />
+          <RapportinoSiteContext orderId={orderId} companyId={companyId} compatto dettagli />
           {riepilogoRapido && isUltimoStep && <p className="max-w-[40%] truncate text-xs text-muted-foreground" title={riepilogoRapido}>{riepilogoRapido}</p>}
         </div>
         <div className="flex gap-3">
@@ -2758,7 +2778,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
           <button
             type="button"
             onClick={goNext}
-            disabled={saving || uploadingFoto || vocaleVisibile || verificaInCorso || verificaFallita || clienteNonConsentito || (!lavoro_completato && flusso.soloTimbratura && !daRifare) || !dayAllowed || (!ripresaDecisa && !daRifare) || (lavoro_completato && !descrizione.trim()) || (isUltimoStep && (!reportAuthorization.send || firmeMancanti || (lavoro_completato && !online)))}
+            disabled={bozza.conflict || saving || uploadingFoto || vocaleVisibile || verificaInCorso || verificaFallita || clienteNonConsentito || (!lavoro_completato && flusso.soloTimbratura && !daRifare) || !dayAllowed || (!ripresaDecisa && !daRifare) || (lavoro_completato && !descrizione.trim()) || (isUltimoStep && (!reportAuthorization.send || firmeMancanti || (lavoro_completato && !online)))}
             className="flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-2 py-2.5 text-center text-sm font-bold text-primary-foreground disabled:opacity-60 motion-safe:transition-transform motion-safe:active:scale-[0.98] sm:text-base"
           >
             {saving ? (
