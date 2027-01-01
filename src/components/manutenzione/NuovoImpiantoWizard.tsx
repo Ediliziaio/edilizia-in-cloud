@@ -321,7 +321,7 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess, nelle
                     </SelectContent>
                   </Select>
                   {/* Cliente non ancora nel gestionale: si crea al volo. */}
-                  {!clienteIniziale && <Button type="button" variant="outline" className="shrink-0 gap-1.5" onClick={() => setNuovoClienteOpen(true)}>
+                  {!clienteIniziale && <Button aria-label={tr("Nuovo")} type="button" variant="outline" className="shrink-0 gap-1.5" onClick={() => setNuovoClienteOpen(true)}>
                     <UserPlus className="h-4 w-4" /><span className="max-sm:hidden">{tr("Nuovo")}</span>
                   </Button>}
                 </div>

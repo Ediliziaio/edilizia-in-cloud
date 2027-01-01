@@ -1662,7 +1662,7 @@ export default function CompaniesList() {
                   {(currentPage - 1) * SERVER_PAGE_SIZE + 1}–{Math.min(currentPage * SERVER_PAGE_SIZE, serverTotalCount)} di {serverTotalCount} aziende
                 </span>
                 <div className="flex items-center gap-1">
-                  <Button
+                  <Button aria-label="Pagina precedente"
                     variant="ghost"
                     size="icon"
                     className="h-7 w-7"
@@ -1672,7 +1672,7 @@ export default function CompaniesList() {
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
                   <span className="px-2 tabular-nums">{currentPage} / {totalPages}</span>
-                  <Button
+                  <Button aria-label="Pagina successiva"
                     variant="ghost"
                     size="icon"
                     className="h-7 w-7"

@@ -61,7 +61,7 @@ export function MessageTemplatePicker({ channel, vars, onInsert, triggerVariant 
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" variant={triggerVariant} size="sm" className={triggerClassName ?? "h-8 gap-1.5 text-xs"}>
+          <Button aria-label={tr("Template")} type="button" variant={triggerVariant} size="sm" className={triggerClassName ?? "h-8 gap-1.5 text-xs"}>
             <FileText className="h-3.5 w-3.5" />
             <span className={soloIconaSuTelefono ? "max-md:hidden" : undefined}>{tr("Template")}</span>
             <ChevronDown className={cn("h-3 w-3 opacity-60", soloIconaSuTelefono && "max-md:hidden")} />

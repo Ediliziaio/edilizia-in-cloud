@@ -1,3 +1,4 @@
+import { usePostoRicordato } from "@/lib/mobile/postoRicordato";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apriServizio } from "./apriServizio";
@@ -112,7 +113,7 @@ export function SuggerimentoServizio({
   const regole = eventi[pagina] || [];
   const telefono = useIsMobile();
   const [nascosti, nascondi] = useState<string[]>([]);
-  const { data, isError } = useQuery({
+  const { data, isError, isLoading } = useQuery({
     queryKey: ["servizi-spunti", azienda, utente, pagina, rif],
     enabled: regole.length > 0,
     queryFn: async () =>
@@ -126,6 +127,13 @@ export function SuggerimentoServizio({
   const x = data?.find(
     (v): v is Contesto => !!v?.motivo && !nascosti.includes(chiave(v)),
   );
+  const posto = usePostoRicordato(
+    ["servizi", azienda, utente, pagina].join(":"),
+    isLoading ? undefined : !!x && !isError,
+  );
+  // Ancora in lettura, ma l'ultima volta qui c'era: stessa altezza della riga vera (min-h-12 più i bordi).
+  if (isLoading && posto && telefono)
+    return <div aria-hidden="true" className="mb-2 h-[50px]" />;
   if (!x || isError) return null;
   const Icona =
     (

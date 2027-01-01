@@ -319,7 +319,7 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
         <div className="flex gap-2">
           {/* Si cerca scrivendo, col cursore già nel campo; le email tecniche non si mostrano. */}
           <ClienteCombobox id={`${fieldId}-customerId`} clienti={customers} value={customerId} onChange={(v) => { setCustomerId(v); setOrderId(""); }} />
-          <Button type="button" variant="outline" className="shrink-0 gap-1.5" onClick={() => setNuovoClienteOpen(true)}>
+          <Button aria-label={tr("Nuovo cliente")} type="button" variant="outline" className="shrink-0 gap-1.5" onClick={() => setNuovoClienteOpen(true)}>
             <UserPlus className="h-4 w-4" /><span className="max-sm:hidden">{tr("Nuovo cliente")}</span>
           </Button>
         </div>

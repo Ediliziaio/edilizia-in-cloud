@@ -733,7 +733,7 @@ export function CustomerComposeBar({
             }
           }}
         />
-        <Button
+        <Button aria-label={t("Salva")}
           size="sm"
           className="h-9 px-3 shrink-0"
           onClick={() => noteText.trim() && saveNote.mutate(noteText.trim())}
@@ -768,7 +768,7 @@ function ChannelDropdown({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-9 px-2 gap-1.5 shrink-0">
+        <Button aria-label={t(active.label)} variant="ghost" size="sm" className="h-9 px-2 gap-1.5 shrink-0">
           <span className={active.color}>{active.icon}</span>
           <ChevronDown className="h-3 w-3 text-muted-foreground" />
         </Button>

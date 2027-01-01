@@ -457,7 +457,7 @@ function RoiCalculator({
 function DashboardMock() {
   return (
     <div className="relative">
-      <div className="absolute -inset-6 rounded-[32px] bg-orange-500/15 blur-3xl" aria-hidden="true" />
+      <div className="absolute -inset-y-6 inset-x-0 sm:-inset-x-6 rounded-[32px] bg-orange-500/15 blur-3xl" aria-hidden="true" />
       <div
         className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0a1222] shadow-2xl"
         style={{ transform: "perspective(1200px) rotateX(2deg)" }}
@@ -1179,7 +1179,7 @@ export default function RenderPageTemplate({ config }: { config: RenderPageConfi
               <p className="mt-4 text-lg leading-8 text-slate-600">{config.resultsBody}</p>
             </div>
 
-            <div className="mt-12 grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr]">
+            <div className="mt-12 grid grid-cols-1 items-center gap-10 lg:grid-cols-[1.05fr_0.95fr]">
               <DashboardMock />
               <div className="scorri-mobile space-y-5">
                 {config.integrationPillars.map((p) => (

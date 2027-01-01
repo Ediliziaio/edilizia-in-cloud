@@ -146,7 +146,7 @@ export function SmsOnboarding({ onCompleted }: SmsOnboardingProps) {
                     onKeyDown={(e) => e.key === "Enter" && handleCercaNumeri()}
                   />
                 </div>
-                <Button onClick={handleCercaNumeri} disabled={isCercando}>
+                <Button aria-label={t("Cerca")} onClick={handleCercaNumeri} disabled={isCercando}>
                   {isCercando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
                 </Button>
               </div>
@@ -277,7 +277,7 @@ export function SmsOnboarding({ onCompleted }: SmsOnboardingProps) {
               <p className="text-sm text-muted-foreground mb-1">{t("Il tuo numero SMS")}</p>
               <div className="flex items-center justify-center gap-2">
                 <span className="text-2xl font-mono font-bold">{numeroAttivato}</span>
-                <button onClick={handleCopiaNumero} className="text-muted-foreground hover:text-foreground">
+                <button aria-label={t("Copia")} onClick={handleCopiaNumero} className="text-muted-foreground hover:text-foreground">
                   <Copy className="h-4 w-4" />
                 </button>
               </div>

@@ -39,7 +39,7 @@ function Coppia({ incassare, pagare, rosso }: { incassare: number | null; pagare
     <span className="flex min-w-0 items-baseline justify-between gap-1 text-[11px] leading-[17px] max-sm:justify-start max-sm:gap-0 sm:gap-1.5 sm:text-xs">
       {n !== null && <span aria-hidden="true" className={cn("font-bold sm:hidden", colore)}>{segno}</span>}
       <span className="min-w-0 truncate text-[10px] text-muted-foreground max-sm:sr-only sm:text-[11px]">{nome}</span>
-      <span className={cn("shrink-0 font-bold tabular-nums", rosso && n > 0 && ROSSO)}>{eur(n)}</span>
+      <span className={cn("shrink-0 font-bold tabular-nums max-[339px]:text-[10px] max-[339px]:tracking-tighter", rosso && n > 0 && ROSSO)}>{eur(n)}</span>
     </span>
   );
   return <span className="block">{riga(t("Incassare"), incassare, "+", "text-sky-600 dark:text-sky-400")}{riga(t("Pagare"), pagare, "−", "text-orange-600 dark:text-orange-400")}</span>;

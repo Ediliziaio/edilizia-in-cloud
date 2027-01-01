@@ -660,14 +660,14 @@ function MiniCalendarioCampo() {
             <CalendarDays className="h-4 w-4" /> {tr("Calendario")}
           </CardTitle>
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7"
+            <Button aria-label={tr("Mese precedente")} variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7"
               onClick={() => setCurrentMonth(m => subMonths(m, 1))}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <span className="text-sm font-medium min-w-[120px] text-center capitalize">
               {format(currentMonth, "MMMM yyyy", { locale: dateFnsCampo() })}
             </span>
-            <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7"
+            <Button aria-label={tr("Mese successivo")} variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7"
               onClick={() => setCurrentMonth(m => addMonths(m, 1))}>
               <ChevronRight className="h-4 w-4" />
             </Button>

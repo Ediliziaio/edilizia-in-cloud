@@ -29,10 +29,18 @@ TabsList.displayName = TabsPrimitive.List.displayName;
 const TabsTrigger = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger>
->(({ className, ...props }, ref) => (
+>(({ className, ...props }, ref) => {
+  const nodo = React.useRef<React.ElementRef<typeof TabsPrimitive.Trigger>>(null);
+  React.useImperativeHandle(ref, () => nodo.current!);
+  // Dove le schede cambiano la pagina senza un loro pannello, Radix dichiara comunque di comandarne uno che non c'è.
+  React.useEffect(() => {
+    const pannello = nodo.current?.getAttribute("aria-controls");
+    if (pannello && !document.getElementById(pannello)) nodo.current?.removeAttribute("aria-controls");
+  }, []);
+  return (
   <TabsPrimitive.Trigger
     data-ui="tabs-trigger"
-    ref={ref}
+    ref={nodo}
     className={cn(
       "inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
       // Telefono: pillola tonda alta 36px, attiva arancio chiaro (come SelettoreSezione e lib/ui/pillole).
@@ -41,7 +49,8 @@ const TabsTrigger = React.forwardRef<
     )}
     {...props}
   />
-));
+  );
+});
 TabsTrigger.displayName = TabsPrimitive.Trigger.displayName;
 
 const TabsContent = React.forwardRef<

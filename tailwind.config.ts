@@ -72,6 +72,9 @@ export default {
     },
     extend: {
       colors: {
+        // Un soffio più scuro del grigio di Tailwind (#64748b): sul fondo azzurrino delle pagine si fermava a 4,35:1,
+        // sotto il minimo di 4,5 per i testi piccoli.
+        slate: { 500: "#5f6e85" },
         eic: {
           navy: marchio("brand-navy", "30 58 95"),
           "navy-deep": marchio("brand-navy-deep", "23 59 103"),

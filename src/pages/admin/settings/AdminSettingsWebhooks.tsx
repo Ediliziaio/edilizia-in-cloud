@@ -24,7 +24,7 @@ import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription,
 } from '@/components/ui/dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
 import { AvvisoArancio } from '@/components/admin/settings/AvvisoArancio';
 import { BOTTONE_SECONDARIO } from '@/components/orders/TestataScheda';
 import { PaginaAzienda } from '@/components/shared/PaginaAzienda';
@@ -177,7 +177,7 @@ export default function AdminSettingsWebhooks() {
   return (
     <PaginaAzienda titolo="Webhook in uscita" icona={Zap}
       azioni={
-        <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
+        <Button aria-label="Registro webhook in entrata" asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
           <Link to="/admin/impostazioni/webhook-logs" aria-label="Registro webhook in entrata">
             <span className="max-sm:hidden">Registro webhook in entrata</span><ExternalLink aria-hidden="true" />
           </Link>
@@ -211,42 +211,29 @@ export default function AdminSettingsWebhooks() {
       ) : (
         <Card className="overflow-hidden">
           <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nome</TableHead>
-                  <TableHead>Attivo</TableHead>
-                  <TableHead>Indirizzo</TableHead>
-                  <TableHead>Eventi</TableHead>
-                  <TableHead><span className="sr-only">Elimina</span></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {webhooks.map((w) => {
-                  const eventi = w.events.map(etichettaEvento).join(', ');
-                  return (
-                    <TableRow key={w.id} className="whitespace-nowrap">
-                      <TableCell className={cn('font-medium', !w.is_active && 'text-muted-foreground')}>{w.name}</TableCell>
-                      <TableCell>
-                        <Switch
-                          checked={w.is_active}
-                          disabled={attivaMutation.isPending}
-                          onCheckedChange={(attivo) => attivaMutation.mutate({ id: w.id, attivo })}
-                          aria-label={w.is_active ? `Disattiva ${w.name}` : `Attiva ${w.name}`}
-                        />
-                      </TableCell>
-                      <TableCell className="max-w-80 truncate font-mono text-xs" title={w.url}>{w.url}</TableCell>
-                      <TableCell className="max-w-96 truncate" title={eventi}>{eventi || '—'}</TableCell>
-                      <TableCell className="py-1 text-right">
-                        <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Elimina ${w.name}`} onClick={() => setDaEliminare(w)}>
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+            <ElencoTabella
+              nome="Webhook in uscita"
+              righe={webhooks}
+              chiave={(w) => w.id}
+              colonne={[
+                { titolo: 'Nome', cella: (w) => <span className={cn(!w.is_active && 'text-muted-foreground')}>{w.name}</span> },
+                { titolo: 'Attivo', telefono: 'destra', cella: (w) => (
+                  <Switch
+                    checked={w.is_active}
+                    disabled={attivaMutation.isPending}
+                    onCheckedChange={(attivo) => attivaMutation.mutate({ id: w.id, attivo })}
+                    aria-label={w.is_active ? `Disattiva ${w.name}` : `Attiva ${w.name}`}
+                  />
+                ) },
+                { titolo: 'Indirizzo', telefono: 'intera', classe: 'max-w-80 truncate', suggerimento: (w) => w.url, cella: (w) => <span className="break-all font-mono text-xs">{w.url}</span> },
+                { titolo: 'Eventi', classe: 'max-w-96 truncate', suggerimento: (w) => w.events.map(etichettaEvento).join(', '), cella: (w) => w.events.map(etichettaEvento).join(', ') || '—' },
+              ]}
+              comandi={(w) => (
+                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Elimina ${w.name}`} onClick={() => setDaEliminare(w)}>
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              )}
+            />
           </CardContent>
         </Card>
       )}

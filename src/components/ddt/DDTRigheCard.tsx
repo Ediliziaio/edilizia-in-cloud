@@ -397,7 +397,7 @@ export function DDTRigheCard({
                       </td>
                       <td>
                         <div className="flex items-center gap-0.5">
-                          <Button
+                          <Button aria-label={t("Salva")}
                             size="icon"
                             className="h-6 w-6"
                             onClick={salva}
@@ -409,7 +409,7 @@ export function DDTRigheCard({
                               <Check className="h-3 w-3" />
                             )}
                           </Button>
-                          <Button
+                          <Button aria-label={t("Annulla")}
                             size="icon"
                             variant="ghost"
                             className="h-6 w-6"
@@ -535,7 +535,7 @@ export function DDTRigheCard({
                     <td className="text-right text-muted-foreground">—</td>
                     <td>
                       <div className="flex items-center gap-0.5">
-                        <Button
+                        <Button aria-label={t("Salva")}
                           size="icon"
                           className="h-6 w-6"
                           onClick={salvaNuova}
@@ -547,7 +547,7 @@ export function DDTRigheCard({
                             <Check className="h-3 w-3" />
                           )}
                         </Button>
-                        <Button
+                        <Button aria-label={t("Annulla")}
                           size="icon"
                           variant="ghost"
                           className="h-6 w-6"

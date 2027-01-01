@@ -142,7 +142,7 @@ function JobCard({ job, onClear }: { job: VideoJob; onClear: () => void }) {
         )}
 
         {/* Close button */}
-        <button
+        <button aria-label={t("Rimuovi")}
           type="button"
           onClick={onClear}
           className="absolute right-2 top-2 rounded-full bg-black/50 p-1 text-white hover:bg-black/80"
@@ -171,11 +171,11 @@ function JobCard({ job, onClear }: { job: VideoJob; onClear: () => void }) {
                 <Download className="mr-1 h-3 w-3" /> {t("Scarica")}
               </a>
             </Button>
-            <Button size="sm" variant="outline" className="h-7 w-7 p-0"
+            <Button aria-label={t("Apri")} size="sm" variant="outline" className="h-7 w-7 p-0"
               onClick={() => window.open(job.video_url!, "_blank")}>
               <ExternalLink className="h-3 w-3" />
             </Button>
-            <Button size="sm" variant="outline" className="h-7 w-7 p-0"
+            <Button aria-label={t("Copia")} size="sm" variant="outline" className="h-7 w-7 p-0"
               onClick={() => { void navigator.clipboard?.writeText(job.video_url!); toast.success(t("URL copiato")); }}>
               <Copy className="h-3 w-3" />
             </Button>
@@ -204,7 +204,7 @@ function SetupGuide({ onDismiss }: { onDismiss: () => void }) {
           <p className="font-semibold text-slate-900">{t("Configura Video AI")}</p>
           <p className="text-sm text-slate-600">{t("Serve REPLICATE_API_TOKEN — gratuito per iniziare")}</p>
         </div>
-        <button type="button" onClick={onDismiss} className="ml-auto rounded-full p-1 hover:bg-blue-100">
+        <button aria-label={t("Chiudi")} type="button" onClick={onDismiss} className="ml-auto rounded-full p-1 hover:bg-blue-100">
           <X className="h-4 w-4 text-slate-500" />
         </button>
       </div>
@@ -410,7 +410,7 @@ export function VideoAIStudio({ companyId, libraryImages = [] }: Props) {
               ) : (
                 <div className="relative overflow-hidden rounded-xl">
                   <img loading="lazy" src={uploadedImage.url} alt="" className="max-h-48 w-full object-cover" />
-                  <button type="button" onClick={() => setUploadedImage(null)}
+                  <button aria-label={t("Rimuovi")} type="button" onClick={() => setUploadedImage(null)}
                     className="absolute right-2 top-2 rounded-full bg-black/70 p-1 text-white hover:bg-black">
                     <X className="h-4 w-4" />
                   </button>

@@ -728,7 +728,7 @@ export function OpportunityQuotesTab({ contactId, companyId, opportunityId, onVa
                         placeholder={t("Seleziona articolo...")}
                       />
                     </div>
-                    <Button
+                    <Button aria-label={t("Elimina")}
                       size="icon"
                       variant="ghost"
                       className="shrink-0 text-destructive hover:text-destructive"

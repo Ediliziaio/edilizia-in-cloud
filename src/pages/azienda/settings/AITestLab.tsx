@@ -200,7 +200,7 @@ export default function AITestLab() {
               {PERIOD_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{tTesto(o.label)}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Button variant="outline" size="sm" onClick={() => kpiQuery.refetch()} disabled={kpiQuery.isFetching}>
+          <Button aria-label={tTesto("Aggiorna")} variant="outline" size="sm" onClick={() => kpiQuery.refetch()} disabled={kpiQuery.isFetching}>
             <RefreshCw className={cn('h-4 w-4', kpiQuery.isFetching && 'animate-spin')} />
           </Button>
         </div>

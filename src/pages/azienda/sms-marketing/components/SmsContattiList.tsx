@@ -232,7 +232,7 @@ export function SmsContattiList() {
                       <div className="flex items-center gap-1">
                         <Sheet>
                           <SheetTrigger asChild>
-                            <Button
+                            <Button aria-label={t("Modifica")}
                               variant="ghost"
                               size="sm"
                               className="h-7 w-7 p-0"
@@ -245,7 +245,7 @@ export function SmsContattiList() {
                         </Sheet>
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
-                            <Button disabled={!canPrepare} variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive hover:text-destructive">
+                            <Button aria-label={t("Elimina")} disabled={!canPrepare} variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive hover:text-destructive">
                               {isRemoving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                             </Button>
                           </AlertDialogTrigger>

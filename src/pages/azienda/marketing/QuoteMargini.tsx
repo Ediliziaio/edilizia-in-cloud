@@ -218,7 +218,7 @@ export default function QuoteMargini() {
         {telefono ? <TestataScheda titolo={t("Margine & Pianificazione")} icona={TrendingUp} sotto={<span>{t("Preventivo")} {quote?.numero ?? id.slice(0, 8)} {t("· Cliente:")} {contactName}</span>}
           altre={[{ etichetta: t("Vai al preventivo"), href: `/azienda/marketing/preventivi/${id}` }]} /> : <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+            <Button aria-label={t("Indietro")} variant="ghost" size="icon" onClick={() => navigate(-1)}>
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <div>

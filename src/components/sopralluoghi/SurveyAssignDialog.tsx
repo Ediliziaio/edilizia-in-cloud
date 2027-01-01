@@ -158,7 +158,7 @@ export function SurveyAssignDialog({ surveyId, open, onOpenChange }: SurveyAssig
                       </Badge>
                       <label className="mt-2 flex items-center gap-2 text-xs"><Checkbox checked={a.field_authorized===true} disabled={authorizationMut.isPending} onCheckedChange={checked=>authorizationMut.mutate({userId:a.user_id,authorized:checked===true})}/>{t("Accesso autorizzato dall’app operai")}</label>
                     </div>
-                    <Button
+                    <Button aria-label={t("Rimuovi")}
                       variant="ghost" size="icon"
                       onClick={() => unassignMut.mutate(a.user_id)}
                       disabled={unassignMut.isPending}

@@ -24,7 +24,7 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -53,6 +53,8 @@ interface ApiKeyRow {
   last_used_at: string | null;
   created_at: string;
 }
+
+const permessiDi = (k: ApiKeyRow) => (k.scopes ?? []).includes(ALL_SCOPES_VALUE) ? "Tutti" : (k.scopes ?? []).join(", ") || "—";
 
 interface UsageRow {
   id: string;
@@ -245,57 +247,39 @@ export default function AdminApiMcpPanel() {
               Nessuna chiave ancora. Creane una per collegare Claude alla piattaforma.
             </p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nome</TableHead>
-                  <TableHead>Stato</TableHead>
-                  <TableHead>Prefisso</TableHead>
-                  <TableHead>Ambito</TableHead>
-                  <TableHead>Permessi</TableHead>
-                  <TableHead>Ultimo uso</TableHead>
-                  <TableHead>Scade</TableHead>
-                  <TableHead className="text-right">Azioni</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(keysQ.data ?? []).map((k) => {
-                  const permessi = (k.scopes ?? []).includes(ALL_SCOPES_VALUE) ? "Tutti" : (k.scopes ?? []).join(", ") || "—";
-                  return (
-                    <TableRow key={k.id} className="whitespace-nowrap">
-                      <TableCell className="font-medium">{k.name}</TableCell>
-                      <TableCell className={k.is_active ? undefined : "text-muted-foreground"}>{k.is_active ? "Attiva" : "Revocata"}</TableCell>
-                      <TableCell><code className="text-xs">{k.key_prefix}…</code></TableCell>
-                      <TableCell>{k.company_id ? companyName.get(k.company_id) ?? "Azienda" : "Piattaforma"}</TableCell>
-                      <TableCell className="max-w-60 truncate" title={permessi}>{permessi}</TableCell>
-                      <TableCell>{k.last_used_at ? formatDate(k.last_used_at) : "mai"}</TableCell>
-                      <TableCell>{k.expires_at ? formatDate(k.expires_at) : "—"}</TableCell>
-                      <TableCell className="py-1 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost" size="sm" className="h-7 gap-1 text-xs"
-                            disabled={revokeMutation.isPending}
-                            onClick={() => revokeMutation.mutate({ id: k.id, active: !k.is_active })}
-                          >
-                            {k.is_active
-                              ? <><Ban className="h-3.5 w-3.5" /> Revoca</>
-                              : <><RotateCcw className="h-3.5 w-3.5" /> Riattiva</>}
-                          </Button>
-                          <Button
-                            variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive"
-                            disabled={deleteMutation.isPending}
-                            aria-label={`Elimina la chiave ${k.name}`}
-                            onClick={() => setDaEliminare(k)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+            <ElencoTabella
+              nome="Chiavi API"
+              righe={keysQ.data ?? []}
+              chiave={(k) => k.id}
+              colonne={[
+                { titolo: "Nome", cella: (k) => k.name },
+                { titolo: "Stato", telefono: "destra", cella: (k) => <span className={k.is_active ? undefined : "text-muted-foreground"}>{k.is_active ? "Attiva" : "Revocata"}</span> },
+                { titolo: "Prefisso", cella: (k) => <code className="text-xs">{k.key_prefix}…</code> },
+                { titolo: "Ambito", cella: (k) => k.company_id ? companyName.get(k.company_id) ?? "Azienda" : "Piattaforma" },
+                { titolo: "Permessi", classe: "max-w-60 truncate", suggerimento: permessiDi, cella: permessiDi },
+                { titolo: "Ultimo uso", cella: (k) => k.last_used_at ? formatDate(k.last_used_at) : "mai" },
+                { titolo: "Scade", cella: (k) => k.expires_at ? formatDate(k.expires_at) : "—" },
+              ]}
+              comandi={(k) => <>
+                <Button
+                  variant="ghost" size="sm" className="h-8 gap-1 text-xs"
+                  disabled={revokeMutation.isPending}
+                  onClick={() => revokeMutation.mutate({ id: k.id, active: !k.is_active })}
+                >
+                  {k.is_active
+                    ? <><Ban className="h-3.5 w-3.5" /> Revoca</>
+                    : <><RotateCcw className="h-3.5 w-3.5" /> Riattiva</>}
+                </Button>
+                <Button
+                  variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive"
+                  disabled={deleteMutation.isPending}
+                  aria-label={`Elimina la chiave ${k.name}`}
+                  onClick={() => setDaEliminare(k)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </>}
+            />
           )}
         </CardContent>
       </Card>
@@ -354,30 +338,18 @@ export default function AdminApiMcpPanel() {
           ) : (usageQ.data ?? []).length === 0 ? (
             <p className="px-3 pb-3 text-sm text-muted-foreground">Ancora nessuna chiamata registrata.</p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Quando</TableHead>
-                  <TableHead>Chiave</TableHead>
-                  <TableHead>Azione</TableHead>
-                  <TableHead className="text-right">Esito</TableHead>
-                  <TableHead className="text-right">ms</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(usageQ.data ?? []).map((u) => (
-                  <TableRow key={u.id} className="whitespace-nowrap">
-                    <TableCell className="text-muted-foreground">{new Date(u.created_at).toLocaleString("it-IT")}</TableCell>
-                    <TableCell>{u.api_key_id ? keyNameById.get(u.api_key_id) ?? "—" : "—"}</TableCell>
-                    <TableCell><code className="text-xs">{u.endpoint}</code></TableCell>
-                    <TableCell className={cn("text-right tabular-nums", (u.status_code ?? 0) >= 300 && ((u.status_code ?? 0) === 429 ? "font-medium text-orange-700" : "font-medium text-destructive"))}>
-                      {u.status_code ?? "—"}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums text-muted-foreground">{u.response_time_ms ?? "—"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <ElencoTabella
+                nome="Ultime chiamate"
+                righe={usageQ.data ?? []}
+                chiave={(u) => u.id}
+                colonne={[
+                  { titolo: "Quando", classe: "text-muted-foreground", cella: (u) => new Date(u.created_at).toLocaleString("it-IT") },
+                  { titolo: "Chiave", cella: (u) => u.api_key_id ? keyNameById.get(u.api_key_id) ?? "—" : "—" },
+                  { titolo: "Azione", telefono: "intera", cella: (u) => <code className="break-all text-xs">{u.endpoint}</code> },
+                  { titolo: "Esito", telefono: "destra", numero: true, cella: (u) => <span className={cn("tabular-nums", (u.status_code ?? 0) >= 300 && ((u.status_code ?? 0) === 429 ? "font-medium text-orange-700" : "font-medium text-destructive"))}>{u.status_code ?? "—"}</span> },
+                  { titolo: "ms", numero: true, classe: "text-muted-foreground", cella: (u) => u.response_time_ms ?? "—" },
+                ]}
+              />
           )}
         </CardContent>
       </Card>

@@ -981,7 +981,7 @@ function DocumentiFiscaliListInner() {
             </Button>
           )}
 
-          <Button variant="ghost" size="sm" onClick={clearSelection} className="ml-auto">
+          <Button aria-label={tr("Chiudi")} variant="ghost" size="sm" onClick={clearSelection} className="ml-auto">
             <X className="h-4 w-4" />
           </Button>
         </div>

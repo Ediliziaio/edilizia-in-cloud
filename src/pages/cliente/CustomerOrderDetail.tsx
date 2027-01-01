@@ -148,7 +148,7 @@ export default function CustomerOrderDetail() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <button
+        <button aria-label="Indietro"
           onClick={() => navigate("/cliente")}
           className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-muted transition-colors shrink-0"
         >

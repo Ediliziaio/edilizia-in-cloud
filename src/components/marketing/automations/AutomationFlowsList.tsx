@@ -1020,7 +1020,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
                         <TableCell className="py-2" onClick={e => e.stopPropagation()}>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" className="h-7 w-7">
+                              <Button aria-label={t("Altre azioni")} variant="ghost" size="icon" className="h-7 w-7">
                                 <MoreHorizontal className="h-4 w-4" />
                               </Button>
                             </DropdownMenuTrigger>

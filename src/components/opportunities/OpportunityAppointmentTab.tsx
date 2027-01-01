@@ -1096,7 +1096,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
           {linkVideochiamata ? (
             <div className="flex items-center gap-2 rounded-md border bg-background px-3 py-1.5 text-sm">
               <a href={linkVideochiamata.startsWith("http") ? linkVideochiamata : `https://${linkVideochiamata}`} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate text-primary underline-offset-2 hover:underline">{linkVideochiamata}</a>
-              <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 px-2" onClick={() => { void navigator.clipboard?.writeText(linkVideochiamata); toast.success(tr("Link copiato")); }}>
+              <Button aria-label={tr("Copia")} type="button" variant="ghost" size="sm" className="h-7 shrink-0 px-2" onClick={() => { void navigator.clipboard?.writeText(linkVideochiamata); toast.success(tr("Link copiato")); }}>
                 <Copy className="h-3.5 w-3.5" />
               </Button>
             </div>

@@ -7,6 +7,7 @@ import { Settings } from "lucide-react";
 import { useSidebarFacoltativa } from "@/components/ui/sidebar";
 import { TestataConSezioni } from "@/components/orders/TestataScheda";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useStatoPiano } from "@/hooks/useStatoPiano";
 import { impostazioneNelPiano, nomiRequisito } from "@/lib/impostazioni/pianoImpostazioni";
@@ -85,29 +86,26 @@ export function SettingsLayout() {
   // I pannelli mandano su il loro «Nuovo…» con `NuovoInTestata`. Le schede del gruppo non ci sono: del Listino da
   // telefono si apre solo «Kit e pacchetti» (le altre due rimandavano alle Impostazioni) e «Modelli preventivi e
   // contratti» si usa da tablet o computer. Quindi il titolo è quello della pagina, non del gruppo.
-  if (telefono) return (
-    <div className="settings-workspace eic-workspace eic-pagina flex min-h-full min-w-0 flex-col gap-3">
-      {haTestataPropria ? contenuto : (
-        <TestataConSezioni pagina titolo={t(gruppo?.id === "listino" && schedaAttiva ? schedaAttiva.etichetta : title)} icona={Settings}
-          indietro={isHubRoot ? undefined : { etichetta: t("Torna a tutte le impostazioni"), onClick: () => naviga("/azienda/impostazioni") }}>
-          <div className="settings-content min-w-0 flex-1">{contenuto}</div>
-        </TestataConSezioni>
-      )}
-    </div>
-  );
-
-  const pagina = <div className="settings-content min-w-0 flex-1 space-y-3">{contenuto}</div>;
+  // Un albero solo per telefono e computer: girando il telefono (o aprendo un pieghevole) la pagina resta la stessa e non
+  // si perde ciò che si stava scrivendo. Con due alberi separati il modulo ripartiva dai dati salvati (01/01/2027).
+  const pagina = <div className={cn("settings-content min-w-0 flex-1", !telefono && "space-y-3")}>{contenuto}</div>;
   // Da computer e tablet la testata di tutte le altre pagine (25/12/2026): icona, titolo, comandi della pagina e, dove il
   // menu non è in vista, la ricerca all'estrema destra. La fascia bianca squadrata di prima non c'è più.
   return (
     <div className="settings-workspace eic-workspace eic-pagina flex min-h-full min-w-0 flex-col gap-3">
-      <TestataConSezioni pagina titolo={t(title)} icona={iconaDellaSezione(sezione)} inFondo={ricercaNelMenu ? undefined : <SettingsSearch />}>
-        <p className="sr-only">{t(description)}</p>
-        {teamEntry.data===true&&<Link className="mb-2 inline-block text-sm text-primary underline" to="/azienda/impostazioni/permessi-team">{t('Permessi del mio team')}</Link>}
-        {schede.length > 1
-          ? <BarraGruppo label={t("Schede di {titolo}", { titolo: t(title) })} voci={schede.map((s) => ({ to: s.to, label: t(s.etichetta), attiva: s === schedaAttiva }))}>{pagina}</BarraGruppo>
-          : pagina}
-      </TestataConSezioni>
+      {telefono && haTestataPropria ? contenuto : (
+        <TestataConSezioni pagina
+          titolo={t(telefono && gruppo?.id === "listino" && schedaAttiva ? schedaAttiva.etichetta : title)}
+          icona={telefono ? Settings : iconaDellaSezione(sezione)}
+          indietro={isHubRoot ? undefined : { etichetta: t("Torna a tutte le impostazioni"), onClick: () => naviga("/azienda/impostazioni") }}
+          inFondo={ricercaNelMenu ? undefined : <SettingsSearch />}>
+          {!telefono && <p className="sr-only">{t(description)}</p>}
+          {!telefono && teamEntry.data===true&&<Link className="mb-2 inline-block text-sm text-primary underline" to="/azienda/impostazioni/permessi-team">{t('Permessi del mio team')}</Link>}
+          {schede.length > 1
+            ? <BarraGruppo nascosta={telefono} label={t("Schede di {titolo}", { titolo: t(title) })} voci={schede.map((s) => ({ to: s.to, label: t(s.etichetta), attiva: s === schedaAttiva }))}>{pagina}</BarraGruppo>
+            : pagina}
+        </TestataConSezioni>
+      )}
     </div>
   );
 }

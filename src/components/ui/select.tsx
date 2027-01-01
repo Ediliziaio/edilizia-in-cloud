@@ -4,6 +4,7 @@ import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useNomeDalTesto } from "@/lib/accessibilita/nomeDalTesto";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const Select = SelectPrimitive.Root;
@@ -15,9 +16,11 @@ const SelectValue = SelectPrimitive.Value;
 const SelectTrigger = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, ...props }, ref) => {
+  const nodo = useNomeDalTesto(ref);
+  return (
   <SelectPrimitive.Trigger
-    ref={ref}
+    ref={nodo}
     className={cn(
       // tap-compact: da telefono la regola dei 44px gonfiava le tendine sopra i
       // campi accanto (40px); così tengono l'altezza scritta, come gli Input.
@@ -31,7 +34,8 @@ const SelectTrigger = React.forwardRef<
       <ChevronDown className="h-4 w-4 opacity-50" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
-));
+  );
+});
 SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
 
 const SelectScrollUpButton = React.forwardRef<

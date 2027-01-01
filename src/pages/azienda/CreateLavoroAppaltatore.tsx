@@ -1085,6 +1085,7 @@ function ModuloLavoroAppaltatore() {
                           {t("Data prevista")}
                         </Label>
                         <Input
+                          aria-label={t("Data prevista")}
                           type="date"
                           value={inst.expected_date || ""}
                           onChange={(e) =>

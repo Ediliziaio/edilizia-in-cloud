@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
 import { usePeriodoCruscotti } from "@/lib/cruscotto/periodoCruscotti";
 
 const permessi = vi.hoisted(() => ({ valore: {} as Record<string, boolean> }));
@@ -121,6 +121,9 @@ describe("la cornice comune delle quattro dashboard", () => {
   });
 
   it("dal calendario il periodo parte solo quando ci sono tutti e due i giorni", () => {
+    // Nei primi giorni del mese il 5 e il 9 sono nel futuro e non si scelgono: la prova deve valere tutto l'anno.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-20T10:00:00") });
+    onTestFinished(() => { vi.useRealTimers(); });
     apri("/azienda/marketing");
     fireEvent.click(screen.getByRole("button", { name: /Periodo/ }));
     const mese = within(screen.getAllByRole("grid")[0]);

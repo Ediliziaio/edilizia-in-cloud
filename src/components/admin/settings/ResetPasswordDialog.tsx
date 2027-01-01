@@ -66,7 +66,7 @@ export default function ResetPasswordDialog({ open, onOpenChange, onSubmit, isPe
                 placeholder="Minimo 8 caratteri"
                 className={`pr-10 ${error ? "border-destructive" : ""}`}
               />
-              <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0 h-full px-3 hover:bg-transparent" onClick={() => setShowPw(!showPw)}>
+              <Button aria-label="Mostra password" type="button" variant="ghost" size="icon" className="absolute right-0 top-0 h-full px-3 hover:bg-transparent" onClick={() => setShowPw(!showPw)}>
                 {showPw ? <EyeOff className="h-4 w-4 text-muted-foreground" /> : <Eye className="h-4 w-4 text-muted-foreground" />}
               </Button>
             </div>

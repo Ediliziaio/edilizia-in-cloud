@@ -54,9 +54,9 @@ export function ApiHealthBanner({ filter }: ApiHealthBannerProps) {
   return (
     <div className="space-y-2">
       {missing.map((key) => (
-        <Alert key={key} variant="destructive" className="flex items-center gap-3 py-2.5">
+        <Alert key={key} variant="destructive" className="flex flex-wrap items-center gap-3 py-2.5 sm:flex-nowrap">
           <AlertCircle className="h-4 w-4 shrink-0" />
-          <AlertDescription className="flex-1 text-sm">
+          <AlertDescription className="min-w-0 flex-1 basis-40 text-sm">
             <strong>{t(SERVICE_LABELS[key])}</strong> {t("non configurato — alcune funzionalità potrebbero non funzionare.")}
           </AlertDescription>
           <Button
@@ -69,7 +69,7 @@ export function ApiHealthBanner({ filter }: ApiHealthBannerProps) {
           </Button>
           <button
             onClick={() => handleDismiss(key)}
-            className="shrink-0 p-1 rounded-sm hover:bg-destructive/20 text-destructive"
+            className="-my-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm md:h-7 md:w-7 hover:bg-destructive/20 text-destructive"
             aria-label={t("Chiudi")}
           >
             <X className="h-3.5 w-3.5" />

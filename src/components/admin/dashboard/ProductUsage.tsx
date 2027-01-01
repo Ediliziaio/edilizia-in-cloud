@@ -11,7 +11,7 @@ import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { TendinaBarra } from "@/components/admin/TendinaBarra";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
 import type { AdminCompany } from "@/lib/admin/dashboardPayloads";
 import { accessTime, selectUsageCompanies, usageMatches, type UsageFilter, type UsageSort } from "@/lib/admin/productUsage";
 const FILTERS: { id: UsageFilter; label: string }[] = [
@@ -37,6 +37,8 @@ function usageComment(row: AdminCompany, now: number) {
 }
 
 const sizes = [10, 20, 50, 0];
+const urlAzienda = (azienda: { id: string }) => "/admin/aziende/" + encodeURIComponent(azienda.id);
+
 export function ProductUsage({ rows, canCreate, measuredAt, mode }: { mode?: string; rows: AdminCompany[]; canCreate: boolean; measuredAt?: number }) {
   const [selectedId,setSelectedId]=useState<string|null>(null);
   const companyPanel=rows.find(row=>row.id===selectedId);
@@ -124,73 +126,48 @@ export function ProductUsage({ rows, canCreate, measuredAt, mode }: { mode?: str
         {(segment || status || search || filter !== "all") && <Button variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={reset}>Azzera filtri utilizzo</Button>}
       </BarraElenco>
       <div className="overflow-hidden rounded-xl border bg-card">
-      {shown.length === 0 ? <div role="status" className="p-8 text-center text-sm text-muted-foreground">Nessuna azienda corrisponde ai filtri di utilizzo.</div> : <Table aria-label="Utilizzo del prodotto per azienda" key={scope + ":" + size + ":" + page} className="whitespace-nowrap text-[13px] tabular-nums [&_td]:px-3 [&_td]:py-1.5 [&_th]:h-9 [&_th]:px-3 [&_th]:text-xs">
-        <TableHeader>
-          <TableRow>
-            <TableHead>Azienda</TableHead>
-            <TableHead>Piano</TableHead>
-            <TableHead>Stato</TableHead>
-            {economic ? <>
-              <TableHead>Abbonamento Stripe</TableHead>
-              <TableHead className="text-right">Listino / mese</TableHead>
-              <TableHead>Insoluti</TableHead>
-            </> : <>
-            <TableHead>Ultima attività</TableHead>
-            <TableHead className="text-right">Registrati</TableHead>
-            <TableHead className="text-right" title="Utenti distinti con accesso negli ultimi 7 giorni">Login 7g</TableHead>
-            <TableHead className="text-right">Ordini 30g</TableHead>
-            <TableHead className="text-right">Preventivi 30g</TableHead>
-            <TableHead className="text-right" title="Ultimo punteggio storico disponibile">Salute</TableHead>
-            </>}
-            {canCreate && <TableHead className="text-right">Stripe / mese</TableHead>}
-            <TableHead>Commento</TableHead>
-            {canCreate && <TableHead className="text-center">Azioni</TableHead>}
-          </TableRow>
-        </TableHeader>
-        <TableBody>{shown.map(company => {
-          const time = accessTime(company.ultimo_accesso, now);
-          const lastAccess = time === null ? company.ultimo_accesso === null && company.utenti_attivi_7g === 0 ? "Mai entrata" : "Data non disponibile" : formatDistanceToNow(new Date(time), { addSuffix: true, locale: it });
-          const quiet = usageMatches(company, "quiet", now);
-          const [comment, color] = economic
-            ? company.insoluto ? ["Verifica pagamento","text-destructive"]
-              : company.mrr_incassato>0 ? ["Canone attivo","text-emerald-700 dark:text-emerald-300"]
-              : ["Nessun canone Stripe","text-muted-foreground"]
-            : usageComment(company, now);
-          const score = company.salute;
-          const url = "/admin/aziende/" + encodeURIComponent(company.id);
-          return <TableRow key={company.id}>
-            <TableCell>
-              <Link to={url} title={company.nome} className="block max-w-[clamp(9rem,14vw,17rem)] truncate font-semibold hover:text-primary hover:underline">{company.nome}</Link>
-            </TableCell>
-            <TableCell className="text-muted-foreground"><span className="block max-w-44 truncate" title={company.piano ?? undefined}>{company.piano ?? "Senza piano"}</span></TableCell>
-            <TableCell><span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-medium", stateColors[company.stato] ?? "bg-muted")}>
-              <span className="size-1.5 rounded-full bg-current"/>{STATES[company.stato] ?? company.stato}
-            </span></TableCell>
-            {economic ? <>
-              <TableCell>{({active:"Attivo",trialing:"In prova",past_due:"Scaduto",canceled:"Annullato",unpaid:"Non pagato"} as Record<string,string>)[company.stripe??""] ?? company.stripe ?? "Non rilevato"}</TableCell>
-              <TableCell className="text-right">{formatCurrency(company.mrr_listino)}</TableCell>
-              <TableCell>{company.insoluto?<Link className="font-medium text-destructive underline" to="/admin/insoluti">Da verificare</Link>:"—"}</TableCell>
-            </> : <>
-            <TableCell title={time===null?undefined:new Date(time).toLocaleString("it-IT")} className={quiet ? "text-orange-700 dark:text-orange-300" : "text-muted-foreground"}>{lastAccess.replace(/^circa /,"")}</TableCell>
-            <TableCell className="text-right text-muted-foreground">{company.utenti_totali}</TableCell>
-            {[company.utenti_attivi_7g,company.ordini_30g,company.preventivi_30g].map((value,index)=>
-              <TableCell key={index} className={cn("text-right",value ? "font-semibold" : "text-muted-foreground")}>{value}</TableCell>)}
-            <TableCell className="text-right" title="Punteggio storico su 100">
-              {score===null || score<0 || score>100 ? "N/D" : <span className="inline-flex items-center gap-1.5">
-                <span className="h-1.5 w-8 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-indigo-500" style={{width:score+"%"}}/></span>
-                {score}<span className="sr-only">/100</span>
-              </span>}
-            </TableCell>
-            </>}
-            {canCreate && <TableCell className={cn("text-right font-medium",company.mrr_incassato>0?"text-emerald-700 dark:text-emerald-300":"text-muted-foreground")}>{formatCurrency(company.mrr_incassato)}</TableCell>}
-            <TableCell className={cn("text-xs font-medium",color)}>{comment}</TableCell>
-            {canCreate && <TableCell><div className="flex items-center justify-center">
-              <button type="button" className="rounded-md p-1.5 text-primary hover:bg-muted" title="Riepilogo" aria-label={`Riepilogo di ${company.nome}`} onClick={()=>setSelectedId(company.id)}><PanelRightOpen className="size-4"/></button>
-              <Link className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-primary" title="Costi e margine" to={url+"?tab=economia"} aria-label={`Costi e margine di ${company.nome}`}><ChartNoAxesCombined className="size-4"/></Link>
-            </div></TableCell>}
-          </TableRow>;
-        })}</TableBody>
-      </Table>}
+      {shown.length === 0 ? <div role="status" className="p-8 text-center text-sm text-muted-foreground">Nessuna azienda corrisponde ai filtri di utilizzo.</div> : <ElencoTabella
+        nome="Utilizzo del prodotto per azienda"
+        key={scope + ":" + size + ":" + page}
+        righe={shown}
+        chiave={(company) => company.id}
+        colonne={[
+          { titolo: "Azienda", cella: (company) => <Link to={urlAzienda(company)} title={company.nome} className="block font-semibold hover:text-primary hover:underline md:max-w-[clamp(9rem,14vw,17rem)] md:truncate">{company.nome}</Link> },
+          { titolo: "Piano", classe: "text-muted-foreground", cella: (company) => <span className="md:block md:max-w-44 md:truncate" title={company.piano ?? undefined}>{company.piano ?? "Senza piano"}</span> },
+          { titolo: "Stato", telefono: "destra", cella: (company) => <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-medium", stateColors[company.stato] ?? "bg-muted")}>
+            <span className="size-1.5 rounded-full bg-current"/>{STATES[company.stato] ?? company.stato}
+          </span> },
+          economic && { titolo: "Abbonamento Stripe", cella: (company) => ({active:"Attivo",trialing:"In prova",past_due:"Scaduto",canceled:"Annullato",unpaid:"Non pagato"} as Record<string,string>)[company.stripe??""] ?? company.stripe ?? "Non rilevato" },
+          economic && { titolo: "Listino / mese", numero: true, cella: (company) => formatCurrency(company.mrr_listino) },
+          economic && { titolo: "Insoluti", cella: (company) => company.insoluto?<Link className="font-medium text-destructive underline" to="/admin/insoluti">Da verificare</Link>:"—" },
+          !economic && { titolo: "Ultima attività", suggerimento: (company) => { const time = accessTime(company.ultimo_accesso, now); return time===null?undefined:new Date(time).toLocaleString("it-IT"); }, cella: (company) => {
+            const time = accessTime(company.ultimo_accesso, now);
+            const lastAccess = time === null ? company.ultimo_accesso === null && company.utenti_attivi_7g === 0 ? "Mai entrata" : "Data non disponibile" : formatDistanceToNow(new Date(time), { addSuffix: true, locale: it });
+            return <span className={usageMatches(company, "quiet", now) ? "text-orange-700 dark:text-orange-300" : "text-muted-foreground"}>{lastAccess.replace(/^circa /,"")}</span>;
+          } },
+          !economic && { titolo: "Registrati", numero: true, classe: "text-muted-foreground", cella: (company) => company.utenti_totali },
+          ...(economic ? [] : ([["Login 7g","utenti_attivi_7g"],["Ordini 30g","ordini_30g"],["Preventivi 30g","preventivi_30g"]] as const).map(([titolo, campo]) => (
+            { titolo, numero: true, cella: (company: (typeof shown)[number]) => <span className={company[campo] ? "font-semibold" : "text-muted-foreground"}>{company[campo]}</span> }
+          ))),
+          !economic && { titolo: "Salute", numero: true, suggerimento: () => "Punteggio storico su 100", cella: ({ salute: score }) => score===null || score<0 || score>100 ? "N/D" : <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-8 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-indigo-500" style={{width:score+"%"}}/></span>
+            {score}<span className="sr-only">/100</span>
+          </span> },
+          canCreate && { titolo: "Stripe / mese", numero: true, cella: (company) => <span className={cn("font-medium",company.mrr_incassato>0?"text-emerald-700 dark:text-emerald-300":"text-muted-foreground")}>{formatCurrency(company.mrr_incassato)}</span> },
+          { titolo: "Commento", telefono: "intera", cella: (company) => {
+            const [comment, color] = economic
+              ? company.insoluto ? ["Verifica pagamento","text-destructive"]
+                : company.mrr_incassato>0 ? ["Canone attivo","text-emerald-700 dark:text-emerald-300"]
+                : ["Nessun canone Stripe","text-muted-foreground"]
+              : usageComment(company, now);
+            return <span className={cn("text-xs font-medium",color)}>{comment}</span>;
+          } },
+        ]}
+        comandi={canCreate ? (company) => <>
+          <button type="button" className="rounded-md p-1.5 text-primary hover:bg-muted" title="Riepilogo" aria-label={`Riepilogo di ${company.nome}`} onClick={()=>setSelectedId(company.id)}><PanelRightOpen className="size-4"/></button>
+              <Link className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-primary" title="Costi e margine" to={urlAzienda(company)+"?tab=economia"} aria-label={`Costi e margine di ${company.nome}`}><ChartNoAxesCombined className="size-4"/></Link>
+        </> : undefined}
+      />}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
         <p><span role="status" aria-live="polite">{selected.length ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, selected.length)} di ${selected.length}` : "0"} {selected.length === 1 ? "azienda" : "aziende"}{selected.length !== rows.length ? ` · ${rows.length} totali` : ""}</span>
           {mode==="Utilizzo" && <span> · {somma("utenti_attivi_7g")} utenti con login in 7 giorni · {somma("ordini_30g")} ordini e {somma("preventivi_30g")} preventivi in 30 giorni</span>}</p>

@@ -406,7 +406,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Button
+              <Button aria-label={t("Aggiorna busy")}
                 variant="outline"
                 size="sm"
                 onClick={handlePullBusySlots}
@@ -416,7 +416,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
                 <RefreshCw className={`h-4 w-4 ${syncingBusy ? "animate-spin" : ""}`} />
                 <span className="hidden sm:inline">{t("Aggiorna busy")}</span>
               </Button>
-              <Button
+              <Button aria-label={t("Elimina")}
                 variant="ghost"
                 size="icon"
                 onClick={() => setDisconnectOpen(true)}

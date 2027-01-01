@@ -33,7 +33,7 @@ function Fasi({ fase, raggiungibili, onFase }: { fase: FaseRender; raggiungibili
   const t = useT();
   const qui = FASI.findIndex((f) => f.id === fase);
   return (
-    <ol className="flex items-center gap-1" aria-label={t("Fasi del render")}>
+    <ol className="flex flex-wrap items-center gap-1" aria-label={t("Fasi del render")}>
       {FASI.map((f, i) => (
         <li key={f.id} className="flex items-center gap-1">
           {i > 0 && <span aria-hidden="true" className="h-px w-4 bg-border" />}

@@ -269,7 +269,7 @@ export function StaffUserDialog({
               <div className="flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">{t("Password:")}</span>
                 <code className="px-2 py-1 bg-background rounded text-sm font-mono">{temporaryPassword}</code>
-                <Button variant="ghost" size="icon" onClick={handleCopyPassword} className="h-8 w-8">
+                <Button aria-label={t("Copia")} variant="ghost" size="icon" onClick={handleCopyPassword} className="h-8 w-8">
                   {copied ? <Check className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />}
                 </Button>
               </div>
