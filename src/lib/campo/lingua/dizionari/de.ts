@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Storico settimanale": "Wochenverlauf",
+  "Contratto meno costi e impegni": "Vertrag abzüglich Kosten und Verpflichtungen",
+  "Rischio di perdita": "Verlustrisiko",
+  "Oltre il budget": "Budgetüberschreitung",
+  "Margine sui consumi": "Verbrauchsbasierte Marge",
+  "Costo finale": "Endkosten",
+  "Ritardo incassi": "Zahlungsverzug",
+  "Proiezione al ritmo attuale, con budget e impegni come minimo": "Hochrechnung mit Budget und Verpflichtungen als Untergrenzen",
+  "Esclusi incassi scaduti o senza data": "Überfällige oder undatierte Eingänge ausgeschlossen",
   "Margine stimato sul lavoro eseguito": "Geschätzte Marge für geleistete Arbeit",
   "DDT da verificare · importi non sommati": "Lieferscheine prüfen · Beträge nicht addiert",
   "punti percentuali": "Prozentpunkte",

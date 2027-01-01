@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Storico settimanale": "Historique hebdomadaire",
+  "Contratto meno costi e impegni": "Contrat moins coûts et engagements",
+  "Rischio di perdita": "Risque de perte",
+  "Oltre il budget": "Dépassement du budget",
+  "Margine sui consumi": "Marge selon la consommation",
+  "Costo finale": "Coût final",
+  "Ritardo incassi": "Retard des encaissements",
+  "Proiezione al ritmo attuale, con budget e impegni come minimo": "Au rythme actuel, au minimum le budget et les engagements",
+  "Esclusi incassi scaduti o senza data": "Encaissements échus ou sans date exclus",
   "Margine stimato sul lavoro eseguito": "Marge estimée sur les travaux réalisés",
   "DDT da verificare · importi non sommati": "Bons de livraison à vérifier · montants non ajoutés",
   "punti percentuali": "points de pourcentage",

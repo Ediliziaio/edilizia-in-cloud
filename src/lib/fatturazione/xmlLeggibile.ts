@@ -280,7 +280,7 @@ export function sezioniFatturaXml(xml: string): NodoXml[] {
   const doc = new DOMParser().parseFromString(xml, "application/xml");
   if (doc.getElementsByTagName("parsererror").length > 0) throw new XmlNonLeggibile("Il file XML non si legge.");
   const radice = doc.documentElement;
-  if (!radice || radice.localName !== "FatturaElettronica") throw new XmlNonLeggibile("Il file non è una FatturaPA.");
+  if (!radice || !["FatturaElettronica", "FatturaElettronicaSemplificata"].includes(radice.localName)) throw new XmlNonLeggibile("Il file non è una FatturaPA.");
   const sezioni: NodoXml[] = [];
   for (const parte of Array.from(radice.children)) {
     for (const blocco of Array.from(parte.children)) sezioni.push(nodoDa(blocco));
@@ -295,13 +295,13 @@ export function documentoFatturaXml(xml: string, parser: DOMParser, indiceCorpo 
   const doc = parser.parseFromString(xml, 'application/xml');
   if (doc.getElementsByTagNameNS('*', 'parsererror').length) return null;
   const radice = doc.documentElement;
-  if (radice?.localName !== 'FatturaElettronica') return null;
+  if (!radice || !["FatturaElettronica", "FatturaElettronicaSemplificata"].includes(radice.localName)) return null;
   const corpi = Array.from(radice.children).filter(e => e.localName === 'FatturaElettronicaBody');
   if (!Number.isInteger(indiceCorpo) || indiceCorpo < 0 || !corpi[indiceCorpo]) return null;
   return nodoDa(radice, true, new Set(corpi.filter((_, i) => i !== indiceCorpo)));
 }
 
-/** La versione del file (FPA12 verso la PA, FPR12 verso i privati). */
+/** La versione del file (FPA12 verso la PA, FPR12 verso i privati, FSM10 semplificata). */
 export function versioneFatturaXml(xml: string): string {
   const m = /versione="([^"]+)"/.exec(xml);
   return m ? m[1] : "";

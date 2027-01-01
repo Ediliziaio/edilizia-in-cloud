@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Storico settimanale": "Istoric săptămânal",
+  "Contratto meno costi e impegni": "Contract minus costuri și angajamente",
+  "Rischio di perdita": "Risc de pierdere",
+  "Oltre il budget": "Peste buget",
+  "Margine sui consumi": "Marjă pe baza consumului",
+  "Costo finale": "Cost final",
+  "Ritardo incassi": "Întârzierea încasărilor",
+  "Proiezione al ritmo attuale, con budget e impegni come minimo": "În ritmul actual, cu bugetul și angajamentele ca praguri minime",
+  "Esclusi incassi scaduti o senza data": "Încasări scadente sau fără dată excluse",
   "Margine stimato sul lavoro eseguito": "Marjă estimată pentru lucrările executate",
   "DDT da verificare · importi non sommati": "Avize de verificat · sume neadăugate",
   "punti percentuali": "puncte procentuale",

@@ -1,7 +1,8 @@
+import { erroreRf21, haNotaArt86 } from "./regimeSdi.ts";
 import { sedeFiscale } from "./sedeFiscale.ts";
 import { verificaPianoXml } from "./pagamentiXml.ts";
 /** Controlli sui dati fiscali prima del claim/invio, condivisi con l'editor.
- * Codifiche: Allegato A AdE v1.9.1, schema ordinario 1.2.3. Non decide il regime fiscale al posto dell'operatore.
+ * Codifiche: Allegato A AdE v1.10, schema ordinario 1.2.4. Non decide il regime fiscale al posto dell'operatore.
  */
 import { cigValido, codice, codiceUfficioValido, cupValido, ETICHETTA_TIPO_RIFERIMENTO, numeriLineaDi, riferimentiPaDelDocumento, riferimentoVuoto } from "./riferimentiPaFattura.ts";
 type Dati = Record<string, any>;
@@ -111,9 +112,12 @@ export function controlliFatturaSdi(doc:Dati,azienda:Dati={},contesto:ContestoCo
     if (previsto > 0 && !rate.length && !doc.metodo_pagamento_codice)
       errore("metodo_pagamento_codice", "Scegli il metodo per il pagamento dovuto.");
   }
-  if(ordinaria&&azienda.regime_fiscale==='RF19') {
+  const regime = azienda.regime_fiscale ?? doc._regimeFiscale ?? doc.regime_fiscale;
+  const problemaRegime = erroreRf21(doc, regime);
+  if (problemaRegime) errore("regime_fiscale", problemaRegime);
+  if(ordinaria && regime === 'RF19' && !haNotaArt86(doc)) {
     if(righe.some(r=>n(r.aliquota_iva)>0))errore('regime_fiscale','Regime forfettario: le operazioni ordinarie non devono esporre IVA. Verifica aliquote e Nature.');
-    if(doc.ritenuta_acconto)errore('ritenuta_acconto','Regime forfettario: ricavi e compensi non sono assoggettati a ritenuta d’acconto (L. 190/2014, art. 1, comma 67).');
+    if(doc.ritenuta_acconto)errore('ritenuta_acconto','Regime forfettario: ricavi e compensi non sono assoggettati a ritenuta d’acconto in RF19.');
   }
   return p;
 }

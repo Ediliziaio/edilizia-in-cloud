@@ -1,3 +1,4 @@
+import { venditaNazionaleRf21 } from "../../../../../supabase/functions/_shared/regimeSdi";
 import { useState, useCallback, memo } from "react";
 import { Plus, Trash2, ChevronDown, PackageSearch, Copy, GripVertical, AlertTriangle, Calculator, Scale } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
+  regimeFiscale?: string | null;
   state: EditorState;
   dispatch: React.Dispatch<Action>;
   disabled?: boolean;
@@ -503,7 +505,7 @@ SortableRow.displayName = "SortableRow";
 
 // ─── Main Component ──────────────────────────────────────────
 
-export function EditorRigheSection({ state, dispatch, disabled }: Props) {
+export function EditorRigheSection({ state, dispatch, disabled, regimeFiscale }: Props) {
   const t = useT();
   const righe = state.righe ?? [];
   const { data: articoli } = useArticoliNative();
@@ -571,14 +573,14 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
   );
 
   function addBlankRow() {
-    const riga = createEmptyRiga(righe.length + 1);
+    const riga = createEmptyRiga(righe.length + 1, venditaNazionaleRf21(state, regimeFiscale));
     if (state.tipo === "ddt") riga.prezzo_da_definire = true;
     dispatch({ type: "ADD_RIGA", riga });
     setAperte((prima) => new Set(prima).add(riga.id));
   }
 
   function addDescriptiveRow() {
-    const riga = createEmptyRiga(righe.length + 1);
+    const riga = createEmptyRiga(righe.length + 1, venditaNazionaleRf21(state, regimeFiscale));
     riga.quantita = 0;
     riga.prezzo_unitario = 0;
     dispatch({ type: "ADD_RIGA", riga });

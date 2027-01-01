@@ -15,7 +15,7 @@ import { describe, expect, it, vi } from "vitest";
 import { generateXML, testoSdi, fmtNum8 } from "../../../supabase/functions/_shared/generateXML";
 import { calcolaRiga, calcolaTotaliDocumento } from "@/lib/fatturazione/calcoli";
 
-// Ogni XML generato in questo file passa dallo schema XSD ufficiale FatturaPA 1.2.2.
+// Ogni XML generato in questo file passa dallo schema XSD ufficiale FatturaPA 1.2.4.
 vi.mock("../../../supabase/functions/_shared/generateXML", async (originale) =>
   (await import("../helpers/xsdSuOgniXml")).conRegistro(await originale()));
 import { ogniXmlNelloSchema } from "../helpers/xsdSuOgniXml";
@@ -388,4 +388,34 @@ it("scrive la sigla sia per la sede aziendale sia per il cliente salvato con nom
     { ...b2b, ...sede, indirizzo_provincia:"Varese" },
     { ...renova, ...sede, indirizzo_provincia:"" });
   expect(testi(xml,"Provincia")).toEqual(["VA","VA"]);
+});
+
+describe("SdI 1.10 — regime art. 86 CTS", () => {
+  const aps = { ...renova, regime_fiscale: "RF21" };
+  const righe = [riga("Servizio", 1, 500, "0", { natura_iva: "N2_2" })];
+  const emetti = (extra = {}, cliente = b2b) => fattura(righe, {}, extra, cliente, aps);
+
+  it("verifica l'istante di trasmissione a Roma, anche con una data documento diversa", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2027-01-10T22:59:59Z"));
+      expect(() => emetti({ data_emissione: "2027-01-11" })).toThrow(/RF21/);
+      vi.setSystemTime(new Date("2027-01-10T23:00:00Z"));
+      for (const cliente of [b2b, { ...b2b, tipo_cliente: "PA", codice_sdi: "ABC123" }]) {
+        const d = emetti({ data_emissione: "2027-01-10" }, cliente);
+        expect(testi(d, "FormatoTrasmissione")).toEqual([cliente.tipo_cliente === "PA" ? "FPA12" : "FPR12"]);
+        expect(testi(d, "RegimeFiscale")).toEqual(["RF21"]);
+        expect(testi(d, "RiferimentoNormativo").join(" ")).toContain("Art. 86");
+        expect(testi(d, "Causale").join(" ")).toMatch(/86 del Codice del Terzo settore/);
+        expect(testi(d, "Causale").join(" ")).not.toMatch(/ritenuta|190\/2014|117\/2026/i);
+        expect(testi(d, "Natura")).toEqual(["N2.2", "N2.2"]);
+      }
+      const nota = "Regime forfetario art. 86 CTS";
+      expect(testi(emetti({ causale: [nota] }), "Causale")).toEqual([nota]);
+      expect(() => fattura([riga("Servizio", 1, 500, "22")], {}, {}, b2b, aps)).toThrow(/IVA a zero/);
+      const integrazione = fattura([riga("Estero", 1, 50, "22")], {}, { tipo: "integrazione_servizi_estero" }, { ...b2b, indirizzo_nazione: "FR" }, aps);
+      expect(testi(integrazione, "RegimeFiscale")).toEqual(["RF18"]);
+      expect(testi(integrazione, "Causale").join(" ")).not.toMatch(/Terzo settore/);
+    } finally { vi.useRealTimers(); }
+  });
 });

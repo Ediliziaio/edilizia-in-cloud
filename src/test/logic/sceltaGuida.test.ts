@@ -49,6 +49,16 @@ describe("scelta della guida con un modello piccolo", () => {
     for (const [domanda, id] of ESEMPI) expect(motore.candidate(domanda, 60).map(g => g.id), domanda).toContain(id);
   });
 
+  it("a chi ha un accesso limitato fa arrivare anche la guida della pagina chiusa", () => {
+    const chiusa = guide.find(g => g.id === "978")!;
+    const aperte = guide.filter(g => g.percorso.startsWith("/azienda/magazzino"));
+    const d = "il mio fornitore di infissi ha un nuovo profilo in pvc, voglio metterlo sotto di lui con ricarico 50%. come si fa";
+    const limitato = creaRicerca(aperte);
+    expect(limitato.candidate(d, 60)).not.toContain(chiusa);
+    expect(limitato.candidate(d, 60, guide)).toContain(chiusa);
+    expect(limitato.trova("978")).toBeUndefined();
+  });
+
   it("chiede aiuto solo quando serve", () => {
     const serve = (d: string) => incerta(motore.cerca(d), d);
     expect(serve(guide.find(g => g.principale)!.titolo)).toBe(false);

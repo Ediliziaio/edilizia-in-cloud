@@ -442,20 +442,6 @@ export function validateDocumento(
     });
   }
 
-  // RF19 forfettario: all righe must have natura_iva and aliquota 0
-  // (This is a soft warning — the XML generator enforces it via Causale)
-  if (doc.regime_fiscale === "RF19" || doc._regimeFiscale === "RF19") {
-    righe.forEach((r, i) => {
-      if (Number(r.aliquota_iva) > 0) {
-        errors.push({
-          field: `righe[${i}].aliquota_iva`,
-          message: `Riga ${i + 1}: regime forfettario RF19 — IVA deve essere 0% con natura N2.2`,
-          severity: "warning",
-        });
-      }
-    });
-  }
-
   // Scadenze mismatch
   const scadenze = doc.scadenze_pagamento ?? [];
   if (scadenze.length > 0) {

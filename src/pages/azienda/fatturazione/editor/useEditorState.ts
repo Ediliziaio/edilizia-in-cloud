@@ -699,7 +699,7 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined, editAll
   return { state, dispatch, isSaving, lastSaved: confermato?.data ?? null, isDirty, puoSalvare, conflitto, numeriDaCorreggere, saveNow };
 }
 
-export function createEmptyRiga(numero_linea: number): RigaDocumento {
+export function createEmptyRiga(numero_linea: number, rf21Nazionale = false): RigaDocumento {
   return {
     id: crypto.randomUUID(),
     numero_linea,
@@ -708,7 +708,8 @@ export function createEmptyRiga(numero_linea: number): RigaDocumento {
     unita_misura: "pz",
     prezzo_unitario: 0,
     imponibile: 0,
-    aliquota_iva: "22",
+    aliquota_iva: rf21Nazionale ? "0" : "22",
+    ...(rf21Nazionale && { natura_iva: "N2_2" as const }),
     imposta: 0,
     totale_riga: 0,
   };

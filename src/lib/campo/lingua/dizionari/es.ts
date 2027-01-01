@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Storico settimanale": "Historial semanal",
+  "Contratto meno costi e impegni": "Contrato menos costes y compromisos",
+  "Rischio di perdita": "Riesgo de pérdida",
+  "Oltre il budget": "Por encima del presupuesto",
+  "Margine sui consumi": "Margen según consumo",
+  "Costo finale": "Coste final",
+  "Ritardo incassi": "Retraso de cobros",
+  "Proiezione al ritmo attuale, con budget e impegni come minimo": "Ritmo actual, con presupuesto y compromisos como mínimos",
+  "Esclusi incassi scaduti o senza data": "Cobros vencidos o sin fecha excluidos",
   "Margine stimato sul lavoro eseguito": "Margen estimado del trabajo realizado",
   "DDT da verificare · importi non sommati": "Albaranes por revisar · importes no sumados",
   "punti percentuali": "puntos porcentuales",

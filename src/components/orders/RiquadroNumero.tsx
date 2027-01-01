@@ -74,10 +74,11 @@ export function Cerchio({ valore, nome, testo, colore = "blu", avanzamento, clas
  * Con `suUnaRiga` (le schede di lavoro della commessa) parte ridotto a una riga; un clic lo apre e resta
  * aperto finché si è nella commessa. `testata` riceve il pulsante per richiuderlo.
  */
-export function PannelloNumeri({ label, className, suUnaRiga = false, testata, piede, children }: {
+export function PannelloNumeri({ label, className, suUnaRiga = false, testata, piede, appendice, children }: {
   label: string; className?: string; suUnaRiga?: boolean;
   testata?: (riduci: ReactNode) => ReactNode;
   piede?: ReactNode;
+  appendice?: ReactNode;
   children: ReactNode;
 }) {
   const t = useT();
@@ -98,10 +99,13 @@ export function PannelloNumeri({ label, className, suUnaRiga = false, testata, p
   return (
     <Ridotto.Provider value={ridotto}>
       <div ref={pannello} className="eic-workspace">
-        <section aria-label={label} className={cn("overflow-hidden rounded-xl border bg-card", ridotto ? "numeri-ridotti" : "px-3 py-2.5 max-sm:p-2", className)}>
+        <section aria-label={label} className={cn("overflow-hidden rounded-xl border bg-card", ridotto && appendice && "flex-wrap", ridotto ? "numeri-ridotti" : "px-3 py-2.5 max-sm:p-2", className)}>
           {!ridotto && testata?.(pulsante)}
           {children}
           {ridotto ? pulsante : piede}
+          {appendice && <Ridotto.Provider value={false}>
+            <div className={ridotto ? "min-w-0 basis-full px-2 pb-2" : "mt-2"}>{appendice}</div>
+          </Ridotto.Provider>}
         </section>
       </div>
     </Ridotto.Provider>

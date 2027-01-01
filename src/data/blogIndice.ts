@@ -580,16 +580,19 @@ export const blogIndice: BlogPostScheda[] = [
     "id": "t7",
     "slug": "incentivi-digitalizzazione-edilizia-2026",
     "title": "Incentivi Digitalizzazione Edilizia 2026: Cosa C'è Davvero",
-    "excerpt": "Il tuo concorrente si digitalizza col credito d'imposta, tu paghi tutto di tasca. La mappa degli incentivi 2026: voucher, bandi, Sabatini, formazione.",
+    "excerpt": "Incentivi digitalizzazione edilizia, aggiornati al 2027: credito cloud fino al 30%, iperammortamento, Sabatini, voucher e distinzione dei costi ammissibili.",
     "category": "Normativa",
     "tags": [
       "incentivi digitalizzazione edilizia",
       "transizione 5.0 edilizia",
       "voucher digitalizzazione",
-      "bandi imprese edili 2026"
+      "bandi imprese edili 2026",
+      "credito d’imposta cloud 2027",
+      "iperammortamento software"
     ],
     "publishedAt": "2026-07-25",
-    "readTime": 8,
+    "updatedAt": "2027-01-01",
+    "readTime": 12,
     "author": {
       "name": "Florin Andriciuc",
       "role": "Founder",
