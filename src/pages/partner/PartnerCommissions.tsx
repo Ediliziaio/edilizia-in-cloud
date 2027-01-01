@@ -151,7 +151,7 @@ export default function PartnerCommissions() {
   }
 
   return (
-    <div className="space-y-6 p-6 max-w-6xl mx-auto">
+    <div className="space-y-5 p-3 sm:p-6 max-w-6xl mx-auto">
       <PartnerPageHeading title="Commissioni" description="Consulta incassi, storni e rettifiche del periodo selezionato." actions={<PartnerPageLink to="/partner/payout">Vedi saldo e pagamenti</PartnerPageLink>} />
 
       {/* KPI */}

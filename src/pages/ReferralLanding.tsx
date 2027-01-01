@@ -28,6 +28,8 @@ export default function ReferralLanding() {
             referral_code: code,
             landing_page:  window.location.href,
             utm_source:    new URLSearchParams(window.location.search).get('utm_source'),
+            utm_medium:    new URLSearchParams(window.location.search).get('utm_medium'),
+            utm_campaign:    new URLSearchParams(window.location.search).get('utm_campaign'),
           }),
         }
       ).catch(() => {});
