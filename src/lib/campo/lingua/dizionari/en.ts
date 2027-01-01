@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Storico settimanale": "Weekly history",
+  "Contratto meno costi e impegni": "Contract less costs and commitments",
+  "Rischio di perdita": "Risk of loss",
+  "Oltre il budget": "Over budget",
+  "Margine sui consumi": "Margin based on usage",
+  "Costo finale": "Final cost",
+  "Ritardo incassi": "Collection delay",
+  "Proiezione al ritmo attuale, con budget e impegni come minimo": "Current pace, with budget and commitments as lower bounds",
+  "Esclusi incassi scaduti o senza data": "Overdue or undated receipts excluded",
   "Margine stimato sul lavoro eseguito": "Estimated margin on work completed",
   "DDT da verificare · importi non sommati": "Delivery notes to check · amounts excluded",
   "punti percentuali": "percentage points",

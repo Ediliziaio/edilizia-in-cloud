@@ -1927,6 +1927,12 @@ function OrderDetailInner() {
           chiusa={lavoriConclusi}
           letturaConto={letturaConto}
           salIvato={salIvato}
+          proiezione={companyId && contoVisibile && permissions.canViewOrderPayables ? {
+            azienda: companyId, inizio: order.work_start_date, fine: order.work_end_date,
+            cassa: permissions.canViewOrderPaymentStatus && !cassaIncerta && !!pagamentiQuadro &&
+              Math.round(pagamentiQuadro.incassato * 100) === Math.round(collectedGross * 100) &&
+              Math.round((pagamentiQuadro.incassato + pagamentiQuadro.daIncassare) * 100) === Math.round(cashTotalGross * 100),
+          } : undefined}
           leggiConsumi={consumiInProva(companyId, import.meta.env.VITE_COMMESSA_CONSUMI_PILOTA) && permissions.canViewWarehouse && permissions.canManagePurchasing && permissions.canViewBilling}
           andamento={activeTab === "panoramica" && !interna && !aMisura && order.status !== "annullato"}
           avanzamentoPct={commessaFinita ? null : avanzamentoPct}

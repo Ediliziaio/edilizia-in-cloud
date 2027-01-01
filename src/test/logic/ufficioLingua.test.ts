@@ -1578,6 +1578,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/OrderErrors.tsx",
     "src/components/orders/OrderFilesDialog.tsx",
     "src/components/orders/OrderFinancialOverview.tsx",
+    "src/components/orders/ProiezioneCommessa.tsx",
     "src/components/orders/OrderItemAttachments.tsx",
     "src/components/orders/OrderLaborCosts.tsx",
     "src/components/orders/OrderLaborEconomics.tsx",

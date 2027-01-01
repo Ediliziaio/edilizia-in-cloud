@@ -1,3 +1,4 @@
+import { ProiezioneCommessa, type ContestoProiezione } from "./ProiezioneCommessa";
 import { ImportiClienteCommessa } from "./ImportiClienteCommessa";
 import { importiClienteCommessa } from "@/lib/orders/importiClienteCommessa";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,7 @@ const leggiConIva = () => { try { return localStorage.getItem(CHIAVE_IVA) === "1
 interface Props {
   salIvato?: number | null;
   leggiConsumi?: boolean;
+  proiezione?: ContestoProiezione;
   andamento?: boolean;
   avanzamentoPct?: number | null;
   letturaConto?: Lettura;
@@ -286,7 +288,7 @@ function Numeri(props: Props & {
                 ? `${t("Contati {importo} di subappalti a contratto non ancora maturati", { importo: formatCurrency(avvisoFine.impegniNonMaturati) })}${budgetCompleto ? "" : ` · ${t("Completa il budget nelle lavorazioni")}`}`
                 : previstoReady && numeri.previsto && !margineIgnoto ? t("Se i costi restano quelli previsti") : budgetCompleto ? t("Verifica i dati economici") : t("Completa il budget nelle lavorazioni")}
               evidenza={avvisoFine
-                ? t(budgetCompleto ? "A fine lavori ≈ {importo} · {percentuale}" : "A fine lavori al massimo {importo} · {percentuale}", { importo: formatCurrency(avvisoFine.margine), percentuale: pctTesto(avvisoFine.marginePct) })
+                ? t(budgetCompleto && !props.proiezione ? "A fine lavori ≈ {importo} · {percentuale}" : "A fine lavori al massimo {importo} · {percentuale}", { importo: formatCurrency(avvisoFine.margine), percentuale: pctTesto(avvisoFine.marginePct) })
                 : undefined}
               evidenzaTono={avvisoFine && avvisoFine.margine < 0 ? "text-red-700 dark:text-red-300" : "text-amber-700 dark:text-amber-300"}
               evidenzaSempre
@@ -385,6 +387,12 @@ function Numeri(props: Props & {
       {m && (m.bolle > 0 || m.bolleFuori > 0 || m.righeSenzaValore > 0) && <button type="button" className="block min-h-10 text-left underline" onClick={props.onOpenOrders}>
         {t("DDT da verificare · importi non sommati")} · {m.righeSenzaValore ? "≥ " : ""}{formatCurrency(m.importo + m.importoFuori)}
       </button>}
+      {props.proiezione && props.letturaConto?.foto && realeReady && registrati != null &&
+        <ProiezioneCommessa {...props.proiezione} key={props.letturaConto.ambitoEconomico + props.orderId}
+          ordine={props.orderId} ambito={props.letturaConto.ambitoEconomico ?? ""} foto={props.letturaConto.foto}
+          avanzamento={props.chiusa ? 100 : props.avanzamentoPct ?? null} ricavo={actual.revenue} registrati={registrati}
+          budget={budgetCompleto ? numeri.previsto?.costo ?? null : null}
+          saldo={saldo} consumi={!!props.leggiConsumi} parziale={!!daVerificare || quality.status !== "ready"} />}
       {props.leggiConsumi && !!impegni.data?.dettaglio?.length && <details className="mt-1 border-t text-xs" onToggle={e => mostraConsumi(e.currentTarget.open)}>
         <summary className="cursor-pointer py-3">{t("Materiali")} · {t("Stima")} · {t("Consumo")} / {t("Da fatturare")} / {t("Residuo")}</summary>
         {consumi && <ConsumiAcquisti orderId={props.orderId} ordini={impegni.data.dettaglio} />}
