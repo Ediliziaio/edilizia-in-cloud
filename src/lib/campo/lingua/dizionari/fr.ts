@@ -85450,5 +85450,10 @@ const dizionario: Dizionario = {
   "Quello che hai scelto non viene salvato.": "Vos choix ne seront pas enregistrés.",
   "Nessun mezzo": "Aucun véhicule",
   "Togli dalla giornata": "Retirer de la journée",
+  "{n} ore senza costo": "{n} heures sans coût",
+  "Ore senza costo": "Heures sans coût",
+  "{n} ore lavorate senza costo: il margine vero è più basso. Inserisci il costo orario di chi ha lavorato.": "{n} heures travaillées sans coût : la marge réelle est plus basse. Saisissez le coût horaire de ceux qui ont travaillé.",
+  "Ore senza costo non controllate: premi Aggiorna dati per riprovare.": "Heures sans coût non vérifiées : actualisez les données pour réessayer.",
+  "Sto leggendo avanzamento e costi fissi: stati e totali si completano tra poco.": "Lecture de l'avancement et des coûts fixes : les statuts et les totaux seront bientôt complets.",
 };
 export default dizionario;

@@ -85732,5 +85732,10 @@ const dizionario: Dizionario = {
   "Quello che hai scelto non viene salvato.": "Ce ai ales nu se salvează.",
   "Nessun mezzo": "Niciun vehicul",
   "Togli dalla giornata": "Scoate din ziua de lucru",
+  "{n} ore senza costo": "{n} ore fără cost",
+  "Ore senza costo": "Ore fără cost",
+  "{n} ore lavorate senza costo: il margine vero è più basso. Inserisci il costo orario di chi ha lavorato.": "{n} ore lucrate fără cost: marja reală este mai mică. Introdu costul orar al celor care au lucrat.",
+  "Ore senza costo non controllate: premi Aggiorna dati per riprovare.": "Orele fără cost nu au fost verificate: actualizează datele pentru a reîncerca.",
+  "Sto leggendo avanzamento e costi fissi: stati e totali si completano tra poco.": "Se citesc stadiul și costurile fixe: stările și totalurile se completează în curând.",
 };
 export default dizionario;

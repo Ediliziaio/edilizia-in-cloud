@@ -85450,5 +85450,10 @@ const dizionario: Dizionario = {
   "Quello che hai scelto non viene salvato.": "Your choices won't be saved.",
   "Nessun mezzo": "No vehicle",
   "Togli dalla giornata": "Remove from the day",
+  "{n} ore senza costo": "{n} hours without cost",
+  "Ore senza costo": "Hours without cost",
+  "{n} ore lavorate senza costo: il margine vero è più basso. Inserisci il costo orario di chi ha lavorato.": "{n} hours worked without a cost: the real margin is lower. Enter the hourly cost of whoever worked.",
+  "Ore senza costo non controllate: premi Aggiorna dati per riprovare.": "Hours without cost not checked: press Refresh data to try again.",
+  "Sto leggendo avanzamento e costi fissi: stati e totali si completano tra poco.": "Reading progress and fixed costs: statuses and totals will be complete shortly.",
 };
 export default dizionario;

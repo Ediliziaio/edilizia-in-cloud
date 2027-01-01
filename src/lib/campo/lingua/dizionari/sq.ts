@@ -85712,5 +85712,10 @@ const dizionario: Dizionario = {
   "Quello che hai scelto non viene salvato.": "Ajo që ke zgjedhur nuk ruhet.",
   "Nessun mezzo": "Asnjë mjet",
   "Togli dalla giornata": "Hiqe nga dita",
+  "{n} ore senza costo": "{n} orë pa kosto",
+  "Ore senza costo": "Orë pa kosto",
+  "{n} ore lavorate senza costo: il margine vero è più basso. Inserisci il costo orario di chi ha lavorato.": "{n} orë pune pa kosto: marzhi i vërtetë është më i ulët. Vendos koston për orë të atyre që kanë punuar.",
+  "Ore senza costo non controllate: premi Aggiorna dati per riprovare.": "Orët pa kosto nuk u kontrolluan: përditëso të dhënat për të provuar përsëri.",
+  "Sto leggendo avanzamento e costi fissi: stati e totali si completano tra poco.": "Po lexohen ecuria dhe kostot fikse: gjendjet dhe totalet plotësohen së shpejti.",
 };
 export default dizionario;

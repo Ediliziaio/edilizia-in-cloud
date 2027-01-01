@@ -85450,5 +85450,10 @@ const dizionario: Dizionario = {
   "Quello che hai scelto non viene salvato.": "اللي اخترته مش هيتحفظ.",
   "Nessun mezzo": "مفيش مركبة",
   "Togli dalla giornata": "شيله من اليوم",
+  "{n} ore senza costo": "{n} ساعة من غير تكلفة",
+  "Ore senza costo": "ساعات من غير تكلفة",
+  "{n} ore lavorate senza costo: il margine vero è più basso. Inserisci il costo orario di chi ha lavorato.": "{n} ساعة شغل من غير تكلفة: الهامش الحقيقي أقل. اكتب تكلفة الساعة للي اشتغلوا.",
+  "Ore senza costo non controllate: premi Aggiorna dati per riprovare.": "الساعات اللي من غير تكلفة ما اتراجعتش: حدّث البيانات وجرّب تاني.",
+  "Sto leggendo avanzamento e costi fissi: stati e totali si completano tra poco.": "بنقرا التقدم والتكاليف الثابتة: الحالات والإجماليات هتكمل بعد شوية.",
 };
 export default dizionario;
