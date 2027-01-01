@@ -262,6 +262,10 @@ for (const { indice: i, dettaglio: d } of scelte) {
   if (origine) daCaricare.set(n.nome, origine);
   d.video = n.nome;
   i.video = true;
+  // Le schermate di queste riprese si mettono qui, ora che il video c'è: sopra non c'era ancora.
+  const s = schermate[i.id];
+  if (s?.video === n.nome && s.passi.length === d.passi.length) d.schermate = s.passi;
+  else delete d.schermate;
 }
 const indice = scelte.map(({ indice: i, dettaglio }, n) => {
   const blocco = Math.floor(n / PER_BLOCCO);

@@ -12,6 +12,9 @@
  * 26/09/2026: gli invii partono tutti insieme (prima uno dopo l'altro, dentro
  * gli 8 secondi che pg_net concede) e a pg_net si risponde subito
  * (serveConMetricheRapida): una funzione lenta ferma la coda di tutti i cron.
+ *
+ * 01/01/2027: anche su iPhone e Android arrivano titolo e testo dell'avviso, come
+ * già nel browser; prima l'app mostrava sempre «Hai una nuova notifica.».
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/headers.ts";
@@ -87,7 +90,7 @@ serveConMetricheRapida("push-notifica", async (req: Request) => {
         if (!invia) return;
         for (let inizio = 0; inizio < dispositivi.length; inizio += 16) {
           const esiti = await Promise.allSettled(dispositivi.slice(inizio, inizio + 16).map(async t => {
-            const esito = await invia(t, { url: body.url, tag: body.tag });
+            const esito = await invia(t, { title, body: body.body, url: body.url, tag: body.tag });
             if (esito === "inviata") native.inviate++;
             else if (esito === "scaduta") {
               // Non eliminare il token se nel frattempo è stato rinnovato o intestato a un altro accesso.

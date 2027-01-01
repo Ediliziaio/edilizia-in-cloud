@@ -1,7 +1,7 @@
 {
  "26": {"file": "P1/26.mp4", "nome": "guide/26.mp4"},
  "472": {"file": "P1/472.mp4", "nome": "guide/472.mp4"},
- "cant-controllare-rapportini-mese": {"file": "P1/cant-controllare-rapportini-mese.mp4", "nome": "operative/qa44-cant-controllare-rapportini-mese.mp4"},
+ "cant-controllare-rapportini-mese": {"file": "P1/cant-controllare-rapportini-mese-da-approvare.mp4", "nome": "operative/qa44-cant-controllare-rapportini-mese-da-approvare.mp4"},
  "guida-045": {"file": "P1/guida-045.mp4", "nome": "guide/guida-045.mp4"},
  "guida-066": {"file": "P1/guida-066.mp4", "nome": "guide/guida-066.mp4"},
  "guida-075": {"file": "P1/guida-075.mp4", "nome": "guide/guida-075.mp4"},
@@ -35,5 +35,6 @@
  "guida-534": {"file": "P1/guida-534.mp4", "nome": "guide/guida-534.mp4"},
  "guida-537": {"file": "P1/guida-537.mp4", "nome": "guide/guida-537.mp4"},
  "guida-542": {"file": "P1/guida-542.mp4", "nome": "guide/guida-542.mp4"},
- "guida-543": {"file": "P1/guida-543.mp4", "nome": "guide/guida-543.mp4"}
+ "guida-543": {"file": "P1/guida-543.mp4", "nome": "guide/guida-543.mp4"},
+  "guida-533": {"file": "P1/guida-533.mp4", "nome": "guide/guida-533.mp4"}
 }
