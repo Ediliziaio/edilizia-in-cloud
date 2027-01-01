@@ -400,7 +400,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined, conPiano=
   // Materiali della commessa (order_items) con stato di approvvigionamento:
   // coperti da OdA → "ordinato", collegati a giacenza → "magazzino", altrimenti "da_ordinare".
   // phase_id non è nei tipi generati → db cast.
-  const { data: materials = [] } = useQuery({
+  const { data: materials = [], isLoading: materialiInCaricamento, isError: erroreMateriali } = useQuery({
     queryKey: ["order-items-materials", orderId],
     enabled: !!orderId,
     staleTime: 30000,
@@ -853,6 +853,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined, conPiano=
   return {
     phases,
     unassigned,
+    materialiInCaricamento, erroreMateriali,
     isLoading,
     isError,
     refetch,

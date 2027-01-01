@@ -26,7 +26,7 @@ export function useOrderLaborEconomics(orderId: string) {
         : "id,first_name,last_name";
       const rateFields = readRates ? ",planned_hourly_rate,hourly_rate" : "";
       const { data, error } = await supabase.from("order_employees")
-        .select(`id,employee_id,hours_worked,total_cost,cost_preventivo,planned_hours${rateFields},employee:employees(${employeeFields}),orders!inner(company_id)`)
+        .select(`id,employee_id,hours_worked,total_cost,cost_preventivo,planned_hours${rateFields},phase_id,fase:order_work_phases(name),employee:employees(${employeeFields}),orders!inner(company_id)`)
         .eq("order_id", orderId).eq("orders.company_id", companyId!).eq("employee.company_id", companyId!);
       if (error) throw error;
       return (data ?? []) as unknown as LaborLedgerRow[];

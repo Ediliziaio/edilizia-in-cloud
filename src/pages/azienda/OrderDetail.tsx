@@ -1570,7 +1570,7 @@ function OrderDetailInner() {
   // Da telefono due viste, come sul resto (regola mobile). Su interventi e contratti da confermare
   // i pagamenti stanno sul contratto, come in Economia: restano le fatture e i costi registrati qui.
   const visteCosti = COSTI_VIEWS.filter(v =>
-    (!isMobile || v.value === "tutte" || v.value === "altri")
+    (!isMobile || v.value === "tutte" || v.value === "altri" || v.value === "manodopera")
     && (!(operationalIntervention || contractFinancePending) || v.value === "fornitori" || v.value === "altri"));
   const vistaCosti = visteCosti.some(v => v.value === activeCostiView) ? activeCostiView : visteCosti[0].value;
   const contractFinanceNotice = <QuoteCard title={operationalIntervention ? t("Intervento operativo") : t("Dati economici da confermare")}><p className="text-sm text-slate-600">{operationalIntervention ? t("Importi, IVA, SAL e pagamenti si gestiscono sul contratto di origine. Qui si organizzano le lavorazioni.") : t("Conferma cliente di fatturazione, quota economica, aliquota e regime IVA e pagamenti. La bozza non applica aliquote o rate predefinite.")}</p>{!operationalIntervention && permissions.canEditOrders && <Button variant="link" className="mt-2 h-auto p-0" onClick={()=>navigate(`/azienda/ordini/${id}/modifica`)}>{t("Completa i dati del contratto")}</Button>}</QuoteCard>;
@@ -1960,6 +1960,10 @@ function OrderDetailInner() {
           fatture={permissions.canViewBilling && fattureCollegate.length ? totaliFatture : null}
           onOpenOrders={permissions.canViewCosts ? () => navigateTo({ tab: "articoli", materialiView: "acquisti" }) : undefined}
           onOpenCosts={() => navigateTo({ tab: "costi", costiView: "tutte" })}
+          origineBudget={!permissions.isLoading && user?.id && permissions.canViewPreventivi && companyId && order.quote_id
+            ? { azienda: companyId, preventivo: order.quote_id, ambito: ambitoEconomico } : undefined}
+          onOpenLabor={visteCosti.some(v => v.value === "manodopera")
+            ? () => navigateTo({ tab: "costi", costiView: "manodopera", section: "section-manodopera-costi" }) : undefined}
           onOpenBudget={() => navigateTo({ tab: "cantiere", section: "section-lavorazioni" })}
           onOpenSal={() => vaiAllaFinanza("section-sal")}
           collectedGross={collectedGross}
