@@ -995,9 +995,10 @@ function MappaDelMese({ righe, mese, oggi, onCella }: { righe: RapportinoRiga[];
   const fondoGiorno = (g: string) => (giornoFeriale(g) ? "" : "bg-slate-50");
   if (cantieri.length === 0) return <p className="px-4 py-10 text-center text-sm text-slate-500">{t("Nessun rapportino da contare con questi filtri.")}</p>;
   return (
-    <div className="overflow-x-auto">
+    <div role="region" aria-label={t("Mappa del mese")} tabIndex={0}
+      className="max-h-[65dvh] overflow-auto scroll-pl-[14rem] scroll-pt-12 scroll-pr-24 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
       <table className="border-separate border-spacing-0 text-xs">
-        <thead>
+        <thead className="sticky top-0 z-10 bg-white">
           <tr>
             <th scope="col" className="sticky left-0 z-[2] min-w-[14rem] max-w-[14rem] border-b border-r border-slate-100 bg-white px-3 py-1.5 text-left font-medium text-slate-500">{t("Cantiere")}</th>
             {giorni.map((g) => (
@@ -1006,28 +1007,31 @@ function MappaDelMese({ righe, mese, oggi, onCella }: { righe: RapportinoRiga[];
                 {Number(g.slice(8))}
               </th>
             ))}
-            <th scope="col" className="min-w-[3.5rem] border-b border-l border-slate-100 px-2 py-1.5 text-right font-medium text-slate-500">{t("Ore")}</th>
+            <th scope="col" className="sticky right-0 bg-white min-w-[4.75rem] border-b border-l border-slate-100 px-2 py-1.5 text-right font-medium text-slate-500">{t("Ore")}</th>
           </tr>
         </thead>
         <tbody>
           {cantieri.map((c) => (
             <tr key={c.orderId}>
-              <th scope="row" className="sticky left-0 z-[1] max-w-[14rem] truncate border-b border-r border-slate-100 bg-white px-3 py-1 text-left text-sm font-medium text-slate-800" title={c.codice ? `${c.nome} · ${c.codice}` : c.nome}>{c.nome}</th>
+              <th scope="row" className="sticky left-0 z-[1] max-w-[14rem] truncate border-b border-r border-slate-100 bg-white px-3 py-1 text-left text-sm font-medium text-slate-800" title={c.codice ? `${c.nome} · ${c.codice}` : c.nome}>
+                {c.codice && <span className="mr-2 font-semibold tabular-nums text-slate-950">{c.codice}</span>}
+                {c.nome}
+              </th>
               {giorni.map((g) => {
                 const cella = c.celle[g];
                 return (
                   <td key={g} className={cn("border-b border-slate-100 p-0.5 text-center", fondoGiorno(g))}>
                     {cella && (
                       <button type="button" onClick={() => onCella(c.orderId, g)} title={`${c.nome} · ${giornoLungo(g)} · ${ore(cella.ore)} · ${t(cella.rapportini === 1 ? "{n} rapportino" : "{n} rapportini", { n: cella.rapportini.toLocaleString(intlCampo()) })}`}
-                        aria-label={`${c.nome}, ${giornoLungo(g)}: ${ore(cella.ore)}`}
-                        className={cn("flex h-6 w-full min-w-[1.6rem] items-center justify-center rounded text-[10px] font-semibold tabular-nums transition-transform hover:scale-110", cella.ore > 0 ? ORE_CELLA[intensita(cella.ore, massimo)] : "bg-slate-200 text-slate-600")}>
+                        aria-label={`${c.codice ? c.codice + " · " : ""}${c.nome}, ${giornoLungo(g)}: ${ore(cella.ore)}`}
+                        className={cn("flex h-6 w-full min-w-[1.6rem] items-center justify-center rounded text-xs font-semibold tabular-nums [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-950", cella.ore > 0 ? ORE_CELLA[intensita(cella.ore, massimo)] : "bg-slate-200 text-slate-600")}>
                         {numeroOre(cella.ore)}
                       </button>
                     )}
                   </td>
                 );
               })}
-              <td className="border-b border-l border-slate-100 px-2 text-right text-sm font-semibold tabular-nums text-slate-900">{ore(c.ore)}</td>
+              <td className="sticky right-0 whitespace-nowrap bg-white border-b border-l border-slate-100 px-2 text-right text-sm font-semibold tabular-nums text-slate-900">{ore(c.ore)}</td>
             </tr>
           ))}
           <tr>
@@ -1036,7 +1040,7 @@ function MappaDelMese({ righe, mese, oggi, onCella }: { righe: RapportinoRiga[];
               const t = perGiornoTotale(g);
               return <td key={g} className={cn("py-1.5 text-center text-[10px] font-semibold tabular-nums text-slate-600", fondoGiorno(g))}>{t > 0 ? numeroOre(t) : ""}</td>;
             })}
-            <td className="border-l border-slate-100 px-2 text-right text-sm font-bold tabular-nums text-slate-900">{ore(cantieri.reduce((s, c) => s + c.ore, 0))}</td>
+            <td className="sticky right-0 whitespace-nowrap bg-white border-l border-slate-100 px-2 text-right text-sm font-bold tabular-nums text-slate-900">{ore(cantieri.reduce((s, c) => s + c.ore, 0))}</td>
           </tr>
         </tbody>
       </table>
