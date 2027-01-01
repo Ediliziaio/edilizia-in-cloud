@@ -362,74 +362,54 @@ export function AdminLayout() {
     return () => document.body.classList.remove("eic-azienda");
   }, []);
 
-  // Mobile: no sidebar at all — bottom nav replaces it
-  if (isMobile) {
-    return (
-      <div className="relative h-[calc(100dvh-env(safe-area-inset-top))] overflow-hidden flex flex-col w-full">
-        {/* Altezza viewport bloccata + overflow-hidden → lo scroll avviene nel
-            <main> (overflow-y-auto), affidabile su Capacitor/iOS. Prima era
-            min-h-screen (scroll di documento) come il campo: su nativo non
-            scrollava. Ramo solo-mobile (isMobile) → niente override md:.
-            relative: àncora la bottom nav flottante (absolute) come in azienda. */}
-        {/* Mobile header — clean, native-style */}
-        <header data-app-header className="sticky top-0 z-40 flex h-14 items-center gap-1.5 border-b bg-background px-2">
-          <div className="flex-1 min-w-0">
-            <AdminBreadcrumb />
-          </div>
-          <div className="flex items-center gap-0.5 shrink-0">
-            {!soloCrm && <AdminNotificationCenter />}
-            <CompanyQuickEnterPopover />
-            {soloSuperAdmin && <QuickLoginPopover />}
-          </div>
-        </header>
-
-        {/* Settings sub-navigation on mobile */}
-        {isSettingsRoute && <AdminMobileSettingsNav />}
-
-        <main id="main-content" aria-label={t("Contenuto principale")} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 pb-[calc(7rem+env(safe-area-inset-bottom))] bg-muted/30">
-          <BarreTabelle />
-          <ErrorBoundary title={t("Errore nel caricamento della pagina")} resetKey={location.pathname}>
-            <SchedeVoce />
-            <Outlet />
-          </ErrorBoundary>
-        </main>
-
-        <AdminBottomNav />
-      </div>
-    );
-  }
-
+  // Telefono: niente menu laterale (c'è la barra in basso) e scorre il <main>, non la finestra, affidabile su Capacitor/iOS.
   // Da tablet in su: menu a sinistra e pagina che scorre con la finestra, come nell'area azienda (CompanyLayout spiega
   // perché `overflow-x: clip` e non `hidden`: gli elementi «sticky» restano agganciati). Sui tablet, anche in
   // orizzontale, il menu si apre sopra il contenuto.
+  // L'albero è UNO solo: con due, girando il telefono la pagina ripartiva da capo e si perdeva ciò che si scriveva.
+  // Chi cambia qui tenga <main> e <Outlet> sempre nello stesso posto: i pezzi che non servono diventano `false`.
   return (
-    <SidebarProvider pannelloSotto={1280} aScomparsa chi={user?.id} style={LARGHEZZA_MENU}>
-      <div className={cn("flex min-h-screen w-full", altezzaBloccata ? "h-dvh overflow-hidden" : "h-auto overflow-x-clip")}>
-        {isSettingsRoute ? <AdminSettingsSidebar /> : <AdminMainSidebar />}
-        <div className={cn("relative flex min-w-0 flex-1 flex-col", altezzaBloccata ? "min-h-0 overflow-hidden" : "overflow-x-clip")}>
-          <a
-            href="#main-content"
-            className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[9999] focus:rounded focus:border focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-md"
+    <SidebarProvider pannelloSotto={1280} aScomparsa chi={user?.id} style={LARGHEZZA_MENU} className={isMobile ? "min-h-0" : undefined}>
+      <div className={cn(
+        "flex w-full",
+        isMobile ? "relative h-[calc(100dvh-env(safe-area-inset-top))] overflow-hidden"
+          : cn("min-h-screen", altezzaBloccata ? "h-dvh overflow-hidden" : "h-auto overflow-x-clip"),
+      )}>
+        {!isMobile && (isSettingsRoute ? <AdminSettingsSidebar /> : <AdminMainSidebar />)}
+        <div className={cn("relative flex min-w-0 flex-1 flex-col", isMobile || altezzaBloccata ? "min-h-0 overflow-hidden" : "overflow-x-clip")}>
+          {!isMobile && (
+            <a
+              href="#main-content"
+              className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[9999] focus:rounded focus:border focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-md"
+            >
+              {t("Vai al contenuto principale")}
+            </a>
+          )}
+          <header
+            data-app-header
+            className={isMobile
+              ? "sticky top-0 z-40 flex h-14 shrink-0 items-center gap-1.5 border-b bg-background px-2"
+              : "flex h-14 shrink-0 items-center gap-2 border-b bg-background px-3 xl:gap-3"}
           >
-            {t("Vai al contenuto principale")}
-          </a>
-          <header data-app-header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background px-3 xl:gap-3">
-            <SidebarTrigger />
-            <AdminBreadcrumb />
-            <div className="ml-auto flex shrink-0 items-center gap-2">
-              {!soloCrm && <AdminQuickActions />}
+            {!isMobile && <SidebarTrigger />}
+            {isMobile ? <div className="min-w-0 flex-1"><AdminBreadcrumb /></div> : <AdminBreadcrumb />}
+            <div className={cn("flex shrink-0 items-center", isMobile ? "gap-0.5" : "ml-auto gap-2")}>
+              {!isMobile && <>{!soloCrm && <AdminQuickActions />}</>}
               {!soloCrm && <AdminNotificationCenter />}
-              {isSettingsRoute && <CompanyQuickEnterPopover />}
+              {(isMobile || isSettingsRoute) && <CompanyQuickEnterPopover />}
               {soloSuperAdmin && <QuickLoginPopover />}
             </div>
           </header>
+          {isMobile && isSettingsRoute && <AdminMobileSettingsNav />}
           <main
             id="main-content"
             aria-label={t("Contenuto principale")}
             className={cn(
               "flex-1 bg-muted/30",
-              altezzaBloccata ? "min-h-0 overflow-y-auto overflow-x-hidden" : "overflow-x-clip",
-              schermoIntero ? "p-0" : "p-4 pt-2 xl:p-6 xl:pt-2",
+              isMobile ? "min-h-0 overflow-y-auto overflow-x-hidden p-3 pb-[calc(7rem+env(safe-area-inset-bottom))]" : cn(
+                altezzaBloccata ? "min-h-0 overflow-y-auto overflow-x-hidden" : "overflow-x-clip",
+                schermoIntero ? "p-0" : "p-4 pt-2 xl:p-6 xl:pt-2",
+              ),
             )}
           >
             <BarreTabelle />
@@ -438,9 +418,14 @@ export function AdminLayout() {
               <Outlet />
             </ErrorBoundary>
           </main>
+          {isMobile && <AdminBottomNav />}
         </div>
-        {!soloCrm && <SilvioFAB mode="admin" hidden={location.pathname === "/admin/chat"} />}
-        <AdminFirstRunTour />
+        {!isMobile && (
+          <>
+            {!soloCrm && <SilvioFAB mode="admin" hidden={location.pathname === "/admin/chat"} />}
+            <AdminFirstRunTour />
+          </>
+        )}
       </div>
     </SidebarProvider>
   );

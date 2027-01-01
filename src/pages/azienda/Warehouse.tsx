@@ -1,3 +1,4 @@
+import { usePostoRicordato } from "@/lib/mobile/postoRicordato";
 import { INVENTORY_METRIC_LABELS } from "@/lib/magazzino/filtriInventario";
 import { InventoryPresets } from "@/components/warehouse/InventoryPresets";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, MenuAltre, type VoceAltre } from "@/components/orders/TestataScheda";
@@ -340,6 +341,7 @@ function WarehousePage() {
     warehouses,
     isLoading: warehousesLoading,
   } = useWarehouses(true);
+  const piuMagazzini = usePostoRicordato(`magazzini:${effectiveCompany?.id ?? ""}`, warehousesLoading ? undefined : warehouses.length > 1);
   const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
   const { data: tuttiSottoScorta = [] } = useLowStockAlerts(effectiveCompany?.id ?? null);
   // Con un magazzino scelto il riquadro «sotto scorta» conta solo i suoi
@@ -876,7 +878,7 @@ function WarehousePage() {
     <PaginaAzienda
       titolo={t("Magazzino")}
       icona={WarehouseIcon}
-      accanto={(!isMobile || warehouses.length > 1 || warehouseFilter) ? warehouseSelect : undefined}
+      accanto={(!isMobile || piuMagazzini || warehouseFilter) ? warehouseSelect : undefined}
       schede={{
         label: t("Magazzino"),
         voci: gruppi.map((g) => ({ id: g.key, label: t(g.label), icon: ICONE_GRUPPI[g.key] })),
