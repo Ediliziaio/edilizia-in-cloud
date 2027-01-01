@@ -1,6 +1,8 @@
 // Adattatore esclusivo della configurazione Vite locale: tutte le operazioni vanno al PostgreSQL dimostrativo.
 import type { SupabaseClient } from "@supabase/supabase-js";
-async function request(payload: unknown) {
+const collaudo = location.pathname.includes('collaudo') ? new URLSearchParams(location.search).get('dati') ?? 'reale' : undefined;
+async function request(dati: object) {
+  const payload = collaudo ? {...dati,collaudo} : dati;
   const res = await fetch('/api/multi-subappaltatori', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   if(!res.ok) throw new Error('Server locale non disponibile');
   return res.json();

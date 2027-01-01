@@ -324,8 +324,8 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
           onChiudi={() => setAffidaContratto(null)} onFatto={invalida} />
       )}
       {affidaAperto && (
-        <AffidaVociDialog orderId={orderId} companyId={companyId} fasi={d.fasi}
-          voci={listaVoci.filter((v) => !faseAffidamento || v.phase_id === faseAffidamento).map((v) => ({ id: v.id, phase_id: v.phase_id, descrizione: v.descrizione, unita: v.unita, quantita: v.quantita, importo: v.importo, costo_materiali: v.costo_materiali }))}
+        <AffidaVociDialog orderId={orderId} companyId={companyId} fasi={d.fasi} titolo={d.codiceCommessa}
+          voci={listaVoci.filter((v) => !faseAffidamento || v.phase_id === faseAffidamento).map((v) => ({ id: v.id, phase_id: v.phase_id, descrizione: v.descrizione, unita: v.unita, quantita: v.quantita, importo: v.importo, costo_materiali: v.costo_materiali, costo_manodopera: v.costo_manodopera }))}
           onChiudi={() => setAffidaAperto(false)} onCambio={invalida} />
       )}
       {tariffe.isError && (

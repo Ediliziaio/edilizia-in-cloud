@@ -49,6 +49,9 @@ export interface SALSubappaltatore {
   note: string | null;
   attachment_url: string | null;
   created_at: string;
+  /** Chi l'ha scritto: null sui SAL registrati prima che si distinguesse. */
+  origine?: "preparato_impresa" | "ricevuto_dalla_ditta" | "da_misure" | null;
+  creato_da?: string | null;
 }
 
 export interface RitenutaGaranzia {

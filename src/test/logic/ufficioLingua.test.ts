@@ -1442,6 +1442,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/AddAssignmentDialog.tsx",
     "src/components/orders/AffidaContrattoDialog.tsx",
     "src/components/orders/AffidaVociDialog.tsx",
+    "src/components/orders/SceltaDitta.tsx",
     "src/components/orders/DitteDestinatarie.tsx",
     "src/components/orders/InviaRichiesteDialog.tsx",
     "src/components/orders/AlertScostamentoSal.tsx",

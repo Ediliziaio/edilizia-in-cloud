@@ -30,6 +30,14 @@ const statiSAL: Record<StatoSALSub, string> = {
   pagato: "Pagato",
   contestato: "Contestato",
 };
+const originiSAL = {
+  preparato_impresa: "Preparato dalla nostra impresa",
+  ricevuto_dalla_ditta: "Ricevuto dalla ditta",
+  da_misure: "Calcolato dalle misure verificate",
+};
+/** «Ricevuto» su un SAL scritto da noi direbbe che l'ha mandato la ditta. */
+const nomeStato = (s: SALSubappaltatore) =>
+  s.stato === "ricevuto" && s.origine === "preparato_impresa" ? "Preparato da noi · da verificare" : statiSAL[s.stato];
 const statiRitenuta = {
   trattenuta: "Trattenuta",
   svincolata: "Svincolata",
@@ -236,7 +244,7 @@ export function SALContabilita({
                     {t("SAL #{numero_sal}",{numero_sal:String(s.numero_sal)})}<ArrowUpRight className="size-4" aria-hidden="true"/>
                   </button>
                   <span className="text-sm text-muted-foreground">{data(s.data_emissione)}</span>
-                  <Stato stato={s.stato}>{parziale?t("Pagamento parziale"):t(statiSAL[s.stato])}</Stato>
+                  <Stato stato={s.stato}>{parziale?t("Pagamento parziale"):t(nomeStato(s))}</Stato>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" variant="outline" aria-label={t("Verbale del SAL {numero_sal}",{numero_sal:String(s.numero_sal)})} onClick={()=>onVerbale(s)}><FileText className="mr-1.5 size-4"/>{t("Verbale")}</Button>
@@ -280,7 +288,7 @@ export function SALContabilita({
             <>
               <div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Stato stato={corrente.stato}>{t(statiSAL[corrente.stato])}</Stato>
+                  <div className="flex flex-wrap items-center gap-2"><Stato stato={corrente.stato}>{t(nomeStato(corrente))}</Stato>{corrente.origine&&<span className="text-sm text-muted-foreground">{t(originiSAL[corrente.origine])}</span>}</div>
                   {corrente.stato!=="contestato"&&<strong className="text-sm tabular-nums">{t("Da pagare")} · {euroSub(residuoSal(corrente))}</strong>}
                 </div>
                 {corrente.stato==="ricevuto"&&<p className="text-sm">{t("Controlla importi, note e verbale. Puoi approvare il SAL oppure contestarlo indicando il motivo.")}</p>}

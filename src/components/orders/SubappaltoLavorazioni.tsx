@@ -524,8 +524,13 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
         </Button>}
       </>} />
         {!!senzaMisura.length && <p role="status" className="text-xs font-medium text-orange-800 dark:text-orange-300">{t("Completa le quantità nel riepilogo prima di chiedere un preventivo")} · {senzaMisura.length}</p>}
-        {ripartisci && <AffidaVociDialog orderId={orderId} companyId={companyId} voci={daRipartire} fasi={datiContratti.data.fasi}
-          onChiudi={() => setRipartisci(false)} onCambio={() => { void affidamenti.refetch(); void datiContratti.refetch(); }} />}
+        {ripartisci && <AffidaVociDialog orderId={orderId} companyId={companyId} voci={daRipartire} fasi={datiContratti.data.fasi} titolo={datiContratti.data.codiceCommessa}
+          onChiudi={() => setRipartisci(false)} onCambio={() => { void affidamenti.refetch(); void datiContratti.refetch(); }}
+          onRichiediOfferte={disponibile ? (ids) => {
+            const scelte = quotabili.filter((r) => r.ambito.voceId && ids.includes(r.ambito.voceId));
+            if (!scelte.length) { toast.error(t("Queste voci non si possono quotare: la fase è chiusa o la quantità è già coperta.")); return; }
+            setRipartisci(false); prepara(true, scelte);
+          } : undefined} />}
 
     <Tabs value={disponibile ? scheda : scheda === "offerte" ? "lavorazioni" : scheda}
       onValueChange={(valore) => { setUltimaBozza(undefined); setScheda(valore as SchedaSubappalto); }} activationMode="manual">
