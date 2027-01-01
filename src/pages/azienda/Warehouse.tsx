@@ -17,7 +17,6 @@ import {
 } from "@dnd-kit/core";
 import {
   Warehouse as WarehouseIcon,
-  Search,
   X,
   List,
   Download,
@@ -51,7 +50,7 @@ import {
 import { BarcodeScanner } from "@/components/warehouse/BarcodeScanner";
 import { StockUnitsDrilldownSheet } from "@/components/warehouse/StockUnitsDrilldownSheet";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { RicercaElenco } from "@/components/shared/RicercaElenco";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -1082,14 +1081,7 @@ function WarehousePage() {
         }
       >
         <div className={RICERCA_ELENCO}>
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-          <Input
-            aria-label={t("Cerca articolo")}
-            placeholder={t("Cerca articolo...")}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-8 pl-8 sm:text-xs max-sm:h-9"
-          />
+          <RicercaElenco value={searchQuery} onChange={setSearchQuery} placeholder={t("Cerca articolo...")} label={t("Cerca articolo")} />
         </div>
         <Button variant="outline" size="icon" className="tap-compact h-9 w-9 shrink-0 sm:hidden" onClick={() => setScannerOpen(true)} title={t("Scansiona barcode")} aria-label={t("Scansiona barcode")}>
           <ScanLine className="h-4 w-4" />
@@ -1353,6 +1345,7 @@ function WarehousePage() {
                 {t("Prova a modificare i filtri o la ricerca.")}
               </p>
             </div>
+            <Button type="button" variant="outline" size="sm" onClick={clearFilters}>{t("Rimuovi filtri")}</Button>
           </CardContent>
         </Card>
       ) : (
