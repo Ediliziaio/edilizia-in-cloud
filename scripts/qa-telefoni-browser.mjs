@@ -157,7 +157,10 @@ async function esegui() {
         voce.pronta = ferme >= 2;
         voce.arrivo = new URL(pagina.url()).pathname;
         // Dopo un rimando c'è un istante vuoto: bianca è solo la pagina che resta tale.
-        await pagina.waitForFunction(() => document.body.innerText.trim().length >= 20, null, { timeout: 8_000 }).catch(() => {});
+        // Una lettura per volta: se il rimando arriva a metà, un'attesa unica si interrompe e si misura proprio quell'istante.
+        const daVuota = Date.now();
+        while (Date.now() - daVuota < 10_000 && await pagina.evaluate(() => document.body.innerText.trim().length).catch(() => 0) < 20) await pagina.waitForTimeout(150);
+        voce.vuotaPer = Date.now() - daVuota;
         voce.arrivo = new URL(pagina.url()).pathname;
         const testo = await pagina.evaluate(() => document.body.innerText);
         voce.lettere = testo.length;
