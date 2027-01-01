@@ -29713,6 +29713,7 @@ const dizionario: Dizionario = {
   "Contesta": "Contester",
   "Verifica…": "Vérification…",
   "Approva SAL": "Approuver le SAL",
+  "Il contratto con la ditta è ancora in bozza: fallo firmare, poi approva il SAL.": "Le contrat avec l’entreprise est encore un brouillon : faites-le signer, puis approuvez le SAL.",
   "Registro: trattenute": "Registre : retenues",
   "{n} registrazioni": "{n} enregistrements",
   "Registro: svincolate": "Registre : libérées",

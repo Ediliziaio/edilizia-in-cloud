@@ -29713,6 +29713,7 @@ const dizionario: Dizionario = {
   "Contesta": "اعترض",
   "Verifica…": "كنتحقق…",
   "Approva SAL": "وافق على SAL",
+  "Il contratto con la ditta è ancora in bozza: fallo firmare, poi approva il SAL.": "العقد مع الشركة ما زال مسودة: خليهم يوقعوه، ومن بعد وافق على SAL.",
   "Registro: trattenute": "السجل: المقتطعات",
   "{n} registrazioni": "{n} تسجيلات",
   "Registro: svincolate": "السجل: المحررات",

@@ -29713,6 +29713,7 @@ const dizionario: Dizionario = {
   "Contesta": "Beanstanden",
   "Verifica…": "Prüfung…",
   "Approva SAL": "SAL freigeben",
+  "Il contratto con la ditta è ancora in bozza: fallo firmare, poi approva il SAL.": "Der Vertrag mit der Firma ist noch ein Entwurf: Lass ihn unterschreiben und genehmige dann den SAL.",
   "Registro: trattenute": "Register: einbehalten",
   "{n} registrazioni": "{n} Einträge",
   "Registro: svincolate": "Register: freigegeben",

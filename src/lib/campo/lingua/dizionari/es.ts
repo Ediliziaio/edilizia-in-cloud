@@ -29713,6 +29713,7 @@ const dizionario: Dizionario = {
   "Contesta": "Impugnar",
   "Verifica…": "Comprobando…",
   "Approva SAL": "Aprobar SAL",
+  "Il contratto con la ditta è ancora in bozza: fallo firmare, poi approva il SAL.": "El contrato con la empresa todavía es un borrador: haz que lo firmen y luego aprueba el SAL.",
   "Registro: trattenute": "Registro: retenidas",
   "{n} registrazioni": "{n} registros",
   "Registro: svincolate": "Registro: liberadas",

@@ -29713,6 +29713,7 @@ const dizionario: Dizionario = {
   "Contesta": "Dispute",
   "Verifica…": "Checking…",
   "Approva SAL": "Approve SAL",
+  "Il contratto con la ditta è ancora in bozza: fallo firmare, poi approva il SAL.": "The contract with the company is still a draft: have it signed, then approve the SAL.",
   "Registro: trattenute": "Register: withheld",
   "{n} registrazioni": "{n} entries",
   "Registro: svincolate": "Register: released",
