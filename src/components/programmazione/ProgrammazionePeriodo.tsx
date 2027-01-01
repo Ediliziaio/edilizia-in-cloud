@@ -90,7 +90,7 @@ export default function ProgrammazionePeriodo({ modo, passo=modo, postoNumeri, c
   const [undo, setUndo] = useState<{ giornate: Giornata[]; versioni: Record<string, number>; richiesta: string } | null>(null);
   const date = useMemo(() => giorniIntervallo(intervallo.dal, intervallo.al), [intervallo.dal, intervallo.al]);
   const dateVisibili = modo==="mese"?date:paginaGiorniPeriodo(date, pagina);
-  const giorni = useGiornatePreparate(companyId, dateVisibili, nelDatabase,modo==="mese");
+  const giorni = useGiornatePreparate(companyId, dateVisibili, nelDatabase, modo === "mese", "vista");
   const nomi = useMemo(()=>new Map(persone.map(p => [p.id, `${p.nome} ${p.cognome}`.trim()])),[persone]);
   const righe = righeGiornatePeriodo(giorni).filter(r => {
     const testo = `${r.giorno} ${r.intervento.titolo} ${r.intervento.codice ?? ""} ${r.intervento.persone.map(p => nomi.get(p) ?? p).join(" ")}`;

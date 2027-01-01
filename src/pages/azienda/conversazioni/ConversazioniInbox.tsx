@@ -890,7 +890,7 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
         )}
       </section>
 
-      {raccoltaAperta&&selectedItem&&companyId&&<RaccoltaAllegati key={`assets:${selectedKey}`} companyId={companyId} gruppi={gruppiAllegati} onClose={()=>setRaccoltaAperta(false)} onMessaggio={vaiAlMessaggio} loading={allegati.isFetching} error={!!allegati.data?.errori.length||allegati.isError} onRetry={()=>void allegati.refetch()}/>}
+      {raccoltaAperta&&selectedItem&&companyId&&<RaccoltaAllegati key={`assets:${selectedKey}`} companyId={companyId} gruppi={gruppiAllegati} onClose={()=>setRaccoltaAperta(false)} onMessaggio={vaiAlMessaggio} loading={allegati.isLoading} error={!!allegati.data?.errori.length||allegati.isError} onRetry={()=>void allegati.refetch()}/>}
       {selectedPartner&&companyId&&<PartnerDetailPanel key={`details:${selectedPartner.tipo}:${selectedPartner.id}`} persona={selectedPartner} companyId={companyId}/>}
       {/* ═══ Pannello laterale scheda (GHL-style) — fisso da xl in su ═══ */}
       {selectedItem && (

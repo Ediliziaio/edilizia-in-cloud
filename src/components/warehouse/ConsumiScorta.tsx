@@ -33,7 +33,7 @@ export function ConsumiScorta({ item, disponibile }: {item: StockItem; disponibi
     <RigaApribile className="font-semibold">{t("Consumi e autonomia")}</RigaApribile>
     <p className="my-2 text-xs text-muted-foreground">{t("Solo consumi da magazzino nei rapportini approvati, fino a ieri. Gli arrivi futuri sono esclusi.")}</p>
     {query.isError ? <p role="alert">{t("Dati non disponibili")} <button type="button" className="underline" onClick={()=>void query.refetch()}>{t("Riprova")}</button></p>
-      : !dati || query.isFetching ? <p role="status">{t("Caricamento…")}</p> : <>
+      : !dati || (query.isFetching && !query.isFetchedAfterMount) ? <p role="status">{t("Caricamento…")}</p> : <>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[[t("Ultimi 7 giorni"), numero(dati.settimana)], [t("Ultimi 30 giorni"),numero(dati.mese)],
             [t("Media giornaliera"),numero(dati.media)], [t("Autonomia stimata"),dati.autonomia == null ? "—" : t("{n} giorni",{n:dati.autonomia})]]

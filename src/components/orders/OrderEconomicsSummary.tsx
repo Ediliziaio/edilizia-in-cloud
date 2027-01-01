@@ -1,5 +1,5 @@
 import { importiClienteCommessa, type BaseIvaCommessa } from "@/lib/orders/importiClienteCommessa";
-import { AttesaConto, type Lettura } from "./LetturaConto";
+import { AttesaConto, VistaConto, type Lettura } from "./LetturaConto";
 import { costiRegistrati, maturatoMenoCosti } from "@/lib/orders/baseMargine";
 import { verificaPersonale } from "@/lib/orders/operaiConto";
 import { OperaiConto } from "./OperaiConto";
@@ -455,7 +455,14 @@ export function OrderEconomicsSummary({
   // di testata non deve MAI lampeggiare numeri sbagliati.
   const costsLoading = maturato.isLoading || itemsLoading || basePending || previsto.isLoading || direttiPerTipo.isLoading || direttiPerVoce.isLoading;
   if (baseError || maturato.isError || direttiPerVoce.isError || direttiPerTipo.isError) return <Card id="section-conto-economico" className="scroll-mt-24 rounded-2xl shadow-none"><CardContent className="p-4 text-sm text-muted-foreground">{t("Conto economico non disponibile: impossibile caricare tutti i costi.")}</CardContent></Card>;
-  if (letturaConto && letturaConto.stato !== "pronto") return <AttesaConto lettura={letturaConto} />;
+  const chiaveVista = JSON.stringify([letturaConto?.ambitoEconomico, orderId, permessi.isLoading,
+    permessi.canViewCosts, permessi.canViewOrderAmounts, permessi.canViewMargins, permessi.canViewOrderPayables,
+    permessi.canViewWarehouse, permessi.canViewEmployees, permessi.canViewBilling, permessi.canViewOrders,
+    permessi.canViewSubappaltatori, permessi.canViewSubappaltatoriAmministrazione]);
+  if (letturaConto && letturaConto.stato !== "pronto") {
+    const avviso = <AttesaConto lettura={letturaConto} />;
+    return letturaConto.stato === "attesa" ? <VistaConto key={chiaveVista} attesa>{avviso}</VistaConto> : avviso;
+  }
   if (letturaConto && !basePending && permessi.canViewCosts && impegniOda.isSuccess && registrati == null)
     return <div role="alert" className="p-4">{t("Impegni da riconciliare")} <button type="button" className="underline" onClick={() => void letturaConto.aggiorna()}>{t("Aggiorna")}</button></div>;
   if (costsLoading) {
@@ -488,6 +495,7 @@ export function OrderEconomicsSummary({
   // Mobile: i tre numeri, gli avvisi e le voci di costo in riga. Grafico,
   // pianificato/consuntivo e barra incassi (già in testata) al computer.
   return (
+    <VistaConto key={chiaveVista} attesa={false}>
     <Card id="section-conto-economico" className="scroll-mt-24 rounded-2xl shadow-none">
       <CardHeader className="space-y-0 p-3 sm:px-4">
         <TestataSezione dettoSopra icona={!confronto ? <AlertTriangle /> : confronto.margine >= 0 ? <TrendingUp /> : <TrendingDown />} titolo={t("Conto economico")}
@@ -797,6 +805,7 @@ export function OrderEconomicsSummary({
         </div>
       </CardContent>
     </Card>
+    </VistaConto>
   );
 }
 
