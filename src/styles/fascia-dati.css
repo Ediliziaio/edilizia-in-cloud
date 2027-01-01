@@ -37,7 +37,7 @@
 .fascia-dati-voci[data-altro="tutti"] { mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
 .fascia-dati-voci:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -1px; border-radius: 0.5rem; }
 .fascia-dati-prima { flex: none; margin-right: 0.875rem; color: var(--dati-nome); }
-.fascia-dati-destra { display: flex; flex: none; max-width: 100%; align-items: center; justify-content: flex-end; gap: 0.375rem; margin-left: 0.75rem; color: var(--dati-nome); }
+.fascia-dati-destra { display: flex; flex: 0 1 auto; min-width: 0; max-width: 100%; align-items: center; justify-content: flex-end; gap: 0.375rem; margin-left: 0.75rem; color: var(--dati-nome); }
 .fascia-dati-destra .text-muted-foreground { color: var(--dati-nome); }
 
 .dato { position: relative; display: flex; min-width: 0; flex-direction: column; justify-content: center; padding: 0.0625rem var(--dato-lato, 1rem); border: 0; background: none; text-align: start; }

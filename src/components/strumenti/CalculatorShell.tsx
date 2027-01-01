@@ -311,7 +311,7 @@ export function RigaRisultato({
   const colore =
     tono === "positivo" ? "text-emerald-700" : tono === "negativo" ? "text-red-700" : "text-gray-900";
   return (
-    <div className="flex items-baseline justify-between gap-4 py-2.5">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
       <span className={`text-sm ${forte ? "font-semibold text-gray-900" : "text-gray-600"}`}>
         {label}
       </span>

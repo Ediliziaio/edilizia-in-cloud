@@ -24,7 +24,7 @@
   .eic-azienda .testata-telefono > .eic-icona-whatsapp.eic-icona-pagina > svg { width: 1.125rem; height: 1.125rem; }
   #main-content .testata-telefono > h1:not(.sr-only) {
     display: -webkit-box; flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-    color: var(--testo-titolo); font-size: var(--tel-titolo); font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance;
+    color: var(--testo-titolo); font-size: var(--tel-titolo); font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere;
   }
   .testata-telefono > h1 > :is(span, div) { vertical-align: middle; }
   .eic-azienda .testata-telefono-indietro { flex: none; width: 2.25rem; height: var(--tel-tocco); margin-left: -0.5rem; padding: 0; color: rgb(var(--tono-ardesia-600)); }

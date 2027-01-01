@@ -35,7 +35,8 @@ export function collegaNomeDalTesto(comando: HTMLElement): void {
 
 export function useNomeDalTesto<T extends HTMLElement>(esterno: ForwardedRef<T>) {
   const interno = useRef<T | null>(null);
-  useEffect(() => { if (interno.current) collegaNomeDalTesto(interno.current); });
+  // Una volta sola, quando il comando compare: a ogni ridisegno peserebbe sui moduli con centinaia di comandi.
+  useEffect(() => { if (interno.current) collegaNomeDalTesto(interno.current); }, []);
   useImperativeHandle<T | null, T | null>(esterno, () => interno.current);
   return interno;
 }

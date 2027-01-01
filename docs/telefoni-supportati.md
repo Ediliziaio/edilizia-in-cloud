@@ -9,7 +9,8 @@ compilata su 19 misure, da 280 a 1280 punti, in piedi e di lato, con i motori di
 Safari (iPhone, iPad) e Firefox. Le pagine si ricavano dai file delle rotte: una pagina nuova entra da sola.
 
 Il controllo diventa rosso se, a una misura qualunque, una pagina scorre di lato, un comando finisce fuori
-dallo schermo, la pagina va in errore o resta bianca, un comando non ha un nome per il lettore di schermo.
+dallo schermo, la pagina va in errore o resta bianca, un comando non ha un nome per il lettore di schermo. A 390
+punti si ripete col testo al 200%. Con `--axe=<percorso di axe.min.js>` raccoglie anche le regole WCAG 2.2 AA.
 
 ```bash
 npm run build:bundle
@@ -35,3 +36,9 @@ I dati sono finti e vuoti e nessuna richiesta esce dalla macchina: si prova la f
   `src/components/ui`). Niente pannelli che salgono dal basso.
 - **Righe di contenuto flessibili:** `min-w-0` sul testo che deve accorciarsi. `overflow-hidden` messo per
   nascondere una pagina troppo larga nasconde anche i comandi: si corregge la causa.
+- **Nomi per il lettore di schermo.** Un pulsante con la sola icona, o con il testo nascosto sul telefono
+  (`hidden sm:inline`), porta `aria-label`. Interruttori, spunte, scelte e menu a tendina prendono da soli la
+  scritta accanto (`src/lib/accessibilita/nomeDalTesto.ts`); se nel riquadro ce n'è più d'uno, il nome va scritto.
+- **Griglie.** Una griglia che diventa a colonne solo sul computer parte da `grid-cols-1`: senza, la colonna si
+  allarga col contenuto e la pagina scorre di lato.
+- **Tornare indietro** senza una pagina prima (collegamento da una notifica): `haPaginaPrima()` e una pagina certa.
