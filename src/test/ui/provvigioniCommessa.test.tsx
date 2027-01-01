@@ -105,3 +105,14 @@ it("una provvigione pagata resta la cifra versata e avvisa se il venduto è camb
   expect(screen.getByText(/^400,00/)).toBeVisible();
   expect(screen.getByText(/Col venduto di adesso sarebbe 500,00/)).toBeVisible();
 });
+
+it("una provvigione pagata non si rimuove: prima si annulla il pagamento", async () => {
+  for (const [is_paid, attesa] of [[true, 0], [false, 1]] as const) {
+    m.commerciali = [{ ...riga, is_paid, paid_date: is_paid ? "2026-12-01" : null }];
+    const { unmount } = apri();
+    fireEvent.keyDown(screen.getByRole("button", { name: /Azioni sulla provvigione/ }), { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: "Modifica" })).toBeVisible();
+    expect(screen.queryAllByRole("menuitem", { name: "Rimuovi" })).toHaveLength(attesa);
+    unmount();
+  }
+});

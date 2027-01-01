@@ -684,3 +684,23 @@ it("nel foglio esportato le voci di costo sommate danno il consuntivo", async ()
   expect(["Acquisti (€)", "Materiali da scorta (€)", "Manodopera e ditte (€)", "Altri costi diretti (€)", "Provvigioni (€)", "Rimborsi chilometrici (€)", "Costo errori e anomalie (€)"]
     .reduce((somma, nome) => somma + valore(nome), 0)).toBe(valore("Consuntivo (€)"));
 });
+
+it("la percentuale dei lavori finiti sta separata da quella dei lavori aperti", async () => {
+  stato.cdg = ["PERDITA", "SOTTO", "MEDIA"].map((id) => ({ id, work_state: "completed", pct_avanzamento: 1, margine_atteso_perc: null as number | null }))
+    .concat([{ id: "SANA", work_state: "open", pct_avanzamento: 0.5, margine_atteso_perc: null }]);
+  apri(); await waitFor(() => expect(codici()).toHaveLength(6)); await numeriArrivati();
+  expect(screen.getAllByText(/finiti 3,3% · aperti 50%, provvisorio/).length).toBeGreaterThan(0);
+});
+
+it("la stima di un lavoro aperto non ricompra la merce già arrivata", async () => {
+  stato.tabelle.economia_commesse_azienda = [riga("MERCE", { consuntivo: 400, costo_acquisti: 300, costo_manodopera: 100, margine: 600, margine_perc: 60 })];
+  stato.cdg = [{ id: "MERCE", work_state: "open", pct_avanzamento: 0.5, margine_atteso_perc: 20 }];
+  stato.tabelle.magazzino_righe = [{ id: "1", order_id: "MERCE", da_comprare: 0, purchase_price: 300 }];
+  const { unmount } = apri(); await waitFor(() => expect(codici()).toHaveLength(1)); await numeriArrivati();
+  await waitFor(() => expect(within(tabella()).getByText("50,0%")).toBeTruthy());
+  unmount();
+  stato.errori.magazzino_righe = { message: "Rete assente" };
+  apri();
+  expect(await screen.findByText(/Materiali da comprare non caricati/)).toBeTruthy();
+  expect(within(tabella()).getByText("20,0%")).toBeTruthy();
+});

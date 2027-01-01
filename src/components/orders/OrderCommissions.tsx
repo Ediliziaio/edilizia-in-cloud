@@ -396,9 +396,12 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
                       <Undo2 className="mr-2 h-4 w-4" />{t("Annulla pagamento")}
                     </DropdownMenuItem>
                   )}
-                  <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void chiediRimozione(sp)}>
-                    <Trash2 className="mr-2 h-4 w-4" />{t("Rimuovi")}
-                  </DropdownMenuItem>
+                  {/* Pagata non si toglie: sparirebbero anche cifra e data. Prima si annulla il pagamento. */}
+                  {!sp.is_paid && (
+                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void chiediRimozione(sp)}>
+                      <Trash2 className="mr-2 h-4 w-4" />{t("Rimuovi")}
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>

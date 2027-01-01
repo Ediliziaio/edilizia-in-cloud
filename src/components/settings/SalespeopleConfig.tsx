@@ -190,7 +190,7 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
     onError: (error: Error) => {
       toast.error(error.message === SENZA_PERMESSO
         ? t("Solo il titolare dell'azienda può modificare i venditori.")
-        : error.message?.includes("order_salespeople")
+        : error.message?.includes("order_salespeople") || error.message?.includes("già stata pagata")
         ? t("Non si può eliminare: il venditore ha delle commesse collegate. Disattivalo, così non compare più ma le commesse restano.")
         : t("Non sono riuscito a eliminare il venditore. Riprova tra un attimo."));
     },
