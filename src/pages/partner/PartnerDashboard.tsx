@@ -1,4 +1,5 @@
-import { PartnerPageHeading, PartnerPageLink } from "@/components/partner/PartnerPageHeading";
+import { StimaPartner } from "@/components/partner/StimaPartner";
+import { PartnerPageHeading, PartnerPageLink, PartnerLoadError } from "@/components/partner/PartnerPageHeading";
 import { useState } from "react";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { referralCommissionPeriod, sumBookedReferralCommissions } from "@/lib/referralCommissionTotals";
@@ -13,7 +14,8 @@ import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Loader2, MousePointerClick, Users, TrendingUp, DollarSign, Wallet, Copy, Check, ExternalLink } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
-import { format, subDays } from "date-fns";
+import { subDays } from "date-fns";
+import { serieRoma } from "@/lib/reteReport";
 import { toast } from "sonner";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { PartnerOnboardingModal } from "./PartnerOnboardingModal";
@@ -24,7 +26,7 @@ export default function PartnerDashboard() {
   const { user } = useAuth();
   const [copied, setCopied] = useState(false);
 
-  const { data: referrer, isLoading: loadingReferrer } = useQuery({
+  const { data: referrer, isLoading: loadingReferrer, isError: profileError, refetch: reloadProfile } = useQuery({
     queryKey: ["my-referrer", user?.id],
     enabled: !!user?.id,
     queryFn: async () => {
@@ -38,35 +40,37 @@ export default function PartnerDashboard() {
     },
   });
 
-  const { data: referredCompanies = [] } = useQuery({
+  const { data: referredCompanies = [], isError: companiesError, refetch: reloadCompanies } = useQuery({
     queryKey: ["my-referral-companies", referrer?.id],
     enabled: !!referrer?.id,
     queryFn: async () => {
       // S2-03: select chirurgico — UI usa id, company_id, is_active
-      const { data, error } = await supabase
+      const rows = await leggiTutteLeRighe((start, end, options) => supabase
         .from("referral_companies")
-        .select("id, company_id, is_active, referred_at")
+        .select("id, company_id, is_active, referred_at", options)
         .eq("referrer_id", referrer!.id)
-        .order("referred_at", { ascending: false });
-      if (error) throw error;
-      const rows = data ?? [];
+        .order("referred_at", { ascending: false }).order("id").range(start, end));
       if (rows.length === 0) return [];
-      const companyIds = rows.map((rc: any) => rc.company_id).filter(Boolean);
-      const { data: companies, error: companiesError } = companyIds.length > 0
-        ? await supabase
-          .from("companies")
-          .select("id, name, status, subscription_plan_id")
-          .in("id", companyIds)
-        : { data: [] as any[], error: null };
-      if (companiesError) throw companiesError;
-      const planIds = [...new Set((companies || []).filter((c: any) => c.subscription_plan_id).map((c: any) => c.subscription_plan_id!))];
-      const { data: plans, error: plansError } = planIds.length > 0
-        ? await supabase.from("subscription_plans").select("id, name, price_monthly").in("id", planIds)
-        : { data: [] as any[], error: null };
-      if (plansError) throw plansError;
-      return rows.map((rc: any) => {
-        const company = companies?.find((c: any) => c.id === rc.company_id);
-        const plan = company?.subscription_plan_id ? plans?.find((p: any) => p.id === company.subscription_plan_id) : null;
+      const companies = new Map<string, {name:string; status:string; subscription_plan_id:string | null}>();
+      const ids = [...new Set(rows.flatMap(r => r.company_id ? [r.company_id] : []))];
+      // Evita URL PostgREST troppo lunghi sulle reti grandi.
+      for (let i = 0; i < ids.length; i += 80) {
+        const { data, error } = await supabase.from("companies").select("id, name, status, subscription_plan_id")
+          .in("id", ids.slice(i, i + 80));
+        if (error) throw error;
+        for (const company of data ?? []) companies.set(company.id, company);
+      }
+      const planIds = [...new Set(rows.slice(0, 5).flatMap(r => {
+        const id = companies.get(r.company_id ?? "")?.subscription_plan_id;
+        return id ? [id] : [];
+      }))];
+      const { data: plans, error } = planIds.length
+        ? await supabase.from("subscription_plans").select("id, name").in("id", planIds)
+        : { data: [] as { id: string; name: string }[], error: null };
+      if (error) throw error;
+      return rows.map(rc => {
+        const company = companies.get(rc.company_id ?? "");
+        const plan = plans?.find(p => p.id === company?.subscription_plan_id);
         return { ...rc, company, plan };
       });
     },
@@ -87,19 +91,17 @@ export default function PartnerDashboard() {
       .range(from, to)),
   });
 
-  const { data: clicks = [] } = useQuery({
+  const { data: clicks = [], isError: clicksError, refetch: reloadClicks } = useQuery({
     queryKey: ["my-referral-clicks-30d", referrer?.id],
     enabled: !!referrer?.id,
     queryFn: async () => {
       const thirtyDaysAgo = subDays(new Date(), 30).toISOString();
-      const { data, error } = await supabase
+      return leggiTutteLeRighe((start, end, options) => supabase
         .from("referral_clicks")
-        .select("created_at, converted")
+        .select("created_at, converted", options)
         .eq("referrer_id", referrer!.id)
         .gte("created_at", thirtyDaysAgo)
-        .order("created_at", { ascending: true });
-      if (error) throw error;
-      return data;
+        .order("created_at", { ascending: true }).order("id").range(start, end));
     },
   });
 
@@ -121,6 +123,11 @@ export default function PartnerDashboard() {
 
   const { data: payoutBalance } = useReferralBalance(referrer?.id);
 
+  if (profileError || companiesError || clicksError) return <PartnerLoadError message="Impossibile caricare la panoramica." retry={() => {
+    if (profileError) void reloadProfile();
+    if (companiesError) void reloadCompanies();
+    if (clicksError) void reloadClicks();
+  }} />;
   if (loadingReferrer) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -140,7 +147,7 @@ export default function PartnerDashboard() {
   }
 
   const tier = referrer.referral_tiers;
-  const activeCompanies = referredCompanies.filter((rc: any) => rc.is_active && rc.company?.status === "active").length;
+  const activeCompanies = referredCompanies.filter((rc) => rc.is_active && rc.company?.status === "active").length;
   const monthlyCommission = sumBookedReferralCommissions(ledger);
   const referralLink = buildReferralLink(referrer.referral_code);
 
@@ -154,26 +161,18 @@ export default function PartnerDashboard() {
   const tierBoostPct = currentRate > 0 ? Math.round((nextRate / currentRate - 1) * 100) : 0;
 
   // Build chart data for last 30 days
-  const chartData = Array.from({ length: 30 }, (_, i) => {
-    const date = subDays(new Date(), 29 - i);
-    const dateStr = format(date, "yyyy-MM-dd");
-    const dayClicks = clicks.filter((c: any) => c.created_at?.startsWith(dateStr));
-    return {
-      date: format(date, "dd/MM"),
-      click: dayClicks.length,
-      conversioni: dayClicks.filter((c: any) => c.converted).length,
-    };
-  });
+  const chartData = serieRoma(subDays(new Date(), 30), new Date(), clicks);
 
-  const copyLink = () => {
-    navigator.clipboard.writeText(referralLink);
+  const copyLink = async () => {
+    try { await navigator.clipboard.writeText(referralLink); }
+    catch { toast.error("Copia manualmente il link dal campo."); return; }
     setCopied(true);
     toast.success("Link copiato!");
     setTimeout(() => setCopied(false), 2000);
   };
 
   return (
-    <div className="space-y-6 p-6 max-w-7xl mx-auto">
+    <div className="space-y-5 p-3 sm:p-6 max-w-7xl mx-auto">
       {/* Onboarding modal */}
       {!referrer.has_accepted_terms && (
         <PartnerOnboardingModal referrer={referrer} />
@@ -186,8 +185,8 @@ export default function PartnerDashboard() {
           <PartnerPageLink to="/partner/payout">Vedi pagamenti</PartnerPageLink>
         </>} />
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <StimaPartner />
+      <div className="grid min-[400px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center gap-1.5 text-xs">
@@ -315,7 +314,7 @@ export default function PartnerDashboard() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {referredCompanies.slice(0, 5).map((rc: any) => (
+                  {referredCompanies.slice(0, 5).map((rc) => (
                     <TableRow key={rc.id}>
                       <TableCell className="font-medium">{rc.company?.name || "—"}</TableCell>
                       <TableCell className="text-sm">{rc.plan?.name || "—"}</TableCell>

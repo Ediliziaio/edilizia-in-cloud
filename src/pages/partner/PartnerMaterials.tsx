@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { PartnerPageHeading, PartnerPageLink } from "@/components/partner/PartnerPageHeading";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -53,6 +54,8 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 export default function PartnerMaterials() {
+  const [tipo, setTipo] = useState("");
+  const [cerca, setCerca] = useState("");
   const { user } = useAuth();
 
   const { data: referrer, isLoading: isReferrerLoading } = useQuery<ReferrerMaterialProfile | null>({
@@ -122,14 +125,24 @@ export default function PartnerMaterials() {
     );
   }
 
+  const visibili = materials.filter(m => (!tipo || (m.type || "other") === tipo) &&
+    [m.name, m.description].join(" ").toLowerCase().includes(cerca.trim().toLowerCase()));
   const tierName = referrer.referral_tiers?.name ?? "Bronze";
   const tierIcon = referrer.referral_tiers?.icon ?? "Bronze";
 
   return (
-    <div className="space-y-6 p-6 max-w-6xl mx-auto">
+    <div className="space-y-5 p-3 sm:p-6 max-w-6xl mx-auto">
       <PartnerPageHeading title="Kit marketing" description={`Materiali disponibili per il livello ${tierName}.`}
         actions={<><Badge variant="secondary">{tierIcon} {tierName}</Badge><PartnerPageLink to="/partner/link">Condividi il link</PartnerPageLink></>} />
 
+      {materials.length > 0 && <div className="flex flex-wrap gap-2">
+        <input aria-label="Cerca materiali" placeholder="Cerca nei materiali…" className="min-w-0 flex-1 rounded-lg border bg-card p-2 text-sm" value={cerca} onChange={e => setCerca(e.target.value)} />
+        <select aria-label="Tipo di materiale" className="max-w-full rounded-lg border bg-card p-2 text-sm" value={tipo} onChange={e => setTipo(e.target.value)}>
+          <option value="">Tutti i formati</option>
+          {Array.from(new Set(materials.map(m => m.type || "other"))).map(k => <option key={k} value={k}>{TYPE_LABELS[k] || k}</option>)}
+        </select>
+      </div>}
+      {materials.length > 0 && !visibili.length && <p role="status">Nessun materiale corrisponde ai filtri.</p>}
       {materials.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
@@ -140,7 +153,7 @@ export default function PartnerMaterials() {
         </Card>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {materials.map((m) => {
+          {visibili.map((m) => {
             const accessible = canAccess(m.min_tier);
             const materialType = m.type || "other";
             const Icon = TYPE_ICONS[materialType] || FileText;

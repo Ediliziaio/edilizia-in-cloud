@@ -1,3 +1,7 @@
+import { ReportRete } from "@/components/portali/ReportRete";
+import { costoRete, giornoRoma } from "@/lib/reteReport";
+import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
+import type { ResellerPlan } from "@/hooks/useResellerPlans";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -23,11 +27,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Users, Plus, Building2, AlertCircle, RefreshCw, Factory, CreditCard, CheckCircle2,
-  Wallet, MoreVertical, Package, Search, Ban, Play, Eye,
+  MoreVertical, Package, Search, Ban, Play, Eye,
 } from "lucide-react";
 
 type BillingMode = "fabbrica_paga" | "reseller_paga";
-type StatusFilter = "all" | "active" | "suspended";
+type StatusFilter = "all" | "active" | "suspended" | "trial";
 type BillingFilter = "all" | "comped" | "paid";
 
 interface Rivenditore {
@@ -36,6 +40,7 @@ interface Rivenditore {
   status: string | null;
   billing_comped: boolean | null;
   created_at: string;
+  trial_ends_at: string | null;
   subscription_plan_id: string | null;
   plan_name: string | null;
   plan_price: number;
@@ -52,6 +57,9 @@ export default function ProduttoreDashboard() {
   const companyId = effectiveCompany?.id ?? profile?.company_id ?? null;
   const qc = useQueryClient();
   const { data: plans = [] } = useResellerPlans();
+  const [plan, setPlanFilter] = useState("");
+  const [ordine, setOrdine] = useState("recenti");
+  const [change, setChange] = useState<{ r: Rivenditore; nuovo: ResellerPlan | boolean } | null>(null);
   const [open, setOpen] = useState(false);
   const [createKey, setCreateKey] = useState(0);
   const openCreate = () => { setCreateKey((k) => k + 1); setOpen(true); };
@@ -69,21 +77,22 @@ export default function ProduttoreDashboard() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const sb = supabase as any;
       const [rivsRes, compRes] = await Promise.all([
-        sb.from("companies")
-          .select("id, name, status, billing_comped, created_at, subscription_plan_id, subscription_plans:subscription_plan_id(name, price_monthly)")
+        leggiTutteLeRighe<Record<string, unknown>>((start, end, options) => sb.from("companies")
+          .select("id, name, status, billing_comped, created_at, trial_ends_at, subscription_plan_id, subscription_plans:subscription_plan_id(name, price_monthly)", options)
           .eq("parent_company_id", companyId)
-          .order("created_at", { ascending: false }),
+          .order("created_at", { ascending: false }).order("id").range(start, end)),
         sb.from("companies").select("reseller_billing_mode, reseller_wholesale_pct").eq("id", companyId).maybeSingle(),
       ]);
-      if (rivsRes.error) throw new Error(rivsRes.error.message);
+
       if (compRes.error) throw new Error(compRes.error.message);
       return {
-        rivenditori: ((rivsRes.data ?? []) as Record<string, unknown>[]).map((r) => ({
+        rivenditori: rivsRes.map((r) => ({
           id: r.id as string,
           name: r.name as string,
           status: (r.status as string | null) ?? null,
           billing_comped: (r.billing_comped as boolean | null) ?? null,
           created_at: r.created_at as string,
+          trial_ends_at: r.trial_ends_at as string | null,
           subscription_plan_id: (r.subscription_plan_id as string | null) ?? null,
           plan_name: (r.subscription_plans as { name?: string } | null)?.name ?? null,
           plan_price: Number((r.subscription_plans as { price_monthly?: number } | null)?.price_monthly ?? 0),
@@ -155,13 +164,24 @@ export default function ProduttoreDashboard() {
   const attivi = rivenditori.filter((r) => r.status === "active").length;
   const comped = rivenditori.filter((r) => r.billing_comped).length;
   const paganti = rivenditori.length - comped;
-  const youPayMonthly = rivenditori
-    .filter((r) => r.billing_comped && r.status === "active")
-    .reduce((sum, r) => sum + Math.round(Math.round((r.plan_price ?? 0) * 100) * (100 - wholesalePct) / 100), 0) / 100;
-  const byPlan = plans.map((p) => ({ name: p.name, count: rivenditori.filter((r) => r.subscription_plan_id === p.id).length }));
+  const costo = (r: Rivenditore, prezzo = r.plan_price, aCarico = r.billing_comped) =>
+    r.status === "active" && aCarico ? costoRete(prezzo, wholesalePct) : 0;
+  const totale = (righe: Rivenditore[]) => righe.reduce((sum, r) => sum + Math.round(costo(r) * 100), 0) / 100;
+  const youPayMonthly = totale(rivenditori);
+  const inProva = (r: Rivenditore) => r.status === "trial" || r.status === "trialing";
+  const prove = rivenditori.filter(inProva);
+  const [oggi] = useState(Date.now);
+  const giorni = (r: Rivenditore) => r.trial_ends_at ? Math.ceil((Date.parse(r.trial_ends_at) - oggi) / 86400000) : null;
+  const nuovi = rivenditori.filter(r => Date.parse(r.created_at) >= oggi - 30 * 86400000).length;
+  const prima = rivenditori.filter(r => Date.parse(r.created_at) >= oggi - 60 * 86400000 && Date.parse(r.created_at) < oggi - 30 * 86400000).length;
+  const dopo = change ? costo(change.r, typeof change.nuovo === "boolean" ? change.r.plan_price : change.nuovo.price_monthly,
+    typeof change.nuovo === "boolean" ? change.nuovo : change.r.billing_comped) : 0;
+  const chiaveVista = "rete-vista-" + companyId + "-" + profile?.id;
 
   const ql = q.trim().toLowerCase();
   const filtered = rivenditori.filter((r) => {
+    if (plan && r.subscription_plan_id !== plan) return false;
+    if (statusFilter === "trial" && !inProva(r)) return false;
     if (ql && !r.name.toLowerCase().includes(ql)) return false;
     if (statusFilter === "active" && r.status !== "active") return false;
     if (statusFilter === "suspended" && r.status !== "suspended") return false;
@@ -170,25 +190,28 @@ export default function ProduttoreDashboard() {
     return true;
   });
 
+  if (ordine === "nome") filtered.sort((a,b) => a.name.localeCompare(b.name, "it"));
+  if (ordine === "costo") filtered.sort((a,b) => costo(b) - costo(a));
+  if (ordine === "scadenza") filtered.sort((a,b) => (inProva(a) ? giorni(a) ?? Infinity : Infinity) - (inProva(b) ? giorni(b) ?? Infinity : Infinity));
   const pendingFor = (id: string) =>
     (setBilling.isPending && setBilling.variables?.id === id) ||
     (setPlan.isPending && setPlan.variables?.id === id) ||
     (setStatus.isPending && setStatus.variables?.id === id);
 
-  const resetFilters = () => { setQ(""); setStatusFilter("all"); setBillingFilter("all"); };
+  const resetFilters = () => { setQ(""); setPlanFilter(""); setOrdine("recenti"); setStatusFilter("all"); setBillingFilter("all"); };
 
   return (
-    <div className="mx-auto max-w-5xl p-6">
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div className="mx-auto max-w-6xl p-3 sm:p-6">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-slate-950 p-5 text-white sm:p-7">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
             <Users className="h-6 w-6" /> I tuoi rivenditori
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Crea e gestisci gli accessi dei tuoi rivenditori, col tuo brand e dominio.
+          <p className="mt-2 text-sm text-slate-300">
+            {data ? `${nuovi} nuovi negli ultimi 30 giorni · ${prima} nei 30 precedenti · ${prove.length} in prova` : "Gestisci la rete commerciale"}
           </p>
         </div>
-        <Button className="gap-1.5 self-start sm:self-auto" onClick={openCreate}>
+        <Button className="gap-1.5 bg-white text-slate-950 hover:bg-slate-100" onClick={openCreate}>
           <Plus className="h-4 w-4" /> Crea rivenditore
         </Button>
       </div>
@@ -201,29 +224,10 @@ export default function ProduttoreDashboard() {
         <StatCard icon={<CreditCard className="h-5 w-5" />} value={paganti} label="Pagano loro" tone="blue" loading={isLoading} />
       </div>
 
-      {/* Modello di default attivo */}
-      {!isLoading && !isError && (
-        <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
-          <Wallet className="h-3.5 w-3.5" />
-          Modello predefinito per i nuovi rivenditori:{" "}
-          <strong className="text-foreground">
-            {mode === "fabbrica_paga" ? "Paghi tu per tutti" : "Paga ogni rivenditore"}
-          </strong>
-          <span className="hidden sm:inline">· modificabile in Fatturazione, o per singolo rivenditore.</span>
-        </div>
-      )}
-
-      {/* Distribuzione piani */}
-      {!isLoading && !isError && byPlan.some((b) => b.count > 0) && (
-        <div className="mb-4 flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-muted-foreground">Per piano:</span>
-          {byPlan.map((b) => (
-            <Badge key={b.name} variant="secondary" className="gap-1 font-normal">
-              <Package className="h-3 w-3" /> {b.name} ×{b.count}
-            </Badge>
-          ))}
-        </div>
-      )}
+      {prove.length > 0 && <button className="mb-4 w-full rounded-xl border bg-card p-3 text-left text-sm font-medium hover:bg-muted"
+        onClick={() => {resetFilters(); setStatusFilter("trial"); setOrdine("scadenza");}}>
+        In prova · {prove.length} — {prove.filter(r => (giorni(r) ?? Infinity) <= 7 && (giorni(r) ?? 0) > 0).length} in scadenza entro 7 giorni. Vedi prove →
+      </button>}
 
       {/* Elenco */}
       {isLoading ? (
@@ -254,17 +258,40 @@ export default function ProduttoreDashboard() {
         </div>
       ) : (
         <>
-          {/* Toolbar: ricerca + filtri */}
-          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <select className="h-10 max-w-full rounded-lg border bg-card px-2 text-sm" aria-label="Filtra per piano" value={plan} onChange={e => setPlanFilter(e.target.value)}>
+              <option value="">Tutti i piani</option>
+              {plans.map(p => <option key={p.id} value={p.id}>{p.name} ({rivenditori.filter(r => r.subscription_plan_id === p.id).length})</option>)}
+            </select>
+            <select className="h-10 rounded-lg border bg-card px-2 text-sm" aria-label="Ordina rivenditori" value={ordine} onChange={e => setOrdine(e.target.value)}>
+              <option value="recenti">Più recenti</option><option value="nome">Nome A–Z</option><option value="costo">Costo più alto</option><option value="scadenza">Fine prova</option>
+            </select>
+            <Button variant="ghost" onClick={() => {
+              try { localStorage.setItem(chiaveVista, JSON.stringify({plan, ordine, statusFilter, billingFilter})); toast.success("Vista salvata su questo dispositivo"); }
+              catch { toast.error("Salvataggio non disponibile"); }
+            }}>Salva vista</Button>
+            <Button variant="ghost" onClick={() => {
+              try {
+                const v = JSON.parse(localStorage.getItem(chiaveVista) || "null");
+                if (!v) return toast.info("Salva prima una vista su questo dispositivo");
+                setQ(""); setPlanFilter(v.plan); setOrdine(v.ordine); setStatusFilter(v.statusFilter); setBillingFilter(v.billingFilter);
+              } catch { toast.error("Vista non disponibile"); }
+            }}>Richiama vista</Button>
+            <Button variant="ghost" onClick={resetFilters}>Azzera</Button>
+            <ReportRete titolo="Rete rivenditori" sintesi={`${filtered.length} di ${rivenditori.length} rivenditori · Costo mensile stimato a tuo carico ${formatEuro(totale(filtered))} · Nuovi nella rete negli ultimi 30 giorni: ${nuovi} (precedenti: ${prima})`}
+              righe={filtered.map(r => ({ Rivenditore: r.name, Stato: companyStatusLabelIt(r.status), Piano: r.plan_name || "—", Creato: giornoRoma(r.created_at),
+                "Fine prova": inProva(r) && r.trial_ends_at ? giornoRoma(r.trial_ends_at) : "—", Paga: r.billing_comped ? "Produttore" : "Rivenditore", "Costo tuo €/mese": costo(r).toFixed(2) }))} />
+          </div>
+          <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-center">
             <div className="relative sm:flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cerca rivenditore…" className="pl-9" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cerca rivenditore" placeholder="Cerca rivenditore…" className="pl-9" />
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <FilterChips<StatusFilter>
                 value={statusFilter}
                 onChange={setStatusFilter}
-                options={[{ v: "all", label: "Tutti" }, { v: "active", label: "Attivi" }, { v: "suspended", label: "Sospesi" }]}
+                options={[{ v: "all", label: "Tutti" }, { v: "active", label: "Attivi" }, { v: "suspended", label: "Sospesi" }, { v: "trial", label: "In prova" }]}
               />
               <FilterChips<BillingFilter>
                 value={billingFilter}
@@ -283,7 +310,7 @@ export default function ProduttoreDashboard() {
           ) : (
             <>
               <div className="mb-2 text-xs text-muted-foreground">
-                {filtered.length} di {rivenditori.length} rivenditori
+                {filtered.length} di {rivenditori.length} rivenditori · A tuo carico {formatEuro(totale(filtered))}/mese stimati
               </div>
               <ul className="space-y-2">
                 {filtered.map((r) => (
@@ -306,9 +333,10 @@ export default function ProduttoreDashboard() {
                           </div>
                         </div>
                       </div>
+                      <Button variant="outline" className="ml-auto hidden sm:inline-flex" onClick={() => setDetailTarget({id:r.id,name:r.name})}>Dettagli</Button>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" disabled={pendingFor(r.id)} title="Gestisci rivenditore" aria-label="Azioni rivenditore">
+                          <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={pendingFor(r.id)} title="Gestisci rivenditore" aria-label="Azioni rivenditore">
                             <MoreVertical className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
@@ -318,10 +346,10 @@ export default function ProduttoreDashboard() {
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuLabel>Chi paga l&apos;abbonamento</DropdownMenuLabel>
-                          <DropdownMenuItem disabled={!!r.billing_comped} onClick={() => setBilling.mutate({ id: r.id, comped: true })}>
+                          <DropdownMenuItem disabled={!!r.billing_comped} onClick={() => setChange({ r, nuovo: true })}>
                             <Factory className="mr-2 h-4 w-4" /> Paghi tu
                           </DropdownMenuItem>
-                          <DropdownMenuItem disabled={!r.billing_comped} onClick={() => setBilling.mutate({ id: r.id, comped: false })}>
+                          <DropdownMenuItem disabled={!r.billing_comped} onClick={() => setChange({ r, nuovo: false })}>
                             <CreditCard className="mr-2 h-4 w-4" /> Paga il rivenditore
                           </DropdownMenuItem>
                           {plans.length > 0 && (
@@ -332,7 +360,7 @@ export default function ProduttoreDashboard() {
                                 <DropdownMenuItem
                                   key={p.id}
                                   disabled={r.subscription_plan_id === p.id}
-                                  onClick={() => setPlan.mutate({ id: r.id, planId: p.id })}
+                                  onClick={() => setChange({ r, nuovo: p })}
                                 >
                                   <Package className="mr-2 h-4 w-4" /> {p.name}
                                   <span className="ml-auto pl-3 text-xs text-muted-foreground">{formatEuro(p.price_monthly)}</span>
@@ -356,6 +384,7 @@ export default function ProduttoreDashboard() {
                     </div>
 
                     <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      {inProva(r) && r.trial_ends_at && <Badge variant="outline">{giornoRoma(r.trial_ends_at)} · {(giorni(r) ?? 0) > 0 ? giorni(r) + " gg residui" : "Scaduta"}</Badge>}
                       <Badge variant={r.status === "active" ? "default" : r.status === "suspended" ? "destructive" : "secondary"}>
                         {companyStatusLabelIt(r.status)}
                       </Badge>
@@ -390,6 +419,24 @@ export default function ProduttoreDashboard() {
         companyId={companyId}
         defaultComped={mode === "fabbrica_paga"}
       />
+
+      <AlertDialog open={!!change} onOpenChange={v => {if (!v) setChange(null);}}>
+        {change && <AlertDialogContent className="max-w-[min(92vw,30rem)]">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="break-words">{change.r.name} · {typeof change.nuovo === "boolean" ? (change.nuovo ? "Paghi tu" : "Paga il rivenditore") : change.nuovo.name}</AlertDialogTitle>
+            <AlertDialogDescription>
+              Costo mensile stimato a tuo carico per il rivenditore: {formatEuro(costo(change.r))} → {formatEuro(dopo)}.
+              {" "}Totale rete: {formatEuro(youPayMonthly)} → {formatEuro(youPayMonthly - costo(change.r) + dopo)} al mese.
+              {" "}Stima sui soli attivi, esclusi conguagli.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>Annulla</AlertDialogCancel>
+            <AlertDialogAction onClick={() => typeof change.nuovo === "boolean"
+              ? setBilling.mutate({id:change.r.id, comped:change.nuovo})
+              : setPlan.mutate({id:change.r.id, planId:change.nuovo.id})}>Conferma modifica</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>}
+      </AlertDialog>
 
       <AlertDialog open={!!suspendTarget} onOpenChange={(o) => { if (!o) setSuspendTarget(null); }}>
         <AlertDialogContent>
@@ -432,7 +479,7 @@ function FilterChips<T extends string>({
   options: { v: T; label: string; Icon?: typeof Factory }[];
 }) {
   return (
-    <div className="inline-flex rounded-lg border bg-muted/40 p-0.5">
+    <div className="inline-flex flex-wrap rounded-lg border bg-muted/40 p-0.5">
       {options.map(({ v, label, Icon }) => (
         <button
           key={v}
@@ -440,7 +487,7 @@ function FilterChips<T extends string>({
           onClick={() => onChange(v)}
           aria-pressed={value === v}
           className={cn(
-            "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+            "inline-flex items-center gap-1 rounded-md px-2 py-2 text-xs font-medium transition-colors",
             value === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -469,12 +516,12 @@ function StatCard({
           : "bg-muted";
   return (
     <Card>
-      <CardContent className="flex items-center gap-3 py-4">
+      <CardContent className="flex flex-col items-start gap-2 p-3 sm:flex-row sm:items-center sm:p-4">
         <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", toneCls)}>{icon}</div>
         <div className="min-w-0">
           {loading ? <Skeleton className="h-7 w-10" /> : <div className="text-2xl font-bold leading-none">{value}</div>}
           <div className="mt-1 text-xs text-muted-foreground">{label}</div>
-          {sub && !loading && <div className="text-[11px] leading-tight text-muted-foreground">{sub}</div>}
+          {sub && !loading && <div className="break-words text-xs leading-tight text-muted-foreground">{sub}</div>}
         </div>
       </CardContent>
     </Card>
