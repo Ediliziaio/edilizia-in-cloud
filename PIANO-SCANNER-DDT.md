@@ -25,3 +25,21 @@ npx --no-install vitest run src/test/logic/foglio.test.ts src/test/logic/ddtRipr
 ```
 
 La prova browser richiede Chromium e WebKit di Playwright. Omettere --ocr se Tesseract non è installato. Il documento sintetico contiene quattro marcatori rossi presso i vertici e 30 righe con la stessa quantità. Il confronto OCR conta le occorrenze della coppia quantità e unità. Non misura il riconoscimento del fornitore o l'associazione dei valori alle righe del gestionale.
+
+## Estensione ai canali di ingresso
+
+- In Campo via browser e in Nuova bolla, **Scatto guidato** apre la fotocamera su richiesta. Cinque campioni consecutivi con contorno stabile e senza avvisi di qualità avviano lo scatto. La chiusura e il passaggio in background rilasciano la fotocamera. Restano disponibili le modalità manuali e lo scanner nativo di Campo.
+- Su WhatsApp il processo di lettura prepara in memoria il singolo JPEG senza alterare l'impronta. In email l'azione manuale **Estrai dati** accetta anche JPEG, PNG e WebP. Il processo automatico continua a selezionare i PDF per evitare spese su firme e loghi. La correzione server opera sui JPEG senza EXIF fino a 4 MB e 2,5 megapixel. Gli altri file seguono la lettura ordinaria.
+- In una rilettura mirata già prevista, il lettore DDT può allegare un ritaglio della quantità con la riga circostante. Occorrono un riferimento unico, la pagina richiesta e coordinate normalizzate. Si salta il dettaglio se la pagina non è un JPEG idoneo, se sono presenti PDF o se il tempo residuo è insufficiente. La verifica conserva il contesto della pagina e non autorizza movimenti automatici. L'immagine aggiuntiva può aumentare i token della seconda lettura.
+- La preparazione locale è attiva anche nell'importazione intelligente, nella lettura ordini e nel controllo documenti del fornitore. Il parametro VITE_SCANNER_DDT_AUTO riguarda la preparazione automatica lato browser.
+
+## Prove locali del 1 gennaio 2027
+
+Su 100 file PDF distinti per impronta, archivio di bolle, è stata rasterizzata solo la prima pagina a 1450 pixel. Il rilevatore ha conservato 100 pagine su 100 senza ritagli. La lettura italiana di Tesseract ha restituito almeno 30 caratteri per ognuna, 138129 caratteri complessivi. Si riusa il risultato OCR quando i byte coincidono. La prova non misura la correttezza semantica delle righe, né il costo del modello in produzione. Su una foto sintetica inclinata Chromium e WebKit hanno conservato i quattro marcatori ai bordi e le 30 occorrenze della coppia quantità e unità. Restano da verificare la fotocamera su dispositivi fisici e l'accuratezza su fotografie con trascrizioni affidabili.
+
+Per ripetere localmente con Deno, Poppler e Tesseract italiano, indicare cartelle contenenti PDF o ZIP di soli documenti autorizzati. Lo script stampa solo totali e non salva il contenuto.
+
+```sh
+deno test --no-lock --node-modules-dir=none scripts/scanner/scanner_test.ts
+python3 scripts/scanner/benchmark.py /percorso/cartella
+```

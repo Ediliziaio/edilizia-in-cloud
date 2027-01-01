@@ -1,3 +1,4 @@
+import { tipoFileDdt } from '../../../supabase/functions/_shared/tipoFileDdt';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
@@ -10,6 +11,8 @@ import * as validation from '../../../supabase/functions/_shared/doc-validation'
 import { allegatoDentroAzienda } from '../../../supabase/functions/email-ai-estrai-allegato/percorso';
 import { assertEmailAction, emailAuthorizationResponse } from '../../../supabase/functions/_shared/authorizationEmail';
 
+let foto=false;
+const preparaJpeg=vi.fn(async (b:Uint8Array)=>b);
 const raw=readFileSync('supabase/functions/email-ai-estrai-allegato/index.ts','utf8');
 const tree=ts.createSourceFile('endpoint.ts',raw,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
 const withoutImports=ts.createPrinter().printList(ts.ListFormat.MultiLine,ts.factory.createNodeArray(tree.statements.filter(x=>!ts.isImportDeclaration(x))),tree);
@@ -21,12 +24,12 @@ const draft={id:'draft',email_id:'email',stato:'da_confermare'};
 let handler:(r:Request)=>Promise<Response>;
 function from(table:string){
   const chain={select:()=>chain,eq:()=>chain,limit:()=>chain,ilike:()=>chain,
-    maybeSingle:async()=>({data:table==='email_inbox'?(visible?{id:'email',company_id:'company',user_id:'user',attachments:[{filename:'fattura.pdf',mime:'application/pdf',storage_path:path}]}:null):table==='email_documento_estratto'?draft:null,error:null as Error|null}),
+    maybeSingle:async()=>({data:table==='email_inbox'?(visible?{id:'email',company_id:'company',user_id:'user',attachments:[{filename:foto?'bolla.jpg':'fattura.pdf',mime:foto?'image/jpeg':'application/pdf',storage_path:path}]}:null):table==='email_documento_estratto'?draft:null,error:null as Error|null}),
     upsert:async()=>({data:null as unknown,error:null as Error|null})};
   return chain;
 }
 beforeEach(()=>{
-  visible=true;allowed=true;presa={presa:true};claimError=null;saveError=null;path='company/pdf';
+  foto=false;preparaJpeg.mockClear();visible=true;allowed=true;presa={presa:true};claimError=null;saveError=null;path='company/pdf';
   provider.mockReset().mockResolvedValue({content:'{"tipo":"fattura","campi":{},"dati_incerti":[]}',finish_reason:'stop'});
   download.mockReset().mockResolvedValue({data:new Blob(['%PDF-fixture']),error:null});
   rpc.mockReset().mockImplementation(async(name:string)=>({data:name==='email_ai_prendi_lavoro'?presa:name==='email_ai_salva_bozza'?draft:true,error:name==='email_ai_prendi_lavoro'?claimError:name==='email_ai_salva_bozza'?saveError:null}));
@@ -35,7 +38,7 @@ beforeEach(()=>{
     serveConMetricheRapida:(_name:string,fn:typeof handler)=>{handler=fn;},createClient:()=>db,
     checkPaymentMethod:async()=>({allowed,message:'Carta mancante'}),PAYMENT_METHOD_REQUIRED_MESSAGE:'Carta mancante',
     getCorsHeaders:()=>({}),callOpenRouterAddebitato:provider,CreditoAiInsufficiente,
-    jsonDalModello,calcolaTentativoEstrazione,bytesToBase64,allegatoDentroAzienda,assertEmailAction,emailAuthorizationResponse,...validation,
+    tipoFileDdt,preparaJpeg,jsonDalModello,calcolaTentativoEstrazione,bytesToBase64,allegatoDentroAzienda,assertEmailAction,emailAuthorizationResponse,...validation,
     Response,Request,Blob,crypto:webcrypto,console:{error(){},warn(){},log(){}},
   });
 });
@@ -94,4 +97,19 @@ it('il blocco credito sopravvenuto non consuma tentativi tecnici',async()=>{
   provider.mockRejectedValue(new CreditoAiInsufficiente('Credito esaurito'));
   expect((await call()).status).toBe(402);
   expect(rpc).toHaveBeenCalledWith('email_ai_registra_fallimento',expect.objectContaining({p_esito:'credito'}));
+});
+
+it('una foto richiede azione manuale e mantiene la bozza da confermare',async()=>{
+  foto=true;
+  expect((await (await call(true)).json()).skipped).toBe('not_pdf');
+  expect(provider).not.toHaveBeenCalled();
+  download.mockResolvedValue({data:new Blob([new Uint8Array([255,216,255,1])]),error:null});
+  expect((await call()).status).toBe(200);
+  expect(preparaJpeg).toHaveBeenCalledOnce();
+  expect(provider.mock.calls[0][0].messages[1].content[1].image_url.url).toMatch(/^data:image\/jpeg;base64,/);
+});
+it('rifiuta il contenuto non fotografico senza addebito',async()=>{
+  foto=true;
+  expect((await call()).status).toBe(400);
+  expect(provider).not.toHaveBeenCalled();
 });

@@ -404,7 +404,7 @@ function SmartDocumentImportSession({
       const tipoFile = getSmartImportFileKind(file.name, file.type);
       const precedente = caricamento.current;
       const riusa = precedente?.file === file && precedente.companyId === companyId && precedente.bucketRichiesto === storageBucket ? precedente : null;
-      const lettura = riusa?.lettura ?? (["pdf", "image"].includes(tipoFile) ? (await preparaDocumento(file)).lettura : file);
+      const lettura = riusa?.lettura ?? (["pdf", "image"].includes(tipoFile) ? (await preparaDocumento(file, {})).lettura : file);
       if (!attuale()) return;
       // 1. Upload to storage. Try preferred bucket first, fallback su "computi"
       const path = riusa?.path ?? `${companyId}/smart-${Date.now()}-${safeStorageName(file.name)}`;

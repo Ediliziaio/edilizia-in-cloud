@@ -92,7 +92,9 @@ function bench() {
 describe("Analyzer: claim atomico e concorrenza senza chiamate reali", () => {
   it("due richieste simultanee su file nuovo hanno un solo worker, l'altra riceve202", async () => {
     const b = bench(); b.block(); const first = b.call(); await b.routerEntered;
-    const secondRequest = b.call(); const timer = setTimeout(b.release, 30); const second = await secondRequest; b.release(); clearTimeout(timer); const completed = await first;
+    // La prima richiesta deve restare sospesa fino alla risposta della seconda, anche sotto carico.
+    const second = await b.call().finally(b.release);
+    const completed = await first;
     expect(second.status).toBe(202); expect(await second.json()).toMatchObject({ analysis_id: analysisId, status: "processing", retry_after_seconds: 3 });
     expect(second.headers.get("Retry-After")).toBe("3"); expect(completed.status).toBe(200);
     expect(b.invoke.mock.calls.filter(([name]) => name === "document-ai-router")).toHaveLength(1); expect(b.rows).toHaveLength(1);
@@ -103,7 +105,9 @@ describe("Analyzer: claim atomico e concorrenza senza chiamate reali", () => {
   });
   it("processing scaduto richiede riconciliazione, non ruba il worker né ripeteAI", async () => {
     const b = bench(); b.block(); const first = b.call(); await b.routerEntered; b.advance(6 * 60_000);
-    const secondRequest = b.call(); const timer = setTimeout(b.release, 30); const second = await secondRequest; b.release(); clearTimeout(timer); const completed = await first;
+    // La prima richiesta deve restare sospesa fino alla risposta della seconda, anche sotto carico.
+    const second = await b.call().finally(b.release);
+    const completed = await first;
     expect(second.status).toBe(409); expect(await second.json()).toMatchObject({ code: "analysis_reconciliation_required", analysis_id: analysisId });
     expect(completed.status).toBe(200); expect(b.invoke.mock.calls.filter(([n]) => n === "document-ai-router")).toHaveLength(1);
   });

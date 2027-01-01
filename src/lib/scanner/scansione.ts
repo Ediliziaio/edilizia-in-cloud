@@ -1,10 +1,4 @@
-import {
-  trovaFoglio,
-  valido,
-  proiezione,
-  type Angoli,
-  type Punto,
-} from "./foglio";
+import { trovaFoglio, valido, trasforma, type Angoli } from "./foglio";
 import { copiaLeggibileDocumento } from "../files/qualitaDocumento";
 import {
   mimeDocumentoOcr,
@@ -68,71 +62,9 @@ async function raddrizza(
   img.close();
   const data = src.getImageData(0, 0, w, h).data;
   src.canvas.width = 0;
-  const distanza = (a: Punto, b: Punto) =>
-    Math.hypot((a.x - b.x) * w, (a.y - b.y) * h);
-  const W = Math.round(Math.max(distanza(q[0], q[1]), distanza(q[2], q[3])));
-  const H = Math.round(Math.max(distanza(q[0], q[3]), distanza(q[1], q[2])));
-  if (Math.min(W, H) < 100 || W * H > 9500000)
-    throw Error("Ritaglio non valido");
-  const dst = superficie(W, H),
-    out = dst.createImageData(W, H),
-    map = proiezione(q);
-  // Stima locale del bianco su una griglia, interpolata per evitare bande.
-  const cols = Math.ceil(w / 64),
-    rows = Math.ceil(h / 64),
-    white = new Uint8Array(cols * rows);
-  if (ombre)
-    for (let y = 0; y < h; y += 4)
-      for (let x = 0; x < w; x += 4) {
-        const i = 4 * (y * w + x),
-          k = (y >> 6) * cols + (x >> 6);
-        white[k] = Math.max(
-          white[k],
-          Math.min(data[i], data[i + 1], data[i + 2]),
-        );
-      }
-  const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-  for (let y = 0; y < H; y++) {
-    if (y % 192 === 0) {
-      await new Promise((r) => setTimeout(r, 0));
-      signal?.throwIfAborted();
-    }
-    for (let x = 0; x < W; x++) {
-      const p = map(x / (W - 1), y / (H - 1)),
-        u = Math.min(w - 1, Math.max(0, p.x * (w - 1))),
-        v = Math.min(h - 1, Math.max(0, p.y * (h - 1)));
-      const a = Math.min(w - 2, Math.floor(u)),
-        b = Math.min(h - 2, Math.floor(v)),
-        i = 4 * (b * w + a),
-        j = i + 4 * w,
-        k = 4 * (y * W + x);
-      let gain = 1;
-      if (ombre) {
-        const cx = Math.max(0, u / 64 - 0.5),
-          cy = Math.max(0, v / 64 - 0.5),
-          l = Math.floor(cx),
-          t = Math.floor(cy);
-        const left = t * cols + l,
-          right = left + Number(l + 1 < cols),
-          down = t + 1 < rows ? cols : 0;
-        const light = mix(
-          mix(white[left], white[right], cx - l),
-          mix(white[left + down], white[right + down], cx - l),
-          cy - t,
-        );
-        gain = Math.max(1, Math.min(1.35, 245 / Math.max(1, light)));
-      }
-      for (let c = 0; c < 3; c++)
-        out.data[k + c] =
-          gain *
-          mix(
-            mix(data[i + c], data[i + c + 4], u - a),
-            mix(data[j + c], data[j + c + 4], u - a),
-            v - b,
-          );
-      out.data[k + 3] = 255;
-    }
-  }
+  const pixel = await trasforma(data, w, h, q, ombre, true, signal);
+  const dst = superficie(pixel.width, pixel.height);
+  const out = new ImageData(pixel.data, pixel.width, pixel.height);
   dst.putImageData(out, 0, 0);
   const blob = await new Promise<Blob | null>((resolve) =>
     dst.canvas.toBlob(resolve, "image/jpeg", 0.94),
