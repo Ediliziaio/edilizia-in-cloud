@@ -4,8 +4,8 @@ import { existsSync, readFileSync } from "node:fs";
 
 // Prima di essere applicata una migrazione sta in migrations-pending, poi passa in migrations.
 const leggi = (f: string) => readFileSync(["supabase/migrations", "supabase/migrations-pending"].map((c) => `${c}/${f}`).find(existsSync)!, "utf8");
-const blocco = leggi("20300217090000_provvigione_pagata_non_si_cancella.sql");
-const margine = leggi("20300217090100_compensi_aggiunti_nel_margine.sql");
+const blocco = leggi("20300218090000_provvigione_pagata_non_si_cancella.sql");
+const margine = leggi("20300218090100_compensi_aggiunti_nel_margine.sql");
 const id = (n: number) => `cc000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
 const SOMMA = "sum(greatest(greatest(osp.commission_amount, 0::numeric) - greatest(osp.deduction_amount, 0::numeric), 0::numeric))";
 const CONTO = `select o.id, (select ${SOMMA} from public.order_salespeople osp where osp.order_id = o.id) as costo_provvigioni from public.orders o`;

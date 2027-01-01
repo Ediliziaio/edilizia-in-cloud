@@ -4,8 +4,8 @@ import { existsSync, readFileSync } from "node:fs";
 
 // Prima di essere applicata una migrazione sta in migrations-pending, poi passa in migrations.
 const leggi = (f: string) => readFileSync(["supabase/migrations", "supabase/migrations-pending"].map((c) => `${c}/${f}`).find(existsSync)!, "utf8");
-const blocco = leggi("20300217090000_provvigione_pagata_non_si_cancella.sql");
-const regole = leggi("20300217090200_provvigioni_quando_e_in_piu_volte.sql");
+const blocco = leggi("20300218090000_provvigione_pagata_non_si_cancella.sql");
+const regole = leggi("20300218090200_provvigioni_quando_e_in_piu_volte.sql");
 const id = (n: number) => `cc000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
 const [AZIENDA, COMMESSA, VENDITORE, RIGA, ADMIN, ALTRA, ESTRANEO, VISTO] = [1, 2, 3, 4, 5, 6, 7, 8].map(id);
 

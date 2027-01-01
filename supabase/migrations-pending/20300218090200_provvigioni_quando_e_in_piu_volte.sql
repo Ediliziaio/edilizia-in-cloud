@@ -1,6 +1,6 @@
 -- Quando si paga una provvigione lo decide ogni azienda, e per il singolo venditore si può cambiare. Si può pagare in più
 -- volte. Chi non sceglie niente resta come oggi: pagabile subito, tutta insieme. Nessuna riga esistente viene riscritta.
--- Va applicata prima del codice dell'app che la usa, e dopo 20300217090000.
+-- Va applicata prima del codice dell'app che la usa, e dopo 20300218090000.
 set local lock_timeout = '3s';
 set local statement_timeout = '60s';
 
@@ -176,7 +176,7 @@ drop trigger if exists provvigione_pagata_allinea on public.order_salespeople;
 create trigger provvigione_pagata_allinea after update of is_paid, paid_date on public.order_salespeople
   for each row when (old.is_paid is distinct from new.is_paid or old.paid_date is distinct from new.paid_date) execute function private.provvigione_pagata_allinea();
 
--- Anche una quota già versata blocca la cancellazione (20300217090000 guardava solo la provvigione saldata).
+-- Anche una quota già versata blocca la cancellazione (20300218090000 guardava solo la provvigione saldata).
 create or replace function private.provvigione_pagata_non_si_cancella() returns trigger
 language plpgsql security definer set search_path to '' as $f$
 begin
