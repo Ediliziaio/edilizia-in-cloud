@@ -30,6 +30,8 @@ vi.mock("@tanstack/react-query", async (original) => {
     return { data: queryKey[0] === "orders-commissions-overview" ? legacy : queryKey[0] === "orders-variable-compensations" ? generici : [], isLoading: false, error: state.error && queryKey[0] === "orders-commissions-overview" ? new Error("offline") : null };
   } };
 });
+const aggiorna = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/orders/financialRefresh", () => ({ refreshFinancialQueries: aggiorna }));
 import { OrderCommissionsOverview } from "@/components/orders/OrderCommissionsOverview";
 function mount(url = "/azienda/ordini?tab=provvigioni") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -74,6 +76,7 @@ describe("Elenco operativo provvigioni", () => {
     fireEvent.change(within(dialog).getByLabelText("Data del pagamento"), { target: { value: "2020-02-20" } });
     fireEvent.click(within(dialog).getByRole("button", { name: /Conferma pagamento/ }));
     await waitFor(() => expect(state.updates).toEqual([{ is_paid: true, paid_date: "2020-02-20" }]));
+    await waitFor(() => expect(aggiorna).toHaveBeenCalled());
   });
   it("lo stesso compenso scritto anche a mano si conta e si paga una volta sola", () => {
     state.doppione = true; mount();
