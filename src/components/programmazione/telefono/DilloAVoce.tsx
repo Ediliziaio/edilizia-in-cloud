@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Loader2, Mic, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useDettatura } from "@/components/silvio-commessa/useDettatura";
+import { IsolaRegistrazione } from "@/components/shared/IsolaRegistrazione";
+import { DETTATURA_MAX_SECONDI, useDettatura } from "@/components/silvio-commessa/useDettatura";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
@@ -43,22 +44,23 @@ function Registratore({ companyId, pronto, onTesto, come = "fondo", onAnnulla }:
   }, [companyId, t]);
   const voce = useDettatura(trascrivi, onTesto);
   useEffect(() => { durata.current = voce.secondi; }, [voce.secondi]);
+  // Nel riepilogo, su un telefono piccolo, l'isola nascerebbe sotto i pulsanti in fondo.
+  const posto = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (voce.registra) posto.current?.scrollIntoView?.({ block: "nearest" }); }, [voce.registra]);
   if (!voce.disponibile) return null;
   const occupato = voce.avviando || voce.trascrive;
   const fondo = come === "fondo";
-  return <div className="space-y-2">
+  return <div ref={posto} className="scroll-mb-8 space-y-2">
     {voce.errore && <p role="alert" className="flex gap-2 text-sm text-rose-700 dark:text-rose-300"><TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{t(voce.errore)}</p>}
-    <div role="status" className={voce.registra ? "flex items-baseline gap-2 text-[15px]" : "sr-only"}>
-      {voce.registra && <span className="font-bold tabular-nums text-rose-700 dark:text-rose-300" aria-hidden="true">
-        {Math.floor(voce.secondi / 60)}:{String(voce.secondi % 60).padStart(2, "0")}
-      </span>}
+    <div role="status" className={voce.registra ? "text-balance text-center text-[15px]" : "sr-only"}>
       {voce.registra ? t("Ti ascolto: dove, quando, chi e con che mezzo.") : voce.trascrive ? t("Un attimo, scrivo…") : voce.avviando ? t("Avvio…") : null}
     </div>
+    {/* La stessa isola di telefonate e registrazioni; sotto resta «Ho finito», grande, per il pollice. */}
+    {voce.registra && <div className="-mx-3 flex justify-center"><IsolaRegistrazione secondi={voce.secondi} massimo={DETTATURA_MAX_SECONDI} flusso={voce.flusso} onFerma={voce.tocca} onScarta={onAnnulla} /></div>}
     {fondo && !voce.registra && !occupato && !voce.errore && <p className="text-balance text-center text-[13px] leading-snug text-muted-foreground [@media(max-height:560px)]:hidden">{t("Per esempio: «Domani Luca e Andrea da Rossi, dalle 8 alle 12»")}</p>}
     <div className="flex flex-wrap gap-2">
-      {voce.registra && <Button type="button" variant="outline" className="h-12 flex-1 rounded-xl px-4 text-base" onClick={onAnnulla}>{t("Annulla")}</Button>}
       <Button type="button" variant={fondo && !voce.registra ? "default" : voce.registra ? "destructive" : "scelta"}
-        className={cn("h-12 min-w-40 flex-[2] rounded-xl px-4 text-base font-semibold [&_svg]:size-5", voce.registra && "bg-rose-700 text-white hover:bg-rose-800")}
+        className={cn("h-12 min-w-40 flex-[2] rounded-xl px-4 text-base font-semibold [&_svg]:size-5", voce.registra && "bg-red-600 text-white hover:bg-red-700")}
         disabled={occupato || (!pronto && !voce.registra)} onClick={voce.tocca}>
         {occupato ? <Loader2 className="motion-safe:animate-spin" aria-hidden="true" /> : voce.registra ? <Check aria-hidden="true" /> : <Mic aria-hidden="true" />}
         {voce.registra ? t("Ho finito") : voce.trascrive ? t("Un attimo, scrivo…") : voce.avviando ? t("Avvio…") : fondo ? t("Dillo a voce") : t("Correggi a voce")}
