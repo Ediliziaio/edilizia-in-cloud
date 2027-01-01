@@ -3,11 +3,12 @@
  * Il passo sta nell'indirizzo, così il tasto indietro del telefono torna alla domanda prima; le scelte stanno nella memoria
  * della scheda, così una chiamata o un ricaricamento non le perdono.
  */
-import { titoloLavoro } from "./titoloLavoro";
+import { codiceSotto, nomeLavoro, titoloLavoro } from "./titoloLavoro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, HardHat, Loader2, Plus, Search, TriangleAlert, Wrench } from "lucide-react";
+import { CalendarDays, ChevronRight, HardHat, Loader2, Plus, Search, TriangleAlert, Wrench } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -42,14 +43,16 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
   /** Apre la giornata senza toccare l'indirizzo: qui lo cambia il percorso. */
   onGiorno: (g: string) => void;
   onSalva: (nuovo: Intervento, sposta: string[], giorni: string[], pubblica?: boolean) => Promise<string | null>;
-  /** Fine: con la scheda appena messa, o niente se si è usciti. */
-  onChiudi: (id: string | null) => void;
+  /** Fine: con la scheda appena messa; se si è usciti, niente e il giorno da cui si era partiti. */
+  onChiudi: (id: string | null, tornaA?: string) => void;
 }) {
   const t = useT();
   const naviga = useNavigate(), via = useLocation();
   const parametri = useMemo(() => new URLSearchParams(via.search), [via.search]);
   const { giornata, persone, squadre, mezzi, companyId } = dati;
   const oggi = oggiRoma();
+  const [partenza] = useState(giorno);
+  const [inUscita, setInUscita] = useState(false);
 
   const [scelta, setScelta] = useState<SceltaLavoro>(() => {
     const salvata = leggiScelta(ambito);
@@ -61,7 +64,7 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
   useEffect(() => { scriviScelta(ambito, scelta); }, [ambito, scelta]);
   const giorni = useMemo(() => [...scelta.giorni].sort(), [scelta.giorni]);
   // La giornata letta è quella del primo giorno scelto: di lì si sa chi è assente e chi è già impegnato.
-  useEffect(() => { if (giorni[0] && giorni[0] !== giorno) onGiorno(giorni[0]); }, [giorni, giorno, onGiorno]);
+  useEffect(() => { if (!inUscita && giorni[0] && giorni[0] !== giorno) onGiorno(giorni[0]); }, [inUscita, giorni, giorno, onGiorno]);
 
   // ── Passi e tasto indietro ────────────────────────────────────────────────
   const chiesto = parametri.get("passo") as NomeSchermata | null;
@@ -80,16 +83,18 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
     naviga({ pathname: via.pathname, search: q.toString() }, { state: { ...(via.state as object | null), programma: pila + 1 } });
   };
   const chiusura = useRef<{ id: string | null } | null>(null);
-  const [inUscita, setInUscita] = useState(false);
   const chiudi = (id: string | null) => {
     scriviScelta(ambito, null);
     // I passi non restano nella storia: da lì «indietro» riaprirebbe un percorso già finito.
-    if (pila > 0) { chiusura.current = { id }; setInUscita(true); naviga(-pila); } else { setInUscita(true); onChiudi(id); }
+    if (pila > 0) { chiusura.current = { id }; setInUscita(true); naviga(-pila); } else { setInUscita(true); onChiudi(id, id ? undefined : partenza); }
   };
   useEffect(() => {
     if (pila > 0 || !chiusura.current) return;
-    const { id } = chiusura.current; chiusura.current = null; onChiudi(id);
-  }, [pila, onChiudi]);
+    const { id } = chiusura.current; chiusura.current = null; onChiudi(id, id ? undefined : partenza);
+  }, [pila, onChiudi, partenza]);
+  // La X è a un dito dall'orlo: se qualcosa è già scelto si chiede, invece di buttarlo via.
+  const [chiedeUscita, setChiedeUscita] = useState(false);
+  const esci = () => { if (scelta.lavoro) setChiedeUscita(true); else chiudi(null); };
   const indietro = () => {
     if (pila > 0) naviga(-1);
     else if (passo === "dove") chiudi(null);
@@ -257,7 +262,16 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
 
   if (inUscita) return null;
   const numero = passo === "nuovo" || passo === "altro" ? undefined : PASSI.indexOf(passo) + 1;
-  const comuni = { onIndietro: indietro, onChiudi: () => chiudi(null), passo: correzione ? undefined : numero, di: PASSI.length };
+  const domandaUscita = <AlertDialog open={chiedeUscita} onOpenChange={setChiedeUscita}>
+    <AlertDialogContent className="w-[calc(100vw-2rem)] max-w-sm rounded-2xl">
+      <AlertDialogHeader><AlertDialogTitle>{t("Vuoi uscire?")}</AlertDialogTitle><AlertDialogDescription>{t("Quello che hai scelto non viene salvato.")}</AlertDialogDescription></AlertDialogHeader>
+      <AlertDialogFooter className="flex-col gap-2 sm:flex-col sm:space-x-0">
+        <AlertDialogCancel className="m-0 h-12 rounded-xl text-base">{t("Continua a compilare")}</AlertDialogCancel>
+        <AlertDialogAction className="h-12 rounded-xl bg-rose-700 text-base text-white hover:bg-rose-800" onClick={() => chiudi(null)}>{t("Esci senza salvare")}</AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>;
+  const comuni = { onIndietro: indietro, onChiudi: esci, sopra: domandaUscita, passo: correzione ? undefined : numero, di: PASSI.length };
   const cantiere = scelta.lavoro && titoloLavoro(scelta.lavoro.titolo, scelta.lavoro.codice);
   const descrizione = scelta.commessa?.cliente ? scelta.commessa.descrizione?.split("\n")[0].trim() || null : null;
   const testoGiorni = giorni.length === 1 ? nomeGiorno(giorni[0], oggi, t, "lungo") : giorni.map((g) => data(g, { weekday: "short", day: "numeric", month: "short" })).join(", ");
@@ -269,7 +283,7 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
   const descrizioneDi = (i: Intervento) => { const c = i.orderId ? dati.commesse.find((x) => x.id === i.orderId) : null; return c?.cliente ? c.descrizione : null; };
 
   if (passo === "nuovo" || passo === "altro") return (
-    <Schermata titolo={passo === "nuovo" ? t("Nuovo cantiere") : t("Un altro lavoro")} onIndietro={indietro} onChiudi={() => chiudi(null)}>
+    <Schermata titolo={passo === "nuovo" ? t("Nuovo cantiere") : t("Un altro lavoro")} onIndietro={indietro} onChiudi={esci} sopra={domandaUscita}>
       {passo === "nuovo"
         ? <NuovaCommessaVeloce testo={testo} giorno={giorni[0] ?? giorno} onIndietro={indietro} submitLabel={t("Crea e vai avanti")} onFatto={(c) => daCommessa(c)} />
         : <NuovoInterventoLibero genere="ritiro" testo={testo} onIndietro={indietro} submitLabel={t("Avanti")} onAggiungi={(tipo, titolo, extra) => scegliLavoro({
@@ -288,17 +302,17 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
       {voce && daScegliere && !daCercare && <section aria-label={t("Ho sentito")} className="mt-4">
         <Sentito voce={voce} />
         <p className="mt-2 text-[15px] font-semibold">{voce.cantieri.length > 1 ? t("Quale di questi?") : voce.cantieri.length ? t("È questo?") : voce.codice ? t("La commessa {codice} non l'ho trovata: scegli qui sotto.", { codice: voce.codice }) : t("Il cantiere non l'ho trovato: toccalo qui sotto.")}</p>
-        {voce.cantieri.length > 0 && <ul className="mt-2 space-y-2">{voce.cantieri.map((c) => <li key={c.id}><Cantiere titolo={titoloLavoro(c.cliente || c.descrizione || c.codice || t("Commessa"), c.codice)} sotto={sottoCantiere(c)} onClick={() => daCommessa(c)} /></li>)}</ul>}
+        {voce.cantieri.length > 0 && <ul className="mt-2 space-y-2">{voce.cantieri.map((c) => <li key={c.id}><Cantiere titolo={nomeLavoro(c.cliente || c.descrizione || c.codice || t("Commessa"), c.codice)} sotto={sottoCantiere(c)} onClick={() => daCommessa(c)} /></li>)}</ul>}
       </section>}
       {scoperti.length > 0 && <section aria-label={t("Manca ancora chi ci va")}>
         <h2 className={TITOLETTO}>{t("Manca ancora chi ci va")} · {nomeGiorno(giorno, oggi, t)}</h2>
-        <ul className="space-y-2">{scoperti.slice(0, 6).map((i) => <li key={i.id}><Cantiere titolo={titoloLavoro(i.titolo, i.codice)} sotto={sottoCantiere({ descrizione: descrizioneDi(i), indirizzo: i.indirizzo })} orario={testoOrario(i)} onClick={() => scegliLavoro(i, dati.commesse.find((c) => c.id === i.orderId) ?? null)} /></li>)}</ul>
+        <ul className="space-y-2">{scoperti.slice(0, 6).map((i) => <li key={i.id}><Cantiere titolo={nomeLavoro(i.titolo, i.codice)} sotto={sottoCantiere({ codice: codiceSotto(i.titolo, i.codice), descrizione: descrizioneDi(i), indirizzo: i.indirizzo })} orario={testoOrario(i)} onClick={() => scegliLavoro(i, dati.commesse.find((c) => c.id === i.orderId) ?? null)} /></li>)}</ul>
       </section>}
       <section aria-label={t("Cantieri aperti")}>
         <h2 className={TITOLETTO}>{q ? t("Trovati") : t("Cantieri aperti")}</h2>
         <ul className="space-y-2">{cantieri.filter((c) => !giaScoperte.has(c.id)).map((c) => {
           const chi = (giornata?.interventi ?? []).filter((i) => i.orderId === c.id).flatMap((i) => i.persone).map((id) => personaDi.get(id)?.nome).filter(Boolean);
-          return <li key={c.id}><Cantiere titolo={titoloLavoro(c.cliente || c.descrizione || c.codice || t("Commessa"), c.codice)} sotto={sottoCantiere(c)}
+          return <li key={c.id}><Cantiere titolo={nomeLavoro(c.cliente || c.descrizione || c.codice || t("Commessa"), c.codice)} sotto={sottoCantiere(c)}
             nota={chi.length ? t("Ci va già: {nomi}", { nomi: chi.join(", ") }) : undefined} onClick={() => daCommessa(c)} /></li>;
         })}</ul>
         {(cerca.isFetching || q !== testo.trim()) && <p role="status" className="flex items-center gap-2 py-3 text-[15px] text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" />{t("Cerco…")}</p>}
@@ -377,15 +391,15 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
       {guasto && <Avviso>{!guasto.startsWith("Nessuna giornata") && t("Non è stato salvato niente.")} {guasto}</Avviso>}
       <Mezzi nomi={nomiMezzi} quanti={scelta.mezzi.length}>{lavoro && <SceltaMezzi mezzi={mezzi} giornate={giornate} lavoro={lavoro} scelti={scelta.mezzi} onCambia={(m) => cambia({ mezzi: m })} />}</Mezzi>
       <label className="mt-5 block"><span className={TITOLETTO}>{t("Nota per chi ci va (se serve)")}</span>
-        <Textarea rows={2} maxLength={Math.max(0, spazioNota)} value={scelta.lavoro?.note ?? ""} onChange={(e) => { const note = e.target.value; setScelta((s) => s.lavoro ? { ...s, lavoro: { ...s.lavoro, note: note || null } } : s); }} placeholder={t("Es. passare a prendere le chiavi")} className="mt-2 rounded-xl text-base" />
+        <Textarea rows={2} maxLength={Math.max(0, spazioNota)} value={scelta.lavoro?.note ?? ""} onChange={(e) => { const note = e.target.value; setScelta((s) => s.lavoro ? { ...s, lavoro: { ...s.lavoro, note: note || null } } : s); }} placeholder={t("Es. passare a prendere le chiavi")} className="mt-2 resize-none rounded-xl text-base" />
         {notaLunga && <span role="alert" className="mt-1 block text-[13px] text-rose-700">{t("La nota è troppo lunga: accorciala per salvare.")}</span>}
       </label>
     </Conferma>
   );
 }
 
-/** Lo stesso cliente può avere due lavori nella stessa via: prima che cosa si fa, poi dove. */
-const sottoCantiere = (c: { cliente?: string | null; descrizione: string | null; indirizzo: string | null }) => [c.cliente === null ? null : c.descrizione?.split("\n")[0].trim(), c.indirizzo].filter(Boolean).join(" · ") || null;
+/** Lo stesso cliente può avere due lavori nella stessa via: il codice, che cosa si fa, poi dove. */
+const sottoCantiere = (c: { codice?: string | null; cliente?: string | null; descrizione: string | null; indirizzo: string | null }) => [c.cliente === null && !c.descrizione ? null : c.codice, c.cliente === null ? null : c.descrizione?.split("\n")[0].trim(), c.indirizzo].filter(Boolean).join(" · ") || null;
 
 function nomeGiorno(g: string, oggi: string, t: ReturnType<typeof useT>, come: "breve" | "lungo" = "breve"): string {
   const d = data(g, { weekday: come === "lungo" ? "long" : "short", day: "numeric", month: come === "lungo" ? "long" : "short" });
@@ -431,8 +445,8 @@ function SceltaGiorni({ proposti, scelti, oggi, lavorativo, onCambia }: { propos
           <span className="text-[15px] font-semibold tabular-nums">{data(g, { day: "numeric", month: "short" })}</span>
         </button>); })}
     </div>
-    <label className="mt-2 flex min-h-12 items-center justify-between gap-3 rounded-xl border bg-card px-3 text-[15px]"><span>{t("Un'altra data")}</span>
-      <Input type="date" min={oggi} value="" onChange={(e) => { const g = e.target.value; if (g && g >= oggi) onCambia(piu ? [...new Set([...scelti, g])].sort() : [g]); }} className="h-11 w-auto border-0 bg-transparent px-0 text-base" /></label>
+    <label className={cn(RIGA, "relative mt-2 min-h-12 text-[15px]")}><CalendarDays className="size-5 shrink-0 text-primary" aria-hidden="true" /><span className="flex-1 font-semibold">{t("Un'altra data")}</span><ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <Input type="date" min={oggi} value="" onChange={(e) => { const g = e.target.value; if (g && g >= oggi) onCambia(piu ? [...new Set([...scelti, g])].sort() : [g]); }} onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* il browser apre il suo */ } }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" /></label>
     {scelti.some((g) => !lavorativo(g)) && <p className="mt-2 text-[13px] text-orange-800 dark:text-orange-300">{t("Attenzione: hai scelto un giorno di riposo o festa.")}</p>}
   </section>;
 }
@@ -470,7 +484,7 @@ function Mezzi({ nomi, quanti, children }: { nomi: string; quanti: number; child
   </section>;
 }
 
-function Conferma({ comuni, titolo, salvo, bloccato, controllo, puoPubblicare, spiega, onSalva, children }: { comuni: { onIndietro: () => void; onChiudi: () => void; passo?: number; di: number }; titolo: string; salvo: boolean; bloccato: boolean; controllo: boolean; puoPubblicare: boolean; spiega: string | null; onSalva: (pubblica: boolean) => void; children: React.ReactNode }) {
+function Conferma({ comuni, titolo, salvo, bloccato, controllo, puoPubblicare, spiega, onSalva, children }: { comuni: { onIndietro: () => void; onChiudi: () => void; sopra?: React.ReactNode; passo?: number; di: number }; titolo: string; salvo: boolean; bloccato: boolean; controllo: boolean; puoPubblicare: boolean; spiega: string | null; onSalva: (pubblica: boolean) => void; children: React.ReactNode }) {
   const t = useT();
   const attesa = salvo ? t("Salvo…") : controllo ? t("Controllo…") : null, spento = bloccato || salvo;
   return <Schermata titolo={titolo} {...comuni} inAttesa={salvo} fondo={<>

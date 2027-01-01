@@ -85316,5 +85316,9 @@ const dizionario: Dizionario = {
   "Per dettare, seleziona un cantiere.": "Zum Diktieren wähle eine Baustelle aus.",
   "Lettura foto…": "Foto wird gelesen…",
   "Non ho trovato un altro cantiere: resta questo. Per una nota, inizia con «nota».": "Keine andere Baustelle gefunden: Es bleibt diese. Für eine Notiz beginne mit «nota».",
+  "Vuoi uscire?": "Möchtest du verlassen?",
+  "Quello che hai scelto non viene salvato.": "Deine Auswahl wird nicht gespeichert.",
+  "Nessun mezzo": "Kein Fahrzeug",
+  "Togli dalla giornata": "Aus dem Tag entfernen",
 };
 export default dizionario;

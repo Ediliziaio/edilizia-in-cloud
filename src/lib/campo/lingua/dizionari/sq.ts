@@ -85578,5 +85578,9 @@ const dizionario: Dizionario = {
   "Per dettare, seleziona un cantiere.": "Për të diktuar, zgjidh një kantier.",
   "Lettura foto…": "Po lexoj foton…",
   "Non ho trovato un altro cantiere: resta questo. Per una nota, inizia con «nota».": "Nuk gjeta kantier tjetër: mbetet ky. Për një shënim, fillo me «nota».",
+  "Vuoi uscire?": "Do të dalësh?",
+  "Quello che hai scelto non viene salvato.": "Ajo që ke zgjedhur nuk ruhet.",
+  "Nessun mezzo": "Asnjë mjet",
+  "Togli dalla giornata": "Hiqe nga dita",
 };
 export default dizionario;

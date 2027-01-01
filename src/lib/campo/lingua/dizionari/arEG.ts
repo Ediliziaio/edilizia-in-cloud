@@ -85316,5 +85316,9 @@ const dizionario: Dizionario = {
   "Per dettare, seleziona un cantiere.": "عشان تملي بالصوت، اختار موقع.",
   "Lettura foto…": "بقرا الصورة…",
   "Non ho trovato un altro cantiere: resta questo. Per una nota, inizia con «nota».": "ملقتش موقع تاني: هيفضل ده. لو عايز ملاحظة، ابدأ بـ «nota».",
+  "Vuoi uscire?": "عايز تخرج؟",
+  "Quello che hai scelto non viene salvato.": "اللي اخترته مش هيتحفظ.",
+  "Nessun mezzo": "مفيش مركبة",
+  "Togli dalla giornata": "شيله من اليوم",
 };
 export default dizionario;

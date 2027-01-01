@@ -245,8 +245,8 @@ describe("riposi, feste e chiusure (PRG-07)", () => {
     try {
       pagina();
       expect(screen.queryByRole("button", { name: "Azioni Via Tigli" })).toBeNull();
-      fireEvent.click(await screen.findByRole("button", { name: /Via Tigli/, expanded: false }));
-      fireEvent.click(screen.getByRole("button", { name: "Anche altri giorni" }));
+      fireEvent.click(await screen.findByRole("button", { name: /Via Tigli/ }));
+      fireEvent.click(await screen.findByRole("button", { name: "Anche altri giorni" }));
       expect(screen.getByRole("button", { name: "Anche lun 21 dic" })).toBeVisible();
       fireEvent.click(screen.getByRole("button", { name: "Per 5 giorni, fino a lun 28 dic" }));
       await waitFor(() => expect(Object.keys(scritte())).toEqual(["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-28"]));

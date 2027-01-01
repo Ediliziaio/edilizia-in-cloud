@@ -100,7 +100,8 @@ import { NuovaPersonaVeloce } from "@/components/programmazione/NuovaPersonaVelo
 
 import {ControlloPubblicazione} from "./ControlloPubblicazione";
 import {controlliPubblicazione} from "@/lib/programmazione/controlliPubblicazione";
-import { GiornataTelefono, type CosaCambiare } from "./telefono/GiornataTelefono";
+import { GiornataTelefono } from "./telefono/GiornataTelefono";
+import { usePaginaLavoro } from "./telefono/usePaginaLavoro";
 import { ProgrammaLavoro } from "./telefono/ProgrammaLavoro";
 import { CambiaLavoro } from "./telefono/CambiaLavoro";
 import { useSalvaLavoro } from "./telefono/useSalvaLavoro";
@@ -323,7 +324,7 @@ export default function ProgrammazioneGiornata() {
   /** Girato di lato un telefono supera i 768 px: il percorso già aperto non deve sparire. */
   const percorsoAperto = (mobile || telefonoDiLato()) && parametri.get("programma") === "1";
   const [daSpostare, setDaSpostare] = useState<string | null>(null);
-  const [cambiaTelefono, setCambiaTelefono] = useState<{ id: string; cosa: CosaCambiare } | null>(null);
+  const paginaLavoro = usePaginaLavoro(), cambiaTelefono = paginaLavoro.aperto?.cosa ? paginaLavoro.aperto : null;
   const idPannelli = useId();
   const lavagnaVisibile = vista === "lavagna" || vista === "ibrida" || vista === "note";
   const [pannelli,cambiaPannelli]=usePannelli(user?.id && companyId ? "eic.pannelli."+JSON.stringify([companyId,user.id,auth.viewAsUserId,auth.viewAsRole,mobile]) : null,mobile);
@@ -360,7 +361,6 @@ export default function ProgrammazioneGiornata() {
     setRipeti(false);
     setStaccati(new Set());
     setAppenaAggiunto(null);
-    setCambiaTelefono(null);
     setDaSpostare(null);
     setGiornoGrezzo(data);
   };
@@ -417,11 +417,12 @@ export default function ProgrammazioneGiornata() {
   const { copia: copiaConEsclusi, finestra: chiRestaFuori } = useCopiaConEsclusi({ salva: (giornate, versioni) => dati.salvaAltriGiorni(giornate, { versioni }), nomeDi: nomePersona });
   const { salva: salvaDalTelefono, avvisa: avvisaTelefono, quandoPubblica } = useSalvaLavoro({ dati, giorno, cambia, copia: copiaConEsclusi });
   /** Finito il percorso si torna al giorno, con la scheda in evidenza; l'indirizzo non lo ricorda più. */
-  const chiudiPercorso = (id: string | null) => {
+  const chiudiPercorso = (id: string | null, tornaA = giorno) => {
+    if (tornaA !== giorno) apriGiorno(tornaA);
     setParametri((prima) => {
       const p = new URLSearchParams(prima);
       for (const k of ["programma", "passo", "commessa", "torna"]) p.delete(k);
-      p.set("giorno", giorno);
+      p.set("giorno", tornaA);
       if (id) p.set("vista_programmazione", vistaSchede);
       return p;
     }, { replace: true });
@@ -964,7 +965,7 @@ export default function ProgrammazioneGiornata() {
             <p className="min-w-0 flex-1 text-[13px] leading-snug">{testoUscite}</p>
             <Button type="button" variant="outline" className="h-11 shrink-0 text-[15px]" disabled={!modificabile} onClick={() => cambia((g) => aggiungiUsciteMancanti(g, usciteMancanti))}>{tr("Aggiungi")}</Button>
           </div>}
-          prossimi={prossimi} fineLavori={fineLavoriDi} onProgramma={programma} onCopia={() => void copiaIeri()} onRipeti={(i, quanti) => void fissaFinoAFine(i, quanti)} onCambia={(id, cosa) => setCambiaTelefono({ id, cosa })} onSposta={spostaDalTelefono} onDettagli={setSchedaId}
+          prossimi={prossimi} fineLavori={fineLavoriDi} onProgramma={programma} onCopia={() => void copiaIeri()} onRipeti={(i, quanti) => void fissaFinoAFine(i, quanti)} aperto={percorsoAperto ? null : paginaLavoro.aperto?.id ?? null} onApri={paginaLavoro.apri} onChiudi={paginaLavoro.chiudi} onCambia={paginaLavoro.apri} onSposta={spostaDalTelefono} onDettagli={setSchedaId}
           onTogli={(i) => { cambia((g) => togliIntervento(g, i.id)); avvisaTelefono(tr("Lavoro tolto"), i.titolo); }} />
         : mobile ? <BarraProgrammazioneTelefono vista={voce} viste={VOCI} giorno={sceltaGiorno} onVista={(v) => vaiA(v as Voce)} /> : <BarraProgrammazione vista={voce}
           viste={<nav aria-label="Viste della programmazione" className="flex items-center gap-1">
@@ -1369,8 +1370,8 @@ export default function ProgrammazioneGiornata() {
         onGiorno={apriGiorno} onSalva={salvaDalTelefono} onChiudi={chiudiPercorso} />}
       {(() => {
         const i = giornoTelefono && cambiaTelefono && !percorsoAperto ? giornata?.interventi.find((x) => x.id === cambiaTelefono.id) : undefined;
-        return i && giornata && <CambiaLavoro key={`${i.id}:${cambiaTelefono!.cosa}`} i={i} cosa={cambiaTelefono!.cosa} giornata={giornata} persone={persone} squadre={squadre} mezzi={mezzi}
-          onChiudi={() => setCambiaTelefono(null)} onSalva={(f) => { cambia(f); avvisaTelefono(tr("Salvato"), i.titolo); }} />;
+        return i && giornata && <CambiaLavoro key={`${i.id}:${cambiaTelefono!.cosa}`} i={i} cosa={cambiaTelefono!.cosa!} giornata={giornata} persone={persone} squadre={squadre} mezzi={mezzi}
+          onChiudi={paginaLavoro.chiudi} onSalva={(f) => { cambia(f); avvisaTelefono(tr("Salvato"), i.titolo); }} />;
       })()}
 
       <DragOverlay dropAnimation={null}>

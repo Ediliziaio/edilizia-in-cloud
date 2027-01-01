@@ -1,11 +1,13 @@
 /** Una domanda per schermata, a tutto telefono: freccia e titolo in alto, l'elenco in mezzo, il pulsante sempre in fondo. */
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useNavigationType } from "react-router-dom";
 import { ArrowLeft, X } from "lucide-react";
 import { TestataAParte } from "@/components/shared/TestataTelefono";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { cn } from "@/lib/utils";
 
-export function Schermata({ titolo, passo, di, inAttesa, onIndietro, onChiudi, fondo, children }: {
+export function Schermata({ titolo, passo, di, inAttesa, onIndietro, onChiudi, fondo, sopra, children }: {
   titolo: string;
   /** A che punto si è: 1, 2, 3… Senza, è una schermata sola. */
   passo?: number;
@@ -14,9 +16,13 @@ export function Schermata({ titolo, passo, di, inAttesa, onIndietro, onChiudi, f
   onIndietro: () => void;
   onChiudi?: () => void;
   fondo?: ReactNode;
+  /** Una domanda da fare sopra la schermata. */
+  sopra?: ReactNode;
   children: ReactNode;
 }) {
   const t = useT();
+  // Avanti si entra da destra, indietro da sinistra: si capisce da che parte si va.
+  const indietro = useNavigationType() === "POP";
   const testo = useRef<HTMLHeadingElement>(null), corpo = useRef<HTMLDivElement>(null);
   // A ogni domanda nuova si riparte dall'inizio, anche per chi ascolta lo schermo.
   useEffect(() => { corpo.current?.scrollTo?.(0, 0); testo.current?.focus({ preventScroll: true }); }, [titolo]);
@@ -45,8 +51,9 @@ export function Schermata({ titolo, passo, di, inAttesa, onIndietro, onChiudi, f
           {Array.from({ length: di }, (_, n) => <span key={n} className={n < passo ? "h-1 flex-1 rounded-full bg-primary" : "h-1 flex-1 rounded-full bg-muted"} />)}
         </div>}
       </header>
-      <div ref={corpo} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"><TestataAParte>{children}</TestataAParte></div>
+      <div ref={corpo} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-4"><div key={titolo} className={cn("motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200", indietro ? "motion-safe:slide-in-from-left-8" : "motion-safe:slide-in-from-right-8")}><TestataAParte>{children}</TestataAParte></div></div>
       {fondo && <footer className="shrink-0 border-t bg-background px-4 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3">{fondo}</footer>}
+      {sopra}
     </section>, document.body);
 }
 
@@ -54,4 +61,4 @@ export const TITOLETTO = "mb-2 mt-5 text-[13px] font-semibold text-muted-foregro
 /** Una riga da toccare: alta almeno 56 px, larga tutta. */
 export const RIGA = "flex min-h-14 w-full items-center gap-3 rounded-xl border bg-card px-3 py-2 text-left active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
 export const RIGA_SCELTA = "border-primary bg-primary/5";
-export const PULSANTE_FONDO = "h-12 w-full text-base font-semibold";
+export const PULSANTE_FONDO = "h-12 w-full rounded-xl text-base font-semibold";

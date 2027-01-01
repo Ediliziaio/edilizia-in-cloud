@@ -85598,5 +85598,9 @@ const dizionario: Dizionario = {
   "Per dettare, seleziona un cantiere.": "Ca să dictezi, selectează un șantier.",
   "Lettura foto…": "Citesc fotografia…",
   "Non ho trovato un altro cantiere: resta questo. Per una nota, inizia con «nota».": "Nu am găsit alt șantier: rămâne acesta. Pentru o notă, începe cu «nota».",
+  "Vuoi uscire?": "Vrei să ieși?",
+  "Quello che hai scelto non viene salvato.": "Ce ai ales nu se salvează.",
+  "Nessun mezzo": "Niciun vehicul",
+  "Togli dalla giornata": "Scoate din ziua de lucru",
 };
 export default dizionario;

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { aggiorna, orarioSbagliato, type Giornata, type Intervento, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno } from "@/lib/programmazione/giornata";
 import { cambiaPersone, impegniContemporanei, type Orario } from "@/lib/programmazione/telefono";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import type { CosaCambiare } from "./GiornataTelefono";
+import type { CosaCambiare } from "./usePaginaLavoro";
 import { PULSANTE_FONDO, Schermata } from "./Schermata";
 import { SceltaChi } from "./SceltaChi";
 import { SceltaMezzi } from "./SceltaMezzi";

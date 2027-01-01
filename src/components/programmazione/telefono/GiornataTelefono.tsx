@@ -2,15 +2,16 @@
  * La giornata sul telefono (25/12/2026): i giorni in fila, i lavori uno sotto l'altro, chi è libero. Il tabellone del
  * computer qui era lungo dieci schermate, con 241 pulsanti troppo piccoli. Si tocca un lavoro e si apre lì, con quello che serve.
  */
-import { titoloLavoro } from "./titoloLavoro";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
-import { CalendarDays, CalendarClock, CalendarPlus, Copy, ChevronDown, ChevronRight, Clock, FileText, FolderOpen, Navigation, Phone, Send, Trash2, TriangleAlert, Truck, UserPlus, Users } from "lucide-react";
+import { codiceSotto, nomeLavoro } from "./titoloLavoro";
+import { PaginaLavoro } from "./PaginaLavoro";
+import type { CosaCambiare } from "./usePaginaLavoro";
+import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
+import { CalendarDays, Copy, ChevronRight, Send, TriangleAlert, Truck, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/programmazione/trascina";
 import { coloreIntervento } from "@/components/programmazione/aspetto";
-import { conteggi, giornoBreve, spostaGiorno, type Avviso, type CommessaGiorno, type EsternoGiorno, type Giornata, type Intervento, type MezzoGiorno, type PersonaGiorno } from "@/lib/programmazione/giornata";
+import { conteggi, spostaGiorno, type Avviso, type CommessaGiorno, type EsternoGiorno, type Giornata, type Intervento, type MezzoGiorno, type PersonaGiorno } from "@/lib/programmazione/giornata";
 import { testoOrario } from "@/lib/programmazione/telefono";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
@@ -52,8 +53,7 @@ function avvisoDi(i: Intervento, avvisi: Avviso[], nome: (id: string) => string,
   return a("doppio_mezzo") ? t("Il mezzo serve anche altrove") : null;
 }
 
-export type CosaCambiare = "chi" | "quando" | "mezzi";
-export function GiornataTelefono({ giorno, oggi, onGiorno, giornata, lavori, persone, personaDi, mezzoDi, esternoDi, commessaDi, avvisi, modificabile, evidenzia, stato, pubblica, avviso, prossimi, fineLavori, onProgramma, onCopia, onRipeti, onCambia, onSposta, onTogli, onDettagli }: {
+export function GiornataTelefono({ giorno, oggi, onGiorno, giornata, lavori, persone, personaDi, mezzoDi, esternoDi, commessaDi, avvisi, modificabile, evidenzia, stato, pubblica, avviso, prossimi, fineLavori, aperto, onApri, onChiudi, onProgramma, onCopia, onRipeti, onCambia, onSposta, onTogli, onDettagli }: {
   giorno: string;
   oggi: string;
   onGiorno: (g: string) => void;
@@ -76,6 +76,10 @@ export function GiornataTelefono({ giorno, oggi, onGiorno, giornata, lavori, per
   /** I prossimi giorni di lavoro, dal primo. */
   prossimi: string[];
   fineLavori: (i: Intervento) => string | null;
+  /** Il lavoro aperto a tutto schermo. */
+  aperto: string | null;
+  onApri: (id: string) => void;
+  onChiudi: () => void;
   onProgramma: () => void;
   /** Riporta qui la giornata di un altro giorno. */
   onCopia: () => void;
@@ -86,8 +90,18 @@ export function GiornataTelefono({ giorno, oggi, onGiorno, giornata, lavori, per
   onDettagli: (id: string) => void;
 }) {
   const t = useT();
-  const [aperta, setAperta] = useState<string | null>(null);
-  const [ripete, setRipete] = useState<string | null>(null);
+  // Un dito di lato cambia giorno, come nel calendario del telefono. Dal bordo no: lì è il gesto per tornare indietro.
+  const dito = useRef<{ x: number; y: number } | null>(null);
+  const [verso, setVerso] = useState<{ giorno: string; avanti: boolean } | null>(null);
+  const giu = (e: TouchEvent) => { const p = e.touches[0]; dito.current = e.touches.length === 1 && p.clientX > 28 && p.clientX < window.innerWidth - 28 ? { x: p.clientX, y: p.clientY } : null; };
+  const su = (e: TouchEvent) => {
+    const da = dito.current; dito.current = null;
+    if (!da) return;
+    const dx = e.changedTouches[0].clientX - da.x, dy = e.changedTouches[0].clientY - da.y;
+    if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 2) return;
+    const g = spostaGiorno(giorno, dx < 0 ? 1 : -1);
+    setVerso({ giorno: g, avanti: dx < 0 }); onGiorno(g);
+  };
   const nome = (id: string) => personaDi.get(id)?.nome ?? t("Una persona");
   const vuoto = (i: Intervento) => !i.persone.length && !i.esterni?.length;
   const pronti = lavori.filter((i) => !vuoto(i)), scoperti = lavori.filter(vuoto);
@@ -95,51 +109,41 @@ export function GiornataTelefono({ giorno, oggi, onGiorno, giornata, lavori, per
   const liberi = persone.filter((p) => !p.assenza && p.ruolo !== "altro" && !presi.get(p.id));
   const assenti = persone.filter((p) => p.assenza && p.ruolo !== "altro");
 
-  const scheda = (i: Intervento) => {
-    const c = i.orderId ? commessaDi.get(i.orderId) : undefined, apre = aperta === i.id, problema = avvisoDi(i, avvisi, nome, t);
+  const dati = (i: Intervento) => {
     const chi = [...i.persone.map(nome), ...(i.esterni ?? []).map((id) => esternoDi.get(id)?.nome ?? t("Squadra esterna"))];
     const mezzi = i.mezzi.map((id) => mezzoDi.get(id)?.nome).filter(Boolean).join(", ");
-    const punto = i.punto ?? c?.punto, meta = punto ? `${punto.lat.toFixed(6)},${punto.lng.toFixed(6)}` : i.indirizzo;
-    const fine = fineLavori(i), ripeti = (n: number | "fine") => { setRipete(null); setAperta(null); onRipeti(i, n); };
     const orario = testoOrario(i) || (i.momento === "prima" ? t("Prima del cantiere") : i.momento === "dopo" ? t("Dopo il cantiere") : t("In giornata"));
+    return { chi: chi.join(", "), mezzi, orario, problema: avvisoDi(i, avvisi, nome, t) };
+  };
+  const scheda = (i: Intervento) => {
+    const { chi, mezzi, orario, problema } = dati(i), sotto = [codiceSotto(i.titolo, i.codice), i.indirizzo].filter(Boolean).join(" · ");
     return <li key={i.id} className={cn("overflow-hidden rounded-2xl border bg-card transition-shadow", evidenzia === i.id && "ring-2 ring-primary")} data-lavoro={i.id}>
-      <button type="button" aria-expanded={apre} onClick={() => setAperta(apre ? null : i.id)} className="flex w-full items-start gap-3 p-3 text-left active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+      <button type="button" onClick={() => onApri(i.id)} className="flex w-full items-start gap-3 p-3 text-left active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
         <span aria-hidden="true" className="mt-0.5 w-1 shrink-0 self-stretch rounded-full" style={{ backgroundColor: coloreIntervento(i) }} />
         <span className="min-w-0 flex-1 space-y-0.5">
           <span className="block text-[13px] font-medium tabular-nums text-muted-foreground">{orario}</span>
-          <span className="line-clamp-2 text-base font-semibold leading-snug">{titoloLavoro(i.titolo, i.codice)}</span>
-          {i.indirizzo && <span className="block truncate text-[13px] text-muted-foreground">{i.indirizzo}</span>}
-          <span className={cn("block text-[15px]", !chi.length && "font-semibold text-orange-800 dark:text-orange-300")}>{chi.join(", ") || t("Manca chi ci va")}</span>
+          <span className="line-clamp-2 text-base font-semibold leading-snug">{nomeLavoro(i.titolo, i.codice)}</span>
+          {sotto && <span className="block truncate text-[13px] text-muted-foreground">{sotto}</span>}
+          <span className={cn("block text-[15px]", !chi && "font-semibold text-orange-800 dark:text-orange-300")}>{chi || t("Manca chi ci va")}</span>
           {mezzi && <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground"><Truck className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{mezzi}</span></span>}
           {problema && <span className="flex items-start gap-1.5 text-[13px] text-orange-800 dark:text-orange-300"><TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{problema}</span>}
         </span>
-        <ChevronDown className={cn("mt-1 size-5 shrink-0 text-muted-foreground transition-transform", apre && "rotate-180")} aria-hidden="true" />
+        <ChevronRight className="size-5 shrink-0 self-center text-muted-foreground" aria-hidden="true" />
       </button>
-      {!apre && vuoto(i) && modificabile && <div className="px-3 pb-3"><Button type="button" variant="outline" className="h-11 w-full text-[15px]" onClick={() => onCambia(i.id, "chi")}><UserPlus className="mr-2 size-4" aria-hidden="true" />{t("Scegli chi ci va")}</Button></div>}
-      {apre && <div className="border-t px-3 py-3">
-        <div className="grid grid-cols-2 gap-2">
-          {meta && <Azione icona={Navigation} href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(meta)}`} fuori>{t("Naviga")}</Azione>}
-          {c?.telefono && <Azione icona={Phone} href={`tel:${c.telefono}`}>{t("Chiama")}</Azione>}
-          {i.orderId && <Azione icona={FolderOpen} a={`/azienda/ordini/${i.orderId}`}>{t("Apri la commessa")}</Azione>}
-          {modificabile && <Azione icona={Users} onClick={() => onCambia(i.id, "chi")}>{t("Chi ci va")}</Azione>}
-          {modificabile && <Azione icona={Clock} onClick={() => onCambia(i.id, "quando")}>{t("Orario")}</Azione>}
-          {modificabile && <Azione icona={Truck} onClick={() => onCambia(i.id, "mezzi")}>{t("Mezzi")}</Azione>}
-          {modificabile && <Azione icona={CalendarClock} onClick={() => onSposta(i.id)}>{t("Altro giorno")}</Azione>}
-          {modificabile && prossimi.length > 0 && <Azione icona={CalendarPlus} aperto={ripete === i.id} onClick={() => setRipete(ripete === i.id ? null : i.id)}>{t("Anche altri giorni")}</Azione>}
-          {ripete === i.id && <div role="group" aria-label={t("Anche altri giorni")} className="col-span-2 grid gap-2 rounded-xl bg-muted p-2">
-            <Azione onClick={() => ripeti(1)}>{prossimi[0] === spostaGiorno(oggi, 1) ? t("Anche domani") : t("Anche {giorno}", { giorno: giornoBreve(prossimi[0]) })}</Azione>
-            {[5, 10].map((n) => prossimi[n - 1] && <Azione key={n} onClick={() => ripeti(n)}>{t("Per {n} giorni, fino a {giorno}", { n, giorno: giornoBreve(prossimi[n - 1]) })}</Azione>)}
-            {fine && fine > giorno && <Azione onClick={() => ripeti("fine")}>{t("Fino a fine lavori, {giorno}", { giorno: giornoBreve(fine) })}</Azione>}
-          </div>}
-          <Azione icona={FileText} onClick={() => onDettagli(i.id)}>{t("Dettagli e note")}</Azione>
-          {modificabile && <Azione icona={Trash2} rosso onClick={() => { setAperta(null); onTogli(i); }}>{t("Togli")}</Azione>}
-        </div>
-      </div>}
+      {vuoto(i) && modificabile && <div className="px-3 pb-3"><Button type="button" variant="outline" className="h-11 w-full text-[15px]" onClick={() => onCambia(i.id, "chi")}><UserPlus className="mr-2 size-4" aria-hidden="true" />{t("Scegli chi ci va")}</Button></div>}
     </li>;
   };
 
+  const qui = aperto ? giornata?.interventi.find((i) => i.id === aperto) : undefined;
+  /** Chi cambia giorno o sparisce non ha più una pagina sua: prima si torna alla giornata. */
+  const poi = (f: () => void) => () => { onChiudi(); f(); };
+
   return <div className="space-y-4">
+    {qui && <PaginaLavoro key={qui.id} i={qui} {...dati(qui)} commessa={qui.orderId ? commessaDi.get(qui.orderId) : undefined} giorno={giorno} oggi={oggi} modificabile={modificabile} prossimi={prossimi} fine={fineLavori(qui)}
+      onCambia={(cosa) => onCambia(qui.id, cosa)} onSposta={poi(() => onSposta(qui.id))} onRipeti={(n) => poi(() => onRipeti(qui, n))()} onDettagli={() => onDettagli(qui.id)} onTogli={poi(() => onTogli(qui))} onChiudi={onChiudi} />}
     <StrisciaGiorni giorno={giorno} oggi={oggi} onGiorno={onGiorno} />
+    <div key={giorno} onTouchStart={giu} onTouchEnd={su} onTouchCancel={() => { dito.current = null; }}
+      className={cn("min-h-[50dvh] space-y-4", verso?.giorno === giorno && "motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200", verso?.giorno === giorno && (verso.avanti ? "motion-safe:slide-in-from-right-8" : "motion-safe:slide-in-from-left-8"))}>
     <div className="flex items-baseline justify-between gap-3">
       <h2 className="text-lg font-bold first-letter:uppercase">{data(giorno, { weekday: "long", day: "numeric", month: "long" })}</h2>
       {giornata && <span className="shrink-0 text-[13px] text-muted-foreground">{lavori.length === 1 ? t("1 lavoro") : t("{n} lavori", { n: lavori.length })}</span>}
@@ -164,13 +168,6 @@ export function GiornataTelefono({ giorno, oggi, onGiorno, giornata, lavori, per
         {assenti.length > 0 && <p className="mt-2 text-[13px] text-muted-foreground">{t("Assenti: {nomi}", { nomi: assenti.map((p) => `${p.nome} ${p.cognome}`.trim()).join(", ") })}</p>}
       </section>}
     </>}
+    </div>
   </div>;
-}
-
-function Azione({ icona: Icona, children, a, href, fuori, onClick, rosso, aperto }: { icona?: typeof ChevronRight; aperto?: boolean; children: ReactNode; a?: string; href?: string; fuori?: boolean; onClick?: () => void; rosso?: boolean }) {
-  const classe = cn("h-12 justify-start gap-2.5 whitespace-normal px-3 text-left text-[15px] font-medium leading-tight", rosso && "text-rose-700 dark:text-rose-300");
-  const dentro = <>{Icona && <Icona className="size-4 shrink-0" aria-hidden="true" />}<span className="min-w-0">{children}</span></>;
-  if (a) return <Button variant="outline" className={classe} asChild><Link to={a}>{dentro}</Link></Button>;
-  if (href) return <Button variant="outline" className={classe} asChild><a href={href} {...(fuori ? { target: "_blank", rel: "noreferrer" } : {})}>{dentro}</a></Button>;
-  return <Button type="button" variant="outline" className={classe} aria-expanded={aperto} onClick={onClick}>{dentro}</Button>;
 }
