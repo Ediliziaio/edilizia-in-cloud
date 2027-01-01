@@ -25,6 +25,7 @@ import { useMarginalitaCommesse } from "@/hooks/controlloGestione/useMarginalita
 import { calculateOrderStructureImpact, strutturaResidua } from "@/lib/controlloGestione/strutturaCommessa";
 import { leggiCostoPrevistoCommesse } from "@/lib/orders/costoPrevistoCommesse";
 import { lavoroFinito, margineFineLavori } from "@/lib/marginalita/statoLavoro";
+import { leggiOreSenzaCosto } from "@/lib/marginalita/oreSenzaCosto";
 import { CompletaDatiMargine } from "@/components/marginalita/CompletaDatiMargine";
 import { useSedeFilter } from "@/store/sedeFilterStore";
 import { toast } from "sonner";
@@ -493,10 +494,21 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     () => (commesseCdg.data ? rows.filter((row) => hasReliableMargin(row) && !lavoroFinito(row, avanzamentoPerCommessa.get(row.id))).map((row) => row.id).sort() : []),
     [rows, commesseCdg.data, avanzamentoPerCommessa],
   );
-  const { data: previsti, error: previstiError, refetch: refetchPrevisti } = useQuery({
+  const { data: previsti, error: previstiError, isLoading: isLoadingPrevisti, refetch: refetchPrevisti } = useQuery({
     queryKey: ["marginalita-costo-previsto", companyId, daStimare],
     queryFn: () => leggiCostoPrevistoCommesse(daStimare),
     enabled: !!companyId && daStimare.length > 0,
+    staleTime: 2 * 60 * 1000,
+  });
+
+  // Struttura, avanzamento e costi previsti arrivano dopo le righe. Finché mancano, stati e totali che ne dipendono
+  // restano in attesa: prima si leggeva un numero che dopo qualche secondo cambiava senza dirlo.
+  const inArrivo = !!righeLette && rows.length > 0 && !error && (!!structure.isLoading || !!commesseCdg.isLoading || isLoadingPrevisti);
+
+  const { data: oreSenzaCosto, error: oreSenzaCostoError, refetch: refetchOreSenzaCosto } = useQuery({
+    queryKey: ["marginalita-ore-senza-costo", companyId],
+    queryFn: () => leggiOreSenzaCosto(companyId!),
+    enabled: !!companyId,
     staleTime: 2 * 60 * 1000,
   });
 
@@ -655,6 +667,15 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
         recoveryAmount,
       };
     }
+    const ore = oreSenzaCosto?.get(row.id) ?? 0;
+    if (ore > 0) {
+      return {
+        label: tr("Ore senza costo"),
+        detail: tr("{n} ore lavorate senza costo: il margine vero è più basso. Inserisci il costo orario di chi ha lavorato.", { n: formatNumero(ore) }),
+        tone: "orange" as const,
+        recoveryAmount,
+      };
+    }
     if ((anomaly?.openCount ?? 0) > 0) {
       return {
         label: tr("Anomalie aperte"),
@@ -705,7 +726,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       tone: "green" as const,
       recoveryAmount,
     };
-  }, [statoMargine, getOrderAnomalySummary, targetMarginPct]);
+  }, [statoMargine, getOrderAnomalySummary, oreSenzaCosto, targetMarginPct]);
 
   // ── Anni disponibili per il filtro ───────────────────────────
   const anniDisponibili = useMemo(() => {
@@ -864,6 +885,12 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       "Azione",
       "Stato",
       "Margine a fine lavori %",
+      "Manodopera e ditte (€)",
+      "Altri costi diretti (€)",
+      "Provvigioni (€)",
+      "Rimborsi chilometrici (€)",
+      "Errori ancora da verificare (€)",
+      "Ore senza costo",
     ];
     const righe = filtered.map((row) => {
       const preventivoTotale = safeNumber(row.preventivo_totale);
@@ -897,6 +924,12 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
         decision.detail,
         STATO_MARGINE[statoMargine(row).fascia].nome,
         statoMargine(row).fineLavoriPct,
+        safeNumber(row.costo_manodopera),
+        safeNumber(row.costo_diretto),
+        safeNumber(row.costo_provvigioni),
+        safeNumber(row.costo_rimborsi_km),
+        anomaliesError || isFetchingAnomalies ? null : anomaly?.openTotal ?? 0,
+        oreSenzaCosto ? oreSenzaCosto.get(row.id) ?? 0 : null,
       ];
     });
     const vista = [{ chiave: "cantieri", titolo: "Marginalità cantieri", dati: null as unknown, tabelle: [{ titolo: "Marginalità cantieri", colonne, righe: righe.map((x) => x.map((v) => (typeof v === "number" ? Math.round(v * 100) / 100 : v))) }] }];
@@ -1031,7 +1064,7 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
               setRefreshing(true);
               try {
                 await Promise.allSettled([
-                  refetch(), refetchVehicleEstimates(), refetchAnomalies(), refetchMarginSettings(),
+                  refetch(), refetchVehicleEstimates(), refetchAnomalies(), refetchOreSenzaCosto(), refetchMarginSettings(),
                   refetchSediData(), ...(piuSedi ? [refetchSedePerCommessa()] : []),
                 ]);
                 await structure.refetch();
@@ -1048,7 +1081,7 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
           </Button>
         }
         altre={([["xlsx", t("Scarica in Excel")], ["csv", t("Scarica in CSV")]] as const).map(([formato, etichetta]) => ({
-          gruppo: t("Esporta"), soloComputer: true, etichetta, icona: FileDown, onSelect: () => scaricaVista(formato), disabled: isLoading || !!error || filtered.length === 0,
+          gruppo: t("Esporta"), soloComputer: true, etichetta, icona: FileDown, onSelect: () => scaricaVista(formato), disabled: isLoading || inArrivo || !!error || filtered.length === 0,
         }))}
       />
 
@@ -1073,7 +1106,9 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
       {/* Riepilogo basso (25/11/2026): da 1600px titolo e target a sinistra, quattro riquadri compatti a destra (era 121px, ora ~62). */}
       {error && <p role="alert" className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{t("Dati non caricati: premi Aggiorna dati per riprovare.")}</p>}
       {anomaliesError && <p role="alert" className="text-xs text-orange-700 dark:text-orange-300">{t("Anomalie non caricate: premi Aggiorna dati per riprovare.")}</p>}
-      {!isLoading && !error && filtered.length > 0 && (
+      {oreSenzaCostoError && <p role="alert" className="text-xs text-orange-700 dark:text-orange-300">{t("Ore senza costo non controllate: premi Aggiorna dati per riprovare.")}</p>}
+      {inArrivo && <p role="status" className="rounded-lg border bg-card px-4 py-3 text-sm text-muted-foreground">{t("Sto leggendo avanzamento e costi fissi: stati e totali si completano tra poco.")}</p>}
+      {!isLoading && !inArrivo && !error && filtered.length > 0 && (
         <Risposta
           tono={kpi.inPerdita > 0 ? "male" : kpi.aRischio > 0 ? "attenzione" : kpi.reliableCount === kpi.provvisorie ? "manca" : "bene"}
           frase={kpi.inPerdita > 0
@@ -1103,18 +1138,18 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
             extra={!error && kpi.reliableCount > 0 && <span title={t("Contratto − costi")}>{kpi.avgMarginePerc.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%</span>}
             info={t("Ricavi contrattuali meno costi diretti registrati, senza IVA. La percentuale è ponderata sui ricavi. Le commesse senza costi completi sono escluse; sulle commesse aperte il dato è provvisorio.")} />
         <Dato nome={t("Dopo struttura")} icona={HardHat}
-            valore={error || kpi.structuredCount === 0 ? "—" : formatCurrency(kpi.adjustedMarginTotal)} inAttesa={isLoading}
+            valore={error || kpi.structuredCount === 0 ? "—" : formatCurrency(kpi.adjustedMarginTotal)} inAttesa={isLoading || inArrivo}
             spiega={kpi.simulatedCount > 0
               ? t("Storico {n} · Stime escluse {s} ({valore} dopo struttura)", {n:String(kpi.structuredCount),s:String(kpi.simulatedCount),valore:formatCurrency(kpi.simulatedMargin)})
               : kpi.structuredCount === 0 ? (kpi.reliableCount === 0 ? t("margine non calcolabile") : t("struttura non disponibile")) : t("{n} commesse con quota di struttura", { n: String(kpi.structuredCount ?? "") })}
             extra={!error && kpi.structuredCount > 0 && <span title={t("Margine dopo struttura ponderato")}>{kpi.avgMargineNettoPerc.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%</span>}
             info={t("Margine diretto meno quota di struttura stimata. Si usano soltanto le commesse con una quota calcolabile. La struttura e i mezzi stimati restano separati dal consuntivo contabile.")} />
         <Dato nome={t("Gap dal target")} icona={Target}
-            valore={error || kpi.reliableCount === 0 ? "—" : formatCurrency(kpi.targetRecovery)} inAttesa={isLoading}
+            valore={error || kpi.reliableCount === 0 ? "—" : formatCurrency(kpi.targetRecovery)} inAttesa={isLoading || inArrivo}
             spiega={t("da recuperare o compensare")} dettaglio={t("da recuperare o compensare")}
             info={t("Somma degli importi da recuperare per raggiungere il target dopo struttura sulle commesse della vista. È una distanza gestionale dal target, non un debito o un costo già sostenuto.")} />
         <Dato nome={t("Da controllare")} icona={ShieldAlert}
-            valore={error ? "—" : String(kpi.riskCount)} inAttesa={isLoading}
+            valore={error ? "—" : String(kpi.riskCount)} inAttesa={isLoading || inArrivo}
             spiega={t("{n} con dati incompleti", { n: String(kpi.incompleteCount ?? "") })} dettaglio={t("{n} con dati incompleti", { n: String(kpi.incompleteCount ?? "") })}
             info={error ? t("Dati non caricati: premi Aggiorna dati per riprovare.") : `${marginControl.insight}${isFetchingAnomalies ? ` ${t("Aggiornamento anomalie in corso.")}` : ""}${anomaliesError ? ` ${t("Anomalie non caricate: premi Aggiorna dati per riprovare.")}` : ""}`} />
       </FasciaNumeri>
@@ -1163,14 +1198,14 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
       <div className="grid items-start gap-3 lg:grid-cols-2">
         <details className="group rounded-xl border bg-card lg:open:col-span-2">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400">
-            <span className="inline-flex items-center gap-2"><Lightbulb className="h-4 w-4 text-orange-600" />{t("Azioni operative")} <span className="rounded bg-orange-100 px-1.5 text-xs text-orange-800">{error || isLoading ? "—" : kpi.riskCount}</span></span>
+            <span className="inline-flex items-center gap-2"><Lightbulb className="h-4 w-4 text-orange-600" />{t("Azioni operative")} <span className="rounded bg-orange-100 px-1.5 text-xs text-orange-800">{error || isLoading || inArrivo ? "—" : kpi.riskCount}</span></span>
             <span className="text-xs font-normal text-muted-foreground group-open:hidden">{t("Mostra priorità")}</span><span className="hidden text-xs font-normal text-muted-foreground group-open:inline">{t("Nascondi")}</span>
           </summary>
           <div className="grid gap-2 border-t p-3 lg:grid-cols-3">
-            {!isLoading && !error && <p className="text-xs text-muted-foreground lg:col-span-3">{marginControl.insight}</p>}
-              {isLoading || error ? (
+            {!isLoading && !inArrivo && !error && <p className="text-xs text-muted-foreground lg:col-span-3">{marginControl.insight}</p>}
+              {isLoading || inArrivo || error ? (
                 <div className="rounded-xl border bg-card p-3 text-sm text-muted-foreground">
-                  {isLoading ? t("Sto caricando le commesse...") : t("Dati non caricati: nessuna indicazione disponibile.")}
+                  {isLoading || inArrivo ? t("Sto caricando le commesse...") : t("Dati non caricati: nessuna indicazione disponibile.")}
                 </div>
               ) : filtered.length === 0 ? (
                 <p className="rounded-xl border bg-card p-3 text-sm text-muted-foreground">{t("Nessuna azione disponibile: la vista non contiene commesse.")}</p>
@@ -1276,7 +1311,7 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
             <div>
               <p className="text-xs font-semibold uppercase text-red-700">{t("Errori e anomalie")}</p>
               <p className="mt-1 font-semibold">{formatCurrency(kpi.errorCost)}</p>
-              <p className="text-xs text-muted-foreground">{anomaliesError ? t("Anomalie non caricate") : t("{n} ancora da verificare", { n: String(kpi.openAnomalyCount ?? "") })}</p>
+              <p className="text-xs text-muted-foreground">{anomaliesError ? t("Anomalie non caricate") : `${t("{n} ancora da verificare", { n: String(kpi.openAnomalyCount ?? "") })}${kpi.openAnomalyCost > 0 ? ` · ${formatCurrency(kpi.openAnomalyCost)}` : ""}`}</p>
             </div>
             <div>
               <p className="text-xs font-semibold uppercase text-blue-700">{t("Struttura mensile")}</p>
@@ -1308,7 +1343,7 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
         </details>
       </div>
 
-      {!isLoading && !error && <CompletaDatiMargine
+      {!isLoading && !inArrivo && !error && <CompletaDatiMargine
         righe={filtered} avanzamenti={avanzamentoPerCommessa} oggi={structure.data?.today ?? new Date().toLocaleDateString("en-CA")}
         senzaPercentuale={!!righeLette && !marginSettingsError && marginSettings !== undefined && configuredOverheadPct == null}
         senzaObiettivo={!!righeLette && !marginSettingsError && marginSettings !== undefined && configuredTargetMarginPct == null}
@@ -1484,20 +1519,21 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
                       <TableCell><span title={row.description || undefined} className="block max-w-[260px] truncate text-muted-foreground">{row.description || "–"}</span></TableCell>
                         ),
                         avanzamento: (
-                      <TableCell className="text-right tabular-nums text-muted-foreground" title={notaAvanzamento(cdg) ?? undefined}>{!aperta ? "—" : `${Math.round(aperta.pct_avanzamento * 100)}%`}</TableCell>
+                      <TableCell className="text-right tabular-nums text-muted-foreground" title={notaAvanzamento(cdg) ?? undefined}>{inArrivo ? "…" : !aperta ? "—" : `${Math.round(aperta.pct_avanzamento * 100)}%`}</TableCell>
                         ),
                         fineLavori: (
-                      <TableCell className={cn("text-right tabular-nums", fineLavoriPct !== null && fineLavoriPct < 0 ? "text-red-700" : "text-muted-foreground")}>{fineLavoriPct !== null ? `${fineLavoriPct.toLocaleString(intlCampo(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "—"}</TableCell>
+                      <TableCell className={cn("text-right tabular-nums", fineLavoriPct !== null && fineLavoriPct < 0 ? "text-red-700" : "text-muted-foreground")}>{inArrivo ? "…" : fineLavoriPct !== null ? `${fineLavoriPct.toLocaleString(intlCampo(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "—"}</TableCell>
                         ),
                         cliente: (
                       <TableCell><span title={row.cliente_nome || undefined} className="block max-w-[200px] truncate text-muted-foreground">{row.cliente_nome || "–"}</span></TableCell>
                         ),
                         stato: (
                       <TableCell>
-                        <div title={[decision.detail, notaAvanzamento(avanzamentoPerCommessa.get(row.id))].filter(Boolean).join(" · ")} className="flex items-center gap-1.5 [&_.inline-flex]:text-[10px]">
-                          <MarginHealthBadge fascia={fascia} />
-                          {reliable && marginePerc > 0 && margineNetto < 0 && <span className="whitespace-nowrap text-[11px] text-muted-foreground">{t("{percento}% dopo struttura", { percento: margineNetto.toLocaleString(intlCampo(), { maximumFractionDigits: 0 }) })}</span>}
-                          {anomaly?.openCount ? <span className="text-[11px] text-orange-700">{t("{n} anomalie aperte", { n: String(anomaly.openCount ?? "") })}</span> : null}
+                        <div title={inArrivo ? undefined : [decision.detail, notaAvanzamento(avanzamentoPerCommessa.get(row.id))].filter(Boolean).join(" · ")} className="flex items-center gap-1.5 [&_.inline-flex]:text-[10px]">
+                          {inArrivo ? <Skeleton className="h-5 w-20" /> : <MarginHealthBadge fascia={fascia} />}
+                          {!inArrivo && reliable && marginePerc > 0 && margineNetto < 0 && <span className="whitespace-nowrap text-[11px] text-muted-foreground">{t("{percento}% dopo struttura", { percento: margineNetto.toLocaleString(intlCampo(), { maximumFractionDigits: 0 }) })}</span>}
+                          {anomaly?.openCount ? <span className="text-[11px] text-orange-700">{t("{n} anomalie aperte", { n: String(anomaly.openCount ?? "") })}{anomaly.openTotal > 0 && ` · ${formatCurrency(anomaly.openTotal)}`}</span> : null}
+                          {oreSenzaCosto?.get(row.id) ? <span className="whitespace-nowrap text-[11px] text-orange-700">{t("{n} ore senza costo", { n: formatNumero(oreSenzaCosto.get(row.id)) })}</span> : null}
                         </div>
                       </TableCell>
                         ),
@@ -1515,7 +1551,7 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
                         maturato: (
                       <TableCell className={cn("text-right tabular-nums", sulFatto != null && sulFatto < 0 ? "text-red-700" : "text-muted-foreground")}
                         title={sulFatto != null ? t("Stima: contratto × avanzamento ({n}%) meno i costi registrati. Con i SAL vale la scheda della commessa.", { n: String(Math.round((cdg?.pct_avanzamento ?? 0) * 100)) }) : undefined}>
-                        {sulFatto != null ? formatCurrency(sulFatto) : "—"}
+                        {inArrivo ? "…" : sulFatto != null ? formatCurrency(sulFatto) : "—"}
                       </TableCell>
                         ),
                         mezzi: (
@@ -1530,7 +1566,7 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
                         ),
                         struttura: (
                       <TableCell className="text-right tabular-nums text-muted-foreground">
-                        {adjusted.source === "none" ? (
+                        {inArrivo ? "…" : adjusted.source === "none" ? (
                           <span title={t("Mancano le date della commessa o i costi di struttura")}>—</span>
                         ) : (
                           <>
@@ -1548,12 +1584,12 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
                         ),
                         dopoStruttura: (
                       <TableCell className={cn("text-right font-semibold tabular-nums whitespace-nowrap", neutro && margineNetto >= 10 ? "text-foreground" : MargineColorClass(margineNetto))}>
-                        {reliable && adjusted.source !== "none" ? formatCurrency(margineNettoAbs) : "—"}
+                        {inArrivo ? "…" : reliable && adjusted.source !== "none" ? formatCurrency(margineNettoAbs) : "—"}
                       </TableCell>
                         ),
                         dopoStrutturaPerc: (
                       <TableCell className={cn("text-right tabular-nums", neutro && margineNetto >= 10 ? "text-foreground" : MargineColorClass(margineNetto))}>
-                        {reliable && adjusted.source !== "none" ? `${margineNetto.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%` : "—"}
+                        {inArrivo ? "…" : reliable && adjusted.source !== "none" ? `${margineNetto.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%` : "—"}
                       </TableCell>
                         ),
                         materiali: (
@@ -1614,11 +1650,11 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
               return (
                 <RigaElenco key={row.id} onApri={() => setDrillRow(row)} etichetta={t("Dettaglio costi {commessa}", { commessa: String(row.order_code ?? "") })}
                   titolo={row.description || (row.order_code ? `#${row.order_code}` : "–")}
-                  nota={note(row.order_code && `#${row.order_code}`, reliable ? `${formatCurrency(safeNumber(row.margine))} ${t("Contratto − costi")}` : `${t("Contratto − costi")} —`)}
+                  nota={note(row.order_code && `#${row.order_code}`, reliable ? `${formatCurrency(safeNumber(row.margine))} ${t("Contratto − costi")}` : `${t("Contratto − costi")} —`, oreSenzaCosto?.get(row.id) ? t("{n} ore senza costo", { n: formatNumero(oreSenzaCosto.get(row.id)) }) : null)}
                   // L'importo prima dell'etichetta: se accanto allo stato manca posto si taglia la parola, non la cifra.
-                  altraNota={<>{t("Dopo struttura stimata")} <span className={conStruttura && !(neutro && adjusted.adjustedMarginPct >= 10) ? MargineColorClass(adjusted.adjustedMarginPct) : undefined}>{conStruttura ? formatCurrency(adjusted.adjustedMargin) : "—"}</span></>}
+                  altraNota={<>{t("Dopo struttura stimata")} <span className={conStruttura && !(neutro && adjusted.adjustedMarginPct >= 10) ? MargineColorClass(adjusted.adjustedMarginPct) : undefined}>{inArrivo ? "…" : conStruttura ? formatCurrency(adjusted.adjustedMargin) : "—"}</span></>}
                   valore={reliable ? <MargineBadge perc={marginePerc} neutro={neutro} /> : undefined}
-                  stato={<StatoRiga tono={STATO_MARGINE[fascia].tono}>{t(STATO_MARGINE[fascia].nome)}</StatoRiga>} />
+                  stato={inArrivo ? <Skeleton className="h-5 w-20" /> : <StatoRiga tono={STATO_MARGINE[fascia].tono}>{t(STATO_MARGINE[fascia].nome)}</StatoRiga>} />
               );
             })}
           </ElencoTelefono>
