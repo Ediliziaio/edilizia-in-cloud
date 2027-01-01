@@ -84,23 +84,25 @@ function risposta(url, richiesta, p) {
 }
 
 // ── Misure dentro la pagina ───────────────────────────────────────────────
-function misura() {
-  const W = innerWidth;
+// W è la larghezza chiesta, non `innerWidth`: in Chrome, da telefono, `innerWidth` si allarga insieme a una pagina
+// troppo larga e lo scorrimento di lato risulterebbe sempre zero.
+function misura(W) {
   const nome = (e) => (e.getAttribute("aria-label") || e.innerText || e.placeholder || e.name || e.tagName).trim().replace(/\s+/g, " ").slice(0, 40);
   const dove = (e) => `${nome(e)} (${e.tagName.toLowerCase()}.${String(e.getAttribute("class") || "").split(/\s+/).slice(0, 4).join(".")})`;
   const vede = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (!e.checkVisibility || e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) && !e.closest('[aria-hidden="true"],[inert],.sr-only,.react-flow'); };
   // Chi sta in un riquadro che scorre si raggiunge col dito; chi è tagliato da un contenitore è una decorazione.
   const raggiungibile = (e) => { const r = e.getBoundingClientRect(); for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a); if (/auto|scroll/.test(s.overflowX) && a.scrollWidth > a.clientWidth + 1) return true; if (/hidden|clip/.test(s.overflowX) && a.getBoundingClientRect().right < r.left + 3) return true; } return false; };
+  const tagliato = (e) => { const r = e.getBoundingClientRect(); for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) if (/hidden|clip/.test(getComputedStyle(a).overflowX) && a.getBoundingClientRect().right < r.right - 1) return true; return false; };
   const comandi = [...document.querySelectorAll("button,a[href],input:not([type=hidden]),select,textarea,[role=tab],[role=combobox]")].filter(vede);
   // Il centro oltre il bordo: la linguetta di Silvio sporge apposta e si tocca lo stesso.
   const fuori = comandi.filter((e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2 > W && r.left < W + 400 && !raggiungibile(e); }).map(dove);
   const largo = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - W;
   let colpevole = "";
-  if (largo > 1) { const e = [...document.querySelectorAll("body *")].filter((x) => vede(x) && x.getBoundingClientRect().right > W + 1 && !raggiungibile(x)).sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right)[0]; colpevole = e ? dove(e) : "?"; }
-  const senzaNome = comandi.filter((e) => e.matches("button,a[href]") && !e.innerText.trim() && !e.textContent.trim() && !e.getAttribute("aria-label") && !e.getAttribute("aria-labelledby") && !e.title && !e.querySelector("img[alt]:not([alt=''])")).map((e) => e.outerHTML.slice(0, 160));
+  if (largo > 1) { const e = [...document.querySelectorAll("body *")].filter((x) => vede(x) && x.getBoundingClientRect().right > W + 1 && !raggiungibile(x) && !tagliato(x) && getComputedStyle(x).pointerEvents !== "none").sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right || b.querySelectorAll("*").length * -1 + a.querySelectorAll("*").length)[0]; colpevole = e ? dove(e) : "?"; }
+  const senzaNome = comandi.filter((e) => e.matches("button,a[href]") && !e.innerText.trim() && !e.textContent.trim() && !e.getAttribute("aria-label") && !e.getAttribute("aria-labelledby") && !e.labels?.length && !e.title && !e.querySelector("img[alt]:not([alt=''])")).map((e) => e.outerHTML.slice(0, 160));
   return { largo, colpevole, fuori: [...new Set(fuori)].slice(0, 5), senzaNome: [...new Set(senzaNome)].slice(0, 5) };
 }
-const ROTTA = /Qualcosa è andato storto|Errore nell'area|Modulo non caricato|Errore in [A-Z]\w+/;
+const ROTTA = /Qualcosa è andato storto(?!\. Chiudi questa finestra)|Errore nell'area|Modulo non caricato|Errore in [A-Z]\w+/;
 
 async function esegui() {
   const tutte = pagine().filter((_, i) => i % parti === parte - 1);
@@ -131,7 +133,7 @@ async function esegui() {
       const persona = PERSONE[ruolo] ?? PERSONE.titolare;
       contesti[ruolo] ??= await (async () => {
         const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(motore === "firefox" ? {} : { isMobile: true }), locale: "it-IT", timezoneId: "Europe/Rome", serviceWorkers: "block", reducedMotion: "reduce" });
-        await c.addInitScript(({ k, s }) => { localStorage.setItem("campo-lingua-scelta", "it"); localStorage.setItem("cookie_consent", JSON.stringify({ necessary: true })); if (s) localStorage.setItem(k, s); }, { k: chiave, s: ruolo === "nessuno" ? null : JSON.stringify(sessione(persona)) });
+        await c.addInitScript(({ k, s }) => { try { localStorage.length; } catch { return; } localStorage.setItem("campo-lingua-scelta", "it"); localStorage.setItem("cookie_consent", JSON.stringify({ necessary: true })); if (s) localStorage.setItem(k, s); }, { k: chiave, s: ruolo === "nessuno" ? null : JSON.stringify(sessione(persona)) });
         await c.route((u) => u.origin !== origine && !/^(data|blob):/.test(u.protocol), (r) => {
           const u = new URL(r.request().url());
           if (!/\/(rest|auth|functions|storage)\/v1\//.test(u.pathname)) return r.abort();
@@ -161,9 +163,9 @@ async function esegui() {
         for (const [width, height] of MISURE) {
           await pagina.setViewportSize({ width, height });
           await pagina.waitForTimeout(60);
-          let m = await pagina.evaluate(misura);
+          let m = await pagina.evaluate(misura, width);
           // Una barra può essere a metà del suo movimento: il difetto deve esserci anche dopo.
-          if (m.largo > 1 || m.fuori.length) { await pagina.waitForTimeout(400); m = await pagina.evaluate(misura); }
+          if (m.largo > 1 || m.fuori.length) { await pagina.waitForTimeout(400); m = await pagina.evaluate(misura, width); }
           if (m.largo > 1) difetti.push(`${width}x${height}: la pagina scorre di lato di ${m.largo}px → ${m.colpevole}`);
           if (m.fuori.length) difetti.push(`${width}x${height}: fuori dallo schermo → ${m.fuori.join(" · ")}`);
           if (m.senzaNome.length && width === 390) difetti.push(`comando senza nome → ${m.senzaNome.join(" · ")}`);

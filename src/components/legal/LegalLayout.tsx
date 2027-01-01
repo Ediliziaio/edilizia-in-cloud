@@ -88,7 +88,7 @@ export default function LegalLayout({
       </header>
 
       {/* Side-by-side: legal nav + content (mobile: stacked) */}
-      <div className="max-w-7xl mx-auto px-6 py-12 md:py-14 grid lg:grid-cols-[220px_1fr] gap-10">
+      <div className="max-w-7xl mx-auto px-6 py-12 md:py-14 grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-10">
         {/* Legal sidebar */}
         <aside className="lg:sticky lg:top-24 self-start">
           <p className="text-[10px] font-black tracking-widest uppercase text-[#111111]/40 mb-3">

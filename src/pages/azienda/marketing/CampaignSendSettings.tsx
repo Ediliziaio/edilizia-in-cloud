@@ -104,7 +104,12 @@ export default function CampaignSendSettings() {
     );
   }
 
-  if (!campaign) return <Button onClick={() => refetch()}>{tr("Riprova")}</Button>;
+  if (!campaign) return (
+    <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 p-6 text-center">
+      <p className="text-muted-foreground">{tr("Campagna non trovata")}</p>
+      <Button onClick={() => refetch()}>{tr("Riprova")}</Button>
+    </div>
+  );
   return <CampaignForm key={company?.id + ":" + campaign.id} campaign={campaign} />;
 }
 

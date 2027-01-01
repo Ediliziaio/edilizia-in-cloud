@@ -242,11 +242,11 @@ export default function Glossario() {
             {filtered.map((g) => (
               <div key={g.term} id={g.term.toLowerCase().replace(/\s+/g, "-")}
                 className="scroll-mt-32 border-b border-gray-100 pb-8 last:border-0">
-                <dt className="flex items-start gap-3 mb-2">
+                <dt className="flex flex-wrap items-start gap-x-3 gap-y-1 mb-2 sm:flex-nowrap">
                   <span className="mt-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest bg-gray-100 text-gray-500 whitespace-nowrap">
                     {g.category}
                   </span>
-                  <h2 id={g.alias} className="scroll-mt-32 text-xl md:text-2xl font-extrabold text-[#111111] leading-tight">
+                  <h2 id={g.alias} className="min-w-0 scroll-mt-32 text-xl md:text-2xl font-extrabold text-[#111111] leading-tight [overflow-wrap:anywhere]">
                     {g.term}
                   </h2>
                 </dt>

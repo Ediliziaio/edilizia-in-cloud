@@ -1122,6 +1122,12 @@ html .react-flow .react-flow__edges svg {
   from { stroke-dashoffset: var(--anello-pieno); }
 }
 
+/* Schermi sotto i 360 px (pieghevoli chiusi, testo ingrandito): una parola lunga in un titolo allargava la
+   colonna, e con lei tutta la pagina. Qui va a capo invece di spingere. */
+@media (max-width: 359px) {
+  :where(h1, h2, h3, h4, p, dt, dd, blockquote) { overflow-wrap: anywhere; }
+}
+
 /* Sito pubblico, solo su telefono: una griglia di schede diventa una fila da scorrere
    col dito (si vede spuntare la scheda dopo), invece di una colonna lunga dieci schermate.
    Da 640px in su la classe non fa nulla e resta la griglia. `--scorri-pad` è il margine
