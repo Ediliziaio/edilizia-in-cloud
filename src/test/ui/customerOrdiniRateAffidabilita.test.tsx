@@ -49,3 +49,13 @@ it('riepilogo ordini in caricamento non suggerisce che le scadenze siano assenti
  state.rate={data:undefined,isPending:true,isFetching:true,isPlaceholderData:false,isError:false};render(<MemoryRouter><CustomerOrders/></MemoryRouter>);
  expect(screen.getByText('Verifica pagamenti in corso')).toBeInTheDocument();
 });
+it('il controllo automatico mantiene il riepilogo delle rate già lette',()=>{
+ state.rate={data:{rate:[],pianiDaVerificare:[]},isFetching:true,isFetchedAfterMount:true};
+ dettaglio();
+ expect(screen.getByText('Riepilogo finanziario visibile · IVA 0%')).toBeVisible();
+});
+it('mantiene le scadenze in evidenza durante il controllo automatico',()=>{
+ state.rate={data:{count:1,incerto:false},isFetching:true,isFetchedAfterMount:true};
+ render(<MemoryRouter><CustomerOrders/></MemoryRouter>);
+ expect(screen.getByText('Ci sono pagamenti in scadenza')).toBeVisible();
+});
