@@ -133,7 +133,7 @@ export function WebhookAlertsPanel() {
 
       <BarraElenco label="Filtra il registro webhook" destra={<span className="text-xs tabular-nums text-muted-foreground">{logs.length} eventi</span>}>
         <Select value={providerFilter} onValueChange={setProviderFilter}>
-          <SelectTrigger aria-label="Provider" className={TENDINA_STATO_BARRA}><SelectValue placeholder="Provider" /></SelectTrigger>
+          <SelectTrigger aria-label="Provider" className={`${TENDINA_STATO_BARRA} max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 max-sm:shrink`}><SelectValue placeholder="Provider" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tutti i provider</SelectItem>
             <SelectItem value="gocardless">GoCardless</SelectItem>
@@ -142,7 +142,7 @@ export function WebhookAlertsPanel() {
           </SelectContent>
         </Select>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger aria-label="Stato" className={TENDINA_STATO_BARRA}><SelectValue placeholder="Stato" /></SelectTrigger>
+          <SelectTrigger aria-label="Stato" className={`${TENDINA_STATO_BARRA} max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 max-sm:shrink`}><SelectValue placeholder="Stato" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tutti gli stati</SelectItem>
             <SelectItem value="failed">Solo falliti</SelectItem>

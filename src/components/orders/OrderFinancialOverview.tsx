@@ -294,6 +294,13 @@ function Numeri(props: Props & {
       {verifiche.esito?.controlli.map(c => <details key={c.codice} className="mt-1 border-t text-xs">
         <summary className="cursor-pointer py-3">{t(c.frase, c.parametri)} · {c.importo == null ? t("Da verificare") : (c.importoStimato ? "≈ " : "") + formatCurrency(c.importo)}</summary>
         <p>{t(c.spiegazione)}</p>
+        {c.codice === "lavorazioni_senza_previsto" && !previsto.isLoading && !previsto.isError && (
+          <ul className="mt-1 list-disc space-y-1 ps-4">
+            {previsto.perLavorazione.filter(f => c.ids.includes(f.id)).map(f => (
+              <li key={f.id}>{f.nome}</li>
+            ))}
+          </ul>
+        )}
         <button type="button" className="min-h-10 underline" onClick={props.onOpenStatement ?? props.onOpenEconomics}>{t("Conto economico")}</button>
       </details>)}
     </section>

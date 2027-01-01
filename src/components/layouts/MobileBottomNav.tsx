@@ -196,6 +196,7 @@ export function MobileBottomNav({ badgePronti = true }: { badgePronti?: boolean 
     <>
       {/* `absolute`, non `fixed`: su Safari iOS fixed non regge in questo guscio. Il <main> ha il margine in fondo per non finirci sotto. */}
       <nav
+        data-nav-telefono
         className="pointer-events-none absolute inset-x-0 bottom-0 z-40 bg-transparent px-3 md:hidden"
         style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)" }}
         aria-label={t("Navigazione principale")}

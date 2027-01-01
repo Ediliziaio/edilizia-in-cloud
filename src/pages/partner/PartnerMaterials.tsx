@@ -59,7 +59,7 @@ export default function PartnerMaterials() {
   const { user } = useAuth();
 
   const { data: referrer, isLoading: isReferrerLoading } = useQuery<ReferrerMaterialProfile | null>({
-    queryKey: ["my-referrer", user?.id],
+    queryKey: ["my-referrer", user?.id, "materials"],
     enabled: !!user?.id,
     queryFn: async () => {
       const { data } = await supabase

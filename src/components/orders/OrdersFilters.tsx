@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { Search, X, CheckCircle2, ChevronRight, EyeOff } from "lucide-react";
+import { X, CheckCircle2, ChevronRight, EyeOff } from "lucide-react";
 import { DettaglioFiltri, GruppoFiltri, SceltaFiltro } from "@/components/mobile/FiltriMobile";
-import { Input } from "@/components/ui/input";
+import { RicercaElenco } from "@/components/shared/RicercaElenco";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
@@ -71,14 +71,7 @@ export function OrderSearch({value, onChange, expand = false}: {value: string; o
   // Stessa misura della ricerca nelle altre schede di Commesse (25/11/2026): era 116-150px.
   // La ricerca cede spazio (fino a 104px) prima che i filtri vadano a capo (23/12/2026).
   return (<div className={expand ? "relative min-w-32 flex-1" : cn(RICERCA_BARRA, "col-span-2 max-sm:w-full lg:w-auto lg:min-w-[104px] lg:max-w-72 lg:flex-[1_1_104px]")}>
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder={t("Cerca commesse")}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            className="h-10 border-slate-200 bg-white pl-7 shadow-none max-sm:h-9 sm:h-8 sm:text-xs"
-            aria-label={t("Cerca per codice, descrizione o cliente")}
-          />
+          <RicercaElenco value={value} onChange={onChange} placeholder={t("Cerca commesse")} label={t("Cerca per codice, descrizione o cliente")} className="border-slate-200 bg-white shadow-none" />
         </div>);
 }
 

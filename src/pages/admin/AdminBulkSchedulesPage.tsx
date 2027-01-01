@@ -225,7 +225,7 @@ export default function AdminBulkSchedulesPage() {
 
       <BarraElenco label="Filtri messaggi programmati">
         <Select value={filterCompany} onValueChange={setFilterCompany}>
-          <SelectTrigger className={TENDINA_STATO_BARRA} aria-label="Azienda"><SelectValue placeholder="Tutte le aziende" /></SelectTrigger>
+          <SelectTrigger className={`${TENDINA_STATO_BARRA} max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 max-sm:shrink`} aria-label="Azienda"><SelectValue placeholder="Tutte le aziende" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tutte le aziende ({companies.length})</SelectItem>
             {companies.map((c) => (
@@ -234,7 +234,7 @@ export default function AdminBulkSchedulesPage() {
           </SelectContent>
         </Select>
         <Select value={filterStatus} onValueChange={setFilterStatus}>
-          <SelectTrigger className={TENDINA_STATO_BARRA} aria-label="Stato"><SelectValue /></SelectTrigger>
+          <SelectTrigger className={`${TENDINA_STATO_BARRA} max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 max-sm:shrink`} aria-label="Stato"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tutti gli stati</SelectItem>
             <SelectItem value="published">Attivi</SelectItem>

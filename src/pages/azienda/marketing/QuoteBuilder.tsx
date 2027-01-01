@@ -4181,7 +4181,7 @@ export default function QuoteBuilder({ localEditor, areaAdmin = false }: { areaA
           flottante 80px, md:hidden, z-40) copriva la parte bassa dell'action
           bar — incluso il CTA "Avanti/Salva" → non tappabile su telefono. Da md
           in su la nav non c'è e l'action bar torna a bottom-0. */}
-      <div data-ui="piede-preventivatore" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-0 left-0 right-0 xl:left-[280px] z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_12px_rgba(15,23,42,0.06)]">
+      <div data-ui="piede-preventivatore" data-piede-telefono="fisso" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-0 left-0 right-0 xl:left-[280px] z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_12px_rgba(15,23,42,0.06)]">
         <div className="max-w-[1600px] mx-auto px-2.5 sm:px-4 md:pr-36 py-2 sm:py-3 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {/* Stato salvataggio: solo da sm (su mobile è rumore, sotto c'è il totale) */}

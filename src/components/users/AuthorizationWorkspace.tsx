@@ -1420,7 +1420,8 @@ export function AuthorizationWorkspace({
           </CardContent>
         </Card>
       )}
-      <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur lg:pr-24">
+      {/* Da telefono il riquadro copriva mezza pagina anche senza niente da salvare: compare alla prima modifica. */}
+      <div className={`sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur lg:pr-24 ${changeCount || draft.history.length ? "" : "max-md:hidden"}`}>
         <p className="text-sm">
           <strong>{changeCount}</strong>{" "}
           {t(changeCount === 1 ? "modifica" : "attività e impostazioni modificate")}

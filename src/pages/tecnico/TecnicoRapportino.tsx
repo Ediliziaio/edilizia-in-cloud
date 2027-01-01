@@ -1,6 +1,7 @@
 import "@/components/shared/caricamento/caricamento.css";
+import { useFirma } from "@/hooks/useFirma";
 import { jsonPayload } from "@/lib/jsonPayload";
-import { useRef, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -50,10 +51,9 @@ export default function TecnicoRapportino() {
   const [fotoPreviews, setFotoPreviews] = useState<string[]>([]);
 
   // Step 4 — firma canvas
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const isDrawingRef = useRef(false);
   const [firmatoDa, setFirmatoDa] = useState("");
   const [hasSignature, setHasSignature] = useState(false);
+  const { riquadro, tela, cancella: cancellaFirma } = useFirma({ colore: "#ffffff", onTratto: () => setHasSignature(true) });
 
   // Scorte furgone
   const { data: scorte = [] } = useQuery({
@@ -81,60 +81,8 @@ export default function TecnicoRapportino() {
     (s: any) => (s.quantita - (decrementiFurgone[s.id] ?? 0)) > 0
   );
 
-  // Canvas firma helpers
-  const getPos = (e: React.MouseEvent | React.TouchEvent) => {
-    const canvas = canvasRef.current!;
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    if ("touches" in e) {
-      return {
-        x: (e.touches[0].clientX - rect.left) * scaleX,
-        y: (e.touches[0].clientY - rect.top) * scaleY,
-      };
-    }
-    return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
-    };
-  };
-
-  const startDraw = (e: React.MouseEvent | React.TouchEvent) => {
-    e.preventDefault();
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d")!;
-    isDrawingRef.current = true;
-    const pos = getPos(e);
-    ctx.beginPath();
-    ctx.moveTo(pos.x, pos.y);
-  };
-
-  const draw = (e: React.MouseEvent | React.TouchEvent) => {
-    e.preventDefault();
-    if (!isDrawingRef.current) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d")!;
-    ctx.lineWidth = 2.5;
-    ctx.lineCap = "round";
-    ctx.strokeStyle = "#ffffff";
-    const pos = getPos(e);
-    ctx.lineTo(pos.x, pos.y);
-    ctx.stroke();
-    setHasSignature(true);
-  };
-
-  const endDraw = (e: React.MouseEvent | React.TouchEvent) => {
-    e.preventDefault();
-    isDrawingRef.current = false;
-  };
-
   const clearCanvas = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d")!;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    cancellaFirma();
     setHasSignature(false);
   };
 
@@ -234,8 +182,8 @@ export default function TecnicoRapportino() {
 
       // Firma
       let firmaBase64: string | null = null;
-      if (hasSignature && canvasRef.current) {
-        firmaBase64 = canvasRef.current.toDataURL("image/png");
+      if (hasSignature && tela.current) {
+        firmaBase64 = tela.current.toDataURL("image/png");
       }
 
       // Get ticket for company_id
@@ -589,17 +537,10 @@ export default function TecnicoRapportino() {
 
             <div className="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
               <canvas
-                ref={canvasRef}
+                ref={riquadro}
                 width={600}
                 height={280}
                 className="w-full touch-none bg-slate-900 rounded-xl"
-                onMouseDown={startDraw}
-                onMouseMove={draw}
-                onMouseUp={endDraw}
-                onMouseLeave={endDraw}
-                onTouchStart={startDraw}
-                onTouchMove={draw}
-                onTouchEnd={endDraw}
                 style={{ cursor: "crosshair" }}
               />
             </div>

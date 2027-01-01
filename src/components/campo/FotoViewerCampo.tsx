@@ -3,10 +3,11 @@
  * più foto»). Si sfoglia col dito (o con le frecce), si vede «3 di 12», data e ora, la posizione. Si elimina solo
  * una foto propria: le altre le protegge già il database, qui il bottone non compare nemmeno.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, ExternalLink, Loader2, MapPinOff, Trash2, X } from "lucide-react";
 import type { FotoCantiere } from "@/hooks/useFotoCantiere";
+import { FotoZoom } from "@/components/ui/FotoZoom";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -32,7 +33,6 @@ export function FotoViewerCampo({ foto, indice, onVai, onChiudi, getSignedUrl, p
   const [link, setLink] = useState<{ path: string; url: string | null } | null>(null);
   const carica = link?.path !== corrente.storage_path;
   const url = carica ? null : link?.url ?? null;
-  const inizioTocco = useRef<number | null>(null);
   const prima = indice > 0;
   const dopo = indice < foto.length - 1;
 
@@ -82,32 +82,20 @@ export function FotoViewerCampo({ foto, indice, onVai, onChiudi, getSignedUrl, p
         ) : <span className="size-11" aria-hidden="true" />}
       </div>
 
-      <div className="relative flex min-h-0 flex-1 items-center justify-center"
-        // Dito, penna o mouse: gli eventi «pointer» valgono per tutti.
-        style={{ touchAction: "pan-y" }}
-        onPointerDown={e => { inizioTocco.current = e.clientX; }}
-        onPointerUp={e => {
-          const da = inizioTocco.current;
-          inizioTocco.current = null;
-          const a = e.clientX;
-          if (da == null || Math.abs(a - da) < 50) return;
-          // Nelle lingue da destra a sinistra il dito va al contrario, come nelle app di foto.
-          const avanti = (a < da) !== (document.documentElement.dir === "rtl");
-          if (avanti && dopo) onVai(indice + 1);
-          if (!avanti && prima) onVai(indice - 1);
-        }}>
+      <div className="relative flex min-h-0 flex-1 items-center justify-center">
         {carica ? <Loader2 className="size-7 animate-spin text-white/70" aria-label={t("Caricamento…")} />
-          : url ? <img src={url} alt={corrente.descrizione ?? t("Foto cantiere")} className="max-h-full max-w-full select-none object-contain" draggable={false} />
+          : url ? <FotoZoom src={url} alt={corrente.descrizione ?? t("Foto cantiere")}
+              onScorri={v => { if (v > 0 ? dopo : prima) onVai(indice + v); }} />
           : <p className="text-sm text-white/70">{t("Immagine non disponibile")}</p>}
         {prima && (
           <button type="button" onClick={() => onVai(indice - 1)} aria-label={t("Foto precedente")}
-            className="absolute start-2 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 active:bg-black/70">
+            className="absolute start-2 top-1/2 flex peer-data-[ingrandita=true]:hidden size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 active:bg-black/70">
             <ChevronLeft className="size-6 rtl:rotate-180" aria-hidden="true" />
           </button>
         )}
         {dopo && (
           <button type="button" onClick={() => onVai(indice + 1)} aria-label={t("Foto successiva")}
-            className="absolute end-2 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 active:bg-black/70">
+            className="absolute end-2 top-1/2 flex peer-data-[ingrandita=true]:hidden size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 active:bg-black/70">
             <ChevronRight className="size-6 rtl:rotate-180" aria-hidden="true" />
           </button>
         )}

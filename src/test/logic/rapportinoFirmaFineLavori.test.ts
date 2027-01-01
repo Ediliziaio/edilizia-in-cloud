@@ -20,7 +20,8 @@ describe("Fine lavori — FirmaPad riusabile", () => {
     const src = readFileSync(FIRMA_PAD, "utf8");
     expect(src).toContain("onChange: (dataUrl: string | null) => void");
     expect(src).toContain("toDataURL");
-    expect(src).toContain("onTouchStart");
+    // Dito, penna e mouse li segue il tratto comune a tutte le firme.
+    expect(src).toContain("useFirma(");
     expect(src).toContain("touch-none");
     expect(src).toContain("Cancella");
   });

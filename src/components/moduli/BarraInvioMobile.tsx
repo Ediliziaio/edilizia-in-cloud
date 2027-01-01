@@ -87,7 +87,7 @@ export function BarraInvioMobile({ onIndietro, titolo, generaPdf, pdfBloccato, o
   };
 
   return (
-    <div className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex items-center gap-2 rounded-2xl border bg-background/95 px-3 py-2.5 shadow-[0_-8px_20px_rgba(15,23,42,0.08)] backdrop-blur">
+    <div data-piede-telefono="staccato" className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex items-center gap-2 rounded-2xl border bg-background/95 px-3 py-2.5 shadow-[0_-8px_20px_rgba(15,23,42,0.08)] backdrop-blur">
       <Button variant="outline" size="icon" className="h-11 w-11 shrink-0" onClick={onIndietro} aria-label={t("Indietro")}>
         <ArrowLeft className="h-4 w-4" />
       </Button>

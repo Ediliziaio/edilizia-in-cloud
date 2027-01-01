@@ -3,11 +3,12 @@
  *
  * On confirm: PNG → upload media (type='signature') → callback.
  */
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Eraser, Check, X, Loader2 } from "lucide-react";
 import { uploadMedia, updateSurvey } from "@/lib/api/surveys";
 import { toast } from "sonner";
+import { useFirma } from "@/hooks/useFirma";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
@@ -20,84 +21,22 @@ export interface SignaturePadProps {
 
 export function SignaturePad({ surveyId, signerName, onConfirm, onCancel }: SignaturePadProps) {
   const t = useT();
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const confirmingRef = useRef(false);
-  const [drawing, setDrawing] = useState(false);
   const [hasDrawn, setHasDrawn] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [name, setName] = useState(signerName ?? "");
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    // Resize a parent
-    const resize = () => {
-      const parent = canvas.parentElement;
-      if (!parent) return;
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = parent.clientWidth * dpr;
-      canvas.height = parent.clientHeight * dpr;
-      canvas.style.width = parent.clientWidth + "px";
-      canvas.style.height = parent.clientHeight + "px";
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        ctx.scale(dpr, dpr);
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = "#0f172a"; // slate-900
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
-    };
-    resize();
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
-  }, []);
-
-  const getPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return { x: 0, y: 0 };
-    const rect = canvas.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
-  };
-
-  const handleDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (confirmingRef.current) return;
-    e.preventDefault();
-    const ctx = canvasRef.current?.getContext("2d");
-    if (!ctx) return;
-    const { x, y } = getPos(e);
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    setDrawing(true);
-  };
-
-  const handleMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawing || confirmingRef.current) return;
-    const ctx = canvasRef.current?.getContext("2d");
-    if (!ctx) return;
-    const { x, y } = getPos(e);
-    ctx.lineTo(x, y);
-    ctx.stroke();
-    setHasDrawn(true);
-  };
-
-  const handleUp = () => setDrawing(false);
+  const { riquadro, tela, cancella: cancellaFirma } = useFirma({ colore: "#0f172a", sfondo: "#ffffff", adatta: true, onTratto: () => setHasDrawn(true) });
 
   const clear = () => {
     if (confirmingRef.current) return;
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    cancellaFirma();
     setHasDrawn(false);
   };
 
   const confirm = async () => {
     if (confirmingRef.current) return;
-    const canvas = canvasRef.current;
+    const canvas = tela.current;
     if (!canvas || !hasDrawn) {
       toast.error(t("Firma assente. Disegna sopra per firmare."));
       return;
@@ -157,18 +96,16 @@ export function SignaturePad({ surveyId, signerName, onConfirm, onCancel }: Sign
         </label>
       </div>
 
-      <div className="flex-1 relative bg-white p-3">
-        <canvas
-          ref={canvasRef}
-          aria-label={t("Riquadro per la firma")}
-          aria-busy={uploading}
-          onPointerDown={handleDown}
-          onPointerMove={handleMove}
-          onPointerUp={handleUp}
-          onPointerLeave={handleUp}
-          className="w-full h-full border-2 border-dashed border-muted-foreground/30 rounded-lg touch-none cursor-crosshair"
-          style={{ touchAction: "none", pointerEvents: uploading ? "none" : "auto" }}
-        />
+      <div className="flex-1 relative bg-white">
+        <div className="absolute inset-3 overflow-hidden rounded-lg border-2 border-dashed border-muted-foreground/30">
+          <canvas
+            ref={riquadro}
+            aria-label={t("Riquadro per la firma")}
+            aria-busy={uploading}
+            className="block h-full w-full touch-none cursor-crosshair"
+            style={{ touchAction: "none", pointerEvents: uploading ? "none" : "auto" }}
+          />
+        </div>
       </div>
 
       <div className="p-3 border-t flex gap-2">

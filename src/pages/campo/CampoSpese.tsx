@@ -261,11 +261,13 @@ export default function CampoSpese() {
         <input value={nota} onChange={(e) => setNota(e.target.value.slice(0, 500))} aria-label={t("Nota (facoltativa)")}
           placeholder={t("Nota (facoltativa)")} className="min-h-11 w-full rounded-xl border bg-background px-3 text-sm" />
 
-        <button type="button" onClick={() => invia.mutate()} disabled={!importo || !spostamento || invia.isPending}
-          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-base font-bold text-primary-foreground disabled:opacity-50">
-          {invia.isPending && <Loader2 className="size-5 animate-spin" aria-hidden="true" />}
-          {importo ? t("Invia {importo} all'ufficio", { importo: euro(importo) }) : t("Invia all'ufficio")}
-        </button>
+        <div className="max-md:sticky max-md:bottom-[calc(env(safe-area-inset-bottom)-1.25rem)] max-md:z-30 max-md:rounded-2xl max-md:bg-background">
+          <button type="button" onClick={() => invia.mutate()} disabled={!importo || !spostamento || invia.isPending}
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-base font-bold text-primary-foreground disabled:opacity-50">
+            {invia.isPending && <Loader2 className="size-5 animate-spin" aria-hidden="true" />}
+            {importo ? t("Invia {importo} all'ufficio", { importo: euro(importo) }) : t("Invia all'ufficio")}
+          </button>
+        </div>
       </section>
 
       {(totali.inAttesa > 0 || totali.daRimborsare > 0) && (

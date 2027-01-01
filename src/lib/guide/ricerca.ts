@@ -164,15 +164,22 @@ const paroleAPezzi = (testo: string) => normalizza(testo).split(" ").map(radice)
  * Somiglianza fra domanda e guide a pezzi di parola (BM25). Trova ciò che il vocabolario non conosce: refusi, parole
  * derivate, modi di dire scritti quasi uguali nei titoli. Da sola non basta: non sa che «bolla» e «DDT» sono la stessa cosa.
  */
-function preparaPezzi(guide: GuidaIndicizzata[]) {
-  const quante = guide.map(g => {
+/** Ogni quante guide la preparazione si lascia interrompere. */
+const OGNI = 25;
+
+function* preparaPezzi(guide: GuidaIndicizzata[]): Generator<undefined, (domanda: string) => {
+  simile: Float64Array; ritrovata: (g: GuidaIndicizzata) => boolean;
+}> {
+  const quante: Map<string, number>[] = [];
+  for (const g of guide) {
+    if (quante.length % OGNI === 0) yield;
     const m = new Map<string, number>();
     const segna = (testo: string, peso: number) => { for (const t of paroleAPezzi(testo).flat()) m.set(t, (m.get(t) ?? 0) + peso); };
     segna(g.titolo, 2);
     for (const d of g.domande ?? []) segna(d, 1);
     for (const d of g.faq ?? []) segna(d, 0.5);
-    return m;
-  });
+    quante.push(m);
+  }
   const lunghezze = quante.map(m => { let s = 0; for (const n of m.values()) s += n; return s; });
   const media = lunghezze.reduce((a, b) => a + b, 0) / (guide.length || 1) || 1;
   const dove = new Map<string, { guida: number; peso: number }[]>();
@@ -275,17 +282,53 @@ function racconti(guide: GuidaIndicizzata[]) {
   return pronti;
 }
 
-const PRONTI = new WeakMap<GuidaIndicizzata[], ReturnType<typeof prepara>>();
-/** Preparare duemila guide blocca la pagina per qualche istante: si fa una volta sola per lo stesso elenco. */
-export function creaRicerca(guide: GuidaIndicizzata[]) {
+type Motore = ReturnType<typeof prepara> extends Generator<unknown, infer R> ? R : never;
+const PRONTI = new WeakMap<GuidaIndicizzata[], Motore>();
+const AVVIATI = new WeakMap<GuidaIndicizzata[], ReturnType<typeof prepara>>();
+
+/** Manda avanti la preparazione dell'elenco finché `ancora` lo permette; da dove era rimasta. */
+function avanza(guide: GuidaIndicizzata[], ancora: () => boolean): Motore | undefined {
   let motore = PRONTI.get(guide);
-  if (!motore) PRONTI.set(guide, motore = prepara(guide));
-  return motore;
+  if (motore) return motore;
+  let lavoro = AVVIATI.get(guide);
+  if (!lavoro) AVVIATI.set(guide, lavoro = prepara(guide));
+  do {
+    const passo = lavoro.next();
+    if (passo.done) {
+      motore = passo.value;
+      PRONTI.set(guide, motore);
+      AVVIATI.delete(guide);
+      return motore;
+    }
+  } while (ancora());
+  return undefined;
 }
 
-function prepara(guide: GuidaIndicizzata[]) {
+/** Preparare duemila guide blocca la pagina per qualche istante: si fa una volta sola per lo stesso elenco. */
+export function creaRicerca(guide: GuidaIndicizzata[]): Motore {
+  return avanza(guide, () => true)!;
+}
+
+/**
+ * Prepara la ricerca prima che serva, un pezzetto alla volta: chi poi scrive non trova la pagina ferma.
+ * Se scrive mentre la preparazione è a metà, `creaRicerca` finisce il resto. Restituisce come fermarla.
+ */
+export function scaldaRicerca(guide: GuidaIndicizzata[]): () => void {
+  let timer: ReturnType<typeof setTimeout>;
+  const pezzo = () => {
+    const fino = performance.now() + 12;
+    if (!avanza(guide, () => performance.now() < fino)) timer = setTimeout(pezzo, 16);
+  };
+  // La pagina prima si disegna, poi si lavora in sottofondo.
+  timer = setTimeout(pezzo, 600);
+  return () => clearTimeout(timer);
+}
+
+function* prepara(guide: GuidaIndicizzata[]) {
   const presenze = new Map<string, number>();
-  const voci: Voce[] = guide.map(guida => {
+  const voci: Voce[] = [];
+  for (const guida of guide) {
+    if (voci.length % OGNI === 0) yield;
     const pesi = new Map<string, number>();
     const segna = (termini: Iterable<string>, peso: number) => { for (const t of termini) pesi.set(t, Math.max(pesi.get(t) ?? 0, peso)); };
     const titolo = leggi(guida.titolo);
@@ -295,8 +338,8 @@ function prepara(guide: GuidaIndicizzata[]) {
     for (const f of guida.faq ?? []) segna(insieme(leggi(f)), PESI.faq);
     if (guida.testo) segna(insieme(leggi(guida.testo)), PESI.testo);
     for (const t of pesi.keys()) presenze.set(t, (presenze.get(t) ?? 0) + 1);
-    return { guida, pesi, domande: [titolo, ...domande].map(d => ({ termini: insieme(d), azioni: d.azioni })), azioni: new Set([...titolo.azioni, ...domande.flatMap(d => [...d.azioni])]), titolo: insieme(titolo) };
-  });
+    voci.push({ guida, pesi, domande: [titolo, ...domande].map(d => ({ termini: insieme(d), azioni: d.azioni })), azioni: new Set([...titolo.azioni, ...domande.flatMap(d => [...d.azioni])]), titolo: insieme(titolo) });
+  }
   // Una voce senza termini in comune avrebbe comunque punteggio zero.
   const indice = new Map<string, number[]>();
   voci.forEach((v, i) => {
@@ -324,7 +367,7 @@ function prepara(guide: GuidaIndicizzata[]) {
     const simili = iniziali.get(p[0])?.filter(v => refuso(p, v));
     return simili?.length === 1 ? simili[0] : p;
   }
-  const confrontaPezzi = preparaPezzi(guide);
+  const confrontaPezzi = yield* preparaPezzi(guide);
   const perId = new Map(guide.map(g => [g.id, g]));
   const rarita = (t: string) => Math.log(1 + guide.length / (1 + (presenze.get(t) ?? 0)));
   const lessico = [...presenze.keys()].filter(t => !t.startsWith("#"));

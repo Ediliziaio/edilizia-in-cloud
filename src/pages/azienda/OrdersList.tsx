@@ -44,7 +44,7 @@ import { useRiepilogoCommesse } from "@/hooks/useRiepilogoCommesse";
 import { RiepilogoCommesseScelta } from "@/components/orders/RiepilogoCommesseScelta";
 import { CATALOGO_RIQUADRI, commesseInRitardo, margineDelPeriodo, riquadriVisibili, serieVisibili, usaGenerali, type RiquadroRiepilogo } from "@/lib/orders/riepilogoCommesse";
 import { useCruscottoGenerali } from "@/hooks/useCruscottoGenerali";
-import { Plus, Package, Trash2, LayoutList, Columns3, Upload, MoreHorizontal, ChevronLeft, ChevronRight, ClipboardList, ShoppingCart, AlertTriangle, PieChart, SlidersHorizontal, Columns, ArrowUpDown, FileCheck, FileText, FileSpreadsheet, ChevronDown, Users as UsersIcon, Target, ShieldCheck, ShoppingBag, Euro, TrendingUp, AlertCircle, Settings2, Clock, Wrench, CheckCircle2, FolderOpen, Coins, Percent, Wallet, History, ReceiptEuro, Landmark, Hammer, Building2, Map as MapIcon, FileQuestion, NotebookPen, Search } from "lucide-react";
+import { Plus, Package, Trash2, LayoutList, Columns3, Upload, MoreHorizontal, ChevronLeft, ChevronRight, ClipboardList, ShoppingCart, AlertTriangle, PieChart, SlidersHorizontal, Columns, ArrowUpDown, FileCheck, FileText, FileSpreadsheet, ChevronDown, Users as UsersIcon, Target, ShieldCheck, ShoppingBag, Euro, TrendingUp, AlertCircle, Settings2, Clock, Wrench, CheckCircle2, FolderOpen, Coins, Percent, Wallet, History, ReceiptEuro, Landmark, Hammer, Building2, Map as MapIcon, FileQuestion, NotebookPen } from "lucide-react";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { PaginaVuota } from "@/components/dashboard/PezziCruscotti";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -84,7 +84,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs } from "@/components/ui/tabs";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { seguiLuce } from "@/lib/luceVetro";
-import { Input } from "@/components/ui/input";
+import { RicercaElenco } from "@/components/shared/RicercaElenco";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -1700,8 +1700,7 @@ function OrdersListInner() {
   </span>;
   const barraTablet = <BarraElenco label={t("Filtri")} destra={<>{opzioniTabella}{vista}</>}>
     <div className={RICERCA_ELENCO}>
-      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-      <Input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder={t("Cerca commesse")} aria-label={t("Cerca commesse")} className="h-8 pl-8 text-xs" />
+      <RicercaElenco value={searchQuery} onChange={setSearchQuery} placeholder={t("Cerca commesse")} />
     </div>
     <SceltaStato valore={statusFilter} onScegli={setStatusFilter} statuses={pipelineSelezionata?.fasi ?? statuses} />
     <Button variant="outline" size="sm" aria-haspopup="dialog" onClick={() => setFiltriCompattiAperti(true)} className="h-8 gap-1.5 px-2.5 text-xs">
@@ -2127,7 +2126,7 @@ function OrdersListInner() {
             </PaginaVuota>
           ) : visibleOrders.length === 0 && viewMode !== "pipeline" ? (
             <Card>
-              <CardContent className="p-12 text-center">
+              <CardContent className="flex flex-col items-center gap-2 p-6 text-center sm:p-12">
                 <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
                 <h3 className="text-lg font-medium mb-2">{t("Nessuna commessa trovata")}</h3>
                 <p className="text-muted-foreground mb-4">
@@ -2141,9 +2140,10 @@ function OrdersListInner() {
                     ma non aveva escape per altri filtri (status/cliente/anno/etc). */}
                 {controlFocus !== "all" ? (
                   <Button variant="outline" onClick={() => setControlFocus("all")}>
-                    {t("Mostra tutte le commesse")}
+                    {t("Rimuovi focus operativo")}
                   </Button>
-                ) : hasAnyFilter ? (
+                ) : null}
+                {hasAnyFilter ? (
                   <Button variant="outline" onClick={clearAllFilters} className="gap-2">
                     {t("Pulisci tutti i filtri")}
                   </Button>

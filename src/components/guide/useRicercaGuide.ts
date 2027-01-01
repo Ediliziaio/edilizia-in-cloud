@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { creaRicerca, type Archivio, type VoceArchivio } from "@/lib/guide/archivio";
+import { useEffect, useMemo } from "react";
+import { creaRicerca, scaldaRicerca, type Archivio, type VoceArchivio } from "@/lib/guide/archivio";
 import { LIMITE, normalizza, type EsitoRicerca } from "@/lib/guide/ricerca";
 import { usePassaggi } from "./Risultati";
 import { useSceltaGuida } from "./useSceltaGuida";
@@ -12,6 +12,7 @@ const frase = (s: string) => normalizza(s).replace(/^come /, "");
  * pagina negata non deve aprire una guida diversa per somiglianza. */
 export function useRicercaGuide(archivio: Archivio | null | undefined, guide: VoceArchivio[], domanda: string) {
   const cerca = domanda.length >= 3 && !!archivio;
+  useEffect(() => archivio && guide.length ? scaldaRicerca(guide) : undefined, [archivio, guide]);
   const motore = useMemo(() => {
     if (!cerca || !archivio) return;
     const ammesse = new Set(guide);

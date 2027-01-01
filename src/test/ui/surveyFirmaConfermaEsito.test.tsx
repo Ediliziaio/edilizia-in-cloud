@@ -12,8 +12,8 @@ import FirmaCliente from "@/pages/azienda/sopralluoghi/FirmaCliente";
 beforeEach(() => {
   state.save.mockReset(); state.upload.mockReset(); state.success.mockClear(); state.error.mockClear(); state.legacy.mockClear(); state.signed = true;
   state.upload.mockResolvedValue({ url: "https://example.invalid/firma-simulata.png" });
-  vi.stubGlobal("PointerEvent", MouseEvent);
-  const context = { scale: vi.fn(), fillRect: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn() } as unknown as CanvasRenderingContext2D;
+  vi.stubGlobal("PointerEvent", class extends MouseEvent { pointerId = 1; });
+  const context = { setTransform: vi.fn(), clearRect: vi.fn(), fillRect: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), arc: vi.fn(), closePath: vi.fn(), fill: vi.fn() } as unknown as CanvasRenderingContext2D;
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context);
   vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((callback) => callback(new Blob(["firma solo simulata"], { type: "image/png" })));
 });
@@ -22,8 +22,8 @@ function setup() {
   const confirmed = vi.fn();
   render(<SignaturePad surveyId="sopralluogo-demo" onConfirm={confirmed} />);
   const canvas = document.querySelector("canvas")!;
-  fireEvent.pointerDown(canvas, { clientX: 10, clientY: 10 });
-  fireEvent.pointerMove(canvas, { clientX: 20, clientY: 20 });
+  fireEvent.pointerDown(canvas, { clientX: 10, clientY: 10, buttons: 1 });
+  fireEvent.pointerMove(canvas, { clientX: 20, clientY: 20, buttons: 1 });
   fireEvent.pointerUp(canvas);
   return confirmed;
 }
