@@ -1,16 +1,15 @@
 /**
- * Un reso dal cantiere, da confermare. Di ogni avanzo si dice se è riutilizzabile o un recupero senza valore.
- * La merce che in magazzino non era mai passata è quella consegnata dal fornitore direttamente in cantiere, o
- * scritta a mano dall'operaio (01/01/2027). Chi la riceve dice dove va: su un articolo che c'è già (proposto se il
- * nome è lo stesso), come articolo nuovo, oppure che non è arrivata. Solo allora la giacenza sale.
+ * Un reso dal cantiere, da confermare con un tocco. Ciò che avanza vale quanto è stato pagato: 2 sacchi su 10
+ * tornano al prezzo della bolla o della fattura, e quel costo lascia la commessa. Non c'è niente da scegliere.
+ * La merce mai passata dal magazzino (consegnata direttamente in cantiere, o scritta a mano dall'operaio) si somma
+ * all'articolo con lo stesso nome, se c'è, altrimenti ne nasce uno nuovo nel deposito predefinito. «Cambia» per le eccezioni.
  */
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Loader2, PackagePlus, X } from "lucide-react";
+import { Check, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SceltaArticolo } from "@/components/warehouse/SceltaArticolo";
-import { ValoreAvanzo } from "@/components/warehouse/ValoreAvanzo";
 import { WarehouseSelect } from "@/components/warehouse/WarehouseSelect";
 import { useWarehouses } from "@/hooks/useWarehouses";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,7 +23,7 @@ import { cn } from "@/lib/utils";
 
 interface Riga { stock_item_id: string | null; name: string; quantita: number; unita?: string | null; origine?: string }
 interface Articolo { id: string; name: string; internal_code: string | null; barcode: string | null; unita_misura: string | null; tracking_mode: string; warehouses: { name: string } | null }
-interface Scelta { modo: "articolo" | "nuovo" | "escludi"; articolo: string; quantita: string }
+interface Scelta { modo: "articolo" | "nuovo" | "escludi"; articolo: string; quantita: string; aperta: boolean }
 
 export function ResoDaSistemare({ companyId, righe, busy, onConferma, onRifiuta }: {
   companyId: string; righe: Riga[]; busy: boolean;
@@ -32,9 +31,8 @@ export function ResoDaSistemare({ companyId, righe, busy, onConferma, onRifiuta 
 }) {
   const t = useT();
   const [scelte, setScelte] = useState<Record<number, Partial<Scelta>>>({});
-  const [recupero, setRecupero] = useState<Record<number, boolean>>({});
   const [deposito, setDeposito] = useState<string | null>(null);
-  const { warehouses } = useWarehouses();
+  const { warehouses, isLoading: caricaDepositi } = useWarehouses();
   const magazzino = deposito ?? warehouses.find(w => w.is_default)?.id ?? (warehouses.length === 1 ? warehouses[0].id : null);
   const elenco = useQuery({
     queryKey: ["reso-articoli", companyId],
@@ -50,45 +48,35 @@ export function ResoDaSistemare({ companyId, righe, busy, onConferma, onRifiuta 
     if (riga.stock_item_id) return [];
     const proposto = articoli.find(a => stessoMateriale(a.name, riga.name) && unitaConfrontabile(a.unita_misura) === unitaConfrontabile(riga.unita))?.id ?? "";
     const s = scelte[indice] ?? {};
-    const modo = s.modo ?? (proposto || s.articolo ? "articolo" : undefined);
+    const modo = s.modo ?? (proposto || s.articolo ? "articolo" : elenco.isSuccess ? "nuovo" : undefined);
     const articolo = s.articolo ?? proposto;
     const scelto = modo === "articolo" ? articoli.find(a => a.id === articolo) : undefined;
     const altraUnita = !!scelto && unitaConfrontabile(scelto.unita_misura) !== unitaConfrontabile(riga.unita);
     // Con un'altra unità la quantità dell'operaio non vale: si scrive quella dell'articolo.
     const quantita = s.quantita ?? (altraUnita ? "" : formatoInputQuantita.format(Number(riga.quantita)));
     const pronta = modo === "escludi" || ((modo === "nuovo" ? !!magazzino : !!scelto) && quantitaPrelievo(quantita) > 0);
-    return [{ indice, riga, modo, articolo, unita: scelto?.unita_misura ?? riga.unita, altraUnita, quantita, pronta }];
+    // Chiusa basta una riga di testo; si apre da sola quando manca qualcosa che solo una persona sa.
+    const aperta = !!s.aperta || altraUnita || elenco.isError || (modo === "nuovo" && !magazzino && !caricaDepositi);
+    const destinazione = modo === "nuovo" ? t("Nuovo articolo in {deposito}", { deposito: warehouses.find(w => w.id === magazzino)?.name ?? "…" })
+      : scelto ? t("Si somma a {nome}", { nome: [scelto.name, scelto.warehouses?.name].filter(Boolean).join(" · ") }) : t("Caricamento…");
+    return [{ aperta, destinazione, indice, riga, modo, articolo, unita: scelto?.unita_misura ?? riga.unita, altraUnita, quantita, pronta }];
   });
   const cambia = (indice: number, modifica: Partial<Scelta>) => setScelte(prima => ({ ...prima, [indice]: { ...prima[indice], ...modifica } }));
   const arrivaQualcosa = righe.some(r => r.stock_item_id) || voci.some(v => v.modo !== "escludi");
   const pronto = voci.every(v => v.pronta) && arrivaQualcosa && !busy;
-  const valore = (indice: number, nome: string) => <ValoreAvanzo nome={nome} senzaValore={!!recupero[indice]} disabled={busy}
-    onCambia={senzaValore => setRecupero(prima => ({ ...prima, [indice]: senzaValore }))} />;
-  const senza = (indice: number) => recupero[indice] ? { senza_valore: true } : {};
-  const conferma = () => onConferma(Object.fromEntries([
-    ...righe.flatMap((r, indice) => r.stock_item_id && recupero[indice] ? [[indice, senza(indice)]] : []),
-    ...voci.map(v => [v.indice, v.modo === "escludi" ? { escludi: true }
-      : { ...(v.modo === "nuovo" ? { warehouse_id: magazzino } : { stock_item_id: v.articolo }), quantita: quantitaPrelievo(v.quantita), ...senza(v.indice) }])]));
+  const conferma = () => onConferma(Object.fromEntries(voci.map(v => [v.indice, v.modo === "escludi" ? { escludi: true }
+    : { ...(v.modo === "nuovo" ? { warehouse_id: magazzino } : { stock_item_id: v.articolo }), quantita: quantitaPrelievo(v.quantita) }])));
 
   return (
     <div className="mt-2 space-y-2">
-      {voci.length < righe.length && (
-        <ul className="divide-y rounded-lg border">
-          {righe.map((riga, indice) => riga.stock_item_id && (
-            <li key={indice} className="space-y-2 p-2.5 text-sm">
-              <div className="flex items-start justify-between gap-2">
-                <span className="min-w-0 break-words font-medium">{riga.name}</span>
-                <span className="shrink-0 font-semibold tabular-nums">× {formatoInputQuantita.format(Number(riga.quantita))}{riga.unita ? ` ${riga.unita}` : ""}</span>
-              </div>
-              {valore(indice, riga.name)}
-            </li>
-          ))}
-        </ul>
-      )}
-      {voci.length > 0 && <>
-      <p className="text-xs text-muted-foreground">{t("Questa merce non era mai entrata in magazzino: scegli l’articolo su cui caricarla.")}</p>
       <ul className="divide-y rounded-lg border">
-        {voci.map(({ indice, riga, modo, articolo, unita, altraUnita, quantita }) => (
+        {righe.map((riga, indice) => riga.stock_item_id && (
+          <li key={indice} className="flex items-start justify-between gap-2 p-2.5 text-sm">
+            <span className="min-w-0 break-words font-medium">{riga.name}</span>
+            <span className="shrink-0 font-semibold tabular-nums">× {formatoInputQuantita.format(Number(riga.quantita))}{riga.unita ? ` ${riga.unita}` : ""}</span>
+          </li>
+        ))}
+        {voci.map(({ aperta, destinazione, indice, riga, modo, articolo, unita, altraUnita, quantita }) => (
           <li key={indice} className="space-y-2 p-2.5 text-sm">
             <div className="flex items-start justify-between gap-2">
               <span className="min-w-0 break-words font-medium"><span className={cn(modo === "escludi" && "text-muted-foreground line-through")}>{riga.name}</span>
@@ -104,14 +92,6 @@ export function ResoDaSistemare({ companyId, righe, busy, onConferma, onRifiuta 
             </div>
             {modo !== "escludi" && (
               <div className="flex flex-wrap items-center gap-2">
-                {modo === "nuovo"
-                  ? <WarehouseSelect className="min-w-44 flex-1 max-md:w-full max-md:flex-none max-md:min-h-11" value={magazzino} onChange={setDeposito} disabled={busy} />
-                  : <SceltaArticolo className="min-w-44 flex-1 max-md:w-full max-md:flex-none" etichetta={t("Articolo per {nome}", { nome: riga.name })} articoli={articoli} valore={articolo} disabled={busy}
-                      lettura={elenco.isError ? "fallita" : elenco.isLoading ? "in corso" : "pronta"} onScegli={id => cambia(indice, { modo: "articolo", articolo: id, quantita: undefined })} />}
-                <Button type="button" size="sm" variant="outline" className="gap-1.5 max-md:min-h-11" disabled={busy}
-                  onClick={() => cambia(indice, { modo: modo === "nuovo" ? "articolo" : "nuovo", quantita: undefined })}>
-                  {modo === "nuovo" ? t("Articolo esistente") : <><PackagePlus className="h-4 w-4" />{t("Nuovo articolo")}</>}
-                </Button>
                 {modo && (
                   <label className="flex items-center gap-1.5">
                     <Input inputMode="decimal" value={quantita} disabled={busy} onChange={e => cambia(indice, { quantita: e.target.value })}
@@ -119,15 +99,26 @@ export function ResoDaSistemare({ companyId, righe, busy, onConferma, onRifiuta 
                     <span className="text-muted-foreground">{unita}</span>
                   </label>
                 )}
-                {modo && valore(indice, riga.name)}
+                <span className="min-w-0 flex-1 text-xs text-muted-foreground">{destinazione}</span>
+                {!aperta && <Button type="button" size="sm" variant="link" className="px-1 max-md:min-h-11" disabled={busy} aria-label={t("Cambia articolo per {nome}", { nome: riga.name })}
+                  onClick={() => cambia(indice, { aperta: true })}>{t("Cambia")}</Button>}
+                {aperta && <div className="flex w-full flex-wrap items-center gap-2">
+                  {modo === "nuovo"
+                    ? <WarehouseSelect className="min-w-44 flex-1 max-md:w-full max-md:flex-none max-md:min-h-11" value={magazzino} onChange={setDeposito} disabled={busy} />
+                    : <SceltaArticolo className="min-w-44 flex-1 max-md:w-full max-md:flex-none" etichetta={t("Articolo per {nome}", { nome: riga.name })} articoli={articoli} valore={articolo} disabled={busy}
+                        lettura={elenco.isError ? "fallita" : elenco.isLoading ? "in corso" : "pronta"} onScegli={id => cambia(indice, { modo: "articolo", articolo: id, quantita: undefined })} />}
+                  <Button type="button" size="sm" variant="outline" className="max-md:min-h-11" disabled={busy}
+                    onClick={() => cambia(indice, { modo: modo === "nuovo" ? "articolo" : "nuovo", quantita: undefined })}>
+                    {modo === "nuovo" ? t("Articolo esistente") : t("Nuovo articolo")}
+                  </Button>
+                </div>}
                 {altraUnita && <p className="w-full text-xs text-amber-800">{t("L’articolo si conta in {unita}: scrivi quanti ne entrano.", { unita: unita ?? "pz" })}</p>}
               </div>
             )}
           </li>
         ))}
       </ul>
-      </>}
-      {voci.some(v => v.riga.origine === "cantiere" && v.modo !== "escludi" && !recupero[v.indice]) && (
+      {(voci.length < righe.length || voci.some(v => v.riga.origine === "cantiere" && v.modo !== "escludi")) && (
         <p className="text-xs text-muted-foreground">{t("Il costo di ciò che torna passa dalla commessa al magazzino, anche se la fattura arriva dopo.")}</p>
       )}
       <div className="flex gap-2 max-sm:flex-col-reverse">
