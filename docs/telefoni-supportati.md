@@ -48,7 +48,7 @@ I dati sono finti e vuoti e nessuna richiesta esce dalla macchina: si prova la f
 - Girare il telefono, aprire un pieghevole o dividere lo schermo può far passare una pagina dalla versione da telefono a
   quella da computer. Il contenuto deve restare nello stesso punto dell'albero React (stessa `key`), altrimenti il modulo
   si rifà da capo e si perde ciò che si stava scrivendo. Lo controlla `src/test/ui/rotazioneNonPerdeIlTesto.test.tsx`.
-- `AdminLayout` ha ancora due alberi separati: nel superadmin la pagina riparte passando la soglia dei 768 px.
+- `AdminLayout` dal 01/01/2027 ha un albero solo, come `SettingsLayout`: `<main>` e `<Outlet>` restano allo stesso posto sopra e sotto i 768 px.
 - Con i caratteri ingranditi del browser `html` prende `data-testo-grande`: le scritte dei pulsanti vanno a capo.
 - Nell'app Android, mentre si scrive con la tastiera aperta, `html` prende `data-tastiera` e la barra in basso si toglie.
 
@@ -59,6 +59,6 @@ Le correzioni sono nei componenti comuni, non per modello. Nessun telefono fisic
 
 Limiti noti:
 - circa 80 pagine, quasi tutte pubbliche, hanno animazioni e non si fermano entro 15 secondi: vengono misurate lo stesso;
-- nell'area amministrativa il passaggio dei 768 px rimonta ancora la pagina;
 - testo bianco sull'arancio del marchio sotto il rapporto di contrasto AA;
-- Magazzino e prima apertura del rapportino si spostano ancora durante il caricamento (CLS oltre 0,1 in laboratorio).
+- la prima volta in assoluto che si apre il rapportino la pagina si sposta quando arriva l'avviso della posizione (CLS 0,19 in
+  laboratorio); dalle volte dopo il posto è già tenuto (`lib/mobile/postoRicordato.ts`).
