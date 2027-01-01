@@ -29,8 +29,8 @@ export function CommissionContractDetails({ orderId }: { orderId: string }) {
   });
   const unit = useIncassiUnita(query.data?.order?.id);
   const order = query.data?.order;
-  if (query.isPending || unit.isFetching) return <div role="status" className="rounded-xl border bg-muted/30 p-6 text-sm text-muted-foreground">{t("Caricamento contratto e incassi cliente…")}</div>;
-  if (query.isError || !order) return <div role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm">{t("Contratto e incassi non disponibili. Nessun importo viene interpretato come zero.")} <Button variant="outline" size="sm" onClick={() => void query.refetch()}>{t("Riprova")}</Button></div>;
+  if (query.isPending || (unit.isEnabled && unit.isPending)) return <div role="status" className="rounded-xl border bg-muted/30 p-6 text-sm text-muted-foreground">{t("Caricamento contratto e incassi cliente…")}</div>;
+  if (query.isError || !order || (unit.isEnabled && unit.isError)) return <div role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm">{t("Contratto e incassi non disponibili. Nessun importo viene interpretato come zero.")} <Button variant="outline" size="sm" onClick={() => void (unit.isEnabled && unit.isError && !query.isError ? unit.refetch() : query.refetch())}>{t("Riprova")}</Button></div>;
   if (order.workflow_kind === "generale" || order.workflow_kind === "intervento" || order.vat_rate == null || order.total_amount == null) return <div className="rounded-xl border p-4 text-sm">{t("I dati economici di questa commessa vanno verificati nel contratto di origine.")} <Link className="text-primary underline" to={`/azienda/ordini/${order.id}`}>{t("Apri contratto")}</Link></div>;
   const financials = (() => {
     try {
@@ -59,7 +59,7 @@ export function CommissionContractDetails({ orderId }: { orderId: string }) {
         {[{ label: "Totale da incassare da contratto", amount: totals.totaleLordo, icon: Wallet }, { label: "Già incassato", amount: totals.incassatoLordo, icon: ArrowDownLeft }, { label: "Residuo da incassare", amount: totals.daIncassareLordo, icon: Clock3 }].map(({ label, amount, icon: Icon }) => <div key={label} className="rounded-xl border p-4"><p className="flex items-center gap-2 text-xs text-muted-foreground"><Icon className="h-4 w-4" />{t(label)}</p><p className="mt-2 text-xl font-semibold tabular-nums">{formatCurrency(amount)}</p></div>)}
       </div>
       <p className="text-xs text-muted-foreground">{t("Incassi e rate IVA inclusa. Il pagamento del cliente è distinto dal pagamento della provvigione.")}{totals.costoFinanziaria > 0 && " " + t("Costo finanziaria: {importo}.", { importo: formatCurrency(totals.costoFinanziaria) })}</p>
-      {unit.isFetching ? <p role="status" className="text-xs text-muted-foreground">{t("Verifica incassi dell'unità immobiliare…")}</p> : (unit.data?.incassi ?? 0) > 0 || (unit.data?.permute ?? 0) > 0 ? <p className="text-xs text-muted-foreground">{t("Il riepilogo considera anche incassi e permute dell'unità immobiliare; la tabella sotto riporta il piano rate.")}</p> : null}
+      {(unit.data?.incassi ?? 0) > 0 || (unit.data?.permute ?? 0) > 0 ? <p className="text-xs text-muted-foreground">{t("Il riepilogo considera anche incassi e permute dell'unità immobiliare; la tabella sotto riporta il piano rate.")}</p> : null}
       <div className="overflow-x-auto rounded-xl border">
         <Table className="[&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
           <TableHeader><TableRow><TableHead>{t("Rata")}</TableHead><TableHead>{t("Scadenza prevista")}</TableHead><TableHead>{t("Data incasso")}</TableHead><TableHead className="text-right">{t("Importo")}</TableHead><TableHead className="text-right">{t("Incassato")}</TableHead><TableHead className="text-right">{t("Residuo")}</TableHead><TableHead>{t("Situazione")}</TableHead></TableRow></TableHeader>

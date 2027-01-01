@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { TabDashboard } from "@/components/controllo-gestione/tabs/TabDashboard";
 
-const varianti = vi.hoisted(() => ({ attesa: false, avvio: vi.fn(), erroreCassa: false, parziale: false, riprova: vi.fn(), altre: vi.fn(), grafico: vi.fn() }));
-const q = <T,>(data: T) => ({ data, isLoading: false, isError: false, refetch: varianti.altre });
+const varianti = vi.hoisted(() => ({ attesa: false, rinnovo: false, avvio: vi.fn(), erroreCassa: false, parziale: false, riprova: vi.fn(), altre: vi.fn(), grafico: vi.fn() }));
+const q = <T,>(data: T) => ({ data, isLoading: false, isFetching: varianti.rinnovo, isError: false, refetch: varianti.altre });
 const voce = (codice: string, valore: number) => ({ codice, label: codice, tipo: "voce", valore });
 
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
@@ -36,7 +36,9 @@ vi.mock("recharts", () => ({
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   varianti.attesa = false;
+  varianti.rinnovo = false;
   varianti.erroreCassa = false;
   varianti.parziale = false;
   vi.clearAllMocks();
@@ -65,6 +67,8 @@ describe("Dashboard del controllo di gestione", () => {
   });
 
   it("i ricavi si confrontano con lo stesso periodo dell'anno prima; EBITDA e utile dell'anno in corso no", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 9, 21, 12));
     render(<MemoryRouter><TabDashboard anno={2026} /></MemoryRouter>);
     // 4.655.616,76 contro 4.000.000 → +16,4%, verde.
     const pillola = screen.getByText(/\+16,4%/);
@@ -123,7 +127,16 @@ it("dà precedenza al CE e sblocca le letture secondarie dopo i primi KPI", () =
   }
   expect(varianti.avvio).not.toHaveBeenCalledWith(expect.anything(), true);
   varianti.attesa = false;
+  varianti.rinnovo = false;
   rerender(<MemoryRouter><TabDashboard anno={2026} /></MemoryRouter>);
   expect(varianti.avvio).toHaveBeenCalledWith("useCashFlow", true);
   expect(varianti.avvio).toHaveBeenCalledWith("useRating", true);
+});
+
+it("il rinnovo automatico conserva gli avvisi di riconciliazione e impedisce richieste doppie", () => {
+  varianti.rinnovo = true;
+  render(<MemoryRouter><TabDashboard anno={2026} /></MemoryRouter>);
+  expect(screen.queryByText("Aggiornamento in corso")).toBeNull();
+  expect(screen.getByText("Aggiorna").closest("button")).toBeDisabled();
+  expect(screen.getByText("4,66 Mln €")).toBeVisible();
 });
