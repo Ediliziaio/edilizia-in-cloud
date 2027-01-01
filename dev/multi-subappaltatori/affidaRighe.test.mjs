@@ -37,7 +37,7 @@ try {
   // Concorrenza sugli ultimi 10: due schermate hanno visto 290 affidati su 300.
   await affida([{ voce_id: voce, subappaltatore_id: A, quantita: 290, prezzo: 10, gia_affidata: 0, gia_ditta: 0 }]);
   await affida([{ voce_id: voce, subappaltatore_id: B, quantita: 10, prezzo: 11, gia_affidata: 290, gia_ditta: 0 }]);
-  await rifiuta([{ voce_id: voce, subappaltatore_id: C, quantita: 10, prezzo: 12, gia_affidata: 290, gia_ditta: 0 }], '40001',
+  await rifiuta([{ voce_id: voce, subappaltatore_id: C, quantita: 10, prezzo: 12, gia_affidata: 290, gia_ditta: 0 }], 'PT409',
     e => assert.deepEqual(JSON.parse(e.detail), { voce_id: voce, attivita: '', residuo: 0 }));
   ok((await stato()).filter(r => r.voce_id === voce).reduce((t, r) => t + r.q, 0), 300);
 

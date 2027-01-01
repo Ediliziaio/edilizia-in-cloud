@@ -44,7 +44,7 @@ try {
   ok((await insieme('righe', user, riga(ia(30), 290, 0)))[0].bene, true);
   const due = await insieme('righe', user, riga(ia(31), 10, 290), riga(ia(32), 10, 290));
   ok(due.filter(r => r.bene).length, 1, due.map(r => r.err).join());
-  ok(due.find(r => !r.bene).codice, '40001');
+  ok(due.find(r => !r.bene).codice, 'PT409');
   ok(Number(await valore('righe', `select sum(quantita) from subappalto_affidamenti where voce_id='${voce}'`)), 300);
 
   const C = is(40), Q = is(41), V = is(42), S = is(50), M = is(51), P = is(47);

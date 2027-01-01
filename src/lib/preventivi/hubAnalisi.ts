@@ -1,4 +1,6 @@
-import { mapClassicoStato } from "./statoUnificato";
+import { MOTIVI_PERDITA_DEFAULT } from "@/lib/opportunita/motiviPerdita";
+import type { Perdita } from "./motivoPerdita";
+import { eScaduto, mapClassicoStato } from "./statoUnificato";
 
 export type RigaAnalisi = {
   source?: string | null;
@@ -59,7 +61,43 @@ export function filtroRighe(rows: RigaAnalisi[], sp: string, stato: string) {
   );
 }
 export const vinte = (r: RigaAnalisi) => mapClassicoStato(r.status) === "vinto";
-export const perse = (r: RigaAnalisi) => mapClassicoStato(r.status) === "perso";
+// Uno scaduto non è una perdita: il cliente non ha risposto. Contarlo fra i persi faceva crollare la conversione.
+export const perse = (r: RigaAnalisi) => mapClassicoStato(r.status) === "perso" && !eScaduto(r.status);
+export const scadute = (r: RigaAnalisi) => eScaduto(r.status);
+
+/** Un preventivo di modulo segnato perso sul progetto: il suo documento, se c'è, può essere rimasto «inviata». */
+export type PersoModulo = { id: string; source: string; numero: string; totale: number | null; created_at: string };
+
+/**
+ * Le perdite segnate dall'ufficio. `rows` sono i documenti, con stato e motivo corretti; `senzaDocumento` i persi
+ * dei preventivatori mai mandati in firma: entrano solo nei motivi, perché dei loro vinti qui non c'è traccia.
+ */
+export function conPerditeUfficio(rows: RigaAnalisi[], persi: PersoModulo[], motivi: Map<string, Perdita>) {
+  const perSource = new Map(persi.map((p) => [p.source, p]));
+  const conDocumento = new Set<string>();
+  const nuove = rows.map((r) => {
+    const perso = r.source ? perSource.get(r.source) : undefined;
+    if (perso) conDocumento.add(perso.source);
+    const ufficio = motivi.get(r.id) ?? (perso && motivi.get(perso.id));
+    const status = perso && !vinte(r) ? "rifiutata" : r.status;
+    return { ...r, status, refused_motivo: r.refused_motivo || (r.refused_reason ? null : ufficio?.motivo ?? null) };
+  });
+  const senzaDocumento = persi.filter((p) => !conDocumento.has(p.source)).map((p): RigaAnalisi => ({
+    id: p.id, source: p.source, quote_number: p.numero, status: "rifiutata", created_at: p.created_at, total: p.totale,
+    approval_status: null, salesperson_id: null, tipo_lavoro: null, template_id: null, viewed_at: null, sent_at: null, signed_at: null,
+    refused_motivo: motivi.get(p.id)?.motivo ?? null, refused_reason: null, ai_close_probability_pct: null, discount_percent: null,
+    commission_amount_snapshot: null, totale_costo_interno: null, margine_totale_percentuale: null,
+  }));
+  return { rows: nuove, senzaDocumento };
+}
+
+/** Un motivo solo per la stessa causa: la scheda del cliente scrive «tempi», le trattative «timing». */
+export const chiaveMotivo = (r: RigaAnalisi) => {
+  const m = (r.refused_motivo || r.refused_reason || "").trim();
+  return m === "tempi" ? "timing" : m;
+};
+/** Il nome del motivo standard, da tradurre; null se è un motivo dell'azienda o un testo libero. */
+export const nomeMotivo = (chiave: string) => MOTIVI_PERDITA_DEFAULT.find((m) => m.value === chiave)?.label ?? null;
 export const euroTot = (rows: RigaAnalisi[]) => rows.reduce((n, r) => n + (r.total ?? 0), 0);
 export const media = (a: (number | null)[]) => {
   const v = a.filter((n): n is number => n != null && Number.isFinite(n));
@@ -80,6 +118,7 @@ export function riepilogo(rows: RigaAnalisi[]) {
   return {
     won,
     closed,
+    scaduti: rows.filter(scadute).length,
     total: euroTot(won),
     conversion: closed ? (100 * won.length) / closed : null,
     margin: mediana(margins),

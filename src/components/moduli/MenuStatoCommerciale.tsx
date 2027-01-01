@@ -32,6 +32,8 @@ type Props = {
   onRiapri?: () => void;
   /** Perché un preventivo chiuso non si riapre da qui, o perché l'esito non si può segnare. */
   nota?: string;
+  /** Perso: il motivo, se c'è. */
+  motivo?: ReactNode;
   /** Altre mosse del documento, sotto l'esito. */
   altre?: { chiave: string; nome: string; icona?: ReactNode; onSelect: () => void }[];
   className?: string;
@@ -41,7 +43,7 @@ type Props = {
  * Il menu dello stato, uno solo per la testata dei preventivatori e per il popup dell'elenco (22/12/2026):
  * fase della trattativa coi colori, esito, riapri. Non salva niente: chi lo usa decide cosa succede.
  */
-export function MenuStatoCommerciale({ stato, firmaDigitale, statoDocumento, fase, occupato, caricamento, onFase, onVinto, nomeVinto, onPerso, onRiapri, nota, altre = [], className }: Props) {
+export function MenuStatoCommerciale({ stato, firmaDigitale, statoDocumento, fase, occupato, caricamento, onFase, onVinto, nomeVinto, onPerso, onRiapri, nota, motivo, altre = [], className }: Props) {
   const t = useT();
   const aperto = stato === "bozza" || stato === "in_corso";
   const automatico = faseAutomatica(statoDocumento);
@@ -84,6 +86,7 @@ export function MenuStatoCommerciale({ stato, firmaDigitale, statoDocumento, fas
         </>}
         {!aperto && <>
           <DropdownMenuLabel className="flex items-center gap-2 text-sm"><CircleDot className={cn("size-4", stato === "vinto" ? "text-emerald-600" : stato === "perso" ? "text-rose-600" : "text-muted-foreground")} />{etichetta}</DropdownMenuLabel>
+          {stato === "perso" && motivo}
           {onRiapri
             ? <DropdownMenuItem disabled={occupato} onSelect={onRiapri} className="gap-2"><RotateCcw className="size-4" />{t("Riapri il preventivo")}</DropdownMenuItem>
             : testoNota}

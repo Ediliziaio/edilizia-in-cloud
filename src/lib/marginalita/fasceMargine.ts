@@ -13,9 +13,17 @@ function numero(value: number | null | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** Ricavo, costi registrati e prelievi valorizzati sono necessari per un margine affidabile. */
-export function margineAffidabile(row: { preventivo_totale: number | null; consuntivo: number | null; movimenti_magazzino_senza_costo?: number | null }): boolean {
-  return numero(row.preventivo_totale) > 0 && numero(row.consuntivo) > 0 && numero(row.movimenti_magazzino_senza_costo) <= 0;
+/**
+ * I costi per fare il lavoro: tutto il consuntivo meno le provvigioni. La provvigione nasce alla firma, quindi da sola
+ * non dice che i costi ci sono: una commessa con la sola provvigione sembrava rendere il 97%.
+ */
+export function costiDelLavoro(row: { consuntivo: number | null; costo_provvigioni?: number | null }): number {
+  return Math.round((numero(row.consuntivo) - numero(row.costo_provvigioni)) * 100) / 100;
+}
+
+/** Ricavo, costi del lavoro e prelievi valorizzati sono necessari per un margine affidabile. */
+export function margineAffidabile(row: { preventivo_totale: number | null; consuntivo: number | null; costo_provvigioni?: number | null; movimenti_magazzino_senza_costo?: number | null }): boolean {
+  return numero(row.preventivo_totale) > 0 && costiDelLavoro(row) > 0 && numero(row.movimenti_magazzino_senza_costo) <= 0;
 }
 
 /**
@@ -110,6 +118,7 @@ export interface CommessaPerSede {
   id: string;
   preventivo_totale: number | null;
   consuntivo: number | null;
+  costo_provvigioni?: number | null;
   movimenti_magazzino_senza_costo?: number | null;
   margine: number | null;
   created_at: string;
