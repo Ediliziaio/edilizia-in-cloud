@@ -581,6 +581,8 @@ export function useCompanyDetail(id: string | undefined) {
     phone?: string | null;
     commission_type: string;
     commission_value: number;
+    quando_si_paga?: string | null;
+    rapporto?: string | null;
     is_active?: boolean;
   }
 

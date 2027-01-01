@@ -46,8 +46,8 @@ export function dividiPerPagamento<T extends RigaProvvigione>(provvigioni: reado
     if (righe.length === 0 || (riga.is_paid && righe.length === 1)) return [riga];
     const { resta } = situazioneProvvigione(riga, 1);
     return [
-      ...righe.map((p) => ({ ...riga, id: `${riga.id}:${p.id}`, commission_amount: Number(p.importo), deduction_amount: 0, is_paid: true, paid_date: p.data, pagamenti: [] })),
-      ...(resta > 0 ? [{ ...riga, commission_amount: resta, deduction_amount: 0, pagamenti: [] }] : []),
+      ...righe.map((p) => ({ ...riga, id: `${riga.id}:${p.id}`, commission_amount: Number(p.importo), deduction_amount: 0, is_paid: true, paid_date: p.data, pagamenti: [] as PagamentoProvvigione[] })),
+      ...(resta > 0 ? [{ ...riga, commission_amount: resta, deduction_amount: 0, pagamenti: [] as PagamentoProvvigione[] }] : []),
     ];
   });
 }

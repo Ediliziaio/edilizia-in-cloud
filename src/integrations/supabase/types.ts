@@ -20,13 +20,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      provvigioni_maturate: {
-        Args: { p_company: string; p_order?: string }
-        Returns: {
-          id: string
-          quota: number
-        }[]
-      }
       graphql: {
         Args: {
           extensions?: Json
@@ -158001,6 +157994,13 @@ export type Database = {
       attivita_sposta: {
         Args: { p_company: string; p_task: string; p_from: string; p_to: string; p_version: string }
         Returns: string
+      }
+      provvigioni_maturate: {
+        Args: { p_company: string; p_order?: string }
+        Returns: {
+          id: string
+          quota: number
+        }[]
       }
       salva_quadro_piano: {
         Args: { p_company_id: string; p_modello: string; p_vista: string; p_base: string; p_iva: boolean; p_picco: boolean }
