@@ -1,3 +1,5 @@
+import { costiDelLavoro } from "@/lib/marginalita/fasceMargine";
+
 /** Solo le tre colonne facoltative della tabella usano elenco_commesse_dettagli. */
 export function servonoDettagliElenco(
   vista: "table" | "pipeline", telefono: boolean, colonne: ReadonlySet<string>, puoVedereCosti: boolean,
@@ -56,6 +58,7 @@ export interface OrderMarginRow {
   id: string | null;
   preventivo_totale: number | null;
   consuntivo: number | null;
+  costo_provvigioni?: number | null;
   margine: number | null;
   margine_perc: number | null;
   /** Media delle fasi (0-100): la legge solo l'elenco commesse, gli altri non la chiedono. */
@@ -67,7 +70,7 @@ export type OrderFocus = "all" | MarginKind | "missing_data";
 export function orderMarginKind(row?: OrderMarginRow): MarginKind {
   if (!row || !Number.isFinite(row.preventivo_totale) || !Number.isFinite(row.consuntivo)
     || !Number.isFinite(row.margine) || !Number.isFinite(row.margine_perc)
-    || Number(row.preventivo_totale) <= 0 || Number(row.consuntivo) <= 0) return "missing_costs";
+    || Number(row.preventivo_totale) <= 0 || costiDelLavoro(row) <= 0) return "missing_costs";
   if (Number(row.margine) < 0) return "negative_margin";
   return Number(row.margine_perc) < 20 ? "low_margin" : "good";
 }

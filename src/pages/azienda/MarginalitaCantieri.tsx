@@ -175,7 +175,7 @@ function safeNumber(value: number | null | undefined): number {
 }
 
 /** Senza ricavo e almeno un costo registrato il 100% e' solo un falso positivo. */
-function hasReliableMargin(row: Pick<MarginalitaRow, "preventivo_totale" | "consuntivo" | "movimenti_magazzino_senza_costo">): boolean {
+function hasReliableMargin(row: Pick<MarginalitaRow, "preventivo_totale" | "consuntivo" | "costo_provvigioni" | "movimenti_magazzino_senza_costo">): boolean {
   return margineAffidabile(row);
 }
 

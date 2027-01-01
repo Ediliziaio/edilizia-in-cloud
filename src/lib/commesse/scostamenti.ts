@@ -37,6 +37,7 @@ export interface OrdineMarginalitaRow {
   costo_acquisti: number | string | null;
   costo_errori: number | string | null;
   consuntivo: number | string | null;
+  costo_provvigioni?: number | string | null;
   margine: number | string | null;
   margine_perc: number | string | null;
 }
