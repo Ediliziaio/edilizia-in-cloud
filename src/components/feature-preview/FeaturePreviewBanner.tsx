@@ -78,7 +78,7 @@ export function FeaturePreviewBanner({
           {/* CTA primaria */}
           <Button
             size="sm"
-            className="bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white shadow-sm shrink-0"
+            className="bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white shadow-sm shrink-0 max-sm:w-full"
             onClick={() => setOpen(true)}
           >
             <Sparkles className="h-3.5 w-3.5 mr-1" />

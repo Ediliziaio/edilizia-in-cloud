@@ -8,9 +8,11 @@ import {
   Scale,
   FileSearch,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { sectorLabels } from "@/lib/companyUtils";
 import {
   posizione,
@@ -108,6 +110,7 @@ export function SuggerimentoServizio({
   const pagina = posizione(path, search) || "",
     rif = riferimento(pagina, path);
   const regole = eventi[pagina] || [];
+  const telefono = useIsMobile();
   const [nascosti, nascondi] = useState<string[]>([]);
   const { data, isError } = useQuery({
     queryKey: ["servizi-spunti", azienda, utente, pagina, rif],
@@ -134,6 +137,43 @@ export function SuggerimentoServizio({
         rischio: ShieldCheck,
       } as Record<string, typeof Lightbulb>
     )[x.servizio] || Lightbulb;
+  const apri = () => apriServizio(collegamentoDa(x, x.evento, x.fonte));
+  const rimanda = () => nascondi((old) => [...old, chiave(x)]);
+  // Telefono: una riga sola. Il riquadro intero spingeva la pagina sotto metà schermo.
+  if (telefono)
+    return (
+      <aside
+        aria-label="Suggerimento per l’impresa"
+        className="mb-2 flex items-center rounded-xl border border-orange-200 bg-orange-50 text-sm dark:border-orange-900 dark:bg-orange-950/30"
+      >
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={apri}
+          className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 py-1.5 pl-3 text-left"
+        >
+          <Icona aria-hidden="true" className="size-4 shrink-0 text-orange-600" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-xs text-muted-foreground">
+              <strong className="text-foreground">{x.motivo}</strong>
+              {x.nota && " · " + x.nota}
+            </span>
+            <span className="flex items-center gap-1 font-semibold text-orange-700 dark:text-orange-300">
+              <span className="truncate">{x.titolo}</span>
+              <ArrowRight aria-hidden="true" className="size-3.5 shrink-0" />
+            </span>
+          </span>
+        </button>
+        <button
+          type="button"
+          aria-label="Non ora"
+          onClick={rimanda}
+          className="flex size-11 shrink-0 items-center justify-center text-muted-foreground"
+        >
+          <X aria-hidden="true" className="size-4" />
+        </button>
+      </aside>
+    );
   return (
     <aside
       aria-label="Suggerimento per l’impresa"
@@ -152,7 +192,7 @@ export function SuggerimentoServizio({
           aria-haspopup="dialog"
           size="sm"
           variant="brand"
-          onClick={() => apriServizio(collegamentoDa(x, x.evento, x.fonte))}
+          onClick={apri}
         >
           {x.titolo}
           <ArrowRight />{" "}
@@ -160,7 +200,7 @@ export function SuggerimentoServizio({
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => nascondi((old) => [...old, chiave(x)])}
+          onClick={rimanda}
         >
           Non ora
         </Button>

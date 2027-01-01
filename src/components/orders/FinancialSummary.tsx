@@ -267,7 +267,7 @@ function RigaRata({ label, nome, importo, amount, paid, paidDate, expectedDate, 
               aria-checked={status === 'non_pagato'}
               disabled={readOnly}
               onClick={() => handleStatusChange('non_pagato')}
-              className={`flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium transition-colors disabled:opacity-60 ${
+              className={`flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium transition-colors disabled:opacity-60 max-md:min-h-8 ${
                 status === 'non_pagato'
                   ? 'bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300'
                   : 'text-muted-foreground hover:bg-muted'
@@ -282,7 +282,7 @@ function RigaRata({ label, nome, importo, amount, paid, paidDate, expectedDate, 
               aria-checked={status === 'pagato'}
               disabled={readOnly}
               onClick={() => handleStatusChange('pagato')}
-              className={`flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium transition-colors disabled:opacity-60 ${
+              className={`flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium transition-colors disabled:opacity-60 max-md:min-h-8 ${
                 status === 'pagato'
                   ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200'
                   : 'text-muted-foreground hover:bg-muted'

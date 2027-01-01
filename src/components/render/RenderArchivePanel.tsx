@@ -574,7 +574,7 @@ export function RenderArchivePanel({
             <h3 className="text-sm font-semibold">{t("Il tuo primo render parte da qui")}</h3>
             <p className="text-sm text-muted-foreground">{t("Scegli l’ambiente o l’intervento da visualizzare.")}</p>
           </div>
-          {onNewRender && <Button variant="outline" size="sm" className="max-md:h-11" onClick={onNewRender}><Plus />{t("Nuovo render")}</Button>}
+          {onNewRender && <Button variant="outline" size="sm" className="max-md:h-11 max-sm:w-full" onClick={onNewRender}><Plus />{t("Nuovo render")}</Button>}
         </div>
       ) : !filtered.length ? (
         <div className="rounded-xl border py-12 text-center">

@@ -282,7 +282,7 @@ export function HeroVisual() {
           </div>
         </div>
 
-        <div className="flex flex-col justify-center gap-3">
+        <div className="flex flex-col justify-center gap-3 max-lg:mt-8">
           <div className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-300/25 bg-emerald-400/10 px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.16em] text-emerald-100">
             <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.5} />
             Azioni pronte

@@ -1,3 +1,4 @@
+import { useFirma } from "@/hooks/useFirma";
 import { usePreferenzeDocumentiCantiere } from "@/hooks/usePreferenzeDocumentiCantiere";
 import type { TablesUpdate } from "@/integrations/supabase/types";
 import { useEffect, useState, useRef, useId } from "react";
@@ -185,9 +186,8 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
   const [printHtml, setPrintHtml] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<any | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [isDrawing, setIsDrawing] = useState(false);
   const [hasFirma, setHasFirma] = useState(false);
+  const { riquadro, tela, cancella: cancellaFirma } = useFirma({ colore: "#1e293b", onTratto: () => setHasFirma(true) });
   const [visibileCliente, setVisibileCliente] = useState(false);
   const [fotoPreview, setFotoPreview] = useState<FotoPreview[]>([]);
   const [fotoProgresso, setFotoProgresso] = useState<string | null>(null);
@@ -394,11 +394,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
     setVisibileCliente(preferenze.data?.giornale_cliente_default === true);
     setEditingEntry(null);
     azzeraBozza();
-    // Clear canvas
-    if (canvasRef.current) {
-      const ctx = canvasRef.current.getContext("2d");
-      if (ctx) ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
-    }
+    cancellaFirma();
   };
 
   const openNew = () => {
@@ -461,53 +457,8 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paginaDaAprire, entries]);
 
-  // Canvas drawing for firma — with HiDPI scaling so coordinates match on Retina/mobile screens
-  const getCanvasPos = (
-    e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>,
-    canvas: HTMLCanvasElement,
-  ) => {
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
-    const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
-    return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
-  };
-
-  const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
-    setIsDrawing(true);
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const { x, y } = getCanvasPos(e, canvas);
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-  };
-
-  const draw = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
-    if (!isDrawing) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const { x, y } = getCanvasPos(e, canvas);
-    ctx.lineTo(x, y);
-    ctx.strokeStyle = "#1e293b";
-    ctx.lineWidth = 2;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.stroke();
-    setHasFirma(true);
-  };
-
-  const stopDrawing = () => setIsDrawing(false);
-
   const clearFirma = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    cancellaFirma();
     setHasFirma(false);
   };
 
@@ -566,8 +517,8 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
 
       // Get firma as base64 if present
       let firmaBase64: string | undefined;
-      if (hasFirma && canvasRef.current) {
-        firmaBase64 = canvasRef.current.toDataURL("image/png");
+      if (hasFirma && tela.current) {
+        firmaBase64 = tela.current.toDataURL("image/png");
       }
 
       // Get GPS if available
@@ -1450,18 +1401,11 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
                 {!solaLettura && (
                 <div className="border rounded-lg overflow-hidden bg-white">
                   <canvas
-                    ref={canvasRef}
+                    ref={riquadro}
                     width={400}
                     height={120}
                     className="w-full touch-none cursor-crosshair"
                     style={{ maxHeight: "120px" }}
-                    onMouseDown={startDrawing}
-                    onMouseMove={draw}
-                    onMouseUp={stopDrawing}
-                    onMouseLeave={stopDrawing}
-                    onTouchStart={startDrawing}
-                    onTouchMove={draw}
-                    onTouchEnd={stopDrawing}
                   />
                 </div>
                 )}

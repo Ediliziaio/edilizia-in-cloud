@@ -30,7 +30,7 @@ export function SceltaTipoCliente({ valore, onChange, className }: { valore: str
         const Icona = ICONE[t];
         return (
           <button key={t} type="button" role="radio" aria-checked={tipo === t}
-            className={cn("inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors",
+            className={cn("inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors max-md:min-h-9",
               tipo === t ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}
             onClick={() => onChange(t)}>
             <Icona className="h-3.5 w-3.5" />{tr(etichetta)}
