@@ -42,3 +42,12 @@ I dati sono finti e vuoti e nessuna richiesta esce dalla macchina: si prova la f
 - **Griglie.** Una griglia che diventa a colonne solo sul computer parte da `grid-cols-1`: senza, la colonna si
   allarga col contenuto e la pagina scorre di lato.
 - **Tornare indietro** senza una pagina prima (collegamento da una notifica): `haPaginaPrima()` e una pagina certa.
+
+## Stato della pagina quando cambia la forma dello schermo
+
+- Girare il telefono, aprire un pieghevole o dividere lo schermo può far passare una pagina dalla versione da telefono a
+  quella da computer. Il contenuto deve restare nello stesso punto dell'albero React (stessa `key`), altrimenti il modulo
+  si rifà da capo e si perde ciò che si stava scrivendo. Lo controlla `src/test/ui/rotazioneNonPerdeIlTesto.test.tsx`.
+- `AdminLayout` ha ancora due alberi separati: nel superadmin la pagina riparte passando la soglia dei 768 px.
+- Con i caratteri ingranditi del browser `html` prende `data-testo-grande`: le scritte dei pulsanti vanno a capo.
+- Nell'app Android, mentre si scrive con la tastiera aperta, `html` prende `data-tastiera` e la barra in basso si toglie.

@@ -135,6 +135,7 @@ export function AdminBottomNav() {
       // dai bordi. absolute (non fixed: inaffidabile su Safari iOS in questo
       // layout) dentro il container relative di AdminLayout; il main ha pb-28
       // per la raggiungibilità dell'ultimo elemento.
+      data-barra-basso
       className="pointer-events-none absolute inset-x-0 bottom-0 z-40 bg-transparent px-3 md:hidden"
       style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)" }}
       aria-label="Navigazione admin"

@@ -175,7 +175,7 @@ function FotoModulo({ id, className }: { id: string; className?: string }) {
 }
 
 const RIQUADRO = "group flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-orange-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500";
-const NOME_RIQUADRO = "flex flex-1 items-center px-2.5 py-2 text-[13px] font-semibold leading-tight max-sm:px-2 max-sm:py-1.5 max-sm:text-xs";
+const NOME_RIQUADRO = "flex flex-1 items-center px-2.5 py-2 text-[13px] font-semibold leading-tight [overflow-wrap:anywhere] hyphens-auto max-sm:px-2 max-sm:py-1.5 max-sm:text-xs";
 
 export default function RenderCategoryHub() {
   const t = useT();

@@ -58,12 +58,14 @@ function Vetro({ schede, comandi }: { schede?: ReactNode; comandi?: ReactNode })
 }
 
 /** La barra delle pagine sorelle di un gruppo: sono collegamenti, ognuna ha il suo indirizzo. */
-export function BarraGruppo({ label, voci, children }: { label: string; voci: readonly { to: string; label: string; attiva: boolean }[]; children: ReactNode }) {
+export function BarraGruppo({ label, voci, nascosta, children }: { label: string; voci: readonly { to: string; label: string; attiva: boolean }[];
+  /** Da telefono la barra non c'è, ma la pagina sotto resta la stessa (girando il telefono non si rifà da capo). */
+  nascosta?: boolean; children: ReactNode }) {
   const [nodo, setNodo] = useState<HTMLElement | null>(null);
   const posto = useMemo(() => ({ nodo }), [nodo]);
   return (
-    <PostoBarra.Provider value={posto}>
-      <Vetro
+    <PostoBarra.Provider value={nascosta ? null : posto}>
+      {!nascosta && <Vetro
         schede={
           <nav aria-label={label} className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
             {voci.map((v) => (
@@ -76,7 +78,7 @@ export function BarraGruppo({ label, voci, children }: { label: string; voci: re
           </nav>
         }
         comandi={<div ref={setNodo} className="barra-impostazioni-comandi empty:hidden" />}
-      />
+      />}
       {children}
     </PostoBarra.Provider>
   );

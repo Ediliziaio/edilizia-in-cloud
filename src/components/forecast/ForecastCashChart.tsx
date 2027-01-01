@@ -329,6 +329,7 @@ export function ForecastCashChart({
             </button>
           </div>
           <div
+            role="group"
             className="mt-1 h-[260px] w-full grow px-1 sm:h-[340px] sm:px-3"
             aria-label={t("Grafico saldo con entrate e uscite")}
           >

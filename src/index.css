@@ -1125,6 +1125,9 @@ html .react-flow .react-flow__edges svg {
   from { stroke-dashoffset: var(--anello-pieno); }
 }
 
+/* Mentre si scrive con la tastiera aperta la barra in basso si toglie (lib/mobile/tastieraAperta.ts). */
+html[data-tastiera] [data-barra-basso] { display: none; }
+
 /* Di suo un fieldset non scende sotto la scritta più lunga che contiene, e spinge i campi fuori dallo schermo. */
 fieldset { min-width: 0; }
 
