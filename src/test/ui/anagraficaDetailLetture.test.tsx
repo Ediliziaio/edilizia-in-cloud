@@ -20,7 +20,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 const scheda = vi.hoisted(() => ({ assente: false, refetch: vi.fn() }));
 vi.mock("@/hooks/useAnagraficheNative", () => ({
-  useAnagraficaNative: () => scheda.assente ? { data: null, isEnabled: true, isLoading: false, refetch: scheda.refetch } : ({ data: { id: "a", ragione_sociale: "Cliente", fatturato_totale: 1000, numero_fatture: 1 } }),
+  useAnagraficaNative: () => scheda.assente ? { data: null as unknown, isEnabled: true, isLoading: false, refetch: scheda.refetch } : ({ data: { id: "a", ragione_sociale: "Cliente", fatturato_totale: 1000, numero_fatture: 1 } }),
 }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ solaLettura: true }) }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda" }));
