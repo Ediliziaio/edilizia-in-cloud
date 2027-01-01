@@ -3,9 +3,10 @@ import { costoRete, giornoRoma, ripetizioni, serieRoma } from "@/lib/reteReport"
 
 describe("report della rete", () => {
   it("conta solo le ripetizioni, al massimo una volta per evento", () => {
-    const a = {device_hash:"a",dedupe_key:"b"};
-    const b = {device_hash:"b",dedupe_key:null};
-    const c = {device_hash:null,dedupe_key:null};
+    type Visita = Parameters<typeof ripetizioni>[0][number];
+    const a: Visita = {device_hash:"a",dedupe_key:"b"};
+    const b: Visita = {device_hash:"b",dedupe_key:null};
+    const c: Visita = {device_hash:null,dedupe_key:null};
     expect(ripetizioni([a,b,c,c])).toBe(0);
     expect(ripetizioni([a,b,a,{...a, device_hash:null},b])).toBe(3);
   });
