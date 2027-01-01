@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = new PGlite();
 const company = "11111111-1111-4111-a111-111111111111";
@@ -20,6 +20,12 @@ const migration = leggi("20261019082105_emissione_bozza_data_corrente.sql");
 const migrationData = leggi("20290728120000_documento_emetti_in_data.sql");
 
 beforeAll(async () => {
+  // Le fatture FPR .../26 e il passaggio novembre-dicembre appartengono allo stesso scenario.
+  // Fissiamo solo la data del processo WASM, senza alterare funzioni SQL o timer dei test.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-01T12:00:00+01:00"));
+  await db.exec("set time zone 'Europe/Rome'");
+  expect(await today()).toBe("2026-12-01");
   await db.exec(`create role anon; create role authenticated; create schema auth;
     create function auth.uid() returns uuid language sql as
       $$select nullif(current_setting('test.uid',true),'')::uuid$$;
@@ -58,7 +64,10 @@ beforeAll(async () => {
   await db.exec(migration);
   await db.exec(migrationData);
 }, 30000);
-afterAll(() => db.close());
+afterAll(async () => {
+  vi.useRealTimers();
+  await db.close();
+});
 beforeEach(async () => {
   await db.exec(`reset role; set time zone 'Europe/Rome'; truncate documenti_fiscali,anagrafica_azienda;
     set test.uid='${user}'; set test.company='${company}'; set test.billing='yes';
@@ -128,6 +137,19 @@ describe("Bozza → data di oggi e progressivo all'emissione", () => {
     const result = (await emit(id)).rows[0].r;
     expect(result.anno).toBe(Number((await today()).slice(0,4)));
     expect(result.numero_progressivo).toBe(74);
+  });
+
+  it("a mezzanotte italiana del 1º gennaio una bozza del 2026 apre la serie 2027", async () => {
+    const id = await draft();
+    try {
+      vi.setSystemTime(new Date("2027-01-01T00:01:00+01:00"));
+      expect(await today()).toBe("2027-01-01");
+      expect(await counter()).toBe(73);
+      expect((await emit(id)).rows[0].r).toMatchObject({ anno: 2027, numero_progressivo: 1, numero: "FPR 1/27" });
+      expect(await counter()).toBe(1);
+    } finally {
+      vi.setSystemTime(new Date("2026-12-01T12:00:00+01:00"));
+    }
   });
 
   it("il cambio anno del contatore avviene solo quando si emette", async () => {

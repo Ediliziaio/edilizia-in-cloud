@@ -1504,15 +1504,27 @@ export function costruisciElemento(
   if (tipo === "scaldasalviette") return costruisciScaldasalviette(centro, rotazione, l, p, h, costruttore);
   if (tipo === "pianta_vaso" && h > 0) {
     const r = Math.min(l, p) * .35, { x, z } = centro;
-    profiloTondo(costruttore("terracotta"), x, z, [[0, .001], [0, r * .8], [h * .49, r], [h * .52, r], [h * .52, .001]]);
+    profiloTondo(costruttore("terracotta"), x, z, [[0, .001], [0, r * .8], [h * .46, r * .96],
+      [h * .47, r], [h * .52, r], [h * .52, r * .90], [h * .46, r * .90]]);
+    profiloTondo(costruttore("terra"), x, z, [[h * .47, r * .91], [h * .48, .001]]);
     const foglie = costruttore("fogliame");
+    // Rosetta a spirale. Le foglie esterne si incurvano, le giovani rimangono erette.
     for (let i = 0; i < 13; i++) {
       const angolo = rotazione + i * Math.PI * (3 - Math.sqrt(5)), cos = Math.cos(angolo), sin = Math.sin(angolo);
-      const lunghezza = r * (1.38 - i * .049), y = h * (.72 + i * .023);
-      const radice: V3 = [x, h * .49, z], punta: V3 = [x + cos * lunghezza, y, z + sin * lunghezza];
-      const dx = cos * lunghezza * .52, dz = sin * lunghezza * .52, w = r * .21;
-      foglie.poligono([radice, [x + dx + sin * w, h * .62, z + dz - cos * w], punta,
-        [x + dx - sin * w, h * .62, z + dz + cos * w]], [0, 1, 0]);
+      const lunghezza = r * (1.35 - i * .055);
+      const sezione = (t: number, lato: number): V3 => {
+        const ala = r * .21 * Math.sin(Math.PI * t) ** .68 * lato;
+        const radiale = lunghezza * t ** 1.28;
+        const alto = h * (.47 + (.23 + i * .025) * t + (.16 - i * .009) * Math.sin(t * Math.PI));
+        return [x + cos * radiale + sin * ala, alto + Math.abs(ala) * .19, z + sin * radiale - cos * ala];
+      };
+      for (let j = 0; j < 8; j++) for (const lato of [-1, 1]) {
+        const a = j / 8, b = (j + 1) / 8;
+        const punti = [sezione(a, 0), sezione(b, 0)];
+        if (j < 7) punti.push(sezione(b, lato));
+        if (j > 0) punti.push(sezione(a, lato));
+        foglie.poligono(lato > 0 ? punti : punti.reverse(), [0, 0, 0]);
+      }
     }
     return;
   }

@@ -33,8 +33,18 @@ export function naturaMorta() {
   );
   gruppo.add(ceramica);
   const ramo = new T.MeshStandardMaterial({ color: 0x584d32, roughness: 0.92 });
-  const foglia = new T.SphereGeometry(1, 12, 8);
-  const verdi = new T.MeshStandardMaterial({ roughness: 0.72 });
+  const foglia = new T.PlaneGeometry(2, 1, 4, 10);
+  const punti = foglia.getAttribute("position"), tinte = [];
+  for (let i = 0; i < punti.count; i++) {
+    const x = punti.getX(i), t = punti.getY(i) + .5;
+    const ala = Math.sin(Math.PI * t) ** .72;
+    punti.setXYZ(i, x * ala, t, .28 * Math.abs(x) * ala - .52 * t * t);
+    const luce = .68 + .27 * t + (x === 0 ? .19 : 0);
+    tinte.push(luce, luce, luce * .9);
+  }
+  foglia.setAttribute("color", new T.Float32BufferAttribute(tinte, 3));
+  foglia.computeVertexNormals();
+  const verdi = new T.MeshStandardMaterial({ roughness: 0.72, side: T.DoubleSide, vertexColors: true });
   const foglie = new T.InstancedMesh(foglia, verdi, 40);
   const posa = new T.Object3D();
   for (let i = 0; i < 5; i++) {
@@ -51,9 +61,10 @@ export function naturaMorta() {
       const t = 0.42 + k * 0.08,
         theta = a + (k % 2 ? 1 : -1) * 1.3;
       const dir = new T.Vector3(Math.cos(theta), 0.25 + 0.8 * t, Math.sin(theta)).normalize();
-      posa.position.copy(curva.getPoint(t)).addScaledVector(dir, 0.019);
-      posa.scale.set(0.011, 0.026 - 0.007 * t, 0.0025);
+      posa.position.copy(curva.getPoint(t));
+      posa.scale.set(0.011, 0.052 - 0.014 * t, 0.014);
       posa.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir);
+      posa.rotateY(theta + .4 * Math.sin(k));
       posa.updateMatrix();
       foglie.setMatrixAt(i * 8 + k, posa.matrix);
       foglie.setColorAt(i * 8 + k, new T.Color().setHSL(0.23 + 0.015 * i, 0.22, 0.21 + 0.014 * k));

@@ -149,12 +149,14 @@ Deno.serve(async (req) => {
       ...(cinema ? { modello } : {}),
     };
     let id = "";
-    const salva = async (stato: string, polling?: string) => {
+    const salva = async (stato: string, polling?: string, saldo = false) => {
       if (cinema && stato === "fallito") {
         const rimborso = await servizio.rpc("annulla_clip_cinema", {
           clip: id,
         });
-        return esito(rimborso.error ? "incerto" : "fallito");
+        return esito(
+          rimborso.error ? "incerto" : saldo ? "saldo_provider" : "fallito",
+        );
       }
       const r = await tabella().update({
         stato,
@@ -279,7 +281,11 @@ Deno.serve(async (req) => {
           const rifiuto = [400, 401, 402, 403, 413, 422, 429].includes(
             invio.status,
           );
-          return await salva(rifiuto ? "fallito" : "incerto");
+          return await salva(
+            rifiuto ? "fallito" : "incerto",
+            undefined,
+            invio.status === 402 && input.tour === true,
+          );
         }
         return await salva(
           "attesa",

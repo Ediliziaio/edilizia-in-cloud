@@ -26,7 +26,11 @@ export interface Cinema {
   decora?: boolean;
   marchio?: string;
   mp4?: boolean;
-  live?: { riferimentoAI?:boolean; indice:number; avvia:(frame:(t:number)=>HTMLCanvasElement)=>Promise<void> };
+  live?: {
+    riferimentoAI?: boolean;
+    indice: number;
+    avvia: (frame: (t: number) => HTMLCanvasElement) => Promise<void>;
+  };
 }
 export type RipresaCasa = ScenaCasa & { fase?: "fatto" | "progetto"; esterno?: boolean };
 
@@ -121,34 +125,38 @@ export function ingressoCinema(
       const nx = (-dz * segno) / l,
         nz = (dx * segno) / l;
       const punto = (d: number): V3 => [x + nx * d, 1.49, z + nz * d];
-      const daMetri = -0.78 - muro.spessore / 200,
-        aMetri = 0.85 + muro.spessore / 200;
-      if (
-        localeAllaPosizione(pianta, punto(daMetri)) !== da.locale ||
-        localeAllaPosizione(pianta, punto(aMetri)) !== a.locale
-      )
-        continue;
-      let libero = true;
-      for (let i = 0; i <= 36; i++) {
-        const p = punto(daMetri + ((aMetri - daMetri) * i) / 36);
+      const daMetri = -0.78 - muro.spessore / 200;
+      // Riduci solo la corsa dopo la soglia se un mobile limita lo spazio di arrivo.
+      // L’avvicinamento deve restare sempre percorribile per intero.
+      for (const arrivo of [0.85, 0.62, 0.46, 0.34]) {
+        const aMetri = arrivo + muro.spessore / 200;
         if (
-          !passoLibero(pianta, vista, punto(daMetri), p, true) ||
-          occupato(a, { x: p[0] * 100, y: p[2] * 100 })
-        ) {
-          libero = false;
-          break;
+          localeAllaPosizione(pianta, punto(daMetri)) !== da.locale ||
+          localeAllaPosizione(pianta, punto(aMetri)) !== a.locale
+        )
+          continue;
+        let libero = true;
+        for (let i = 0; i <= 36; i++) {
+          const p = punto(daMetri + ((aMetri - daMetri) * i) / 36);
+          if (
+            !passoLibero(pianta, vista, punto(daMetri), p, true) ||
+            occupato(a, { x: p[0] * 100, y: p[2] * 100 })
+          ) {
+            libero = false;
+            break;
+          }
         }
+        if (!libero) continue;
+        return {
+          porta: v.id,
+          delta: [nx * (aMetri - daMetri), 0, nz * (aMetri - daMetri)] as V3,
+          camera: {
+            posizione: punto(daMetri),
+            guarda: [x + nx * 4, 1.19, z + nz * 4],
+            fov: formato === "9:16" ? 82 : 68,
+          } as Telecamera3D,
+        };
       }
-      if (!libero) continue;
-      return {
-        porta: v.id,
-        delta: [nx * (aMetri - daMetri), 0, nz * (aMetri - daMetri)] as V3,
-        camera: {
-          posizione: punto(daMetri),
-          guarda: [x + nx * 4, 1.19, z + nz * 4],
-          fov: formato === "9:16" ? 82 : 68,
-        } as Telecamera3D,
-      };
     }
   }
 }
