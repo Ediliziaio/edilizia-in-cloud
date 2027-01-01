@@ -69,7 +69,7 @@ import { differenceInDays, parseISO, isBefore, startOfDay, format } from "date-f
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
-import { consultazioneNegata, contoCommessaCompleto } from "@/lib/authorization/consultazioniAccess";
+import { tariffePersonaleVisibili, consultazioneNegata, contoCommessaCompleto } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
 import { useOrderMoneyAuthorization } from "@/hooks/useOrderMoneyAuthorization";
@@ -125,6 +125,7 @@ const PrevistoRealeCommessa = lazy(() => import("@/components/orders/PrevistoRea
 const OrderEconomicsSummary = lazy(() => import("@/components/orders/OrderEconomicsSummary").then((m) => ({ default: m.OrderEconomicsSummary })));
 const OrderAcceptanceReports = lazy(() => import("@/components/orders/OrderAcceptanceReports").then((m) => ({ default: m.OrderAcceptanceReports })));
 const OreEPersone = lazy(() => import("@/components/orders/OreEPersone").then((m) => ({ default: m.OreEPersone })));
+const OrePrevisteLavorazioni = lazy(() => import("@/components/orders/BudgetManodopera").then(m => ({ default: m.OrePrevisteLavorazioni })));
 const OrderLaborEconomics = lazy(() => import("@/components/orders/OrderLaborEconomics").then((m) => ({ default: m.OrderLaborEconomics })));
 const OrderDitteEconomics = lazy(() => import("@/components/orders/OrderLaborEconomics").then((m) => ({ default: m.OrderDitteEconomics })));
 const OrderResourceStatistics = lazy(() => import("@/components/orders/OrderResourceStatistics").then((m) => ({ default: m.OrderResourceStatistics })));
@@ -555,6 +556,7 @@ function OrderDetailInner() {
   // true mentre carichiamo on-demand i dati ricchi del PDF (vedi handleDownloadPDF)
   const [pdfPreparing, setPdfPreparing] = useState(false);
   const [opsOpen, setOpsOpen] = useState(false);
+  const [pianoOre, setPianoOre] = useState<string | null>(null);
   const [filesOpen, setFilesOpen] = useState(false);
   const [dateDialogOpen, setDateDialogOpen] = useState(false);
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
@@ -1722,6 +1724,7 @@ function OrderDetailInner() {
   );
 
   const modificaCommessa = () => (interna ? apriModificaInterna(true) : navigate(`/azienda/ordini/${id}/modifica`));
+  const puoStimareOre = permissions.canEditOrders && !permissions.solaLettura && permissions.canViewEmployees && !permissions.isLoading && tariffePersonaleVisibili(permissions);
   const puoCompletare = permissions.canEditOrders && !permissions.solaLettura && !operationalIntervention && !interna;
   const commessaFinita = lavoriConclusi || order.status === "annullato";
   // Da telefono la striscia non c'è: il ritardo si legge sotto lo stato, con la stessa regola.
@@ -1964,7 +1967,10 @@ function OrderDetailInner() {
           onOpenCosts={() => navigateTo({ tab: "costi", costiView: "tutte" })}
           origineBudget={!permissions.isLoading && user?.id && permissions.canViewPreventivi && companyId && order.quote_id
             ? { azienda: companyId, preventivo: order.quote_id, ambito: ambitoEconomico } : undefined}
-          onOpenLabor={visteCosti.some(v => v.value === "manodopera")
+          onOpenLabor={puoCompletare && puoStimareOre ? () => {
+            setPianoOre(id!);
+            navigateTo({ tab: "cantiere", section: "section-lavorazioni" });
+          } : visteCosti.some(v => v.value === "manodopera")
             ? () => navigateTo({ tab: "costi", costiView: "manodopera", section: "section-manodopera-costi" }) : undefined}
           onOpenBudget={() => navigateTo({ tab: "cantiere", section: "section-lavorazioni" })}
           onOpenSal={() => vaiAllaFinanza("section-sal")}
@@ -2535,6 +2541,10 @@ function OrderDetailInner() {
               <OrderWorkPhases key={id} orderId={id!} orderCode={order.order_code}
                 view={vistaCantiere}
                 logisticaIntegrata
+                orePreviste={puoStimareOre ? ids => ids.length > 0 && <Suspense fallback={null}>
+                  <OrePrevisteLavorazioni orderId={id!} ids={ids} aperto={pianoOre === id}
+                    cambia={apri => setPianoOre(apri ? id! : null)} />
+                </Suspense> : undefined}
                 propostaMappa={propostaMappa?.orderId === id && propostaMappa?.company === companyId ? propostaMappa : undefined}
                 importoContratto={agreedAmount}
                 organizationContent={figureResponsabilita}
