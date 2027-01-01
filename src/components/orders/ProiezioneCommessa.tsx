@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { campiVuoti as iniziali, useProvaCommessa } from "@/hooks/useProvaCommessa";
 import { useQuery } from "@tanstack/react-query";
 import { Calculator, ChartNoAxesCombined, ChevronDown, RotateCcw, SlidersHorizontal, TrendingUp, Wallet } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -26,6 +27,7 @@ export interface ContestoProiezione {
 }
 
 interface Props extends ContestoProiezione {
+  sessione?: ReturnType<typeof useProvaCommessa>;
   maturato?: ReactNode;
   azioni?: ReactNode;
   ordine: string;
@@ -65,13 +67,14 @@ function Storico({ azienda, ordine, ambito }: Pick<Props, "azienda" | "ordine" |
   </div>;
 }
 
-const iniziali = { ricavi: "", costi: "", risparmio: "", ritardo: "" };
 const leggi = (s: string) => /^\d{1,10}([.,]\d{1,2})?$/.test(s) ? Number(s.replace(",", ".")) : s === "" ? 0 : NaN;
 const euro = (n: number | null) => n == null ? "—" : formatCurrency(n);
 
 export function ProiezioneCommessa(p: Props) {
   const t = useT();
-  const [input, imposta] = useState(iniziali);
+  const locale = useProvaCommessa();
+  const [{input, aperto, dialogo, scheda}, aggiorna] = p.sessione ?? locale;
+  const imposta = (valori: typeof iniziali) => aggiorna(s => ({...s, input: valori}));
   const { acquisti, quadro } = p.foto;
   const struttura = useCompanyStructure(true);
   const dati = struttura.isSuccess && !struttura.isFetching ? struttura.data : null;
@@ -119,11 +122,12 @@ export function ProiezioneCommessa(p: Props) {
     </Button>
   );
   const differenza = simulato != null && base != null ? Math.round((simulato - base) * 100) / 100 : null;
-  const [aperto, setAperto] = useState(false);
+  const attiva = scheda === "storico" || (scheda === "cassa" && flussi) || (scheda === "margine" && stima)
+    ? scheda : stima ? "margine" : flussi ? "cassa" : "storico";
   const id = useId();
-  return <Dialog>
+  return <Dialog open={dialogo} onOpenChange={open => aggiorna(s => ({...s, dialogo: open, scheda: ""}))}>
     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-1.5">
-      <button type="button" aria-expanded={aperto} aria-controls={id} onClick={() => setAperto(!aperto)}
+      <button type="button" aria-expanded={aperto} aria-controls={id} onClick={() => aggiorna(s => ({...s, aperto: !s.aperto}))}
         className="flex min-h-9 flex-1 flex-wrap items-center gap-x-2 gap-y-1 rounded-md text-start text-xs font-semibold text-[color:var(--blu)] hover:underline">
         <span className="inline-flex items-center gap-1">
           <ChevronDown aria-hidden className={aperto ? "size-4 rotate-180" : "size-4"} />
@@ -175,7 +179,7 @@ export function ProiezioneCommessa(p: Props) {
         </DialogTitle>
         <DialogDescription>{t("Stai simulando: le stime scritte qui non sono salvate.")}</DialogDescription>
       </DialogHeader>
-      <Tabs defaultValue={stima ? "margine" : flussi ? "cassa" : "storico"}>
+      <Tabs value={attiva} onValueChange={v => aggiorna(s => ({...s, scheda: v}))}>
         <TabsList aria-label={t("Simulazione")}>
           {stima && <TabsTrigger value="margine">{t("Margine")}</TabsTrigger>}
           {flussi && <TabsTrigger value="cassa">{t("Cassa")}</TabsTrigger>}
