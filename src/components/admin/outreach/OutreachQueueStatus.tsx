@@ -56,7 +56,7 @@ export function OutreachQueueStatus({ companyId }: { companyId: string }) {
 
   return (
     <section aria-label="Stato degli invii" className="space-y-2">
-      {q.isError ? (
+      {q.isError || (q.isSuccess && !d) ? (
         <Avviso ruolo="alert" azione={<Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => void q.refetch()}>Riprova</Button>}>Coda invii momentaneamente indisponibile.</Avviso>
       ) : (
         <NumeriPagina titolo="Stato degli invii" icona={Send} inAttesa={!d} numeri={[
