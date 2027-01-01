@@ -1,17 +1,21 @@
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useOrderLaborEconomics } from "@/hooks/useOrderLaborEconomics";
+import { useParametriCostoPersonale } from "@/hooks/useParametriCostoPersonale";
+import { Clock3 } from "lucide-react";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/formatters";
-import { laborAmount, plannedLaborCost, type LaborLedgerRow } from "@/lib/orders/laborEconomics";
+import { laborEconomics, laborAmount, plannedLaborCost, type LaborLedgerRow } from "@/lib/orders/laborEconomics";
 import { refreshWorkQueries } from "@/lib/orders/refreshWorkQueries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 // Una sola assegnazione alla volta. Non usare le ore dei rapportini come piano.
-export function BudgetManodopera({ orderId, riga, nome, tariffa }: {
-  orderId: string; riga: LaborLedgerRow; nome: string; tariffa: number | null;
+export function BudgetManodopera({ orderId, riga, nome, tariffa, raggruppata }: {
+  orderId: string; riga: LaborLedgerRow; nome: string; tariffa: number | null; raggruppata?: boolean;
 }) {
   const t = useT();
   const client = useQueryClient();
@@ -48,7 +52,7 @@ export function BudgetManodopera({ orderId, riga, nome, tariffa }: {
   };
   return <div className="flex flex-wrap items-center gap-2 border-t py-2 text-xs">
     <div className="min-w-36 flex-1"><strong>{nome}</strong>
-      <p className="text-muted-foreground">{riga.fase?.name || t("Senza lavorazione")}</p>
+      {!raggruppata && <p className="text-muted-foreground">{riga.fase?.name || t("Senza lavorazione")}</p>}
     </div>
     {prezzo != null && prezzo > 0 ? <>
       <label className="flex items-center gap-2">{t("Ore previste")}
@@ -62,4 +66,61 @@ export function BudgetManodopera({ orderId, riga, nome, tariffa }: {
       {stato === "errore" && <p className="w-full text-destructive" role="alert">{t("Salvataggio non confermato. Aggiorna i costi e verifica i permessi.")}</p>}
     </> : <span>{t("Imposta la tariffa in Personale e HR")}</span>}
   </div>;
+}
+
+type PianoProps = { orderId: string; ids: string[] };
+
+export function OrePrevisteLavorazioni({ orderId, ids, aperto, cambia }: PianoProps & {
+  aperto: boolean; cambia: (open: boolean) => void;
+}) {
+  const t = useT();
+  return <Dialog open={aperto} onOpenChange={cambia}>
+    <DialogTrigger asChild>
+      <button type="button" className="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-primary hover:underline">
+        <Clock3 className="size-3.5" aria-hidden />{t("Ore previste")} · {t("Da completare")} ({ids.length})
+      </button>
+    </DialogTrigger>
+    <DialogContent className="max-h-[85dvh] max-w-3xl overflow-y-auto">
+      <DialogHeader>
+        <DialogTitle>{t("Lavorazioni")} · {t("Ore previste")}</DialogTitle>
+        <DialogDescription>{t("Il costo previsto usa la tariffa pianificata o, se manca, quella della scheda. Le ore lavorate restano invariate.")}</DialogDescription>
+      </DialogHeader>
+      {aperto && <AssegnazioniDaCompletare orderId={orderId} ids={ids} />}
+    </DialogContent>
+  </Dialog>;
+}
+
+function AssegnazioniDaCompletare({ orderId, ids }: PianoProps) {
+  const t = useT();
+  const { employees, allowed, readRates } = useOrderLaborEconomics(orderId, true);
+  const parametri = useParametriCostoPersonale(allowed && readRates);
+  if (!allowed || !readRates) return <p>{t("Il dettaglio economico per persona e le tariffe sono riservati al personale autorizzato.")}</p>;
+  if (employees.isError || parametri.isError) return <Button variant="outline" onClick={() => {
+    void employees.refetch(); void parametri.refetch();
+  }}>{t("Riprova")}</Button>;
+  if (!employees.isSuccess || !parametri.isSuccess) return <p role="status">{t("Caricamento ore e costi…")}</p>;
+  const persone = new Map(laborEconomics(employees.data, true, parametri.data).people.map(p => [p.id, p]));
+  const gruppi = new Map<string | null, LaborLedgerRow[]>();
+  const richieste = new Set(ids);
+  for (const r of employees.data) {
+    if (!richieste.has(r.id) || !r.employee || !persone.has(r.employee_id) ||
+      (r.cost_preventivo !== null && laborAmount(r.cost_preventivo) !== 0)) continue;
+    const fase = r.phase_id ?? null;
+    const gruppo = gruppi.get(fase) ?? [];
+    gruppo.push(r);
+    gruppi.set(fase, gruppo);
+    richieste.delete(r.id);
+  }
+  return <>
+    {[...gruppi].sort(([a], [b]) => Number(!a) - Number(!b)).map(([fase, righe]) =>
+      <section key={fase ?? "generali"}>
+        <h3 className="mb-1 text-sm font-semibold">{fase ? righe[0].fase?.name || t("Da verificare") : t("Ore generali della commessa")}</h3>
+        {righe.map(r => {
+          const persona = persone.get(r.employee_id)!;
+          return <BudgetManodopera key={[orderId, r.id, r.phase_id, r.planned_hours, r.planned_hourly_rate].join(":")}
+            orderId={orderId} riga={r} raggruppata nome={persona.name} tariffa={persona.rate?.amount ?? null} />;
+        })}
+      </section>)}
+    {richieste.size > 0 && <p role="status">{t("Da verificare")} ({richieste.size})</p>}
+  </>;
 }

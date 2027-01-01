@@ -1,3 +1,4 @@
+import { mancaBudgetOre } from "@/lib/orders/laborEconomics";
 import { AperturaFaseExtra } from "./aperturaFaseExtra";
 import { TurniLavorazione } from "./TurniLavorazione";
 import { spostaSottofasi } from "@/lib/orders/spostaSottofasi";
@@ -214,12 +215,13 @@ interface OrderWorkPhasesProps {
   importoContratto?: number | null;
   /** Le figure della commessa condividono l'organizzazione, senza duplicare anagrafiche o permessi. */
   organizationContent?: ReactNode;
+  orePreviste?: (ids: string[]) => ReactNode;
   logisticaIntegrata?: boolean;
   propostaMappa?: PropostaCommessaMappa;
   faseIniziale?: string | null;
 }
 
-export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContratto, organizationContent, onApriCronoprogramma, lavoriExtra, logisticaIntegrata, propostaMappa, faseIniziale }: OrderWorkPhasesProps) {
+export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContratto, organizationContent, onApriCronoprogramma, lavoriExtra, orePreviste, logisticaIntegrata, propostaMappa, faseIniziale }: OrderWorkPhasesProps) {
   const tr = useT();
   const paginaLavorazioni = view === "lavorazioni" && logisticaIntegrata;
   const showWork = true;
@@ -1205,6 +1207,9 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
           <TestataSezione dettoSopra icona={<HardHat />} titolo={tr("Lavorazioni")} etichettaAzioni={tr("Strumenti delle lavorazioni")}
             avvisi={<>
               {azioneVerifica}
+              {!isLoading && !isError && !previsionale.carica && !previsionale.errore && orePreviste?.(
+                allAssignments.filter(a => mancaBudgetOre(a, previsioneSalvata.fasi)).map(a => a.id)
+              )}
               {!telefono && canEditOrders && !isLoading && !isError && <PianoDalPreventivo orderId={orderId} fasi={phases} apri={onApriCronoprogramma} />}
             </>}
             sotto={!isLoading && !isError && phases.length > 0 && <>

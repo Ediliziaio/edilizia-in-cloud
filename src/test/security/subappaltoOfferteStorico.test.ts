@@ -93,8 +93,11 @@ it("la ditta dal suo link non vede le versioni né chi le ha cambiate", async ()
   await op({ tipo: "offerta", id: R1, precedente: r.offerta, offerta: offerta(28, "tel.") });
   expect((await op(null)).revisioni).toHaveLength(1);
   const pagina = JSON.stringify((await db.query("select public.preventivo_da_link($1) r", [impronta])).rows[0]);
-  expect(pagina).toContain("30");
-  expect(pagina).not.toMatch(/revisioni|Bianchi|28/);
+  // Il prezzo come valore, non le cifre ovunque: nella pagina ci sono anche orari, e «28» capita nei secondi.
+  const prezzo = (n: number) => new RegExp(`:"?${n}(\\.0+)?"?[,}\\]]`);
+  expect(pagina).toMatch(prezzo(30));
+  expect(pagina).not.toMatch(prezzo(28));
+  expect(pagina).not.toMatch(/revisioni|Bianchi/);
 });
 
 it("un pagamento di SAL si collega alla fattura del SAL, mai a quella d'acconto", async () => {

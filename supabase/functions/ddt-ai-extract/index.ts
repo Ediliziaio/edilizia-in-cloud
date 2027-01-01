@@ -1,3 +1,4 @@
+import { dettaglioQuantita } from "../_shared/dettaglioQuantita.ts";
 /**
  * ddt-ai-extract — Estrazione strutturata di un Documento di Trasporto (DDT)
  *
@@ -155,6 +156,7 @@ Deno.serve(async (req) => {
       tipo: "ddt", pagineAttese, scadenza,
       rimborsa: (r, motivo) => rimborsaAddebitoAi(supabaseAdmin, { ledgerId: r.ledgerId, motivo }),
       leggi: async passo => {
+        const dettagli = passo.tentativo ? await dettaglioQuantita(originali, passo) : [];
         const selezionate = passo.tentativo ? await partiPerRilettura(originali, passo.pagine) : [];
         const contenuto = selezionate.length ? selezionate : userContent;
         return aiRouterComplete({
@@ -163,7 +165,7 @@ Deno.serve(async (req) => {
       taskKey: "pdf_vision_extract",
       messages: [
         { role: "system", content: conRegoleDocumento(DDT_EXTRACTION_PROMPT) },
-        { role: "user", content: [...contenuto, ...(passo.tentativo ? [{ type: "text", text: istruzioniRilettura(passo) }] : [])] },
+        { role: "user", content: [...contenuto, ...dettagli, ...(passo.tentativo ? [{ type: "text", text: istruzioniRilettura(passo) }] : [])] },
       ],
       turnControl: passo.controlloTempo,
       ...(passo.tentativo ? { forceModel: MODELLO_LETTURA_ACCURATA, disableModelFallback: true } : {}),

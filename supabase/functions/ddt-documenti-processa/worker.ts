@@ -1,3 +1,5 @@
+import { preparaJpeg } from "../_shared/scannerJpeg.ts";
+import { dettaglioQuantita } from "../_shared/dettaglioQuantita.ts";
 import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import {
   DDT_EXTRACTION_PROMPT,
@@ -201,6 +203,11 @@ export async function processaDocumento(
         ].includes(mime)
       )
         throw new Error("Formato non leggibile");
+      // Una foto WhatsApp non è passata nello scanner del browser. Conserviamo
+      // l'impronta e il file ricevuto, elaborando soltanto la copia in memoria.
+      if (j.source === "whatsapp" && mime === "image/jpeg" && !f.prepared_path && j.files.length === 1) {
+        bytes = await preparaJpeg(bytes);
+      }
       originali.push({ bytes, mime, nome });
       if (j.source === "whatsapp" && j.files.length === 1 && mime === "application/pdf" && !f.origine_pdf) {
         pdfWhatsApp = bytes;
@@ -242,6 +249,7 @@ export async function processaDocumento(
       tipo: "ddt", pagineAttese, scadenza,
       rimborsa: (r, motivo) => rimborsaAddebitoAi(db, { ledgerId: r.ledgerId, motivo }),
       leggi: async passo => {
+        const dettagli = passo.tentativo ? await dettaglioQuantita(originali, passo) : [];
         const selezionate = passo.tentativo ? await partiPerRilettura(originali, passo.pagine) : [];
         return aiRouterComplete({
           supabase: db, taskKey: "pdf_vision_extract", companyId: j.company_id,
@@ -252,6 +260,7 @@ export async function processaDocumento(
             { role: "user", content: [
               { type: "text", text: "Queste pagine sono state caricate insieme: verifica se appartengono allo stesso documento o se sono versioni discordanti. Leggi le righe senza sommare documenti diversi e conserva annotazioni e riferimenti. Numera le posizioni nel file consecutivamente anche fra allegati, separatamente dalla numerazione stampata." },
               ...(selezionate.length ? selezionate : contenuti),
+              ...dettagli,
               ...(passo.tentativo ? [{ type: "text", text: istruzioniRilettura(passo) }] : []),
             ] },
           ],

@@ -84,6 +84,7 @@ import {
 } from "@/lib/ddt/caricoAlSalvataggio";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { RegolaFoto } from "./RegolaFoto";
 import { preparaPagineBolla } from "@/lib/ddt/preparaPagineBolla";
 
 /**
@@ -126,7 +127,7 @@ interface NewDDTDialogProps {
   onCreated?: (ddtId: string) => void;
 }
 
-type LocalFile = { file: File; kind: DDTAttachmentKind; id: string };
+type LocalFile = { file: File; copia?: File | null; kind: DDTAttachmentKind; id: string };
 
 async function inBase64(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -296,7 +297,7 @@ export function NewDDTDialog({
     void (async () => {
       try {
         // È una sola bolla: tutti i PDF e tutte le fotografie, nell'ordine scelto.
-        const file = await preparaPagineBolla(pagine.map(p => p.file), controller.signal);
+        const file = await preparaPagineBolla(pagine.map(p => p.file), controller.signal, pagine.map(p => p.copia));
         if (!attuale()) return;
         const image_base64 = await inBase64(file);
         if (!attuale()) return;
@@ -685,6 +686,11 @@ export function NewDDTDialog({
                   <li key={p.id} className="flex items-center gap-2 rounded-md border bg-primary/5 px-2 py-1.5 text-sm">
                     <FileText className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate">{p.file.name}</span>
+                    {conAI && <RegolaFoto
+                      file={p.file}
+                      copia={p.copia}
+                      scegli={copia => setPagine(prev => prev.map(item => item.id === p.id ? { ...item, copia } : item))}
+                    />}
                     <span className="text-[11px] text-muted-foreground">{(p.file.size / 1024 / 1024).toFixed(1)} MB</span>
                     <Button
                       type="button" size="icon" variant="ghost" className="h-7 w-7"

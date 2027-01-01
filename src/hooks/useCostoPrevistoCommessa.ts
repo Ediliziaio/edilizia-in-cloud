@@ -1,3 +1,4 @@
+import { mancaBudgetOre } from "@/lib/orders/laborEconomics";
 import { tariffePersonaleVisibili } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { usePrevisionaleCantiereLocale } from "@/hooks/usePrevisionaleCantiereLocale";
@@ -65,12 +66,7 @@ export function useCostoPrevistoCommessa(orderId: string, abilitato: boolean) {
   return {
     // La somma aggregata ignora i NULL quando almeno un operaio ha il budget.
     // Contare le righe solo con accesso al dettaglio, escludendo i piani già valorizzati.
-    senzaBudgetPersonale: leggi ? allAssignments.filter(a => {
-      if (a.source !== "employee" || a.cost_preventivo > 0) return false;
-      const fase = a.phase_id && lavoro.pianiManodopera?.get(a.phase_id);
-      const ore = fase && !fase.incompleto && a.employee_id ? fase.orePerPersona.get(a.employee_id) : null;
-      return !ore || ore < (a.planned_hours ?? 0);
-    }).length : undefined,
+    senzaBudgetPersonale: leggi ? allAssignments.filter(a => mancaBudgetOre(a, lavoro.pianiManodopera)).length : undefined,
     fonti: { phases, materials, allAssignments, vociPreviste: voci.data },
     previsto,
     costo: economia.totaleFasi.costoPrevisto + economia.senzaFase.costoPrevisto,

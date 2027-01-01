@@ -11,7 +11,7 @@ import { assertDailyHoursCompany } from "@/lib/orders/dailyHours";
 /** Two bounded relational reads, only while the dedicated cost view is mounted.
  * Separate shapes/keys from oes-employees and operational assignment queries.
  */
-export function useOrderLaborEconomics(orderId: string) {
+export function useOrderLaborEconomics(orderId: string, soloDipendenti = false) {
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
   const permessi = costiPersonale(usePermissions());
@@ -35,7 +35,7 @@ export function useOrderLaborEconomics(orderId: string) {
   });
   const aggregate = useQuery({
     queryKey: ["order-labor-aggregate", orderId, companyId, user?.id],
-    enabled: enabled && !readRates, staleTime: 2 * 60 * 1000,
+    enabled: !soloDipendenti && enabled && !readRates, staleTime: 2 * 60 * 1000,
     queryFn: async () => {
       const client = supabase as unknown as { rpc(name: string, args: Record<string, unknown>): PromiseLike<{ data: { cost: number; budget: number | null; unpriced: boolean } | null; error: Error | null }> };
       const { data, error } = await client.rpc("commessa_costo_personale_aggregato", { p_order_id: orderId });
@@ -46,7 +46,7 @@ export function useOrderLaborEconomics(orderId: string) {
   });
   const teams = useQuery({
     queryKey: ["order-subcontract-economics", orderId, companyId],
-    enabled, staleTime: 2 * 60 * 1000,
+    enabled: !soloDipendenti && enabled, staleTime: 2 * 60 * 1000,
     queryFn: async () => {
       const { data, error } = await supabase.from("order_external_teams")
         .select(`id,cost_preventivo,total_cost,vat_rate,team:external_teams(name,kind,${COLONNA_SCHEDA_DITTA}),fase:order_work_phases(name,position),orders!inner(company_id)`)
@@ -56,7 +56,7 @@ export function useOrderLaborEconomics(orderId: string) {
     },
   });
   const pendingReports = useQuery({
-    queryKey: ["order-labor-pending",orderId,companyId], enabled:enabled && canViewGiornaleLavori === true,
+    queryKey: ["order-labor-pending",orderId,companyId], enabled:!soloDipendenti && enabled && canViewGiornaleLavori === true,
     queryFn: async () => {
       const client = supabase as unknown as { rpc(name: string, args: Record<string, unknown>): PromiseLike<{ data: { company_id: string; pending?: number } | null; error: Error | null }> };
       const { data, error } = await client.rpc("ufficio_leggi_ore", { p_order_id: orderId, p_solo_riepilogo: true });

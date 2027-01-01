@@ -3,7 +3,7 @@ import { normalizzaEvidenze } from "../../../shared/documenti/evidenze.ts";
 import { normalizzaQuantitaAlternativeDdt } from "../../../shared/documenti/integritaDdt.ts";
 
 /** Cambiare contratto/controlli non deve riutilizzare risposte della versione precedente. */
-export const DDT_EXTRACTION_VERSION = "ddt-integrita-v2";
+export const DDT_EXTRACTION_VERSION = "ddt-integrita-v3-scanner";
 
 export const ISTRUZIONI_INTEGRITA_DDT = `6c. pagine_lette ed evidenze.pagina usano la posizione nel FILE originale, da 1, non la numerazione stampata. Registra separatamente lettura.pagine_stampate_lette (es. pagine stampate 1/3 e 3/3) e pagine_totali_dichiarate: non dichiarare completa una scansione con pagine mancanti o ripetute.
 6d. Verifica la natura prima di compilare: un verbale di consegna/restituzione macchinario, un contratto di noleggio o una fattura non diventano DDT merci. Indica classificazione_documento e una motivazione dalla fonte. Numero di contratto, matricola, usura in mm e valore del mezzo non sono numero DDT, quantità consegnate o prezzi d'acquisto.

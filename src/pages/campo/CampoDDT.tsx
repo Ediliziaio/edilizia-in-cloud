@@ -1,3 +1,4 @@
+import { ScattoGuidato } from "@/components/ddt/ScattoGuidato";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -555,6 +556,7 @@ export function CampoDDTEditor({ companyId, cantiereFisso }: { companyId?: strin
           )}
         <div className={cn("space-y-2", !cantiereFisso && "border-t pt-3")}>
           <h2 className="text-[15px] font-bold md:text-sm">{t("Foto della bolla")}</h2>
+          {!usaScanner && <ScattoGuidato disabled={occupato || pagineDisponibili < 1 || byteDisponibili < 1} acquisisci={file => void aggiungi([file])} />}
           {!files.length && <p className="text-sm text-muted-foreground">{t("Inquadra il foglio intero. Aggiungi il retro se contiene altre righe.")}</p>}
           <div className="grid grid-cols-2 gap-2">
             <button
