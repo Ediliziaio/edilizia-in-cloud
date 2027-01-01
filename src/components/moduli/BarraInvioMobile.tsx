@@ -25,11 +25,13 @@ interface Props {
   generaPdf: () => Promise<Blob>;
   /** Perché il PDF non si può ancora fare (computo vuoto…): al tocco si dice questo. */
   pdfBloccato?: string | null;
+  /** Il PDF è uscito dall'app: scaricato o mandato davvero, non annullato né solo guardato. */
+  onConsegnato?: () => void;
   /** L'azione principale, larga quanto resta della barra. */
   children: ReactNode;
 }
 
-export function BarraInvioMobile({ onIndietro, titolo, generaPdf, pdfBloccato, children }: Props) {
+export function BarraInvioMobile({ onIndietro, titolo, generaPdf, pdfBloccato, onConsegnato, children }: Props) {
   const t = useT();
   const [pdfInCorso, setPdfInCorso] = useState(false);
   const pdfPronto = useRef<Promise<Blob> | null>(null);
@@ -50,14 +52,15 @@ export function BarraInvioMobile({ onIndietro, titolo, generaPdf, pdfBloccato, c
     try {
       const blob = await preparaPdf();
       if (azione === "scarica") {
-        await downloadQuotePdf(blob, nomeFile);
+        if (await downloadQuotePdf(blob, nomeFile)) onConsegnato?.();
         return;
       }
       if (azione === "manda") {
         const esito = await condividiFile(blob, nomeFile, titolo);
+        if (esito === "condiviso") onConsegnato?.();
         if (esito === "serve-un-tocco") {
           toast.success(t("PDF pronto"), {
-            action: { label: t("Manda"), onClick: () => { void condividiFile(blob, nomeFile, titolo); } },
+            action: { label: t("Manda"), onClick: () => { void condividiFile(blob, nomeFile, titolo).then((e) => { if (e === "condiviso") onConsegnato?.(); }); } },
             duration: 10000,
           });
         }
@@ -84,7 +87,7 @@ export function BarraInvioMobile({ onIndietro, titolo, generaPdf, pdfBloccato, c
   };
 
   return (
-    <div className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex items-center gap-2 rounded-2xl border bg-background/95 px-3 py-2.5 shadow-[0_-8px_20px_rgba(15,23,42,0.08)] backdrop-blur">
+    <div data-piede-telefono="staccato" className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex items-center gap-2 rounded-2xl border bg-background/95 px-3 py-2.5 shadow-[0_-8px_20px_rgba(15,23,42,0.08)] backdrop-blur">
       <Button variant="outline" size="icon" className="h-11 w-11 shrink-0" onClick={onIndietro} aria-label={t("Indietro")}>
         <ArrowLeft className="h-4 w-4" />
       </Button>

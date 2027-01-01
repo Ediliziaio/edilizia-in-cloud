@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { StimaPartner } from "@/components/partner/StimaPartner";
 import { PartnerPageHeading, PartnerPageLink, PartnerLoadError } from "@/components/partner/PartnerPageHeading";
 import { useState } from "react";
@@ -7,12 +8,12 @@ import { useReferralBalance } from "@/lib/referralPayouts";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Loader2, MousePointerClick, Users, TrendingUp, DollarSign, Wallet, Copy, Check, ExternalLink } from "lucide-react";
+import { Loader2, MousePointerClick, Users, TrendingUp, Euro, Wallet, Copy, Check, ExternalLink } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { subDays } from "date-fns";
 import { serieRoma } from "@/lib/reteReport";
@@ -27,7 +28,7 @@ export default function PartnerDashboard() {
   const [copied, setCopied] = useState(false);
 
   const { data: referrer, isLoading: loadingReferrer, isError: profileError, refetch: reloadProfile } = useQuery({
-    queryKey: ["my-referrer", user?.id],
+    queryKey: ["my-referrer", user?.id, "dashboard"],
     enabled: !!user?.id,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -40,7 +41,7 @@ export default function PartnerDashboard() {
     },
   });
 
-  const { data: referredCompanies = [], isError: companiesError, refetch: reloadCompanies } = useQuery({
+  const { data: referredCompanies = [], isLoading: loadingCompanies, isError: companiesError, refetch: reloadCompanies } = useQuery({
     queryKey: ["my-referral-companies", referrer?.id],
     enabled: !!referrer?.id,
     queryFn: async () => {
@@ -91,16 +92,17 @@ export default function PartnerDashboard() {
       .range(from, to)),
   });
 
-  const { data: clicks = [], isError: clicksError, refetch: reloadClicks } = useQuery({
-    queryKey: ["my-referral-clicks-30d", referrer?.id],
+  const [periodo, setPeriodo] = useState<7 | 30>(30);
+  const { data: clicks = [], dataUpdatedAt, isLoading: loadingClicks, isError: clicksError, refetch: reloadClicks } = useQuery({
+    queryKey: ["my-referral-clicks-60d", referrer?.id],
     enabled: !!referrer?.id,
     queryFn: async () => {
-      const thirtyDaysAgo = subDays(new Date(), 30).toISOString();
+      const sixtyDaysAgo = subDays(new Date(), 60).toISOString();
       return leggiTutteLeRighe((start, end, options) => supabase
         .from("referral_clicks")
         .select("created_at, converted", options)
         .eq("referrer_id", referrer!.id)
-        .gte("created_at", thirtyDaysAgo)
+        .gte("created_at", sixtyDaysAgo)
         .order("created_at", { ascending: true }).order("id").range(start, end));
     },
   });
@@ -128,7 +130,7 @@ export default function PartnerDashboard() {
     if (companiesError) void reloadCompanies();
     if (clicksError) void reloadClicks();
   }} />;
-  if (loadingReferrer) {
+  if (loadingReferrer || loadingCompanies || loadingClicks) {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -160,8 +162,18 @@ export default function PartnerDashboard() {
   const nextRate = nextTier ? (nextTier.commission_plan_pct ?? 20) * (nextTier.commission_multiplier ?? 1) : currentRate;
   const tierBoostPct = currentRate > 0 ? Math.round((nextRate / currentRate - 1) * 100) : 0;
 
-  // Build chart data for last 30 days
-  const chartData = serieRoma(subDays(new Date(), 30), new Date(), clicks);
+  const fine = new Date(dataUpdatedAt);
+  const inizio = subDays(fine, periodo);
+  const precedente = subDays(fine, periodo * 2);
+  const chartData = serieRoma(inizio, fine, clicks);
+  const visite = chartData.reduce((somma, punto) => somma + punto.click, 0);
+  const convertiti = chartData.reduce((somma, punto) => somma + punto.conversioni, 0);
+  const prima = clicks.filter(c => {
+    if (!c.created_at) return false;
+    const d = new Date(c.created_at);
+    return d >= precedente && d < inizio;
+  }).length;
+  const variazione = visite - prima;
 
   const copyLink = async () => {
     try { await navigator.clipboard.writeText(referralLink); }
@@ -185,59 +197,24 @@ export default function PartnerDashboard() {
           <PartnerPageLink to="/partner/payout">Vedi pagamenti</PartnerPageLink>
         </>} />
 
-      <StimaPartner />
-      <div className="grid min-[400px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5 text-xs">
-              <MousePointerClick className="h-3.5 w-3.5" /> Click Totali
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold">{referrer.total_clicks || 0}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5 text-xs">
-              <TrendingUp className="h-3.5 w-3.5" /> Conversioni
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold">{referrer.total_conversions || 0}</p>
-            <p className="text-xs text-muted-foreground">{referrer.conversion_rate || 0}% rate</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5 text-xs">
-              <Users className="h-3.5 w-3.5" /> Aziende Attive
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold">{activeCompanies}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5 text-xs">
-              <DollarSign className="h-3.5 w-3.5" /> Commissioni Mese
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold">{ledgerError || ledgerLoading ? "—" : formatCurrency(monthlyCommission)}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5 text-xs">
-              <Wallet className="h-3.5 w-3.5" /> Saldo disponibile
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className={`text-2xl font-bold ${payoutBalance && payoutBalance.available > 0 ? "text-green-600" : ""}`}>{payoutBalance ? formatCurrency(payoutBalance.available) : "—"}</p>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+        <Link to="/partner/payout" className="col-span-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950 transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-primary">
+          <span className="flex items-center gap-2 text-sm font-medium"><Wallet className="size-4" />Saldo disponibile</span>
+          <strong className="my-1 block break-words text-3xl tabular-nums">{payoutBalance ? formatCurrency(payoutBalance.available) : "—"}</strong>
+          <span className="text-sm font-medium">Apri pagamenti →</span>
+        </Link>
+        {[
+          { label: "Commissioni del mese", value: ledgerError || ledgerLoading ? "—" : formatCurrency(monthlyCommission), to: "commissioni", Icon: Euro },
+          { label: "Aziende attive", value: activeCompanies, to: "referenze", Icon: Users },
+          { label: "Clic totali", value: referrer.total_clicks ?? 0, to: "performance", Icon: MousePointerClick },
+          { label: "Conversioni totali", value: referrer.total_conversions ?? 0, to: "performance", Icon: TrendingUp },
+        ].map(({label, value, to, Icon}) => (
+          <Link key={label} to={`/partner/${to}`} className="flex min-w-0 flex-col items-start gap-1 rounded-2xl border bg-card p-3 transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-primary sm:p-4">
+            <Icon className="mb-1 size-5 text-primary" />
+            <span className="text-xs font-medium text-muted-foreground">{label}</span>
+            <strong className="mt-auto max-w-full break-words text-xl tabular-nums sm:text-2xl">{value}</strong>
+          </Link>
+        ))}
       </div>
 
       {/* Tier Progress */}
@@ -265,10 +242,10 @@ export default function PartnerDashboard() {
         <CardContent className="pt-6">
           <div className="flex items-center gap-3">
             <ExternalLink className="h-5 w-5 text-muted-foreground shrink-0" />
-            <code className="flex-1 bg-muted px-3 py-2 rounded text-sm font-mono truncate">
+            <code className="flex-1 bg-muted px-3 py-2 rounded text-sm font-mono truncate select-all">
               {referralLink}
             </code>
-            <Button variant="outline" size="sm" onClick={copyLink}>
+            <Button variant="outline" size="sm" aria-label="Copia link referral" onClick={copyLink}>
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               <span className="ml-1.5 hidden sm:inline">Copia</span>
             </Button>
@@ -276,21 +253,36 @@ export default function PartnerDashboard() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {/* Chart */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Click vs Conversioni (30gg)</CardTitle>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="text-base">Traffico referral</CardTitle>
+              <div className="flex rounded-xl bg-muted p-1" role="group" aria-label="Periodo del grafico">
+                {([7, 30] as const).map(n => <button key={n} aria-pressed={periodo === n} onClick={() => setPeriodo(n)}
+                  className="rounded-lg px-3 py-2 text-xs font-medium aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-sm">
+                  {n} giorni
+                </button>)}
+              </div>
+            </div>
+            <div aria-live="polite" className="space-y-1 pt-2 text-sm">
+              <p className="flex flex-wrap gap-x-4 font-semibold">
+                <span className="text-primary">{visite} clic</span>
+                <span className="text-teal-700 dark:text-teal-300">{convertiti} clic convertiti</span>
+              </p>
+              <p className="text-xs text-muted-foreground">{variazione > 0 ? "+" : ""}{variazione} clic rispetto ai {periodo} giorni precedenti</p>
+            </div>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={220}>
               <AreaChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
+                <YAxis width={35} allowDecimals={false} tick={{ fontSize: 11 }} />
                 <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }} />
-                <Area type="monotone" dataKey="click" stroke="hsl(var(--primary))" fill="hsl(var(--primary)/0.1)" name="Click" />
-                <Area type="monotone" dataKey="conversioni" stroke="hsl(var(--chart-2))" fill="hsl(var(--chart-2)/0.1)" name="Conversioni" />
+                <Area isAnimationActive={false} type="linear" dataKey="click" stroke="hsl(var(--primary))" fill="hsl(var(--primary)/0.1)" name="Clic" />
+                <Area isAnimationActive={false} type="linear" dataKey="conversioni" stroke="#0d9488" fill="#0d94881a" name="Clic convertiti" />
               </AreaChart>
             </ResponsiveContainer>
           </CardContent>
@@ -299,7 +291,7 @@ export default function PartnerDashboard() {
         {/* Recent Companies */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Ultime Aziende Portate</CardTitle>
+            <CardTitle className="text-base">Ultime aziende segnalate</CardTitle>
           </CardHeader>
           <CardContent>
             {referredCompanies.length === 0 ? (
@@ -332,8 +324,10 @@ export default function PartnerDashboard() {
         </Card>
       </div>
 
+      <StimaPartner />
+
       {/* Leaderboard */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <PartnerLeaderboard />
       </div>
     </div>

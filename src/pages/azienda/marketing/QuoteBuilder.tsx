@@ -28,6 +28,7 @@ const QuoteWizardProjectPanel = lazy(() => import('@/components/quotes/dev/Quote
 import { descrizioneCommerciale, prezziVenditaCompleti } from "@/lib/preventivi/configurazioneSemplice";
 import { campiContratto, erroriCampiContratto, leggiValoriContratto, valoriConNoti, valoriPerIlDocumento } from '../../../../supabase/functions/_shared/campiContratto';
 import { useIsMobile } from "@/hooks/use-mobile";
+import { ChiediSeInviato } from "@/components/moduli/ChiediSeInviato";
 import { useNavigate, useParams, useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { vistaImpresaConsentita } from "@/lib/authorization/consultazioniAccess";
@@ -471,6 +472,7 @@ export default function QuoteBuilder({ localEditor, areaAdmin = false }: { areaA
   // IMP09: Bundle dialog
   const [bundleOpen, setBundleOpen] = useState(false);
   // Anteprima del PDF VERO (edge generate-quote-pdf), non del mock statico.
+  const [scaricato, setScaricato] = useState(0);
   const [anteprimaPdf, setAnteprimaPdf] = useState<{ blob: Blob; path?: string; quoteId: string } | null>(null);
   const [anteprimaLoading, setAnteprimaLoading] = useState(false);
   // Dopo l'anteprima di un preventivo NUOVO si passa in modifica: un secondo
@@ -4179,7 +4181,7 @@ export default function QuoteBuilder({ localEditor, areaAdmin = false }: { areaA
           flottante 80px, md:hidden, z-40) copriva la parte bassa dell'action
           bar — incluso il CTA "Avanti/Salva" → non tappabile su telefono. Da md
           in su la nav non c'è e l'action bar torna a bottom-0. */}
-      <div data-ui="piede-preventivatore" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-0 left-0 right-0 xl:left-[280px] z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_12px_rgba(15,23,42,0.06)]">
+      <div data-ui="piede-preventivatore" data-piede-telefono="fisso" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-0 left-0 right-0 xl:left-[280px] z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_12px_rgba(15,23,42,0.06)]">
         <div className="max-w-[1600px] mx-auto px-2.5 sm:px-4 md:pr-36 py-2 sm:py-3 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {/* Stato salvataggio: solo da sm (su mobile è rumore, sotto c'è il totale) */}
@@ -4312,8 +4314,10 @@ export default function QuoteBuilder({ localEditor, areaAdmin = false }: { areaA
             <>
               <AnteprimaPdfVero genera={async () => anteprimaPdf.blob} chiave="preventivo-salvato" attivo
                 className="h-auto min-h-0 flex-1 xl:h-auto xl:min-h-0" />
+              {scaricato > 0 && companyId && !localEditor && <ChiediSeInviato companyId={companyId} id={anteprimaPdf.quoteId} statoDocumento={existingQuote?.status ?? "bozza"}
+                cliente={clientName} titolo={`Preventivo ${existingQuote?.quote_number ?? ""}`.trim()} scaricato={scaricato} />}
               <DialogFooter className="shrink-0">
-                <Button type="button" variant="outline" className="min-h-11" onClick={() => void downloadQuotePdf(anteprimaPdf.blob, anteprimaPdf.path).catch(() => toast.error(tr("Impossibile salvare il PDF. Riprova.")))}>
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => void downloadQuotePdf(anteprimaPdf.blob, anteprimaPdf.path).then((ok) => { if (ok) setScaricato((n) => n + 1); }).catch(() => toast.error(tr("Impossibile salvare il PDF. Riprova.")))}>
                   {tr("Scarica PDF")}
                 </Button>
                 {canEditPreventivi && (!existingQuote || preventivoInviabile(existingQuote.status)) && (

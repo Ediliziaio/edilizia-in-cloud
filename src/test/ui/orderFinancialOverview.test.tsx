@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 import { OrderFinancialOverview } from "@/components/orders/OrderFinancialOverview";
 const state = vi.hoisted(() => ({
+  controlli: [] as { codice: string; ids: string[]; frase: string; spiegazione: string }[],
   pending: false, error: false, costs: 400, margin: 600, pct: 60, commissions: 0, revenue: 1000, variazioni: 0, hook: vi.fn(),
-  previsto: { costo: 300, lavorazioni: 3, lavorazioniSenzaPrevisto: 0, isLoading: false, isError: false },
+  previsto: { costo: 300, lavorazioni: 3, lavorazioniSenzaPrevisto: 0, isLoading: false, isError: false, perLavorazione: [] as { id: string; nome: string }[] },
   daPagare: 150,
   impegno: 0,
 }));
@@ -27,12 +28,13 @@ vi.mock("@/hooks/useOrderEconomicsBase", () => ({ useOrderEconomicsBase: (...arg
   };
 } }));
 vi.mock("@/hooks/useCostoPrevistoCommessa", () => ({ useCostoPrevistoCommessa: () => state.previsto }));
-vi.mock("@/hooks/useAffidabilitaConto", () => ({ useAffidabilitaConto: () => ({ esito: { controlli: [] as never[], nonControllati: [] as never[] } }) }));
+vi.mock("@/hooks/useAffidabilitaConto", () => ({ useAffidabilitaConto: () => ({ esito: { controlli: state.controlli, nonControllati: [] as never[] } }) }));
 vi.mock("@/hooks/useMerceDaFatturare", () => ({ useMerceDaFatturare: () => ({ data: { bolle: 1, importo: 110, importoFuori: 0 } }) }));
 afterEach(cleanup);
 beforeEach(() => {
   Object.assign(state, { pending: false, error: false, costs: 400, margin: 600, pct: 60, commissions: 0, daPagare: 150, revenue: 1000, variazioni: 0, impegno: 0,
     previsto: { costo: 300, lavorazioni: 3, lavorazioniSenzaPrevisto: 0, isLoading: false, isError: false } });
+  state.controlli = [];
   state.hook.mockClear();
 });
 function mount(extra: Partial<ComponentProps<typeof OrderFinancialOverview>> = {}) {
@@ -484,4 +486,13 @@ it("riprende la simulazione dopo la rilettura, ricalcola con i nuovi costi e iso
   expect(screen.queryByRole("dialog")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Simulazione" }));
   expect(within(screen.getByRole("dialog")).getByLabelText(/Ricavi/)).toHaveValue("");
+});
+
+it("elenca solo le lavorazioni indicate dal controllo sul previsto", () => {
+  state.previsto.perLavorazione = [{ id: "a", nome: "Posa serramenti" }, { id: "b", nome: "Demolizioni" }];
+  state.controlli = [{ codice: "lavorazioni_senza_previsto", ids: ["a"], frase: "Da verificare", spiegazione: "Completa le lavorazioni" }];
+  mount({ andamento: true, canViewCosts: true, letturaConto: { stato: "pronto", aggiorna: vi.fn(async () => {}) } });
+  fireEvent.click(screen.getByText("Completa le lavorazioni").closest("details")!.querySelector("summary")!);
+  expect(screen.getByText("Posa serramenti")).toBeVisible();
+  expect(screen.queryByText("Demolizioni")).toBeNull();
 });

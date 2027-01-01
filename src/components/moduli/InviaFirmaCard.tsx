@@ -37,6 +37,8 @@ import { cn } from "@/lib/utils";
 import { emailSembraAziendale, partitaIvaValida } from "@/lib/fea/tipoFirmatario";
 import { conClausoleDelDocumento } from "@/lib/fea/clausoleDelDocumento";
 import { chiaveContrattoModulo, type ModuloCommessa } from "@/lib/moduli/convertiInCommessa";
+import { ChiediSeInviato } from "@/components/moduli/ChiediSeInviato";
+import { statoDocumentoModulo } from "@/lib/preventivi/faseCommerciale";
 import { BarraInvioMobile } from "@/components/moduli/BarraInvioMobile";
 import { FRASI_OFFERTA_MODULO, esitoOffertaModulo } from "@/lib/moduli/esitoOffertaModulo";
 import {
@@ -76,6 +78,8 @@ export interface PropsInvio {
   pdfDisponibile?: boolean;
   /** Telefono: con questa la card disegna la barra in basso del passo (indietro · PDF · invia). */
   onIndietro?: () => void;
+  /** Quante volte il passo ha scaricato il PDF: dopo ogni scarico si chiede se va al cliente. */
+  scaricato?: number;
   /** Preventivo cointestato: firma online anche il secondo intestatario. */
   cointestatario?: { nome: string; email?: string | null; telefono?: string | null } | null;
 }
@@ -94,6 +98,7 @@ export function InviaFirmaCard(props: PropsInvio) {
   const permessi = usePermissions();
   const senzaPermesso = !permessi.isLoading && !permessi.canEditPreventivi;
   const [working, setWorking] = useState(false);
+  const [consegnatoDalTelefono, setConsegnatoDalTelefono] = useState(0);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [email, setEmail] = useState(emailVera(props.clientEmail) ?? "");
   const noteInvio = verificaInvio(props,email);
@@ -388,6 +393,11 @@ export function InviaFirmaCard(props: PropsInvio) {
       computo={props.moduleKey === "computo"} modulo={props.moduleKey === "computo" ? undefined : props.moduleKey}
       status={quote?.status ?? "bozza"} disabilitato={props.moduleKey === "computo" && props.disabled} />
   );
+  const scaricato = (props.scaricato ?? 0) + consegnatoDalTelefono;
+  const chiediSeInviato = scaricato > 0 && props.moduleKey !== "computo" && progettoAperto && !demo && !loading && !erroreFirma && !esito && (
+    <ChiediSeInviato companyId={props.companyId} id={props.progettoId} modulo={props.moduleKey}
+      statoDocumento={statoDocumentoModulo(props.statoProgetto, quote)} cliente={props.clientName} titolo={props.titolo} scaricato={scaricato} />
+  );
   if (isMobile && props.onIndietro) {
     const pdfDisponibile = props.pdfDisponibile ?? !props.disabled;
     return (
@@ -417,6 +427,7 @@ export function InviaFirmaCard(props: PropsInvio) {
         <BarraInvioMobile
           onIndietro={props.onIndietro}
           titolo={props.titolo}
+          onConsegnato={() => setConsegnatoDalTelefono((n) => n + 1)}
           generaPdf={() => props.generaPdfBlob("copia")}
           pdfBloccato={pdfDisponibile ? null : props.disabledReason || t("Completa il preventivo per generare il PDF.")}
         >
@@ -441,6 +452,7 @@ export function InviaFirmaCard(props: PropsInvio) {
           )}
         </BarraInvioMobile>
         {dialogInvio}
+        {chiediSeInviato}
       </>
     );
   }
@@ -449,6 +461,7 @@ export function InviaFirmaCard(props: PropsInvio) {
   return (
     <>
     {props.moduleKey === "computo" && isMobile && faseCommerciale}
+    {chiediSeInviato}
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-sm flex items-center justify-between gap-2">

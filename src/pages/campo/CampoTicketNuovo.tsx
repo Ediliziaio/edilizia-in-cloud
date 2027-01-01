@@ -348,21 +348,23 @@ function ModuloSegnalazione({ companyId, orderId }: { companyId: string | null; 
       </label>
 
       {erroreInvio && <p role="alert" className="text-sm text-red-800 dark:text-red-200">{erroreInvio}</p>}
-      <button
-        type="button"
-        onClick={() => {
-          if (invioAttivo.current) return;
-          invioAttivo.current = true;
-          setErroreInvio("");
-          submitMutation.mutate();
-        }}
-        disabled={selezioneScaduta || letturaFoto || !testo.trim() || submitMutation.isPending}
-        className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-base font-bold text-primary-foreground disabled:opacity-50"
-      >
-        {submitMutation.isPending && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}
-        {letturaFoto ? t("Lettura foto…") : submitMutation.isPending ? t(online ? "Invio in corso…" : "Salvataggio in corso…")
-          : t(online ? "Invia all'ufficio" : "Metti in coda")}
-      </button>
+      <div className="max-md:sticky max-md:bottom-[calc(env(safe-area-inset-bottom)-1.25rem)] max-md:z-30 max-md:rounded-2xl max-md:bg-background">
+        <button
+          type="button"
+          onClick={() => {
+            if (invioAttivo.current) return;
+            invioAttivo.current = true;
+            setErroreInvio("");
+            submitMutation.mutate();
+          }}
+          disabled={selezioneScaduta || letturaFoto || !testo.trim() || submitMutation.isPending}
+          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-base font-bold text-primary-foreground disabled:opacity-50"
+        >
+          {submitMutation.isPending && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}
+          {letturaFoto ? t("Lettura foto…") : submitMutation.isPending ? t(online ? "Invio in corso…" : "Salvataggio in corso…")
+            : t(online ? "Invia all'ufficio" : "Metti in coda")}
+        </button>
+      </div>
 
       <MieSegnalazioni />
     </div>

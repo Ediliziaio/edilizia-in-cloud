@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { applicaInterruttori, type ScelteAvvisi } from "@/lib/notifiche/gruppiAvvisi";
 
 export type NotifPrefs = {
   // LEAD
@@ -31,6 +32,8 @@ export type NotifPrefs = {
   report_monthly_in_app: boolean; report_monthly_email: boolean; report_monthly_sms: boolean;
   // COMMESSE GENERALI (garanzie, documenti, fideiussioni, perdite: edge function generali-avvisi)
   commesse_generali_in_app: boolean; commesse_generali_email: boolean;
+  // Gli altri gruppi e il telefono: solo ciò che la persona ha cambiato (lib/notifiche/gruppiAvvisi.ts)
+  avvisi_gruppi: ScelteAvvisi;
 };
 
 export const DEFAULT_NOTIF_PREFS: NotifPrefs = {
@@ -57,24 +60,26 @@ export const DEFAULT_NOTIF_PREFS: NotifPrefs = {
   report_monthly_in_app: false, report_monthly_email: true, report_monthly_sms: false,
   // L'email nasce spenta (30/12/2026): parte solo a chi l'accende.
   commesse_generali_in_app: true, commesse_generali_email: false,
+  avvisi_gruppi: {},
 };
 
 // All pref column names for select
 const PREF_COLUMNS = Object.keys(DEFAULT_NOTIF_PREFS).join(", ");
 
+async function leggiPreferenze(userId: string): Promise<NotifPrefs> {
+  const { data, error } = await supabase
+    .from("user_notification_preferences")
+    .select(PREF_COLUMNS)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as unknown as NotifPrefs | null) ?? DEFAULT_NOTIF_PREFS;
+}
+
 export function useUserNotifPrefs(userId: string | undefined) {
   return useQuery({
     queryKey: ["user-notif-prefs", userId],
-    queryFn: async (): Promise<NotifPrefs> => {
-      if (!userId) return DEFAULT_NOTIF_PREFS;
-      const { data, error } = await supabase
-        .from("user_notification_preferences")
-        .select(PREF_COLUMNS)
-        .eq("user_id", userId)
-        .maybeSingle();
-      if (error) throw error;
-      return (data as unknown as NotifPrefs | null) ?? DEFAULT_NOTIF_PREFS;
-    },
+    queryFn: async (): Promise<NotifPrefs> => (userId ? leggiPreferenze(userId) : DEFAULT_NOTIF_PREFS),
     enabled: !!userId,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
@@ -96,6 +101,17 @@ export function useSaveUserNotifPrefs(userId: string | undefined, companyId: str
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["user-notif-prefs", userId] });
+    },
+  });
+}
+
+/** «Non ricevere più» dalla campanella: rilegge le preferenze e spegne un gruppo solo, senza toccare il resto. */
+export function useSpegniGruppoAvvisi(userId: string | undefined, companyId: string | undefined) {
+  const salva = useSaveUserNotifPrefs(userId, companyId);
+  return useMutation({
+    mutationFn: async (gruppo: string) => {
+      if (!userId) throw new Error("userId richiesto");
+      await salva.mutateAsync(applicaInterruttori(await leggiPreferenze(userId), { [`${gruppo}:app`]: false }));
     },
   });
 }

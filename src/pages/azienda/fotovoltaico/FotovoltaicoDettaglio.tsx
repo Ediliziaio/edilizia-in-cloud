@@ -1,5 +1,6 @@
 import { fontePvgis } from "../../../../supabase/functions/_shared/fvMappa";
 import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
+import { ChiediSeInviato } from "@/components/moduli/ChiediSeInviato";
 import { statoDocumentoFv, useFirmeFvRichieste } from "@/hooks/useFirmeFvRichieste";
 import {estrattoFotovoltaico,type FormatoFv} from "@/lib/preventivi/estrattiSettore";
 import { DEMO_COMPANY_2_ID } from "@/lib/constants/demoCompany";
@@ -86,6 +87,7 @@ const STATI_LABEL = {
 export default function FotovoltaicoDettaglio() {
   const t = useT();
   const [anteprimaHtml, setAnteprimaHtml] = useState<string | null>(null);
+  const [anteprimaVendita, setAnteprimaVendita] = useState(false);
   const isMobile = useIsMobile();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -169,6 +171,7 @@ export default function FotovoltaicoDettaglio() {
   };
 
   const [scaricando, setScaricando] = useState<string | null>(null);
+  const [scaricato, setScaricato] = useState(0);
 
   if (isLoading) {
     return (
@@ -251,7 +254,7 @@ export default function FotovoltaicoDettaglio() {
         const pagineSchede = await costruisciPagineSchedeTecniche((componenti ?? []).map(c => c.articolo_id), progetto.company_id,kitId);
         htmlContent = inserisciPagineSchede(htmlContent, pagineSchede);
         if (options?.autoPrint) await stampaPreventivoNativo(htmlContent, "Preventivo-" + progetto.numero);
-        else setAnteprimaHtml(htmlContent);
+        else { setAnteprimaVendita(tipo === "vendita"); setAnteprimaHtml(htmlContent); }
       } else {
         const a = document.createElement("a");
         a.href = data.signedUrl;
@@ -291,6 +294,7 @@ export default function FotovoltaicoDettaglio() {
       const html = await res.text();
       if(formato){
         await stampaPreventivoNativo(estrattoFotovoltaico(html,formato),"Estratto-"+formato+"-"+progetto.numero);
+        if (formato !== "tecnica") setScaricato((n) => n + 1);
         toast.success(t("Estratto indicativo. Per la firma si usa il documento completo."),{id:tid});
         return;
       }
@@ -303,6 +307,7 @@ export default function FotovoltaicoDettaglio() {
         t("Nella finestra di stampa scegli “Salva come PDF”: il file sarà identico all'anteprima."),
         { id: tid, duration: 7000 },
       );
+      setScaricato((n) => n + 1);
     } catch (e) {
       toast.error(
         t("Stampa PDF fallita: {errore}", { errore: messaggioErrore(e) }),
@@ -329,7 +334,7 @@ export default function FotovoltaicoDettaglio() {
   return (
     <div className="min-h-screen bg-slate-50">
       <FvAnteprimaDocumento html={anteprimaHtml} numero={progetto.numero} onClose={() => setAnteprimaHtml(null)}
-        onPrint={() => { if (anteprimaHtml) void stampaPreventivoNativo(anteprimaHtml, "Preventivo-" + progetto.numero).catch(e => toast.error(e instanceof Error ? e.message : t("Stampa non disponibile"))); }}
+        onPrint={() => { if (anteprimaHtml) void stampaPreventivoNativo(anteprimaHtml, "Preventivo-" + progetto.numero).then(() => { if (anteprimaVendita) setScaricato((n) => n + 1); }).catch(e => toast.error(e instanceof Error ? e.message : t("Stampa non disponibile"))); }}
         loading={scaricando !== null}/>
       <FvIntestazioneProgetto titolo={progetto.titolo} numero={progetto.numero} indirizzo={progetto.indirizzo}
         stato={<FvChip variant={stato.variant}>{t(stato.label)}</FvChip>}
@@ -458,6 +463,9 @@ export default function FotovoltaicoDettaglio() {
       <div className="max-w-[1400px] mx-auto px-4 sm:px-8 py-6 space-y-5 max-sm:space-y-3 max-sm:py-3">
         {progettoApribile && canManagePreventivo && !permissions.solaLettura &&
           <FaseCommerciale companyId={progetto.company_id} id={progetto.id} modulo="fv" status={firmaInAttesa ? "inviata" : statoDocumentoFv(progetto.stato, firmeFv?.get(progetto.id), firmaIgnota)} />}
+        {scaricato > 0 && progettoApribile && canManagePreventivo &&
+          <ChiediSeInviato companyId={progetto.company_id} id={progetto.id} modulo="fv" cliente={nomeCliente} titolo={`Preventivo ${progetto.numero ?? ""}`.trim()} scaricato={scaricato}
+            statoDocumento={firmaInAttesa ? "inviata" : statoDocumentoFv(progetto.stato, firmeFv?.get(progetto.id), firmaIgnota)} />}
         {/* KPI cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 max-sm:gap-2">
           <FvKpi

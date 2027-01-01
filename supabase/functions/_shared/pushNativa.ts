@@ -1,6 +1,6 @@
 type Ambiente = (chiave: string) => string | undefined;
 export type TokenNativo = { id: string; user_id: string; token: string; platform: string };
-type Contenuto = { url?: string; tag?: string };
+type Contenuto = { title?: string; body?: string; url?: string; tag?: string };
 type Esito = "inviata" | "scaduta" | "errore";
 let tokenApple: { identificatore: string; creato: number; valore: Promise<string> } | undefined;
 
@@ -46,10 +46,29 @@ function indirizzo(url: string | undefined) {
     ? url : "/";
 }
 
+/** Una riga pulita, tagliata per caratteri interi: un'emoji a metà farebbe rifiutare l'invio. */
+function testo(valore: unknown, massimo: number) {
+  if (typeof valore !== "string") return "";
+  const caratteri = Array.from(valore.replace(/[\x00-\x1f\x7f]+/g, " ").replace(/ {2,}/g, " ").trim());
+  return caratteri.length > massimo ? `${caratteri.slice(0, massimo - 1).join("").trimEnd()}…` : caratteri.join("");
+}
+
+/**
+ * Quello che si legge sul telefono: lo stesso titolo e testo della campanella
+ * (chi scrive, quale attività, quale cantiere). Fino al 01/01/2027 qui c'era una
+ * frase uguale per tutti, «Hai una nuova notifica.». Chi non vuole il contenuto a
+ * schermo bloccato lo nasconde dalle impostazioni del telefono, come per le altre app.
+ * I limiti tengono il messaggio sotto i 4 KB di APNs e FCM, link compreso.
+ */
+export function testoNotifica(contenuto: Contenuto) {
+  const title = testo(contenuto.title, 100);
+  const body = testo(contenuto.body, 240);
+  if (!title) return { title: "Edilizia in Cloud", body: body || "Hai una nuova notifica." };
+  return body ? { title, body } : { title };
+}
+
 export async function preparaInvioNativo(piattaforma: string, env: Ambiente, richiesta: typeof fetch = fetch) {
   const now = Math.floor(Date.now() / 1000);
-  // Sul telefono bloccato basta l'avviso generico. Il dettaglio resta nell'area autenticata.
-  const notifica = { title: "Edilizia in Cloud", body: "Hai una nuova notifica." };
   const dati = (destinatario: TokenNativo, contenuto: Contenuto) => ({
     user_id: destinatario.user_id, url: indirizzo(contenuto.url),
   });
@@ -73,7 +92,7 @@ export async function preparaInvioNativo(piattaforma: string, env: Ambiente, ric
         method: "POST", signal: AbortSignal.timeout(8_000),
         headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({ message: {
-          token: destinatario.token, notification: notifica, data: dati(destinatario, contenuto),
+          token: destinatario.token, notification: testoNotifica(contenuto), data: dati(destinatario, contenuto),
           android: { priority: "high", notification: { channel_id: "campo", tag: contenuto.tag?.slice(0, 100) } },
         } }),
       });
@@ -106,7 +125,7 @@ export async function preparaInvioNativo(piattaforma: string, env: Ambiente, ric
     };
     const res = await richiesta(`https://${host}/3/device/${encodeURIComponent(destinatario.token)}`, {
       method: "POST", headers, signal: AbortSignal.timeout(8_000),
-      body: JSON.stringify({ aps: { alert: notifica, sound: "default" }, ...dati(destinatario, contenuto) }),
+      body: JSON.stringify({ aps: { alert: testoNotifica(contenuto), sound: "default" }, ...dati(destinatario, contenuto) }),
     });
     if (res.ok) return "inviata";
     return res.status === 410 ? "scaduta" : "errore";

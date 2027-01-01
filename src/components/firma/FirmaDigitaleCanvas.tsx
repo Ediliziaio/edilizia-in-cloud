@@ -1,7 +1,8 @@
-import { useRef, useEffect, useCallback } from "react";
+import { useRef, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Eraser, PenTool, Check, X } from "lucide-react";
+import { useFirma } from "@/hooks/useFirma";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -22,43 +23,9 @@ export function FirmaDigitaleCanvas({
   fullscreen = false,
 }: Props) {
   const t = useT();
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const isDrawingRef = useRef(false);
-  const hasPixelsRef = useRef(false);
-  // Force re-render when pixel count changes to enable/disable button
-  const pixelCountRef = useRef(0);
   const confirmBtnRef = useRef<HTMLButtonElement>(null);
 
-  // Initialize canvas with white background
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }, []);
-
-  const getPos = useCallback((e: React.MouseEvent | React.TouchEvent) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return { x: 0, y: 0 };
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    if ("touches" in e) {
-      return {
-        x: (e.touches[0].clientX - rect.left) * scaleX,
-        y: (e.touches[0].clientY - rect.top) * scaleY,
-      };
-    }
-    return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
-    };
-  }, []);
-
-  const countColoredPixels = useCallback((): number => {
-    const canvas = canvasRef.current;
+  const countColoredPixels = useCallback((canvas: HTMLCanvasElement | null): number => {
     if (!canvas) return 0;
     const ctx = canvas.getContext("2d");
     if (!ctx) return 0;
@@ -74,9 +41,8 @@ export function FirmaDigitaleCanvas({
     return count;
   }, []);
 
-  const updateConfirmButton = useCallback(() => {
-    const count = countColoredPixels();
-    pixelCountRef.current = count;
+  const updateConfirmButton = useCallback((canvas: HTMLCanvasElement | null) => {
+    const count = countColoredPixels(canvas);
     if (confirmBtnRef.current) {
       if (count >= MIN_COLORED_PIXELS) {
         confirmBtnRef.current.removeAttribute("disabled");
@@ -88,64 +54,21 @@ export function FirmaDigitaleCanvas({
     }
   }, [countColoredPixels]);
 
-  const startDraw = useCallback(
-    (e: React.MouseEvent | React.TouchEvent) => {
-      e.preventDefault();
-      isDrawingRef.current = true;
-      const ctx = canvasRef.current?.getContext("2d");
-      if (!ctx) return;
-      const pos = getPos(e);
-      ctx.beginPath();
-      ctx.moveTo(pos.x, pos.y);
-    },
-    [getPos]
-  );
+  const { riquadro, tela, cancella } = useFirma({ colore: STROKE_COLOR, sfondo: "#ffffff", onFine: updateConfirmButton });
 
-  const draw = useCallback(
-    (e: React.MouseEvent | React.TouchEvent) => {
-      if (!isDrawingRef.current) return;
-      e.preventDefault();
-      const ctx = canvasRef.current?.getContext("2d");
-      if (!ctx) return;
-      const pos = getPos(e);
-      ctx.lineWidth = 2;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = STROKE_COLOR;
-      ctx.lineTo(pos.x, pos.y);
-      ctx.stroke();
-      hasPixelsRef.current = true;
-    },
-    [getPos]
-  );
+  const clearCanvas = () => {
+    cancella();
+    updateConfirmButton(tela.current);
+  };
 
-  const endDraw = useCallback(() => {
-    isDrawingRef.current = false;
-    if (hasPixelsRef.current) {
-      updateConfirmButton();
-    }
-  }, [updateConfirmButton]);
-
-  const clearCanvas = useCallback(() => {
-    const canvas = canvasRef.current;
+  const handleConferma = () => {
+    const canvas = tela.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    hasPixelsRef.current = false;
-    pixelCountRef.current = 0;
-    updateConfirmButton();
-  }, [updateConfirmButton]);
-
-  const handleConferma = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const count = countColoredPixels();
+    const count = countColoredPixels(canvas);
     if (count < MIN_COLORED_PIXELS) return;
     const dataUrl = canvas.toDataURL("image/png", 0.8);
     onFirmaCompleta(dataUrl);
-  }, [countColoredPixels, onFirmaCompleta]);
+  };
 
   const canvasEl = (
     <div className="flex flex-col gap-4">
@@ -170,17 +93,10 @@ export function FirmaDigitaleCanvas({
       {/* Canvas area */}
       <div className="border-2 border-dashed border-gray-200 rounded-lg overflow-hidden bg-white shadow-inner">
         <canvas
-          ref={canvasRef}
+          ref={riquadro}
           width={600}
           height={200}
           className="w-full touch-none cursor-crosshair"
-          onMouseDown={startDraw}
-          onMouseMove={draw}
-          onMouseUp={endDraw}
-          onMouseLeave={endDraw}
-          onTouchStart={startDraw}
-          onTouchMove={draw}
-          onTouchEnd={endDraw}
           aria-label={t("Area firma tecnico")}
         />
       </div>

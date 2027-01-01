@@ -214,3 +214,16 @@ it("il collegamento da attività isola un solo articolo e permette di tornare al
   fireEvent.click(screen.getByRole("button",{name:/Articolo.*Rimuovi filtri/}));
   expect(screen.getByRole("button",{name:"Apri dettaglio Articolo 0"})).toBeVisible();
 });
+
+it("distingue gli articoli a zero dal primo carico e li rende visibili", () => {
+  const iniziale = state.stock;
+  try {
+    state.stock = [{ ...iniziale[0], quantity: 0, quantity_reserved: 0, quantity_available: 0 }];
+    render(<MemoryRouter><WarehouseStockTab onRegisterArrival={vi.fn()} /></MemoryRouter>);
+    expect(screen.queryByText("Carica la prima merce")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Mostra articoli a zero (1)" }));
+    expect(screen.getAllByText("Articolo 0").length).toBeGreaterThan(0);
+  } finally {
+    state.stock = iniziale;
+  }
+});

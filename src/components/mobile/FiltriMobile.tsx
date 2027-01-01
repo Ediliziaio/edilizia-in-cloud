@@ -3,9 +3,10 @@ import { Dato, FasciaNumeri, tonoDaClasse } from "@/components/shared/FasciaNume
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { RicercaElenco } from "@/components/shared/RicercaElenco";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -176,14 +177,7 @@ export function CercaConFiltri({
   return (
     <div className={cn("flex items-center gap-2", className)}>
       <div className="relative min-w-0 flex-1">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          aria-label={segnaposto}
-          placeholder={segnaposto}
-          value={valore}
-          onChange={(e) => onCambia(e.target.value)}
-          className="h-11 bg-background pl-9 text-base md:text-base"
-        />
+        <RicercaElenco value={valore} onChange={onCambia} placeholder={segnaposto} className="h-11 max-sm:h-11 text-base sm:text-base md:text-base" />
       </div>
       {onApriFiltri && (
         <BottoneFiltri attivi={filtriAttivi} onClick={onApriFiltri} />

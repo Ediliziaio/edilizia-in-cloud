@@ -21,7 +21,7 @@ import { useArticoliMagazzinoAuthorization } from "@/hooks/useArticoliMagazzinoA
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { useWarehouses } from "@/hooks/useWarehouses";
 import { toast } from "sonner";
-import { Plus, Pencil, ArrowUpCircle, ArrowDownCircle, Search, AlertTriangle, History, CheckSquare, Filter, MoveRight, X, GripVertical, ClipboardCheck, ChevronLeft, ChevronRight, ScanLine, Package, MoreVertical, MapPin, Barcode, Trash2, Loader2, Columns3, Upload, Download, CalendarClock, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
+import { Plus, Pencil, ArrowUpCircle, ArrowDownCircle, AlertTriangle, History, CheckSquare, Filter, MoveRight, X, GripVertical, ClipboardCheck, ChevronLeft, ChevronRight, ScanLine, Package, MoreVertical, MapPin, Barcode, Trash2, Loader2, Columns3, Upload, Download, CalendarClock, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { RicercaElenco } from "@/components/shared/RicercaElenco";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -862,9 +862,8 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
             </DropdownMenuContent>
           </DropdownMenu>{sottoViste}</>}>
             <div className={cn(RICERCA_ELENCO, "max-sm:flex-auto max-sm:basis-1/2")}>
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               {searchQuery.trim() && codici.isError && <p role="alert" className="text-xs text-destructive">{t("Ricerca per codice fornitore non disponibile")}</p>}
-              <Input aria-label={t("Cerca articoli per nome o codice")} placeholder={t("Nome, codice interno o del fornitore")} value={searchQuery} onChange={(e) => setSearchQueryWithReset(e.target.value)} className="h-8 pl-8 sm:text-xs max-sm:h-9" />
+              <RicercaElenco value={searchQuery} onChange={setSearchQueryWithReset} label={t("Cerca articoli per nome o codice")} placeholder={t("Nome, codice interno o del fornitore")} />
             </div>
             {/* In magazzino si cerca inquadrando il codice: da telefono sta accanto alla ricerca, non nel menu. */}
             <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0 md:hidden" aria-label={t("Cerca con QR / barcode")} title={t("Cerca con QR / barcode")} onClick={() => setQuickScanOpen(true)}><ScanLine className="h-4 w-4" /></Button>
@@ -967,7 +966,16 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
           <div className="text-center py-8 text-muted-foreground">{t("Caricamento...")}</div>
         ) : isError ? (
           <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>{t("Impossibile caricare le giacenze")}</AlertTitle><AlertDescription>{t("I dati non sono disponibili.")} <Button variant="outline" size="sm" onClick={() => void refetch()}>{t("Riprova giacenze")}</Button></AlertDescription></Alert>
-        ) : metricFilter === "incoming_7d" && arriviError ? null : filtered.length === 0 && !warehouseFilter && !searchQuery && sectionFilter === "all" && lottoFilter === "all" && metricFilter === "all" ? (
+        ) : metricFilter === "incoming_7d" && arriviError ? null : filtered.length === 0 && aZeroNascosti > 0 ? (
+          <Card>
+            <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
+              <p role="status">{t("Tutti gli articoli in questa selezione hanno giacenza zero.")}</p>
+              <Button variant="outline" size="sm" onClick={() => cambiaMostraAZero(true)}>
+                {t("Mostra articoli a zero ({n})", { n: aZeroNascosti })}
+              </Button>
+            </CardContent>
+          </Card>
+        ) : filtered.length === 0 && !warehouseFilter && !searchQuery && sectionFilter === "all" && lottoFilter === "all" && metricFilter === "all" ? (
           <PaginaVuota icona={Package} azione={!readOnly && onRegisterArrival && <Button variant="outline" size="sm" onClick={() => onRegisterArrival()}>{t("Carica la prima merce")}</Button>}>
             {t("Qui vedi cosa hai in magazzino, dove sta e cosa sta finendo.")}
           </PaginaVuota>
@@ -975,7 +983,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
           <Card>
             <CardContent className="py-8 text-center text-muted-foreground">
               {searchQuery || sectionFilter !== "all" || lottoFilter !== "all" || metricFilter !== "all" ? t("Nessun articolo corrisponde ai filtri.") : !articoli.loading && !articoli.read ? t("La consultazione degli articoli di magazzino non ti è consentita.") : t("Nessun articolo in questo magazzino.")}
-              {(searchQuery || sectionFilter !== "all" || lottoFilter !== "all" || metricFilter !== "all") && <Button variant="ghost" className="ml-2" onClick={() => { setSearchQueryWithReset(""); setSectionFilterWithReset("all"); setLottoFilterWithReset("all"); onMetricFilterChange?.("all"); }}>{t("Rimuovi filtri")}</Button>}
+              {(searchQuery || sectionFilter !== "all" || lottoFilter !== "all" || metricFilter !== "all") && <Button variant="ghost" className="ml-2" onClick={clearInventoryFilters}>{t("Rimuovi filtri")}</Button>}
             </CardContent>
           </Card>
         ) : (

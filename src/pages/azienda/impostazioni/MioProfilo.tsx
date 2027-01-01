@@ -572,10 +572,10 @@ export default function MioProfilo({ schedeInTestata }: { /** Le schede le diseg
           <div className="-mx-1 overflow-x-auto overscroll-x-contain px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:mx-0 max-sm:px-0">
             <TabsList className={`inline-flex h-auto min-w-max w-max justify-start gap-0.5 sm:gap-1 bg-muted/50 text-foreground/75 p-1 max-sm:grid max-sm:w-full max-sm:min-w-0 ${nelCampo || schedaNotifiche ? "max-sm:grid-cols-4" : "max-sm:grid-cols-3"}`}>
               <TabsTrigger value="profilo" className="h-9 shrink-0 gap-1 sm:gap-1.5 whitespace-nowrap px-2 sm:px-3 text-xs sm:text-sm">
-                <User className="h-3.5 w-3.5" /> {t("Profilo")}
+                <User className="h-3.5 w-3.5 shrink-0 max-sm:hidden" /> {t("Profilo")}
               </TabsTrigger>
               <TabsTrigger value="sicurezza" className="h-9 shrink-0 gap-1 sm:gap-1.5 whitespace-nowrap px-2 sm:px-3 text-xs sm:text-sm">
-                <Shield className="h-3.5 w-3.5" /> {t("Sicurezza")}
+                <Shield className="h-3.5 w-3.5 shrink-0 max-sm:hidden" /> {t("Sicurezza")}
               </TabsTrigger>
               <TabsTrigger value="calendari" className="h-9 shrink-0 gap-1 sm:gap-1.5 whitespace-nowrap px-2 sm:px-3 text-xs sm:text-sm max-md:hidden">
                 <CalendarDays className="h-3.5 w-3.5" /> {t("Calendari")}
@@ -585,12 +585,12 @@ export default function MioProfilo({ schedeInTestata }: { /** Le schede le diseg
               </TabsTrigger>
               {schedaNotifiche && (
                 <TabsTrigger value="notifiche" className="h-9 shrink-0 gap-1 sm:gap-1.5 whitespace-nowrap px-2 sm:px-3 text-xs sm:text-sm">
-                  <Bell className="h-3.5 w-3.5" /> {t("Notifiche")}
+                  <Bell className="h-3.5 w-3.5 shrink-0 max-sm:hidden" /> {t("Notifiche")}
                 </TabsTrigger>
               )}
               {/* Lingua dell'app: area operai (23/11/2026) e, a blocchi, anche l'ufficio. */}
               <TabsTrigger value="lingua" className="h-9 shrink-0 gap-1 sm:gap-1.5 whitespace-nowrap px-2 sm:px-3 text-xs sm:text-sm">
-                <Languages className="h-3.5 w-3.5" /> {t("Lingua")}
+                <Languages className="h-3.5 w-3.5 shrink-0 max-sm:hidden" /> {t("Lingua")}
               </TabsTrigger>
             </TabsList>
           </div>
@@ -944,7 +944,7 @@ export default function MioProfilo({ schedeInTestata }: { /** Le schede le diseg
             sta già in cima alla pagina (CampoImpostazioni): qui non si ripete. */}
         {schedaNotifiche && (
           <TabsContent value="notifiche" className="mt-0">
-            <AvvisiPerEvento conDispositivo={!nelCampo} />
+            <AvvisiPerEvento conDispositivo={!nelCampo} nelCampo={nelCampo} />
           </TabsContent>
         )}
         <TabsContent value="lingua" className="mt-0">

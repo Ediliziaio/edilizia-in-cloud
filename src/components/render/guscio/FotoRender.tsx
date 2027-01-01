@@ -88,7 +88,7 @@ export function FotoRender({ anteprima, meta, titolo, suggerimento, onFoto, disa
             type="button"
             onClick={() => (telefono ? fotocamera : galleria).current?.click()}
             disabled={leggo}
-            className={areaCaricamento(sopra, "flex h-[clamp(260px,46dvh,460px)] w-full flex-col items-center justify-center gap-3 !border-dashed px-6")}
+            className={areaCaricamento(sopra, "flex h-[clamp(260px,46dvh,460px)] max-md:h-[clamp(112px,24dvh,280px)] w-full flex-col items-center justify-center gap-3 !border-dashed px-6")}
           >
             <FogliCaricamento occupato={leggo} />
             <span>

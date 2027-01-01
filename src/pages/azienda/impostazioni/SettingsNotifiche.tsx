@@ -328,7 +328,7 @@ export default function SettingsNotifiche({ soloPersonali = false }: { soloPerso
       {/* Da computer: gli avvisi a sinistra, orari e canali a destra. */}
       <div hidden={messaggiAziendali} className="space-y-3 xl:grid xl:grid-cols-2 xl:items-start xl:gap-3 xl:space-y-0">
       {/* 1 · Avvisi: la campanella e le email delle attività. Si salvano da soli. */}
-      <AvvisiPerEvento evidenziata={evidenziata === "avvisi"} />
+      <AvvisiPerEvento evidenziata={evidenziata === "avvisi"} nelCampo={soloPersonali} />
 
       {/* Orari di silenzio e canali si salvano insieme, col pulsante nella barra. */}
       <fieldset disabled={saveMut.isPending} className="m-0 min-w-0 space-y-3 border-0 p-0">
