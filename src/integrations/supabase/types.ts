@@ -160856,6 +160856,8 @@ export type Database = {
       campo_magazzino_da_rendere: {
         Args: { p_azienda: string; p_cantiere: string }
         Returns: {
+          conferma: boolean
+          gia_usato: number
           magazzino: string
           nome: string
           rendibile: number

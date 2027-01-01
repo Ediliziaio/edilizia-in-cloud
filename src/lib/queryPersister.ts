@@ -186,6 +186,7 @@ const PERSIST_WHITELIST = new Set<string>([
   // Permette di rivedere le bozze locali dopo una riapertura senza rete.
   "campo-magazzino-config",
   "campo-cantieri-prelievo",
+  "campo-da-rendere",
   "campo-ruolo",
   "campo-regole-ordine",
   "campo-rapportino-protocollo",

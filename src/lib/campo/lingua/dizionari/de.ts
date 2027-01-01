@@ -85313,12 +85313,17 @@ const dizionario: Dizionario = {
   "Reso inviato al magazzino": "Rückgabe ans Lager gesendet",
   "Reso rifiutato": "Rückgabe abgelehnt",
   "Rimasti {quantita}": "Noch {quantita}",
-  "Riporta tutto: {nome}": "Alles zurückbringen: {nome}",
   "Riporta {nome}": "{nome} zurückbringen",
   "Riprova reso": "Rückgabe erneut senden",
   "Torna in magazzino": "Kommt zurück ins Lager",
   "{nome} è già nel prelievo": "{nome} ist schon in der Entnahme",
   "È in Sola lettura: vede le giacenze ma non preleva.": "Nur Lesen: sieht den Bestand, kann aber nichts entnehmen.",
   "Secondo il ruolo": "Nach Rolle",
+  "È avanzato del materiale?": "Ist Material übrig geblieben?",
+  "Tocca quello che torna in magazzino: parte insieme al rapportino.": "Tippe an, was ins Lager zurückgeht: Es wird mit dem Tagesbericht gesendet.",
+  "Riporta tutto l’avanzo": "Alles Übrige zurückgeben",
+  "{quantita} già usati, da approvare": "{quantita} schon verbraucht, noch nicht genehmigt",
+  "Il rapportino è salvato, ma il materiale da riportare no. Avvisa l’ufficio.": "Der Bericht ist gespeichert, das zurückzugebende Material aber nicht. Sag dem Büro Bescheid.",
+  "Materiale da riportare: controlla la quantità di {nome}.": "Material zur Rückgabe: Prüfe die Menge von {nome}.",
 };
 export default dizionario;

@@ -85595,12 +85595,17 @@ const dizionario: Dizionario = {
   "Reso inviato al magazzino": "Retur trimis la magazie",
   "Reso rifiutato": "Retur respins",
   "Rimasti {quantita}": "Rămase {quantita}",
-  "Riporta tutto: {nome}": "Adu înapoi tot: {nome}",
   "Riporta {nome}": "Adu înapoi {nome}",
   "Riprova reso": "Încearcă din nou returul",
   "Torna in magazzino": "Se întoarce în magazie",
   "{nome} è già nel prelievo": "{nome} este deja în ridicare",
   "È in Sola lettura: vede le giacenze ma non preleva.": "Doar citire: vede stocul, dar nu ridică.",
   "Secondo il ruolo": "După rol",
+  "È avanzato del materiale?": "A rămas material?",
+  "Tocca quello che torna in magazzino: parte insieme al rapportino.": "Atinge ce se întoarce în magazie: pleacă odată cu raportul.",
+  "Riporta tutto l’avanzo": "Adu înapoi tot ce a rămas",
+  "{quantita} già usati, da approvare": "{quantita} deja folosite, de aprobat",
+  "Il rapportino è salvato, ma il materiale da riportare no. Avvisa l’ufficio.": "Raportul este salvat, dar materialul de adus înapoi nu. Anunță biroul.",
+  "Materiale da riportare: controlla la quantità di {nome}.": "Material de adus înapoi: verifică cantitatea de {nome}.",
 };
 export default dizionario;

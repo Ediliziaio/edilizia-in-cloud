@@ -2,6 +2,8 @@
 -- ───────────────────────────────────────────────────────
 -- Finora dall'app si poteva solo prendere. Il reso segue la strada del prelievo: stessa tabella, stesso accesso
 -- («Inventario e prelievi»), stessa conferma del magazzino se l'azienda la usa, stesso invio senza doppioni.
+-- Il reso si fa anche dal rapportino, e lì basta lavorare sul cantiere: chi non ha l'accesso ai prelievi lo può
+-- dichiarare, ma è sempre l'ufficio a confermarlo. Chi è su «Nessun accesso» o in sola lettura resta fuori.
 -- Il rientro riprende il costo dello scarico da cui viene ed è legato a lui in warehouse_return_allocations,
 -- come il reso fatto dall'ufficio (warehouse_return_material_v2): la commessa si alleggerisce di quanto era costato.
 
@@ -25,11 +27,27 @@ language sql stable security definer set search_path to '' as $f$
            and coalesce(m.notes, '') not like 'Divisione tra le fasi:%') c
 $f$;
 
+-- 'diretto' = come i prelievi, conferma secondo l'azienda; 'da_confermare' = lo decide sempre l'ufficio; null = no.
+create or replace function private.campo_reso_accesso(p_azienda uuid)
+returns text language sql stable security definer set search_path to '' as $f$
+  select case
+    when private.campo_magazzino_livello(p_azienda) = 'prelievi' then 'diretto'
+    when auth.uid() is not null and p_azienda = public.get_my_company_id()
+      and not public.utente_bloccato() and not public.utente_e_cliente_esterno() and not public.utente_sola_lettura(p_azienda)
+      and exists (select 1 from public.employees e where e.user_id = auth.uid() and e.company_id = p_azienda and e.is_active is not false)
+      and not exists (select 1 from public.staff_permissions s
+                       where s.user_id = auth.uid() and s.company_id = p_azienda and s.magazzino_campo = 'nessuno') then 'da_confermare'
+  end
+$f$;
+
+-- «gia_usato» = dichiarato nei rapportini che l'ufficio non ha ancora approvato: non blocca, ma l'app propone di
+-- riportare solo il resto. «conferma» = il reso di questa persona aspetta l'ufficio.
 create or replace function private.campo_magazzino_da_rendere(p_azienda uuid, p_cantiere uuid)
-returns table(stock_item_id uuid, nome text, unita_misura text, warehouse_id uuid, magazzino text, rendibile numeric)
+returns table(stock_item_id uuid, nome text, unita_misura text, warehouse_id uuid, magazzino text, rendibile numeric, gia_usato numeric, conferma boolean)
 language plpgsql stable security definer set search_path to '' as $f$
+declare v_accesso text := private.campo_reso_accesso(p_azienda);
 begin
-  if coalesce(private.campo_magazzino_livello(p_azienda), 'nessuno') <> 'prelievi' or not exists (
+  if v_accesso is null or not exists (
     select 1 from public.orders o where o.id = p_cantiere and o.company_id = p_azienda and o.deleted_at is null
       and public.campo_lavoro_su_commessa(o.id)) then
     raise exception 'Resi non autorizzati' using errcode = '42501';
@@ -41,8 +59,16 @@ begin
       select (e->>'stock_item_id')::uuid as id, sum((e->>'quantita')::numeric) as quanto
       from public.prelievi_campo p cross join lateral jsonb_array_elements(p.righe) e
       where p.company_id = p_azienda and p.order_id = p_cantiere and p.tipo = 'reso' and p.stato = 'richiesto' group by 1
+    ), dichiarati as (
+      select m->>'stock_item_id' as id, public.unita_confrontabile(m->>'unita') as unita, sum(replace(btrim(m->>'quantita'), ',', '.')::numeric) as quanto
+      from public.campo_rapportini c
+      cross join lateral jsonb_array_elements(case when jsonb_typeof(c.materiali_usati) = 'array' then c.materiali_usati else '[]'::jsonb end) m
+      where c.order_id = p_cantiere and c.stato = 'inviato' and m->>'stock_item_id' is not null
+        and replace(btrim(coalesce(m->>'quantita', '')), ',', '.') ~ '^[0-9]+([.][0-9]+)?$' group by 1, 2
     )
-    select s.id, s.name, s.unita_misura, s.warehouse_id, w.name, r.quanto - coalesce(a.quanto, 0)
+    select s.id, s.name, s.unita_misura, s.warehouse_id, w.name, r.quanto - coalesce(a.quanto, 0),
+      coalesce((select d.quanto from dichiarati d where d.id = s.id::text and d.unita = public.unita_confrontabile(s.unita_misura)), 0),
+      v_accesso <> 'diretto' or coalesce((select c.magazzino_prelievo_conferma from public.companies c where c.id = p_azienda), true)
     from residui r
     join public.warehouse_stock s on s.id = r.id and s.company_id = p_azienda
     left join public.warehouses w on w.id = s.warehouse_id
@@ -114,10 +140,12 @@ end $f$;
 
 create or replace function private.campo_magazzino_rendi(p_azienda uuid, p_cantiere uuid, p_righe jsonb, p_note text, p_richiesta_id uuid)
 returns jsonb language plpgsql security definer set search_path to '' as $f$
-declare v_uid uuid := auth.uid(); v_stato text; v_righe jsonb; v_numero int; v_magazzini int; v_magazzino uuid;
+declare
+  v_uid uuid := auth.uid(); v_accesso text := private.campo_reso_accesso(p_azienda);
+  v_stato text; v_righe jsonb; v_numero int; v_magazzini int; v_magazzino uuid;
 begin
   set local lock_timeout = '3s';
-  if coalesce(private.campo_magazzino_livello(p_azienda), 'nessuno') <> 'prelievi' then
+  if v_accesso is null then
     raise exception 'Resi non autorizzati' using errcode = '42501';
   end if;
   -- Un reso alla volta per cantiere: due richieste insieme non superano ciò che c'è.
@@ -145,7 +173,7 @@ begin
     raise exception 'Controlla le quantità: puoi riportare solo il materiale rimasto in cantiere' using errcode = '22023';
   end if;
 
-  select case when c.magazzino_prelievo_conferma is false then 'consegnato' else 'richiesto' end into v_stato
+  select case when v_accesso = 'diretto' and c.magazzino_prelievo_conferma is false then 'consegnato' else 'richiesto' end into v_stato
     from public.companies c where c.id = p_azienda;
   insert into public.prelievi_campo(id, company_id, warehouse_id, order_id, operaio_id, righe, note, stato, approvato_da, approvato_at, tipo)
   values (p_richiesta_id, p_azienda, case when v_magazzini = 1 then v_magazzino end, p_cantiere, v_uid, v_righe, nullif(btrim(p_note), ''), v_stato,
@@ -155,7 +183,7 @@ begin
 end $f$;
 
 create or replace function public.campo_magazzino_da_rendere(p_azienda uuid, p_cantiere uuid)
-returns table(stock_item_id uuid, nome text, unita_misura text, warehouse_id uuid, magazzino text, rendibile numeric)
+returns table(stock_item_id uuid, nome text, unita_misura text, warehouse_id uuid, magazzino text, rendibile numeric, gia_usato numeric, conferma boolean)
 language sql stable set search_path to '' as $f$ select * from private.campo_magazzino_da_rendere(p_azienda, p_cantiere) $f$;
 
 create or replace function public.campo_magazzino_rendi(p_azienda uuid, p_cantiere uuid, p_righe jsonb, p_note text, p_richiesta_id uuid)
@@ -210,7 +238,7 @@ begin
   if not found then raise exception 'Prelievo consegnato non trovato' using errcode = '42501'; end if;
 end $f$;
 
-revoke all on function private.campo_reso_residui(uuid), private.campo_reso_carica(uuid, uuid, jsonb, uuid) from public, anon, authenticated;
+revoke all on function private.campo_reso_residui(uuid), private.campo_reso_accesso(uuid), private.campo_reso_carica(uuid, uuid, jsonb, uuid) from public, anon, authenticated;
 revoke all on function private.campo_magazzino_da_rendere(uuid, uuid), private.campo_magazzino_rendi(uuid, uuid, jsonb, text, uuid),
   public.campo_magazzino_da_rendere(uuid, uuid), public.campo_magazzino_rendi(uuid, uuid, jsonb, text, uuid) from public, anon;
 grant execute on function private.campo_magazzino_da_rendere(uuid, uuid), private.campo_magazzino_rendi(uuid, uuid, jsonb, text, uuid),

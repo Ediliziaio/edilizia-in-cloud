@@ -85313,12 +85313,17 @@ const dizionario: Dizionario = {
   "Reso inviato al magazzino": "المرتجع اتبعت للمخزن",
   "Reso rifiutato": "المرتجع اترفض",
   "Rimasti {quantita}": "فاضل {quantita}",
-  "Riporta tutto: {nome}": "رجّع الكل: {nome}",
   "Riporta {nome}": "رجّع {nome}",
   "Riprova reso": "جرّب المرتجع تاني",
   "Torna in magazzino": "راجعة المخزن",
   "{nome} è già nel prelievo": "{nome} موجود بالفعل في السحب",
   "È in Sola lettura: vede le giacenze ma non preleva.": "للقراءة بس: بيشوف الرصيد ومش بيسحب.",
   "Secondo il ruolo": "حسب الدور",
+  "È avanzato del materiale?": "فاضل خامات؟",
+  "Tocca quello che torna in magazzino: parte insieme al rapportino.": "دوس على اللي راجع المخزن: بيتبعت مع التقرير.",
+  "Riporta tutto l’avanzo": "رجّع كل اللي فاضل",
+  "{quantita} già usati, da approvare": "{quantita} اتستخدموا خلاص، مستنيين الموافقة",
+  "Il rapportino è salvato, ma il materiale da riportare no. Avvisa l’ufficio.": "التقرير اتحفظ، بس الخامات اللي راجعة لأ. بلّغ المكتب.",
+  "Materiale da riportare: controlla la quantità di {nome}.": "الخامات اللي راجعة: راجع كمية {nome}.",
 };
 export default dizionario;

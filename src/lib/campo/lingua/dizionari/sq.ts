@@ -85575,12 +85575,17 @@ const dizionario: Dizionario = {
   "Reso inviato al magazzino": "Kthimi u dërgua në magazinë",
   "Reso rifiutato": "Kthimi u refuzua",
   "Rimasti {quantita}": "Mbetur {quantita}",
-  "Riporta tutto: {nome}": "Kthe të gjitha: {nome}",
   "Riporta {nome}": "Kthe {nome}",
   "Riprova reso": "Provo përsëri kthimin",
   "Torna in magazzino": "Kthehet në magazinë",
   "{nome} è già nel prelievo": "{nome} është tashmë në marrje",
   "È in Sola lettura: vede le giacenze ma non preleva.": "Vetëm lexim: i sheh gjendjet, por nuk merr.",
   "Secondo il ruolo": "Sipas rolit",
+  "È avanzato del materiale?": "A ka tepruar material?",
+  "Tocca quello che torna in magazzino: parte insieme al rapportino.": "Prek atë që kthehet në magazinë: niset bashkë me raportin.",
+  "Riporta tutto l’avanzo": "Kthe gjithë tepricën",
+  "{quantita} già usati, da approvare": "{quantita} tashmë të përdorura, për t’u miratuar",
+  "Il rapportino è salvato, ma il materiale da riportare no. Avvisa l’ufficio.": "Raporti u ruajt, por materiali për t’u kthyer jo. Njofto zyrën.",
+  "Materiale da riportare: controlla la quantità di {nome}.": "Material për t’u kthyer: kontrollo sasinë e {nome}.",
 };
 export default dizionario;

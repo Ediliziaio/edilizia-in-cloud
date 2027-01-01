@@ -95,7 +95,7 @@ beforeEach(async () => {
   await db.exec(`
     truncate companies, profiles, staff_permissions, warehouses, warehouse_assignments, warehouse_stock, warehouse_sections,
       warehouse_movements, orders, prelievi_campo, order_campo_assignments, squadre_commesse, squadre_test,
-      order_items, campo_rapportini, warehouse_return_allocations;
+      order_items, campo_rapportini, warehouse_return_allocations, employees;
     insert into companies values ('${azienda}', true), ('${esterna}', false);
     insert into profiles(id,company_id,role) values ('${operaio}','${azienda}','employee'),
       ('${collega}','${azienda}','employee'), ('${admin}','${azienda}','company_admin');
@@ -359,6 +359,7 @@ describe("app operaio — il materiale avanzato torna in magazzino", () => {
   it("solo chi può prelevare, sui suoi cantieri, e mai gli articoli a matricola", async () => {
     await senzaConferma();
     await uscite([[5, 10]]);
+    // «collega» guarda l'inventario ma non è un dipendente del cantiere.
     await expect(daRendere(collega)).rejects.toThrow(/non autorizzati/);
     await expect(rendi(1, { utente: collega })).rejects.toThrow(/non autorizzati/);
     await expect(rendi(1, { orderId: nonAssegnato })).rejects.toThrow(/non autorizzati/);
@@ -369,5 +370,39 @@ describe("app operaio — il materiale avanzato torna in magazzino", () => {
     await db.query("update warehouse_stock set tracking_mode = 'serialized' where id = $1", [tubo]);
     expect(await daRendere()).toEqual([]);
     await expect(rendi(1)).rejects.toThrow(/rimasto in cantiere/);
+  });
+
+  it("dal rapportino riporta anche chi non preleva, ma lo conferma sempre l'ufficio", async () => {
+    await senzaConferma();
+    await uscite([[5, 10]]);
+    await db.query("insert into employees values ($1,$2,$3,true)", [uuid(720), collega, azienda]);
+    await expect(daRendere(collega)).rejects.toThrow(/non autorizzati/); // non lavora su questo cantiere
+    await db.query("insert into squadre_test values ($1,$2)", [squadra, collega]);
+    for (const livello of ["inventario", null]) {
+      await db.query("update staff_permissions set magazzino_campo = $1 where user_id = $2", [livello, collega]);
+      expect(await come(collega, "select rendibile::float r, conferma from campo_magazzino_da_rendere($1,$2)", [azienda, cantiere]))
+        .toEqual([{ r: 5, conferma: true }]);
+    }
+    const prima = await giacenza();
+    expect((await rendi(2, { utente: collega })).stato).toBe("richiesto");
+    expect(await giacenza()).toBe(prima);
+    await expect(registra({ utente: collega })).rejects.toThrow(/non autorizzati/i); // prendere resta vietato
+
+    for (const blocco of ["magazzino_campo = 'nessuno'", "magazzino_campo = null, sola_lettura = true"]) {
+      await db.query(`update staff_permissions set ${blocco} where user_id = $1`, [collega]);
+      await expect(rendi(1, { utente: collega, id: uuid(704) })).rejects.toThrow(/non autorizzati/);
+    }
+    await db.query("update staff_permissions set sola_lettura = false where user_id = $1", [collega]);
+    await db.query("update employees set is_active = false where user_id = $1", [collega]);
+    await expect(rendi(1, { utente: collega, id: uuid(704) })).rejects.toThrow(/non autorizzati/);
+  });
+
+  it("dice quanto è già dichiarato usato nei rapportini da approvare, nella stessa unità", async () => {
+    await senzaConferma();
+    await uscite([[5, 10]]);
+    await db.query("insert into campo_rapportini values ($1,$2,$3,'inviato',$4::jsonb), ($1,$2,$3,'rifiutato',$4::jsonb)",
+      [cantiere, azienda, collega, JSON.stringify([{ stock_item_id: tubo, quantita: 2, unita: "m" }, { stock_item_id: tubo, quantita: 9, unita: "kg" }])]);
+    expect(await come(operaio, "select rendibile::float r, gia_usato::float u, conferma from campo_magazzino_da_rendere($1,$2)", [azienda, cantiere]))
+      .toEqual([{ r: 5, u: 2, conferma: false }]);
   });
 });

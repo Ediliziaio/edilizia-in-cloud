@@ -131,6 +131,8 @@ export function useCampoDaRendere(companyId: string, cantiereId: string, enabled
     queryKey: ["campo-da-rendere", companyId, cantiereId, user?.id],
     enabled: !!user?.id && !!companyId && !!cantiereId && enabled,
     staleTime: 0,
+    // Chi non può riportare riceve un rifiuto: riprovare non cambia niente.
+    retry: (volte, errore) => (errore as { code?: string }).code !== "42501" && volte < 2,
     queryFn: async ({ signal }): Promise<DaRendere[]> => {
       const { data, error } = await supabase.rpc("campo_magazzino_da_rendere", { p_azienda: companyId, p_cantiere: cantiereId }).abortSignal(signal);
       if (error) throw error;

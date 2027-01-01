@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { withClientTimeout } from "@/lib/query-timeout";
-import { SyncDeferredError, SyncPermanentError, type CampoSyncResult } from "./sync-queue";
+import { SyncDeferredError, SyncPermanentError, syncQueue, type CampoSyncResult } from "./sync-queue";
 
 /** Il materiale avanzato che torna in magazzino. Un tipo di invio suo: una scheda vecchia non lo scambia per un prelievo. */
 export interface ResoInCoda {
@@ -10,6 +10,40 @@ export interface ResoInCoda {
   nomeCantiere: string;
   note: string;
   righe: { stock_item_id: string; name: string; unita: string | null; quantita: number }[];
+}
+
+export interface MaterialeDaRiportare {
+  stock_item_id: string;
+  nome: string;
+  unita_misura: string | null;
+  magazzino: string | null;
+  /** Il massimo che può tornare adesso. */
+  rendibile: number;
+  /** Dichiarato usato nei rapportini che aspettano l'ufficio. */
+  giaUsato: number;
+  /** L'avanzo vero, da mettere già scritto: il rendibile senza ciò che è dichiarato usato. */
+  proposto: number;
+}
+
+const preciso = (n: number) => Number(n.toPrecision(15));
+
+/** Toglie ciò che il server non sa ancora: i resi fermi sul telefono e il materiale usato nel rapportino aperto. */
+export function materialiDaRiportare(
+  righe: ReadonlyArray<{ stock_item_id: string; nome: string; unita_misura: string | null; magazzino: string | null; rendibile: number; gia_usato?: number | null }>,
+  inCoda: ReadonlyMap<string, number>,
+  usatiOra: (articolo: { stock_item_id: string; unita_misura: string | null }) => number,
+): MaterialeDaRiportare[] {
+  return righe.map(({ stock_item_id, nome, unita_misura, magazzino, rendibile, gia_usato }) => {
+    const resta = Math.max(0, preciso(Number(rendibile) - (inCoda.get(stock_item_id) ?? 0) - usatiOra({ stock_item_id, unita_misura })));
+    const giaUsato = Number(gia_usato) || 0;
+    return { stock_item_id, nome, unita_misura, magazzino, rendibile: resta, giaUsato, proposto: Math.max(0, preciso(resta - giaUsato)) };
+  });
+}
+
+/** Ogni reso ha il suo identificativo: il server lo riconosce e un doppio invio non conta due volte. */
+export async function accodaReso(payload: ResoInCoda): Promise<void> {
+  const operationId = crypto.randomUUID();
+  await syncQueue.enqueue<ResoInCoda>({ type: "reso", operationId, dedupKey: operationId, payload });
 }
 
 export async function inviaResoInCoda(payload: ResoInCoda, operationId: string): Promise<CampoSyncResult> {

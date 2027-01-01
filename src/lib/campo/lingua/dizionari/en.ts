@@ -85313,12 +85313,17 @@ const dizionario: Dizionario = {
   "Reso inviato al magazzino": "Return sent to the warehouse",
   "Reso rifiutato": "Return rejected",
   "Rimasti {quantita}": "{quantita} left",
-  "Riporta tutto: {nome}": "Return all: {nome}",
   "Riporta {nome}": "Return {nome}",
   "Riprova reso": "Retry the return",
   "Torna in magazzino": "Goes back to the warehouse",
   "{nome} è già nel prelievo": "{nome} is already in the pick-up",
   "È in Sola lettura: vede le giacenze ma non preleva.": "Read only: sees the stock but cannot take material.",
   "Secondo il ruolo": "Based on the role",
+  "È avanzato del materiale?": "Is there any material left over?",
+  "Tocca quello che torna in magazzino: parte insieme al rapportino.": "Tap what goes back to the warehouse: it is sent together with the daily report.",
+  "Riporta tutto l’avanzo": "Return everything left over",
+  "{quantita} già usati, da approvare": "{quantita} already used, awaiting approval",
+  "Il rapportino è salvato, ma il materiale da riportare no. Avvisa l’ufficio.": "The report is saved, but the material to return is not. Tell the office.",
+  "Materiale da riportare: controlla la quantità di {nome}.": "Material to return: check the quantity of {nome}.",
 };
 export default dizionario;

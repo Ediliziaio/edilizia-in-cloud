@@ -85313,12 +85313,17 @@ const dizionario: Dizionario = {
   "Reso inviato al magazzino": "Devolución enviada al almacén",
   "Reso rifiutato": "Devolución rechazada",
   "Rimasti {quantita}": "Quedan {quantita}",
-  "Riporta tutto: {nome}": "Devolver todo: {nome}",
   "Riporta {nome}": "Devolver {nome}",
   "Riprova reso": "Reintentar la devolución",
   "Torna in magazzino": "Vuelve al almacén",
   "{nome} è già nel prelievo": "{nome} ya está en el retiro",
   "È in Sola lettura: vede le giacenze ma non preleva.": "Solo lectura: ve las existencias pero no retira.",
   "Secondo il ruolo": "Según el rol",
+  "È avanzato del materiale?": "¿Ha sobrado material?",
+  "Tocca quello che torna in magazzino: parte insieme al rapportino.": "Toca lo que vuelve al almacén: se envía junto con el parte.",
+  "Riporta tutto l’avanzo": "Devolver todo lo que sobra",
+  "{quantita} già usati, da approvare": "{quantita} ya usados, por aprobar",
+  "Il rapportino è salvato, ma il materiale da riportare no. Avvisa l’ufficio.": "El parte está guardado, pero el material que hay que devolver no. Avisa a la oficina.",
+  "Materiale da riportare: controlla la quantità di {nome}.": "Material por devolver: revisa la cantidad de {nome}.",
 };
 export default dizionario;

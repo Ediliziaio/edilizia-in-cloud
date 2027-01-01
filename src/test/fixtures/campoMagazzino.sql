@@ -28,7 +28,7 @@ create table warehouse_movements(
 create table orders(id uuid primary key, company_id uuid, order_code text, description text, indirizzo_lavori text,
   deleted_at timestamptz, status text);
 create table order_campo_assignments(order_id uuid, user_id uuid);
-create table employees(id uuid, user_id uuid);
+create table employees(id uuid, user_id uuid, company_id uuid, is_active boolean default true);
 create table order_employees(order_id uuid, employee_id uuid);
 create table squadre_commesse(order_id uuid, squadra_id uuid);
 create table squadre_test(squadra_id uuid, user_id uuid);
