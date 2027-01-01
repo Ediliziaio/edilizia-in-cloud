@@ -15,6 +15,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
+import { salvaAccessoMagazzinoCampo } from "@/lib/permessi/salvaPermessiUtente";
 import { queryKeys } from "@/lib/queryKeys";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { ETICHETTE_MAGAZZINO_CAMPO, LIVELLI_MAGAZZINO_CAMPO, livelloMagazzinoCampo } from "../../../shared/campo-magazzino";
@@ -57,12 +58,7 @@ function Elenco({ companyId }: { companyId: string }) {
     },
   });
   const cambia = useMutation({
-    mutationFn: async ({ id, livello }: { id: string; livello: string }) => {
-      const { data, error } = await supabase.from("staff_permissions")
-        .update({ magazzino_campo: livelloMagazzinoCampo(livello) }).eq("company_id", companyId).eq("user_id", id).select("user_id");
-      if (error) throw error;
-      if (!data?.length) throw new Error(t("Il permesso non è stato salvato. Ricarica la pagina e riprova."));
-    },
+    mutationFn: ({ id, livello }: { id: string; livello: string }) => salvaAccessoMagazzinoCampo(id, companyId, livelloMagazzinoCampo(livello)),
     onSuccess: (_, { id }) => {
       void qc.invalidateQueries({ queryKey: queryKeys.users.detail(id) });
       toast.success(t("Accesso al magazzino aggiornato"));

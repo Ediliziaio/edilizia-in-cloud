@@ -34,3 +34,19 @@ export async function salvaPermessiUtente(
     throw new Error("I permessi non sono stati salvati: il database non ha confermato. Ricarica la pagina e riprova.");
   }
 }
+
+/** Solo l'accesso al magazzino dall'app: le altre voci della riga restano come sono. */
+export async function salvaAccessoMagazzinoCampo(
+  userId: string,
+  companyId: string,
+  livello: NonNullable<StaffPermissions["magazzino_campo"]>,
+): Promise<void> {
+  const { data, error } = await supabase
+    .from("staff_permissions")
+    .upsert({ magazzino_campo: livello, user_id: userId, company_id: companyId }, { onConflict: "user_id,company_id" })
+    .select("user_id");
+  if (error) throw error;
+  if (!data || data.length === 0) {
+    throw new Error("I permessi non sono stati salvati: il database non ha confermato. Ricarica la pagina e riprova.");
+  }
+}
