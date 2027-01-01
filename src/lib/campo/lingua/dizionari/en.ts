@@ -85581,5 +85581,14 @@ const dizionario: Dizionario = {
   "Li riaccendi da Preferenze notifiche.": "You can turn them back on in Notification settings.",
   "Non ricevere più": "Stop receiving these",
   "{n} avvisi · {ultimo}": "{n} alerts · {ultimo}",
+  "Hai {n} offerte complete: confrontale e prepara il contratto.": "You have {n} complete quotes: compare them and prepare the contract.",
+  "Offerta di {ditta} ricevuta: prepara il contratto.": "Quote from {ditta} received: prepare the contract.",
+  "L’offerta di {ditta} ha voci senza prezzo: completala.": "The quote from {ditta} has items without a price: complete it.",
+  "Hai {n} richieste in bozza: inviale alle ditte.": "You have {n} draft requests: send them to the companies.",
+  "La richiesta per {ditta} è in bozza: inviala.": "The request for {ditta} is a draft: send it.",
+  "Aspetti l’offerta di {ditta}: quando arriva, registrala.": "You are waiting for the quote from {ditta}: record it when it arrives.",
+  "Il contratto {numero} non è ancora firmato: completa condizioni e firma.": "Contract {numero} is not signed yet: complete terms and signature.",
+  "Il contratto {numero} è firmato: quando i lavori avanzano, prepara il SAL.": "Contract {numero} is signed: as work progresses, prepare the SAL.",
+  "Vai alla richiesta": "Go to the request",
 };
 export default dizionario;

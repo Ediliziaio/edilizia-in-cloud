@@ -85581,5 +85581,14 @@ const dizionario: Dizionario = {
   "Li riaccendi da Preferenze notifiche.": "Tu les réactives dans Préférences de notification.",
   "Non ricevere più": "Ne plus recevoir",
   "{n} avvisi · {ultimo}": "{n} avis · {ultimo}",
+  "Hai {n} offerte complete: confrontale e prepara il contratto.": "Tu as {n} offres complètes : compare-les et prépare le contrat.",
+  "Offerta di {ditta} ricevuta: prepara il contratto.": "Offre de {ditta} reçue : prépare le contrat.",
+  "L’offerta di {ditta} ha voci senza prezzo: completala.": "L’offre de {ditta} a des postes sans prix : complète-la.",
+  "Hai {n} richieste in bozza: inviale alle ditte.": "Tu as {n} demandes en brouillon : envoie-les aux entreprises.",
+  "La richiesta per {ditta} è in bozza: inviala.": "La demande pour {ditta} est en brouillon : envoie-la.",
+  "Aspetti l’offerta di {ditta}: quando arriva, registrala.": "Tu attends l’offre de {ditta} : enregistre-la à son arrivée.",
+  "Il contratto {numero} non è ancora firmato: completa condizioni e firma.": "Le contrat {numero} n’est pas encore signé : complète les conditions et la signature.",
+  "Il contratto {numero} è firmato: quando i lavori avanzano, prepara il SAL.": "Le contrat {numero} est signé : quand les travaux avancent, prépare le SAL.",
+  "Vai alla richiesta": "Aller à la demande",
 };
 export default dizionario;

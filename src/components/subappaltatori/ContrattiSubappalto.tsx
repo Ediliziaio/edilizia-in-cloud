@@ -114,7 +114,7 @@ const STATI: Record<ContrattoCompleto["stato"], { label: string; cls: string }> 
   risolto: { label: "Risolto", cls: "bg-red-100 text-red-800" },
 };
 
-const euro = (v: number) => (Number(v) || 0).toLocaleString(intlCampo(), { style: "currency", currency: "EUR", useGrouping: true });
+const euro = (v: number) => (Number(v) || 0).toLocaleString(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" as unknown as boolean });
 const dataIT = (d: string | null) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "—");
 const oggi = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
 

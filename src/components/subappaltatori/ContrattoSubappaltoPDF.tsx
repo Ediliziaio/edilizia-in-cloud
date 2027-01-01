@@ -40,7 +40,7 @@ export const stiliContratto = StyleSheet.create({
   ecoRiga: { ...st.tRiga, justifyContent: "space-between", paddingHorizontal: tabella.paddingOrizzontale },
   ecoTotale: { ...st.tTotale, justifyContent: "space-between", paddingHorizontal: tabella.paddingOrizzontale },
   ecoNota: { ...st.nota, paddingTop: 5 },
-  art: { fontFamily: "Helvetica-Bold", marginTop: 9, marginBottom: 2.5, fontSize: pagina.corpo, color: colore.inchiostro },
+  art: { fontFamily: "Helvetica-Bold", marginTop: 12, marginBottom: 3.5, fontSize: pagina.corpo + 1.5, color: colore.inchiostro },
   para: { marginBottom: 3, textAlign: "justify" },
   luogo: { marginTop: 22, fontSize: pagina.nota, color: colore.testoTenue },
   clausole: { ...st.riquadro, marginTop: 16, fontSize: pagina.nota, lineHeight: 1.4 },
@@ -199,7 +199,7 @@ export function ContrattoSubappaltoPDF({ d }: { d: DatiContrattoSubappalto }) {
           <View key={art.titolo} wrap>
             {/* Il titolo sta col suo primo paragrafo: mai da solo in fondo al foglio. */}
             <View wrap={false}>
-              <Text style={s.art}>Art. {i + 1} – {art.titolo}</Text>
+              <Text style={[s.art, { color: accento }]}>Art. {i + 1} – {art.titolo}</Text>
               <Text style={s.para}>{art.paragrafi[0]}</Text>
             </View>
             {art.paragrafi.slice(1).map((p, j) => <Text key={j} style={s.para}>{p}</Text>)}

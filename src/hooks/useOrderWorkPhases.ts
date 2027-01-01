@@ -2,6 +2,7 @@ import type { pianoIncarichi } from "@/lib/orders/pianoIncarichi";
 import { messaggioErrore } from "@/lib/orders/sottofasi";
 import { oltreContratto } from "@/lib/orders/limiteVenduto";
 import { MODELLI_STANDARD } from "@/lib/orders/modelliStandard";
+import { COLONNA_SCHEDA_DITTA, nomeDittaSquadra } from "@/lib/subappaltatori/nomeDitta";
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -277,7 +278,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined, conPiano=
       const [phasesRes, empRes, teamRes] = await Promise.all([
         db.from("order_work_phases").select("*").eq("order_id", orderId!).eq("company_id", companyId!).order("position", { ascending: true }).order("id", { ascending: true }),
         db.from("order_employees").select("id, employee_id, phase_id, total_cost, cost_preventivo, hours_worked, planned_hours, is_paid, paid_date, notes, employee:employees(first_name,last_name,is_active), orders!inner(company_id)").eq("order_id", orderId!).eq("orders.company_id", companyId!).eq("employee.company_id", companyId!),
-        db.from("order_external_teams").select("id, external_team_id, ce_contratto_id, phase_id, total_cost, cost_preventivo, vat_rate, tariffa_id, quantita, costo_unitario, costo_origine, is_paid, paid_date, notes, team:external_teams(name,kind,is_active,subappaltatore_id), orders!inner(company_id)").eq("order_id", orderId!).eq("orders.company_id", companyId!).eq("team.company_id", companyId!),
+        db.from("order_external_teams").select("id, external_team_id, ce_contratto_id, phase_id, total_cost, cost_preventivo, vat_rate, tariffa_id, quantita, costo_unitario, costo_origine, is_paid, paid_date, notes, team:external_teams(name,kind,is_active,subappaltatore_id," + COLONNA_SCHEDA_DITTA + "), orders!inner(company_id)").eq("order_id", orderId!).eq("orders.company_id", companyId!).eq("team.company_id", companyId!),
       ]);
       if (phasesRes.error) throw phasesRes.error;
       if (empRes.error) throw empRes.error;
@@ -323,7 +324,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined, conPiano=
         is_paid: Boolean(t.is_paid),
         paid_date: (t.paid_date as string) ?? null,
         notes: (t.notes as string) ?? null,
-        executor_label: t.team && typeof t.team === "object" && typeof (t.team as Record<string, unknown>).name === "string" ? (t.team as Record<string, unknown>).name as string : null,
+        executor_label: nomeDittaSquadra(t.team),
         executor_inactive: !!t.team && (t.team as Record<string, unknown>).is_active === false,
         executor_kind: (t.team as {kind?: "interna" | "esterna"} | null)?.kind,
       }));
@@ -384,7 +385,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined, conPiano=
     queryFn: async () => {
       const { data, error } = await db
         .from("external_teams")
-        .select("id, name, kind")
+        .select(`id, name, kind, ${COLONNA_SCHEDA_DITTA}`)
         .eq("company_id", companyId!)
         .eq("is_active", true)
         .order("name");
@@ -392,8 +393,8 @@ export function useOrderWorkPhases(orderId: string | null | undefined, conPiano=
       // Manteniamo anche le interne per risolvere le etichette storiche.
       // Solo il selettore di NUOVI subappalti le esclude.
       return (data ?? []).map((t: { id: string; name: string; kind?: "interna" | "esterna" }) => ({
-        id: t.id, label: t.name, kind: t.kind,
-      })) as ExecutorOption[];
+        id: t.id, label: nomeDittaSquadra(t) ?? t.name, kind: t.kind,
+      })).sort((a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, "it")) as ExecutorOption[];
     },
   });
 

@@ -85843,5 +85843,14 @@ const dizionario: Dizionario = {
   "Li riaccendi da Preferenze notifiche.": "I ndez përsëri te Preferencat e njoftimeve.",
   "Non ricevere più": "Mos i merr më",
   "{n} avvisi · {ultimo}": "{n} njoftime · {ultimo}",
+  "Hai {n} offerte complete: confrontale e prepara il contratto.": "Ke {n} oferta të plota: krahasoji dhe përgatit kontratën.",
+  "Offerta di {ditta} ricevuta: prepara il contratto.": "Oferta e {ditta} mbërriti: përgatit kontratën.",
+  "L’offerta di {ditta} ha voci senza prezzo: completala.": "Oferta e {ditta} ka zëra pa çmim: plotësoje.",
+  "Hai {n} richieste in bozza: inviale alle ditte.": "Ke {n} kërkesa në draft: dërgoja firmave.",
+  "La richiesta per {ditta} è in bozza: inviala.": "Kërkesa për {ditta} është në draft: dërgoje.",
+  "Aspetti l’offerta di {ditta}: quando arriva, registrala.": "Po pret ofertën e {ditta}: kur të vijë, regjistroje.",
+  "Il contratto {numero} non è ancora firmato: completa condizioni e firma.": "Kontrata {numero} nuk është firmosur ende: plotëso kushtet dhe firmën.",
+  "Il contratto {numero} è firmato: quando i lavori avanzano, prepara il SAL.": "Kontrata {numero} është firmosur: kur punimet ecin përpara, përgatit SAL.",
+  "Vai alla richiesta": "Shko te kërkesa",
 };
 export default dizionario;

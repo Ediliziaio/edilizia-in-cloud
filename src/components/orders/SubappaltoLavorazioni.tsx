@@ -31,6 +31,7 @@ import { INTERA_COMMESSA, vociDelSubappalto, type AmbitoLavoro } from "@/lib/ord
 import { parseAssignmentAmount } from "@/lib/orders/assignmentAmounts";
 import { formatCurrency } from "@/lib/formatters";
 import { nonPartecipa, situazioneSubappalto, type RichiestaDaLavorazioni } from "@/lib/subappaltatori/richiesteDaLavorazioni";
+import { prossimoPassoSubappalto } from "@/lib/subappaltatori/prossimoPasso";
 import { prezziOfferta, riepilogoOfferta, type FontePrezzo } from "@/lib/subappaltatori/prezziOfferta";
 import { useListinoDittaVoci } from "@/hooks/useListinoDittaVoci";
 import type { RigaElencoLavori } from "@/lib/subappaltatori/contrattoSubappaltoHtml";
@@ -531,6 +532,24 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
   const richiesteDaInviare = registro.richieste.filter((r) => daInviare?.includes(r.id));
   const inBozza = elencoRichieste.filter((r) => !r.inviataIl && !r.offerta && !r.contrattoId);
 
+  const passo = disponibile ? prossimoPassoSubappalto(registro.richieste, datiContratti.data.contratti, new Map(righe.filter((r) => !r.interna).map((r) => [r.ambito.id, r.residua]))) : null;
+  const testoPasso = !passo ? "" : passo.tipo === "prepara-contratto"
+    ? passo.n > 1 ? t("Hai {n} offerte complete: confrontale e prepara il contratto.", { n: passo.n }) : t("Offerta di {ditta} ricevuta: prepara il contratto.", { ditta: passo.ditta })
+    : passo.tipo === "completa-offerta" ? t("L’offerta di {ditta} ha voci senza prezzo: completala.", { ditta: passo.ditta })
+    : passo.tipo === "invia" ? passo.n > 1 ? t("Hai {n} richieste in bozza: inviale alle ditte.", { n: passo.n }) : t("La richiesta per {ditta} è in bozza: inviala.", { ditta: passo.ditta })
+    : passo.tipo === "attendi" ? t("Aspetti l’offerta di {ditta}: quando arriva, registrala.", { ditta: passo.ditta })
+    : passo.tipo === "firma" ? t("Il contratto {numero} non è ancora firmato: completa condizioni e firma.", { numero: passo.numero })
+    : t("Il contratto {numero} è firmato: quando i lavori avanzano, prepara il SAL.", { numero: passo.numero });
+  /** Porta nel punto giusto e basta: inviare, firmare o salvare resta un gesto di chi lavora. */
+  const vaiAlPasso = () => {
+    if (!passo) return;
+    if ("contrattoId" in passo) { apriContratto(passo.contrattoId); return; }
+    azzeraFiltri();
+    setFiltroSelezione(false);
+    setScheda("offerte");
+    setUltimaBozza(passo.richiestaId);
+  };
+
   return <section className="space-y-3" aria-label={t("Subappalto")}>
     <TestataSezione icona={<Handshake className="size-4" aria-hidden="true" />} titolo={t("Subappalto")} livello="h3"
       sotto={<>{t("Voci del computo nella selezione")} · {daRipartire.length} / {misurate.data.length}{!!coperte.length && <> · {t("Quantità già coperte, escluse dalla nuova richiesta")} · {coperte.length}</>}</>}
@@ -543,6 +562,10 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
       </>} />
         {!!senzaMisura.length && <p role="status" className="text-xs font-medium text-orange-800 dark:text-orange-300">{t("Completa le quantità nel riepilogo prima di chiedere un preventivo")} · {senzaMisura.length}</p>}
         {finestraAssegna}
+    {passo && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[13px]" role="note" aria-label={t("Prossimo passo")}>
+      <p className="min-w-0 flex-1 basis-56"><strong className="font-semibold">{t("Prossimo passo")}</strong> · {testoPasso}</p>
+      <Button size="sm" variant="outline" className="h-8" onClick={vaiAlPasso}>{"contrattoId" in passo ? t("Apri contratto") : t("Vai alla richiesta")}</Button>
+    </div>}
 
     <Tabs value={disponibile ? scheda : scheda === "offerte" ? "lavorazioni" : scheda}
       onValueChange={(valore) => { setUltimaBozza(undefined); setScheda(valore as SchedaSubappalto); }} activationMode="manual">
@@ -550,7 +573,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
         {disponibile && <TabsTrigger value="offerte" className="h-8 gap-1.5 px-2.5 py-0 text-xs"><Mail className="size-3.5 shrink-0" aria-hidden="true" />{t("Richieste d’offerta")}
           {registro.richieste.length > 0 && <span className="text-xs text-muted-foreground">{registro.richieste.length}</span>}</TabsTrigger>}
         <TabsTrigger value="lavorazioni" className="h-8 gap-1.5 px-2.5 py-0 text-xs"><ClipboardList className="size-3.5 shrink-0" aria-hidden="true" />{t("Lavorazioni")}</TabsTrigger>
-        <TabsTrigger value="contratti" className="h-8 gap-1.5 px-2.5 py-0 text-xs"><FileText className="size-3.5 shrink-0" aria-hidden="true" />{t("Contratti")}</TabsTrigger>
+        <TabsTrigger value="contratti" className="h-8 gap-1.5 px-2.5 py-0 text-xs"><FileText className="size-3.5 shrink-0" aria-hidden="true" />{t("Contratti e SAL")}</TabsTrigger>
       </TabsList>
       <TabsContent value="lavorazioni">{elenco || <p className="rounded-xl border border-dashed px-3 py-2.5 text-[13px] text-muted-foreground">{t("Seleziona una fase o una voce per vedere cosa affidare.")}</p>}</TabsContent>
       {disponibile && <TabsContent value="offerte" className="space-y-3">

@@ -133,7 +133,7 @@ it("apre il contratto collegato dalla richiesta", () => {
   stubs.richieste = [{ ...richiesta, contrattoId: "c1" }];
   disegna();
   fireEvent.click(screen.getByRole("button", { name: "Apri contratto" }));
-  expect(screen.getByRole("tab", { name: "Contratti", selected: true })).toBeVisible();
+  expect(screen.getByRole("tab", { name: "Contratti e SAL", selected: true })).toBeVisible();
   expect(screen.getByText("Contratto aperto c1")).toBeVisible();
 });
 
