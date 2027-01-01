@@ -85600,7 +85600,10 @@ const dizionario: Dizionario = {
   "Articolo per {nome}": "Artikulli për {nome}",
   "Articolo esistente": "Artikull ekzistues",
   "L’articolo si conta in {unita}: scrivi quanti ne entrano.": "Artikulli numërohet në {unita}: shkruaj sa hyjnë.",
-  "Se questo materiale è stato pagato con una fattura senza ordine, controlla i costi della commessa.": "Nëse ky material është paguar me faturë pa porosi, kontrollo kostot e punës.",
+  "Il costo di ciò che torna passa dalla commessa al magazzino, anche se la fattura arriva dopo.": "Kostoja e asaj që kthehet kalon nga puna në magazinë, edhe nëse fatura vjen më vonë.",
+  "Il costo è passato dalla commessa al magazzino.": "Kostoja kaloi nga puna në magazinë.",
+  "Il costo passerà dalla commessa al magazzino quando arrivano la fattura e il prezzo.": "Kostoja do të kalojë nga puna në magazinë kur të vijnë fatura dhe çmimi.",
+  "Il costo non si è spostato da solo: controlla la fattura del fornitore.": "Kostoja nuk u zhvendos vetë: kontrollo faturën e furnitorit.",
   "Non è arrivato: {nome}": "Nuk ka ardhur: {nome}",
 };
 export default dizionario;

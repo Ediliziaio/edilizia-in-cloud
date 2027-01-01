@@ -83,10 +83,11 @@ export function PrelieviCampoCard() {
     mutationFn: async ({ id, tipo, motivo, destinazioni }: { id: string; tipo: "approva" | "rifiuta" | "genera_ddt"; motivo?: string; destinazioni?: Record<string, unknown> }) => {
       const fn = destinazioni ? "reso_campo_conferma" : tipo === "approva" ? "prelievo_campo_approva" : tipo === "rifiuta" ? "prelievo_campo_rifiuta" : "prelievo_campo_genera_ddt";
       const args = destinazioni ? { p_prelievo_id: id, p_destinazioni: destinazioni } : tipo === "rifiuta" ? { p_prelievo_id: id, p_motivo: motivo ?? null } : { p_prelievo_id: id };
-      const { error } = await supabase.rpc(fn as never, args as never);
+      const { data, error } = await supabase.rpc(fn as never, args as never);
       if (error) throw error;
+      return (data as { costo?: string } | null)?.costo;
     },
-    onSuccess: (_d, v) => {
+    onSuccess: (costo, v) => {
       qc.invalidateQueries({ queryKey: ["prelievi-campo-attesa"] });
       qc.invalidateQueries({ queryKey: ["warehouse-stock"] });
       qc.invalidateQueries({ queryKey: ["reso-articoli"] });
@@ -95,10 +96,15 @@ export function PrelieviCampoCard() {
         void qc.invalidateQueries({ queryKey: queryKeys.warehouse.movementsRegistry(companyId) });
         if (orderId) void qc.invalidateQueries({ queryKey: ["order-material-usage", orderId, companyId] });
       }
+      if (costo === "spostato") void qc.invalidateQueries({ queryKey: queryKeys.companyCosts.all });
       const reso = prelievi.find(p => p.id === v.id)?.tipo === "reso";
       toast.success(v.tipo === "genera_ddt" ? t("Bolla generata (bozza)")
         : v.tipo === "approva" ? reso ? t("Reso confermato: materiale di nuovo in giacenza") : t("Prelievo approvato: giacenza scaricata")
-        : reso ? t("Reso rifiutato") : t("Prelievo rifiutato"));
+        : reso ? t("Reso rifiutato") : t("Prelievo rifiutato"),
+        // La merce arrivata dal fornitore in cantiere pesa sulla commessa con la fattura: si dice che fine fa il costo.
+        { description: costo === "spostato" ? t("Il costo è passato dalla commessa al magazzino.")
+          : costo === "in_attesa" ? t("Il costo passerà dalla commessa al magazzino quando arrivano la fattura e il prezzo.")
+          : costo === "da_controllare" ? t("Il costo non si è spostato da solo: controlla la fattura del fornitore.") : undefined });
     },
     onError: (e: unknown) => toast.error(t("Operazione non riuscita"), { description: e instanceof Error ? e.message : t("Riprova.") }),
     onSettled: () => setBusyId(null),

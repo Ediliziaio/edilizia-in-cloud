@@ -85338,7 +85338,10 @@ const dizionario: Dizionario = {
   "Articolo per {nome}": "Item for {nome}",
   "Articolo esistente": "Existing item",
   "L’articolo si conta in {unita}: scrivi quanti ne entrano.": "This item is counted in {unita}: enter how many go in.",
-  "Se questo materiale è stato pagato con una fattura senza ordine, controlla i costi della commessa.": "If this material was paid with an invoice without an order, check the job costs.",
+  "Il costo di ciò che torna passa dalla commessa al magazzino, anche se la fattura arriva dopo.": "The cost of what comes back moves from the job to the warehouse, even if the invoice arrives later.",
+  "Il costo è passato dalla commessa al magazzino.": "The cost has moved from the job to the warehouse.",
+  "Il costo passerà dalla commessa al magazzino quando arrivano la fattura e il prezzo.": "The cost will move from the job to the warehouse when the invoice and the price arrive.",
+  "Il costo non si è spostato da solo: controlla la fattura del fornitore.": "The cost did not move automatically: check the supplier invoice.",
   "Non è arrivato: {nome}": "Not arrived: {nome}",
 };
 export default dizionario;

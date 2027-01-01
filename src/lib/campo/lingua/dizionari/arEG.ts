@@ -85338,7 +85338,10 @@ const dizionario: Dizionario = {
   "Articolo per {nome}": "الصنف لـ {nome}",
   "Articolo esistente": "صنف موجود",
   "L’articolo si conta in {unita}: scrivi quanti ne entrano.": "الصنف ده بيتعدّ بـ {unita}: اكتب كام هيدخل.",
-  "Se questo materiale è stato pagato con una fattura senza ordine, controlla i costi della commessa.": "لو الخامة دي اتدفعت بفاتورة من غير طلب شراء، راجع تكاليف الشغلانة.",
+  "Il costo di ciò che torna passa dalla commessa al magazzino, anche se la fattura arriva dopo.": "تكلفة اللي بيرجع بتتنقل من الموقع للمخزن، حتى لو الفاتورة وصلت بعدين.",
+  "Il costo è passato dalla commessa al magazzino.": "التكلفة اتنقلت من الموقع للمخزن.",
+  "Il costo passerà dalla commessa al magazzino quando arrivano la fattura e il prezzo.": "التكلفة هتتنقل من الموقع للمخزن لما توصل الفاتورة والسعر.",
+  "Il costo non si è spostato da solo: controlla la fattura del fornitore.": "التكلفة ما اتنقلتش لوحدها: راجع فاتورة المورد.",
   "Non è arrivato: {nome}": "ما وصلش: {nome}",
 };
 export default dizionario;

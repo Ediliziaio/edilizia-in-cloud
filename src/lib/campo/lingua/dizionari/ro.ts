@@ -85620,7 +85620,10 @@ const dizionario: Dizionario = {
   "Articolo per {nome}": "Articol pentru {nome}",
   "Articolo esistente": "Articol existent",
   "L’articolo si conta in {unita}: scrivi quanti ne entrano.": "Articolul se numără în {unita}: scrie câte intră.",
-  "Se questo materiale è stato pagato con una fattura senza ordine, controlla i costi della commessa.": "Dacă materialul a fost plătit cu o factură fără comandă, verifică costurile lucrării.",
+  "Il costo di ciò che torna passa dalla commessa al magazzino, anche se la fattura arriva dopo.": "Costul materialului returnat trece de la lucrare la depozit, chiar dacă factura sosește mai târziu.",
+  "Il costo è passato dalla commessa al magazzino.": "Costul a trecut de la lucrare la depozit.",
+  "Il costo passerà dalla commessa al magazzino quando arrivano la fattura e il prezzo.": "Costul va trece de la lucrare la depozit când sosesc factura și prețul.",
+  "Il costo non si è spostato da solo: controlla la fattura del fornitore.": "Costul nu s-a mutat automat: verifică factura furnizorului.",
   "Non è arrivato: {nome}": "Nu a sosit: {nome}",
 };
 export default dizionario;

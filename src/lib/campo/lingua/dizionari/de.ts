@@ -85338,7 +85338,10 @@ const dizionario: Dizionario = {
   "Articolo per {nome}": "Artikel für {nome}",
   "Articolo esistente": "Vorhandener Artikel",
   "L’articolo si conta in {unita}: scrivi quanti ne entrano.": "Der Artikel wird in {unita} gezählt: Gib ein, wie viele eingehen.",
-  "Se questo materiale è stato pagato con una fattura senza ordine, controlla i costi della commessa.": "Wurde dieses Material mit einer Rechnung ohne Bestellung bezahlt, prüfe die Kosten des Auftrags.",
+  "Il costo di ciò che torna passa dalla commessa al magazzino, anche se la fattura arriva dopo.": "Die Kosten der Rückgabe gehen vom Auftrag ins Lager über, auch wenn die Rechnung später kommt.",
+  "Il costo è passato dalla commessa al magazzino.": "Die Kosten sind vom Auftrag ins Lager übergegangen.",
+  "Il costo passerà dalla commessa al magazzino quando arrivano la fattura e il prezzo.": "Die Kosten gehen vom Auftrag ins Lager über, sobald Rechnung und Preis vorliegen.",
+  "Il costo non si è spostato da solo: controlla la fattura del fornitore.": "Die Kosten wurden nicht automatisch verschoben: Prüfe die Lieferantenrechnung.",
   "Non è arrivato: {nome}": "Nicht angekommen: {nome}",
 };
 export default dizionario;

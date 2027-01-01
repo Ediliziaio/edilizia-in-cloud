@@ -10,6 +10,14 @@ import definizioneUnita from "../../../supabase/migrations/20281030180000_rientr
 import riepilogoMateriali from "../../../supabase/migrations/20290506134200_campo_materiali_cantiere_unita.sql?raw";
 import inventarioDettaglio from "../../../supabase/migrations/20290506141000_campo_magazzino_ubicazioni_disponibilita.sql?raw";
 import statoResi from "../../../supabase/migrations/20290420125000_magazzino_flussi_transazionali.sql?raw";
+import avanziFattura from "../../../supabase/migrations/20300213080000_avanzi_quota_fattura.sql?raw";
+import fattureBolle from "../../../supabase/migrations/20290423109000_fatture_ddt_commesse_multiple.sql?raw";
+import divideComeBolle from "../../../supabase/migrations/20290510112000_fattura_divisa_come_le_bolle.sql?raw";
+import quoteAttive from "../../../supabase/migrations/20291224204000_ce_consuntivo_quote_attive.sql?raw";
+import quotaMagazzino from "../../../supabase/migrations/20281129110000_fattura_quota_magazzino.sql?raw";
+import costoMedio from "../../../supabase/migrations/20281129100000_magazzino_costo_medio_ponderato.sql?raw";
+import cicloMateriali from "../../../supabase/migrations/20290801083000_ciclo_materiali_integrato.sql?raw";
+import merceDaFatturare from "../../../supabase/migrations/20290830240000_merce_da_fatturare_distingue_il_costo_altrove.sql?raw";
 import resoDalCantiere from "../../../supabase/migrations/20300213090000_reso_dal_cantiere.sql?raw";
 
 const db = new PGlite();
@@ -94,7 +102,59 @@ beforeAll(async () => {
     create table purchase_order_items(purchase_order_id uuid, order_item_id uuid, quantity numeric, unit_price numeric, line_total numeric, discount_percent numeric);
     create or replace function ddt_unita(v text) returns text language sql immutable as $$ select case lower(btrim(coalesce(v,''))) when 'm' then 'ml' else lower(btrim(coalesce(v,''))) end $$;
   `);
+  // La fattura del fornitore e il suo costo, con le funzioni vere.
+  const funzione = (sorgente: string, nome: string) => {
+    const inizio = sorgente.toLowerCase().indexOf(`function ${nome}(`);
+    const corpo = sorgente.slice(inizio), apre = corpo.match(/as\s+(\$\w*\$)/i);
+    if (inizio < 0 || !apre) throw new Error(`${nome} non trovata`);
+    return "create or replace " + corpo.slice(0, corpo.indexOf(apre[1], apre.index! + apre[0].length) + apre[1].length) + ";";
+  };
+  await db.exec(`
+    alter table warehouse_stock add column costo_ricalcolo_sospeso text, add column costo_ricalcolo_sospeso_at timestamptz;
+    alter table warehouse_movements add column valorizza_medio boolean default true, add column medio_prima numeric;
+    alter table ddt_ricezione add column numero_ddt text, add column supplier_id uuid, add column purchase_order_id uuid, add column warehouse_id uuid, add column company_cost_id uuid;
+    alter table ddt_righe add column importo numeric, add column purchase_order_item_id uuid;
+    alter table ddt_consegne add column id uuid default gen_random_uuid(), add column company_id uuid, add column warehouse_id uuid, add column order_item_id uuid,
+      add column movimento_id uuid, add column stock_item_id uuid;
+    alter table purchase_orders add column delivery_warehouse_id uuid;
+    create table company_costs(id uuid primary key, company_id uuid, amount numeric, order_id uuid, allocations jsonb default '[]', quota_magazzino numeric, quota_magazzino_righe jsonb,
+      purchase_order_id uuid, order_external_team_id uuid, order_work_phase_id uuid, annullato_il timestamptz, updated_at timestamptz);
+    create table fatture_ricevute(id uuid primary key, company_id uuid, company_cost_id uuid, purchase_order_id uuid, fornitore_id uuid, xml_raw text, indice_corpo integer default 0,
+      data_fattura date, imponibile_totale numeric, totale_documento numeric, stato text default 'contabilizzata', tipo_documento text default 'TD01', aggancio_oda_manuale boolean default false);
+    create table fattura_ddt(id uuid primary key default gen_random_uuid(), company_id uuid, fattura_ricevuta_id uuid, numero_ddt text, data_ddt date, ddt_ricezione_id uuid);
+    create table ddt_valorizzazioni(riga_id uuid, fattura_id uuid);
+    create table ddt_ordini_acquisto(ddt_id uuid, purchase_order_id uuid, company_id uuid);
+    create table goods_receipts(company_id uuid, ddt_ricezione_id uuid, order_item_id uuid, warehouse_id uuid);
+    create table fattura_ricevuta_ordini(fattura_id uuid);
+    create table contabilita_esercizi(company_id uuid, anno integer, chiuso_il timestamptz, stampato_fino_al date);
+    create table fiscalita_periodi(company_id uuid, mese date, stato text);
+    create table warehouse_oda_scan_receipts_v3(id uuid, movimento_id uuid, company_id uuid, request_id uuid, quantity_received numeric, ddt_ricezione_id uuid, receipt_date date);
+    create table fattura_ddt_quantita(id uuid, company_id uuid, ddt_riga uuid, rettifica_di uuid);
+    create function fattura_ddt_consumi(uuid, uuid[], uuid) returns table(riga_id uuid, quantita numeric) language sql as $$ select null::uuid, null::numeric where false $$;
+    create function private.ricezione_autonoma_costo_certo(uuid, uuid) returns numeric language sql as $$ select null::numeric $$;
+    create function e_nota_credito_ricevuta(text) returns boolean language sql as $$ select $1 = 'TD04' $$;
+    create function azienda_collegamento_automatico(uuid) returns boolean language sql as $$ select coalesce(current_setting('test.automatico', true), '') <> 'no' $$;
+    create function user_can_access_company(uuid) returns boolean language sql as $$ select true $$;
+    create function user_can_read_accountant_company(uuid) returns boolean language sql as $$ select false $$;
+    create function puo_vedere_documenti_fornitore() returns boolean language sql as $$ select true $$;
+    create function puo_registrare_costi(uuid) returns boolean language sql as $$ select true $$;
+    create function puo_vedere_commessa(uuid) returns boolean language sql as $$ select true $$;
+    create function puo_vedere_costi(uuid) returns boolean language sql as $$ select true $$;
+  `);
+  if (!(await db.query("select 1 from pg_proc where proname = 'e_super_admin_dentro'")).rows.length)
+    await db.exec("create function e_super_admin_dentro(uuid) returns boolean language sql as $$ select false $$");
+  await db.exec(fattureBolle);
+  for (const [sorgente, nome] of [[quoteAttive, "private.ce_quote_attive"], [quotaMagazzino, "public.costo_ripartizione_valida"], [divideComeBolle, "public.fattura_ddt_applica_bolle"],
+    [costoMedio, "public.magazzino_medio_ponderato"], [costoMedio, "public.magazzino_valorizza_medio"], [cicloMateriali, "public.ddt_prezzo_stock"],
+    [merceDaFatturare, "public.commessa_merce_da_fatturare"]]) await db.exec(funzione(sorgente, nome));
+  await db.exec(`
+    create trigger costo_ripartizione_valida before insert or update of allocations, company_id, quota_magazzino, amount on company_costs
+      for each row execute function costo_ripartizione_valida();
+    create trigger trg_medio before insert on warehouse_movements for each row execute function magazzino_valorizza_medio();
+  `);
   await db.transaction(async (tx) => {
+    await tx.exec(avanziFattura);
+    await tx.exec(avanziFattura);
     await tx.exec(resoDalCantiere);
     await tx.exec(resoDalCantiere);
   });
@@ -107,7 +167,9 @@ beforeEach(async () => {
     truncate companies, profiles, staff_permissions, warehouses, warehouse_assignments, warehouse_stock, warehouse_sections,
       warehouse_movements, orders, prelievi_campo, order_campo_assignments, squadre_commesse, squadre_test,
       order_items, campo_rapportini, warehouse_return_allocations, employees,
-      ddt_ricezione, ddt_righe, ddt_consegne, purchase_orders, purchase_order_items;
+      ddt_ricezione, ddt_righe, ddt_consegne, purchase_orders, purchase_order_items,
+      company_costs, fatture_ricevute, fattura_ddt, ddt_valorizzazioni, fiscalita_periodi, contabilita_esercizi cascade;
+    set test.automatico = 'si';
     insert into companies values ('${azienda}', true), ('${esterna}', false);
     insert into profiles(id,company_id,role) values ('${operaio}','${azienda}','employee'),
       ('${collega}','${azienda}','employee'), ('${admin}','${azienda}','company_admin');
@@ -468,7 +530,7 @@ describe("app operaio — il materiale avanzato torna in magazzino", () => {
       await expect(conferma({ 0: { stock_item_id: esterno } })).rejects.toThrow(/non trovato/);
       expect(await carichi()).toEqual([]);
       await conferma({ 0: { warehouse_id: deposito, quantita: 14 } });
-      expect(await carichi()).toEqual([{ name: "Collante C2", q: 14, c: 8, voce: null, ordine: cantiere }]);
+      expect(await carichi()).toEqual([{ name: "Collante C2", q: 14, c: 8, voce: null, ordine: null }]);
       expect((await db.query("select quantity::float q, unita_misura u from warehouse_stock where name = 'Collante C2'")).rows).toEqual([{ q: 14, u: "sacchi" }]);
       expect(await elenco()).toMatchObject([{ r: 26 }]);
       await expect(conferma({ 0: { warehouse_id: deposito } })).rejects.toThrow(/già gestito/);
@@ -513,6 +575,161 @@ describe("app operaio — il materiale avanzato torna in magazzino", () => {
       await db.exec("update warehouses set is_active = false where company_id = '" + azienda + "'");
       await arriva([["Collante C2", "sacchi", 40, 8]]);
       await expect(elenco()).rejects.toThrow(/non in uso/);
+    });
+
+    describe("il costo della fattura lo segue", () => {
+      const costo = uuid(901), fattura = uuid(902), fornitore = uuid(903);
+      type Riparto = { order_id: string | null; quote: Record<string, number>; magazzino: number };
+      const riparto = async (): Promise<Riparto> => (await db.query<Riparto>(`select order_id, coalesce(quota_magazzino, 0)::float magazzino,
+        coalesce((select jsonb_object_agg(q.order_id, q.importo) from private.ce_quote_attive(amount, allocations) q), '{}'::jsonb) quote from company_costs where id = $1`, [costo])).rows[0];
+      const torna = async (quantita: number, n = 1, destinazione: object = { warehouse_id: deposito }) => {
+        const { chiave } = (await elenco()).find(r => r.origine === "cantiere")!;
+        await manda([{ chiave, quantita }], uuid(910 + n));
+        return (await conferma({ 0: destinazione }, uuid(910 + n)) as { reso_campo_conferma: { costo?: string } }[])[0].reso_campo_conferma.costo;
+      };
+      const registra = async (importo = 1000, commessa: string | null = null, allocazioni: object[] = [], quota: number | null = null) => {
+        await db.query("insert into company_costs(id,company_id,amount,order_id,allocations,quota_magazzino) values ($1,$2,$3,$4,$5::jsonb,$6)", [costo, azienda, importo, commessa, JSON.stringify(allocazioni), quota]);
+        await db.query("insert into fatture_ricevute(id,company_id,company_cost_id,fornitore_id,data_fattura,imponibile_totale,totale_documento) values ($1,$2,$3,$4,current_date,$5,$5)", [fattura, azienda, costo, fornitore, importo]);
+      };
+      const collega = async (id = bolla) => {
+        await db.query("update ddt_ricezione set supplier_id = $2, numero_ddt = coalesce(numero_ddt, right(id::text, 3)) where id = $1", [id, fornitore]);
+        await db.query("insert into fattura_ddt(company_id,fattura_ricevuta_id,numero_ddt,ddt_ricezione_id) select company_id,$2,numero_ddt,id from ddt_ricezione where id = $1", [id, fattura]);
+      };
+      const prezzo = (p: number | null, id = bolla) => db.query("update ddt_righe set prezzo_unitario = $2 where ddt_ricezione_id = $1", [id, p]);
+      const tuttoQui: Riparto = { order_id: cantiere, quote: {}, magazzino: 0 };
+      const diviso = (commessa: number, magazzino: number): Riparto => ({ order_id: null, quote: { [cantiere]: commessa }, magazzino });
+      const articolo = async () => (await db.query(`select s.quantity::float q, s.unit_cost::float c, s.prezzo_da_definire da, m.unit_cost::float mc, m.costo_provvisorio pr
+        from warehouse_stock s join warehouse_movements m on m.stock_item_id = s.id where s.name = 'Collante C2' order by m.created_at desc limit 1`)).rows[0];
+
+      it("fattura già registrata: la quota passa subito dalla commessa al magazzino", async () => {
+        await arriva([["Collante C2", "sacchi", 40, 25]]);
+        await registra(); await collega();
+        expect(await riparto()).toEqual(tuttoQui);
+        expect(await torna(10)).toBe("spostato");
+        expect(await riparto()).toEqual(diviso(750, 250));
+        expect(await articolo()).toEqual({ q: 10, c: 25, da: false, mc: 25, pr: false });
+        await torna(4, 2);
+        expect(await riparto()).toEqual(diviso(650, 350));
+        await torna(26, 3);
+        expect(await riparto()).toEqual({ order_id: null, quote: {}, magazzino: 1000 });
+      });
+
+      it("fattura arrivata dopo, col prezzo vero dopo ancora: tutto si rimette in pari da solo", async () => {
+        await arriva([["Collante C2", "sacchi", 40, null]]);
+        expect(await torna(10)).toBe("in_attesa");
+        expect(await articolo()).toMatchObject({ q: 10, da: true, pr: true });
+        await registra(); await collega();
+        expect(await riparto()).toEqual(tuttoQui); // senza prezzo non si inventa niente
+        await prezzo(25);
+        expect(await riparto()).toEqual(diviso(750, 250));
+        expect(await articolo()).toEqual({ q: 10, c: 25, da: false, mc: 25, pr: false });
+        await prezzo(20);
+        expect(await riparto()).toEqual(diviso(800, 200));
+        expect(await articolo()).toMatchObject({ c: 20, mc: 20 });
+      });
+
+      it("prezzo di bolla noto, fattura dopo: conta appena la bolla viene collegata, e si annulla se la si scollega", async () => {
+        await arriva([["Collante C2", "sacchi", 40, 25]]);
+        expect(await torna(10)).toBe("in_attesa");
+        await registra(); await collega();
+        expect(await riparto()).toEqual(diviso(750, 250));
+        await db.exec("delete from fattura_ddt");
+        expect((await riparto()).magazzino).toBe(0);
+      });
+
+      it("collegamento automatico spento: la commessa scelta a mano resta, meno ciò che è tornato", async () => {
+        await db.exec("set test.automatico = 'no'");
+        await arriva([["Collante C2", "sacchi", 40, 25]]);
+        await torna(10);
+        await registra(); await collega();
+        expect(await riparto()).toEqual({ order_id: null, quote: {}, magazzino: 0 });
+        await db.query("update company_costs set order_id = $2 where id = $1", [costo, cantiere]);
+        expect(await riparto()).toEqual(diviso(750, 250));
+        await come(admin, "select fattura_ddt_applica_bolle($1)", [fattura]);
+        expect(await riparto()).toEqual(diviso(750, 250));
+      });
+
+      it("fattura divisa su più commesse: cala solo la sua, mai sotto zero", async () => {
+        await arriva([["Collante C2", "sacchi", 40, 25]]);
+        await registra(1000, null, [{ order_id: cantiere, pct: 30, importo: 300 }, { order_id: chiuso, pct: 50, importo: 500 }], 200);
+        await collega();
+        await torna(10);
+        expect(await riparto()).toEqual({ order_id: null, quote: { [cantiere]: 50, [chiuso]: 500 }, magazzino: 450 });
+        await torna(20, 2);
+        expect(await riparto()).toEqual({ order_id: null, quote: { [chiuso]: 500 }, magazzino: 500 });
+      });
+
+      it("chi divide la fattura a mano dopo il rientro ha l'ultima parola", async () => {
+        await arriva([["Collante C2", "sacchi", 40, 25]]);
+        await registra(); await collega(); await torna(10);
+        await db.query("update company_costs set order_id = $2, allocations = '[]', quota_magazzino = null where id = $1", [costo, cantiere]);
+        expect(await riparto()).toEqual(tuttoQui);
+        await prezzo(30);
+        expect(await riparto()).toEqual(tuttoQui);
+        await torna(5, 2); // un rientro nuovo conta, sulla divisione scelta
+        expect(await riparto()).toEqual(diviso(850, 150));
+      });
+
+      it("nota di credito: l'importo scende, anche a zero, e le quote lo seguono", async () => {
+        await arriva([["Collante C2", "sacchi", 40, 25]]);
+        await registra(); await collega(); await torna(30);
+        expect(await riparto()).toEqual(diviso(250, 750));
+        await db.query("update company_costs set amount = 800 where id = $1", [costo]);
+        expect(await riparto()).toEqual(diviso(50, 750));
+        await db.query("update company_costs set amount = 0 where id = $1", [costo]);
+        expect((await riparto()).magazzino).toBe(0);
+        await db.query("update company_costs set amount = 1000 where id = $1", [costo]);
+        expect(await riparto()).toEqual(diviso(250, 750));
+      });
+
+      it("più bolle: si parte dall'ultima consegna, ognuna col suo prezzo", async () => {
+        await arriva([["Collante C2", "sacchi", 30, 20]], bolla, "data_ricezione = '2026-12-01'");
+        await arriva([["Collante C2", "sacchi", 10, 40]], uuid(803), "data_ricezione = '2026-12-20'");
+        await registra(1000); await collega(); await collega(uuid(803));
+        await torna(15);
+        expect(await riparto()).toEqual(diviso(500, 500)); // 10 × 40 + 5 × 20
+        expect((await articolo() as { c: number }).c).toBeCloseTo(33.3333, 4);
+      });
+
+      it("altra unità di misura, carico eliminato, mese chiuso", async () => {
+        await arriva([["Collante C2", "sacchi", 40, 25]]);
+        await registra(); await collega();
+        await torna(2, 1, { stock_item_id: tubo, quantita: 50 });
+        expect(await riparto()).toEqual(diviso(950, 50));
+        expect(await carichi()).toMatchObject([{ q: 50, c: 1 }]);
+        await db.exec("insert into fiscalita_periodi select id, date_trunc('month', now() at time zone 'Europe/Rome')::date, 'chiuso' from companies");
+        await prezzo(50);
+        expect(await carichi()).toMatchObject([{ q: 50, c: 1 }]);
+        await db.exec("delete from warehouse_movements where movement_type = 'carico'");
+        expect(await riparto()).toEqual(tuttoQui);
+      });
+
+      it("coperta da un ordine d'acquisto, o costo annullato: la fattura non si tocca", async () => {
+        await db.query("insert into order_items(id,order_id,unita_misura) values ($1,$2,'sacchi')", [voce, cantiere]);
+        await db.query("insert into purchase_orders(id,company_id,order_id,status) values ($1,$2,$3,'ricevuto')", [uuid(810), azienda, cantiere]);
+        await db.query("insert into purchase_order_items values ($1,$2,40,25,1000,0)", [uuid(810), voce]);
+        await arriva([["Collante C2", "sacchi", 40, 25, voce]]);
+        await registra(); await collega();
+        expect(await torna(10)).toBeUndefined();
+        expect(await riparto()).toEqual(tuttoQui);
+        expect(await carichi()).toMatchObject([{ voce, ordine: cantiere }]);
+        await arriva([["Rasante", "sacchi", 10, 10]], uuid(804));
+        await collega(uuid(804));
+        await db.query("update company_costs set annullato_il = now() where id = $1", [costo]);
+        const rasante = (await elenco()).find(r => r.nome === "Rasante")!;
+        await manda([{ chiave: rasante.chiave, quantita: 5 }], uuid(950));
+        expect(await conferma({ 0: { warehouse_id: deposito } }, uuid(950))).toMatchObject([{ reso_campo_conferma: { costo: "da_controllare" } }]);
+        expect((await riparto()).magazzino).toBe(0);
+      });
+
+      it("la merce in attesa di fattura non conta ciò che è già tornato; le tabelle restano chiuse", async () => {
+        await arriva([["Collante C2", "sacchi", 40, 25]]);
+        await torna(10);
+        const [attesa] = await come<Record<string, unknown>>(admin, "select * from commessa_merce_da_fatturare($1)", [cantiere]);
+        expect(Number(Object.values(attesa)[0])).toBe(750);
+        for (const q of ["select * from private.avanzi_cantiere", "select * from private.avanzi_riparti", `select private.avanzi_allinea('${fattura}')`])
+          await expect(come(admin, q)).rejects.toThrow(/permission denied/);
+      });
     });
   });
 });

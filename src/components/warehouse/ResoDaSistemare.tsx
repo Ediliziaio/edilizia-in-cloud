@@ -102,7 +102,9 @@ export function ResoDaSistemare({ companyId, righe, busy, onConferma, onRifiuta 
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">{t("Se questo materiale è stato pagato con una fattura senza ordine, controlla i costi della commessa.")}</p>
+      {voci.some(v => v.riga.origine === "cantiere" && v.modo !== "escludi") && (
+        <p className="text-xs text-muted-foreground">{t("Il costo di ciò che torna passa dalla commessa al magazzino, anche se la fattura arriva dopo.")}</p>
+      )}
       <div className="flex gap-2 max-sm:flex-col-reverse">
         <Button size="sm" variant="outline" className="gap-1.5 sm:flex-1 text-destructive max-md:min-h-11" disabled={busy} onClick={onRifiuta}><X className="h-4 w-4" /> {t("Rifiuta")}</Button>
         <Button size="sm" className="gap-1.5 sm:flex-1 max-md:min-h-11" disabled={!pronto} onClick={conferma}>

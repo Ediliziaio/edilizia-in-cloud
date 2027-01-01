@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 import { PrelieviCampoCard } from "@/components/warehouse/PrelieviCampoCard";
 
 const state = vi.hoisted(() => ({
@@ -8,6 +9,7 @@ const state = vi.hoisted(() => ({
   errore: null as unknown,
   articoli: [] as Record<string, unknown>[],
   rpc: vi.fn(),
+  esito: null as unknown,
   /** Finché non si sblocca, l'elenco dei prelievi resta in lettura. */
   attesa: null as Promise<void> | null,
 }));
@@ -27,7 +29,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
     q.then = (si: (r: unknown) => unknown, no: (e: unknown) => unknown) => leggi().then(si, no);
     return q;
   },
-  rpc: async (...a: unknown[]) => { state.rpc(...a); return { data: null as unknown, error: null as unknown }; },
+  rpc: async (...a: unknown[]) => { state.rpc(...a); return { data: state.esito, error: null as unknown }; },
 } }));
 
 const prelievo = () => ({
@@ -39,7 +41,7 @@ const mostra = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><PrelieviCampoCard /></QueryClientProvider>,
 );
 
-beforeEach(() => { state.prelievi = []; state.errore = null; state.attesa = null; state.articoli = []; state.rpc.mockClear(); });
+beforeEach(() => { state.prelievi = []; state.errore = null; state.attesa = null; state.articoli = []; state.esito = null; state.rpc.mockClear(); });
 afterEach(cleanup);
 
 describe("Prelievi da cantiere (Magazzino)", () => {
@@ -80,6 +82,17 @@ describe("Prelievi da cantiere (Magazzino)", () => {
     fireEvent.click(conferma);
     await waitFor(() => expect(state.rpc).toHaveBeenCalledWith("reso_campo_conferma", { p_prelievo_id: "p1", p_destinazioni: {
       1: { stock_item_id: "a1", quantita: 9 }, 2: { warehouse_id: "d1", quantita: 6 }, 3: { escludi: true } } }));
+  });
+
+  it("dice che il costo segue la merce, e cosa è successo davvero", async () => {
+    state.prelievi = [{ ...prelievo(), tipo: "reso", righe: [{ stock_item_id: null, chiave: "b:1", origine: "cantiere", name: "Rasante", quantita: 10, unita: "sacchi" }] }];
+    state.esito = { stato: "consegnato", costo: "in_attesa" };
+    mostra();
+    expect(await screen.findByText(/passa dalla commessa al magazzino, anche se la fattura arriva dopo/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Nuovo articolo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Conferma il rientro" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Reso confermato: materiale di nuovo in giacenza",
+      { description: "Il costo passerà dalla commessa al magazzino quando arrivano la fattura e il prezzo." }));
   });
 
   it("scrive la quantità all'italiana con la sua unità", async () => {
