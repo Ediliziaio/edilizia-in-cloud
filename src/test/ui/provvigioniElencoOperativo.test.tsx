@@ -3,9 +3,9 @@ import { cleanup, fireEvent, render, screen, within, waitFor } from "@testing-li
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const state = vi.hoisted(() => ({ updates: [] as Array<Record<string, unknown>>, error: false, recentCreated: false, manyRows: false, nessunaRiga: false, doppione: false }));
+const state = vi.hoisted(() => ({ regola: null as string | null, quota: 1, quote: [] as Array<{ id: string; importo: number; data: string }>, pagamenti: [] as Array<Record<string, unknown>>, updates: [] as Array<Record<string, unknown>>, error: false, recentCreated: false, manyRows: false, nessunaRiga: false, doppione: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company-1" } }) }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => ({ update: (payload: Record<string, unknown>) => { state.updates.push(payload); return { eq: () => ({ select: async () => ({ data: state.nessunaRiga ? [] : [{ id: "c1" }], error: null as null }) }) }; } }) } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => ({ insert: async (v: Record<string, unknown>) => { state.pagamenti.push(v); return { error: null as null }; }, update: (payload: Record<string, unknown>) => { state.updates.push(payload); return { eq: () => ({ select: async () => ({ data: state.nessunaRiga ? [] : [{ id: "c1" }], error: null as null }) }) }; } }) } }));
 vi.mock("@/hooks/useCommesseGenerali", () => ({ useIncassiUnita: () => ({ data: { incassi: 0, permute: 0 }, isFetching: false }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@tanstack/react-query", async (original) => {
@@ -21,6 +21,8 @@ vi.mock("@tanstack/react-query", async (original) => {
       { id: "c1", salesperson_id: "s1", commission_type: "percentage_sold", commission_value: 3, commission_amount: 300, deduction_amount: 20, is_paid: false, paid_date: null as string | null, payment_expected_date: "2020-02-15", created_at: "2020-01-10", order, salesperson: { first_name: "Mario", last_name: "Rossi", commission_type: "percentage_sold", commission_value: 9 } },
       { id: "c2", salesperson_id: "s2", commission_type: "percentage_collected", commission_value: 2, commission_amount: 0, deduction_amount: 0, is_paid: false, paid_date: null as string | null, payment_expected_date: null, created_at: "2020-01-11", order, salesperson: { first_name: "Anna", last_name: "Verdi" } },
     ];
+    if (queryKey[0] === "provvigioni-maturate") return { data: [{ id: "c1", quota: state.quota }], isError: false };
+    Object.assign(legacy[0], { quando_si_paga: state.regola, pagamenti: state.quote });
     if (state.recentCreated) legacy[0].created_at = new Date().toISOString();
     if (state.manyRows) {
       const sample = legacy[0]; legacy.length = 0;
@@ -37,7 +39,7 @@ function mount(url = "/azienda/ordini?tab=provvigioni") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[url]}><OrderCommissionsOverview /></MemoryRouter></QueryClientProvider>);
 }
-beforeEach(() => { state.updates = []; state.error = false; state.recentCreated = false; state.manyRows = false; state.nessunaRiga = false; state.doppione = false; localStorage.clear(); });
+beforeEach(() => { state.regola = null; state.quota = 1; state.quote = []; state.pagamenti = []; state.updates = []; state.error = false; state.recentCreated = false; state.manyRows = false; state.nessunaRiga = false; state.doppione = false; localStorage.clear(); });
 afterEach(cleanup);
 
 describe("Elenco operativo provvigioni", () => {
@@ -77,6 +79,25 @@ describe("Elenco operativo provvigioni", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: /Conferma pagamento/ }));
     await waitFor(() => expect(state.updates).toEqual([{ is_paid: true, paid_date: "2020-02-20" }]));
     await waitFor(() => expect(aggiorna).toHaveBeenCalled());
+  });
+  it("non ancora maturata: non si può pagare, e sta in attesa", () => {
+    state.regola = "saldo"; state.quota = 0; mount();
+    expect(screen.getByText("Da maturare")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Mario Rossi" }));
+    expect(screen.getByText("A saldo del cliente")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Registra pagamento" })).not.toBeInTheDocument();
+  });
+  it("maturata in parte e già pagata in parte: si paga solo la differenza", async () => {
+    state.regola = "incassi"; state.quota = 0.5; state.quote = [{ id: "q1", importo: 40, data: "2020-02-01" }]; mount();
+    fireEvent.click(screen.getByRole("button", { name: "Mario Rossi" }));
+    expect(screen.getByRole("list", { name: "Pagamenti della provvigione" })).toHaveTextContent("40,00");
+    fireEvent.click(screen.getByRole("button", { name: "Registra pagamento" }));
+    const dialog = screen.getByRole("dialog", { name: "Registra pagamento" });
+    expect(within(dialog).getByLabelText("Importo pagato")).toHaveValue("100");
+    fireEvent.change(within(dialog).getByLabelText("Data del pagamento"), { target: { value: "2020-02-20" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Conferma pagamento/ }));
+    await waitFor(() => expect(state.pagamenti).toEqual([{ company_id: "company-1", order_salesperson_id: "c1", importo: 100, data: "2020-02-20" }]));
+    expect(state.updates).toEqual([]);
   });
   it("lo stesso compenso scritto anche a mano si conta e si paga una volta sola", () => {
     state.doppione = true; mount();

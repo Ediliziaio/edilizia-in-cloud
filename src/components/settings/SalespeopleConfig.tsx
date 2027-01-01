@@ -35,6 +35,8 @@ import {
 } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { SalespersonDialog } from "@/components/salespeople/SalespersonDialog";
+import { RegolaPagamentoProvvigioni, useRegolaProvvigioni } from "./RegolaPagamentoProvvigioni";
+import type { QuandoSiPaga } from "@/lib/orders/pagamentiProvvigione";
 import { CommissionRulesDialog } from "@/components/salespeople/CommissionRulesDialog";
 import { messaggioErrorePersone } from "@/lib/users/erroriPersone";
 import { withAbortableClientTimeout } from "@/lib/query-timeout";
@@ -49,6 +51,8 @@ export interface Salesperson {
   fixed_monthly_eur?: number | null;
   commission_type: "fixed" | "percentage_sold" | "percentage_collected";
   commission_value: number;
+  quando_si_paga?: QuandoSiPaga | null;
+  rapporto?: "esterno" | "dipendente" | null;
   is_active: boolean;
   user_id: string | null;
 }
@@ -109,7 +113,7 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
     queryKey: queryKeys.salespeople.settings(companyId),
     queryFn: ({ signal }) => withAbortableClientTimeout(async (readSignal) => {
       const { data, error } = await supabase.from("salespeople")
-        .select("id, first_name, last_name, email, phone, compensation_mode, fixed_monthly_eur, commission_type, commission_value, is_active, user_id")
+        .select("id, first_name, last_name, email, phone, compensation_mode, fixed_monthly_eur, commission_type, commission_value, quando_si_paga, rapporto, is_active, user_id")
         .eq("company_id", companyId!)
         .order("last_name", { ascending: true })
         .abortSignal(readSignal);
@@ -120,6 +124,7 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
     staleTime: 5 * 60 * 1000,
     meta: { silent: true },
   });
+  const regolaAzienda = useRegolaProvvigioni(senzaProvvigioni ? undefined : companyId).data;
   const aggiornaVenditori = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.salespeople.all });
     void queryClient.invalidateQueries({ queryKey: queryKeys.salespeople.active(companyId) });
@@ -135,6 +140,7 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
           fixed_monthly_eur: data.fixed_monthly_eur ?? 0,
           commission_type: data.commission_type,
           commission_value: data.commission_value, is_active: data.is_active,
+          quando_si_paga: data.quando_si_paga ?? null, rapporto: data.rapporto ?? null,
         }).eq("id", data.id).eq("company_id", companyId!).select("id");
         if (error) throw error;
         // Zero righe toccate = la regola del database non lo permette: prima diceva «aggiornato».
@@ -147,6 +153,7 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
           fixed_monthly_eur: data.fixed_monthly_eur ?? 0,
           commission_type: data.commission_type || "percentage_sold",
           commission_value: data.commission_value || 0, is_active: true,
+          quando_si_paga: data.quando_si_paga ?? null, rapporto: data.rapporto ?? null,
         });
         if (error) throw error;
       }
@@ -332,6 +339,7 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
             <p hidden={senzaProvvigioni} className="mt-1 text-xs text-muted-foreground">
               {t("La provvigione di ogni commessa si calcola con il tipo e il valore scritti su ogni venditore. Le «Regole provvigioni» (scaglioni, bonus, penali) per ora servono a provare gli scenari: non cambiano le provvigioni delle commesse.")}
             </p>
+            {!senzaProvvigioni && <RegolaPagamentoProvvigioni companyId={companyId} soloLettura={soloLettura || regoleNegate} />}
           </div>
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             {!regoleNegate && !senzaProvvigioni && (
@@ -447,7 +455,7 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
         </fieldset>
       </CardContent>
 
-      <SalespersonDialog open={dialogOpen}
+      <SalespersonDialog regolaAzienda={regolaAzienda} open={dialogOpen}
         onOpenChange={(open) => { setDialogOpen(open); if (!open) setEditingSalesperson(null); }}
         salesperson={editingSalesperson} onSave={(data) => saveMutation.mutate(data)} isLoading={saveMutation.isPending} />
 

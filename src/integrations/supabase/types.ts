@@ -20,6 +20,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      provvigioni_maturate: {
+        Args: { p_company: string; p_order?: string }
+        Returns: {
+          id: string
+          quota: number
+        }[]
+      }
       graphql: {
         Args: {
           extensions?: Json
@@ -90996,6 +91003,7 @@ export type Database = {
           order_id: string
           paid_date: string | null
           payment_expected_date: string | null
+          quando_si_paga: string | null
           salesperson_id: string
         }
         Insert: {
@@ -91010,6 +91018,7 @@ export type Database = {
           order_id: string
           paid_date?: string | null
           payment_expected_date?: string | null
+          quando_si_paga?: string | null
           salesperson_id: string
         }
         Update: {
@@ -91024,6 +91033,7 @@ export type Database = {
           order_id?: string
           paid_date?: string | null
           payment_expected_date?: string | null
+          quando_si_paga?: string | null
           salesperson_id?: string
         }
         Relationships: [
@@ -116393,6 +116403,77 @@ export type Database = {
           },
         ]
       }
+      provvigioni_pagamenti: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string | null
+          data: string
+          id: string
+          importo: number
+          order_salesperson_id: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          data?: string
+          id?: string
+          importo: number
+          order_salesperson_id: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          data?: string
+          id?: string
+          importo?: number
+          order_salesperson_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provvigioni_pagamenti_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "provvigioni_pagamenti_order_salesperson_id_fkey"
+            columns: ["order_salesperson_id"]
+            isOneToOne: false
+            referencedRelation: "order_salespeople"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      regole_provvigioni: {
+        Row: {
+          company_id: string
+          quando_si_paga: string
+          updated_at: string
+        }
+        Insert: {
+          company_id: string
+          quando_si_paga?: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          quando_si_paga?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "regole_provvigioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       salespeople: {
         Row: {
           commission_type: string
@@ -116408,6 +116489,8 @@ export type Database = {
           last_name: string
           notes: string | null
           phone: string | null
+          quando_si_paga: string | null
+          rapporto: string | null
           updated_at: string
           user_id: string | null
         }
@@ -116425,6 +116508,8 @@ export type Database = {
           last_name: string
           notes?: string | null
           phone?: string | null
+          quando_si_paga?: string | null
+          rapporto?: string | null
           updated_at?: string
           user_id?: string | null
         }
@@ -116442,6 +116527,8 @@ export type Database = {
           last_name?: string
           notes?: string | null
           phone?: string | null
+          quando_si_paga?: string | null
+          rapporto?: string | null
           updated_at?: string
           user_id?: string | null
         }

@@ -389,6 +389,8 @@ export interface CommissionRow {
   payment_expected_date: string | null;
   is_paid: boolean | null;
   order_id: string;
+  /** Quote già versate: da pagare resta il resto. */
+  pagamenti?: { importo: Money }[] | null;
   order?: OrderRow | null;
   salesperson?: { first_name: string; last_name: string } | null;
 }
@@ -1733,7 +1735,7 @@ export function buildForecastLedger(
         direction: "out",
         cents: Math.max(
           0,
-          toCents(c.commission_amount) - toCents(c.deduction_amount),
+          (c.pagamenti ?? []).reduce((resta, p) => resta - toCents(p.importo), toCents(c.commission_amount) - toCents(c.deduction_amount)),
         ),
         date: c.payment_expected_date,
         source: "Provvigione",

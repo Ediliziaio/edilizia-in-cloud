@@ -12,7 +12,7 @@ const prefixes = new Set([
   'billing-doc-counts', 'billing-monthly-timeline', 'riba-fornitori', 'sal-matura', 'sal-presenza', 'uscite-senza-fattura', 'distinte-pagamenti',
   'costi-bank-saldi', 'costi-bank-debits', 'costi-verifica-banca', 'costi-verifica-iva', 'costs', 'company-costs', 'costo-annullo-anteprima', 'cashflow', 'prima-nota', 'primaNota', 'scadenzario', 'scadenza-dettaglio', 'fattura-conto-generale',
   'orders', 'ordini-variazione', 'order-supplier-payments', 'order-economics-canonical', 'order-subcontract-statistics',
-  'marginalita-cantieri', 'marginalita-widget', 'marginalita-ore-senza-costo', 'orders-commissions-overview',
+  'marginalita-cantieri', 'marginalita-widget', 'marginalita-ore-senza-costo', 'orders-commissions-overview', 'provvigioni-maturate',
   'orders-registered-payables', 'orders-margin-scope', 'orders-margin-fuori-pagina', 'elenco-commesse-dettagli',
   'oda-contabilita', 'purchase-orders', 'fatture-ricevute', 'fattura-ricevuta-riepilogo', 'sal-sub', 'sal-sub-tutti',
   'contratti-sub', 'ritenute-sub', 'ritenute-sub-tutte', 'subappaltatori-page', 'subappalto-contratti',

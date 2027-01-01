@@ -202,7 +202,7 @@ export function useCompanyCostsData(requestedCompanyId: string | undefined, filt
     queryFn: async () => {
       const { data, error } = await supabase
         .from("order_salespeople")
-        .select("id, commission_amount, deduction_amount, is_paid, paid_date, payment_expected_date, salesperson:salespeople!inner(first_name, last_name, company_id), order:orders!inner(id, order_code, company_id, deleted_at)")
+        .select("id, commission_amount, deduction_amount, is_paid, paid_date, payment_expected_date, pagamenti:provvigioni_pagamenti(id, importo, data), salesperson:salespeople!inner(first_name, last_name, company_id), order:orders!inner(id, order_code, company_id, deleted_at)")
         .eq("salesperson.company_id", companyId!)
         // 14/11/2026: fuori le commesse nel cestino, come nel Previsionale
         .is("order.deleted_at", null);

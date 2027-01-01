@@ -10,6 +10,7 @@ import { it } from "date-fns/locale";
 import { calculateGrossFromNet } from "@/lib/vatUtils";
 import { RECURRENCE_LABELS, COST_ID_PREFIX } from "@/lib/forecastTypes";
 import { calculateStoredCommissionNet } from "@/lib/commissions";
+import { dividiPerPagamento } from "@/lib/orders/pagamentiProvvigione";
 
 export interface UnifiedCost {
   annullato_il?: string | null;
@@ -228,7 +229,7 @@ export function buildEmployeeCosts(activeEmployees: any[], futureMonths = 0, par
 
 /** Transform commissions into unified cost format */
 export function buildCommissionCosts(commissionCosts: any[]): UnifiedCost[] {
-  return commissionCosts.map((item: any): UnifiedCost => ({
+  return dividiPerPagamento(commissionCosts).map((item: any): UnifiedCost => ({
     id: `${COST_ID_PREFIX.COMMISSION}${item.id}`,
     name: `${item.salesperson?.first_name || ""} ${item.salesperson?.last_name || ""}`.trim() || "Venditore",
     cost_type: "variable",

@@ -31,6 +31,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { QUANDO_SI_PAGA, type QuandoSiPaga } from "@/lib/orders/pagamentiProvvigione";
 
 const salespersonSchema = z.object({
   first_name: z.string().min(1, "Il nome è obbligatorio"),
@@ -41,6 +42,8 @@ const salespersonSchema = z.object({
   fixed_monthly_eur: z.coerce.number<number>().min(0, "Il fisso non può essere negativo").default(0),
   commission_type: z.enum(["fixed", "percentage_sold", "percentage_collected"]),
   commission_value: z.coerce.number<number>().min(0, "Il valore non può essere negativo"),
+  quando_si_paga: z.enum(["azienda", "contratto", "incassi", "saldo", "fine_lavori"]),
+  rapporto: z.enum(["non_indicato", "esterno", "dipendente"]),
 });
 
 type SalespersonFormData = z.infer<typeof salespersonSchema>;
@@ -55,6 +58,8 @@ interface Salesperson {
   fixed_monthly_eur?: number | null;
   commission_type: "fixed" | "percentage_sold" | "percentage_collected";
   commission_value: number;
+  quando_si_paga?: QuandoSiPaga | null;
+  rapporto?: "esterno" | "dipendente" | null;
   is_active: boolean;
 }
 
@@ -64,6 +69,8 @@ interface SalespersonDialogProps {
   salesperson: Salesperson | null;
   onSave: (data: Partial<Salesperson> & { id?: string }) => void;
   isLoading: boolean;
+  /** La regola dell'azienda, per chi non ne ha una sua. */
+  regolaAzienda?: QuandoSiPaga;
 }
 
 export function SalespersonDialog({
@@ -72,6 +79,7 @@ export function SalespersonDialog({
   salesperson,
   onSave,
   isLoading,
+  regolaAzienda,
 }: SalespersonDialogProps) {
   const t = useT();
   const form = useForm<z.input<typeof salespersonSchema>, unknown, SalespersonFormData>({
@@ -85,6 +93,8 @@ export function SalespersonDialog({
       fixed_monthly_eur: 0,
       commission_type: "percentage_sold",
       commission_value: 0,
+      quando_si_paga: "azienda",
+      rapporto: "non_indicato",
     },
   });
 
@@ -100,6 +110,8 @@ export function SalespersonDialog({
           fixed_monthly_eur: salesperson.fixed_monthly_eur ?? 0,
           commission_type: salesperson.commission_type,
           commission_value: salesperson.commission_value,
+          quando_si_paga: salesperson.quando_si_paga ?? "azienda",
+          rapporto: salesperson.rapporto ?? "non_indicato",
         });
       } else {
         form.reset({
@@ -111,6 +123,8 @@ export function SalespersonDialog({
           fixed_monthly_eur: 0,
           commission_type: "percentage_sold",
           commission_value: 0,
+          quando_si_paga: "azienda",
+          rapporto: "non_indicato",
         });
       }
     }
@@ -134,6 +148,8 @@ export function SalespersonDialog({
       id: salesperson?.id,
       email: data.email || null,
       phone: data.phone || null,
+      quando_si_paga: data.quando_si_paga === "azienda" ? null : data.quando_si_paga,
+      rapporto: data.rapporto === "non_indicato" ? null : data.rapporto,
       is_active: salesperson?.is_active ?? true,
     });
   };
@@ -301,6 +317,44 @@ export function SalespersonDialog({
                       )}
                     />
                   </div>
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <FormField
+                      control={form.control}
+                      name="quando_si_paga"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t("Quando si paga")}</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                            <SelectContent>
+                              <SelectItem value="azienda">{regolaAzienda ? t("Come l'azienda ({regola})", { regola: t(QUANDO_SI_PAGA[regolaAzienda]) }) : t("Come l'azienda")}</SelectItem>
+                              {Object.entries(QUANDO_SI_PAGA).map(([v, testo]) => <SelectItem key={v} value={v}>{t(testo)}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="rapporto"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t("Rapporto con l'azienda")}</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                            <SelectContent>
+                              <SelectItem value="non_indicato">{t("Non indicato")}</SelectItem>
+                              <SelectItem value="esterno">{t("Esterno: paga con fattura")}</SelectItem>
+                              <SelectItem value="dipendente">{t("Dipendente: paga in busta")}</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">{t("Vale per le prossime commesse: quelle già assegnate tengono la loro regola.")}</p>
                 </>
               )}
 

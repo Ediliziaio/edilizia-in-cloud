@@ -46,6 +46,10 @@ import {
   type VariableCompensationStatusInfo,
 } from "@/lib/commissions";
 import { formatCurrency } from "@/lib/formatters";
+import { parseDecimalITStrict } from "@/lib/parseDecimalIT";
+import { QUANDO_SI_PAGA, siSegnaPagata, situazioneProvvigione, type PagamentoProvvigione, type QuandoSiPaga } from "@/lib/orders/pagamentiProvvigione";
+import { useProvvigioniMaturate } from "@/hooks/useProvvigioniMaturate";
+import { PagamentiProvvigione } from "./PagamentiProvvigione";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -120,6 +124,8 @@ interface CommissionRow {
   is_paid: boolean | null;
   paid_date: string | null;
   payment_expected_date: string | null;
+  quando_si_paga?: string | null;
+  pagamenti?: PagamentoProvvigione[] | null;
   created_at: string;
   salesperson: {
     id: string;
@@ -209,6 +215,11 @@ interface CompensationViewRow {
   bonus: number;
   deductions: number;
   net: number;
+  /** Già versato, anche in parte; maturato e ancora da versare. Il resto non è maturato. */
+  paid: number;
+  payable: number;
+  quando?: QuandoSiPaga;
+  pagamenti?: PagamentoProvvigione[];
   statusInfo: VariableCompensationStatusInfo;
   statusDate: string | null;
   createdAt: string;
@@ -376,6 +387,12 @@ function hasApprovalAdjustment(entries: LedgerEntry[]): boolean {
   return entries.some((entry) => ["manual_adjustment", "ai_adjustment"].includes(entry.entry_type));
 }
 
+/** I compensi scritti a mano si pagano interi: tutto o niente. */
+function saldoIntero(stato: string | null, netto: number) {
+  const { status } = statusInfoFromStoredStatus(stato, netto);
+  return { paid: status === "paid" ? netto : 0, payable: status === "payable" ? netto : 0 };
+}
+
 function isMissingOptionalTable(error: { code?: string } | null): boolean {
   return !!error && ["42P01", "42703", "PGRST204", "PGRST205"].includes(error.code || "");
 }
@@ -504,6 +521,7 @@ export function OrderCommissionsOverview() {
   const readOnly = searchParams.get("commercialistaMode") === "1";
   const [liquidateTarget, setLiquidateTarget] = useState<{ name: string; rows: CompensationViewRow[]; amount: number } | null>(null);
   const [view, setView] = useState<"rows" | "beneficiaries">("rows");
+  const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentDate, setPaymentDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [dateBasis, setDateBasis] = useState<"expected" | "paid" | "created">("expected");
@@ -545,6 +563,8 @@ export function OrderCommissionsOverview() {
           is_paid,
           paid_date,
           payment_expected_date,
+          quando_si_paga,
+          pagamenti:provvigioni_pagamenti(id, importo, data),
           created_at,
           salesperson:salespeople(id, first_name, last_name, commission_type, commission_value, compensation_mode, fixed_monthly_eur),
           order:orders!inner(
@@ -573,6 +593,7 @@ export function OrderCommissionsOverview() {
     staleTime: 5 * 60 * 1000,
   });
 
+  const maturate = useProvvigioniMaturate(effectiveCompany?.id, undefined, legacyRows.some((row) => !!row.quando_si_paga && row.quando_si_paga !== "contratto"));
   const legacyRowIds = useMemo(() => legacyRows.map((row) => row.id), [legacyRows]);
 
   const { data: ledgerEntries = [], error: ledgerError } = useQuery({
@@ -748,7 +769,9 @@ export function OrderCommissionsOverview() {
       const gross = numeric(row.commission_amount);
       const deductions = numeric(row.deduction_amount);
       const net = calculateStoredCommissionNet(gross + bonus, deductions);
-      const statusInfo = deriveVariableCompensationStatus({
+      const quando = row.quando_si_paga && row.quando_si_paga !== "contratto" ? row.quando_si_paga as QuandoSiPaga : undefined;
+      const conto = situazioneProvvigione(row, maturate.quota(row), net);
+      const calcolato = deriveVariableCompensationStatus({
         commissionType: row.commission_type,
         grossAmount: gross,
         deductionAmount: deductions,
@@ -760,6 +783,11 @@ export function OrderCommissionsOverview() {
         paymentExpectedDate: row.payment_expected_date,
         hasManualAdjustment: hasApprovalAdjustment(ledger),
       });
+      const statusInfo: VariableCompensationStatusInfo = calcolato.status === "payable" && conto.pagabile <= 0
+        ? conto.resta <= 0
+          ? { status: "paid", label: "Pagata finora", hint: "Quanto maturato è stato pagato. Crescerà con i prossimi incassi." }
+          : { status: "estimated", label: "Da maturare", hint: maturate.nonLetta ? "Maturato non disponibile" : "Diventa pagabile quando si avvera la condizione scelta." }
+        : calcolato;
 
       return {
         id: `legacy:${row.id}`,
@@ -779,6 +807,10 @@ export function OrderCommissionsOverview() {
         bonus,
         deductions,
         net,
+        paid: conto.pagato,
+        payable: statusInfo.status === "payable" ? conto.pagabile : 0,
+        quando,
+        pagamenti: row.pagamenti ?? [],
         statusInfo,
         statusDate: row.is_paid ? row.paid_date : row.payment_expected_date,
         createdAt: row.created_at,
@@ -816,6 +848,7 @@ export function OrderCommissionsOverview() {
           bonus,
           deductions,
           net,
+          ...saldoIntero(row.status, net),
           statusInfo: statusInfoFromStoredStatus(row.status, net),
           statusDate: row.paid_date || row.expected_payment_date,
           createdAt: row.created_at,
@@ -853,6 +886,7 @@ export function OrderCommissionsOverview() {
         bonus: row.bonus_amount,
         deductions: row.deduction_amount,
         net: row.net_amount,
+        ...saldoIntero(row.status, row.net_amount),
         statusInfo: statusInfoFromStoredStatus(row.status, row.net_amount),
         statusDate: row.paid_date || row.expected_payment_date,
         createdAt: row.created_at,
@@ -868,7 +902,7 @@ export function OrderCommissionsOverview() {
     });
 
     return senzaCompensiDoppi([...genericViewRows, ...localViewRows, ...legacyViewRows].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
-  }, [genericRows, ledgerByLegacyRow, legacyRows, localRows, orderOptions, beneficiaryOptions]);
+  }, [genericRows, ledgerByLegacyRow, legacyRows, localRows, maturate, orderOptions, beneficiaryOptions]);
 
   const filterBeneficiaries = useMemo(() => {
     const options = new Map<string, string>();
@@ -933,7 +967,12 @@ export function OrderCommissionsOverview() {
         {!readOnly && (
           <>
             <DropdownMenuSeparator />
-            {row.statusInfo.status === "paid" ? (
+            {row.statusInfo.status === "paid" && row.pagamenti?.length ? (
+              <DropdownMenuItem onClick={() => setSelectedRowId(row.id)}>
+                <Undo2 className="h-4 w-4 mr-2" />
+                {t("Annulla pagamento")}
+              </DropdownMenuItem>
+            ) : row.statusInfo.status === "paid" ? (
               <DropdownMenuItem
                 onClick={() => setPaidMutation.mutate({ rows: [row], paid: false })}
                 disabled={setPaidMutation.isPending}
@@ -943,7 +982,7 @@ export function OrderCommissionsOverview() {
               </DropdownMenuItem>
             ) : (
               <DropdownMenuItem
-                onClick={() => { setPaymentDate(format(new Date(), "yyyy-MM-dd")); setLiquidateTarget({ name: row.beneficiaryName, rows: [row], amount: row.net }); }}
+                onClick={() => { setPaymentDate(format(new Date(), "yyyy-MM-dd")); apriPagamento(row); }}
                 disabled={setPaidMutation.isPending || row.statusInfo.status !== "payable"}
               >
                 <BadgeCheck className="h-4 w-4 mr-2 text-emerald-600" />
@@ -963,10 +1002,10 @@ export function OrderCommissionsOverview() {
         acc.bonus += row.bonus;
         acc.deductions += row.deductions;
         acc.net += row.net;
-        if (row.statusInfo.status === "paid") acc.paid += row.net;
-        else acc.unpaid += row.net;
-        if (row.statusInfo.status === "payable") acc.payable += row.net;
-        if (["estimated", "matured", "held", "approval", "disputed"].includes(row.statusInfo.status)) acc.held += row.net;
+        acc.paid += row.paid;
+        acc.unpaid += Math.max(0, row.net - row.paid);
+        acc.payable += row.payable;
+        acc.held += Math.max(0, row.net - row.paid - row.payable);
         return acc;
       },
       { gross: 0, bonus: 0, deductions: 0, net: 0, paid: 0, unpaid: 0, payable: 0, held: 0 }
@@ -992,9 +1031,9 @@ export function OrderCommissionsOverview() {
       existing.rowsCount += 1;
       existing.net += row.net;
       existing.bonus += row.bonus;
-      if (row.statusInfo.status === "paid") existing.paid += row.net;
-      else if (row.statusInfo.status === "payable") existing.payable += row.net;
-      else existing.held += row.net;
+      existing.paid += row.paid;
+      existing.payable += row.payable;
+      existing.held += Math.max(0, row.net - row.paid - row.payable);
       map.set(row.beneficiaryId, existing);
     });
 
@@ -1208,7 +1247,7 @@ export function OrderCommissionsOverview() {
 
   // ── Liquidazione: segna pagato/annulla per riga, gestendo le 3 sorgenti ──
   const setPaidMutation = useMutation({
-    mutationFn: async ({ rows, paid, date }: { rows: CompensationViewRow[]; paid: boolean; date?: string }) => {
+    mutationFn: async ({ rows, paid, date, importo }: { rows: CompensationViewRow[]; paid: boolean; date?: string; importo?: number }) => {
       if (!effectiveCompany?.id) throw new Error("company_missing");
       if (paid && rows.some((row) => row.statusInfo.status !== "payable")) throw new Error("not_payable");
       if (paid && (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > format(new Date(), "yyyy-MM-dd"))) throw new Error("invalid_payment_date");
@@ -1220,6 +1259,13 @@ export function OrderCommissionsOverview() {
         dbTargets.map(async (row) => {
           if (row.source === "legacy") {
             const id = row.id.replace("legacy:", "");
+            const quanto = importo ?? row.payable;
+            if (paid && !siSegnaPagata(row.ruleType ?? "", quanto, Math.round((row.net - row.paid) * 100) / 100)) {
+              const { error } = await supabase.from("provvigioni_pagamenti")
+                .insert({ company_id: effectiveCompany.id, order_salesperson_id: id, importo: quanto, data: date! });
+              if (error) throw error;
+              return;
+            }
             const { data, error } = await supabase
               .from("order_salespeople")
               .update({ is_paid: paid, paid_date: today })
@@ -1272,13 +1318,23 @@ export function OrderCommissionsOverview() {
     },
   });
 
+  // Una riga sola: si può versare anche solo una parte. Il compenso scritto a mano si paga intero.
+  const unaSola = liquidateTarget?.rows.length === 1 && liquidateTarget.rows[0].source === "legacy" ? liquidateTarget.rows[0] : null;
+  const importoScritto = unaSola ? parseDecimalITStrict(paymentAmount) : liquidateTarget?.amount ?? 0;
+  const importoValido = !unaSola || (Number.isFinite(importoScritto) && importoScritto > 0 && importoScritto <= unaSola.payable);
+  const apriPagamento = (row: CompensationViewRow) => {
+    setPaymentAmount(String(row.payable).replace(".", ","));
+    setLiquidateTarget({ name: row.beneficiaryName, rows: [row], amount: row.payable });
+  };
+
   const openLiquidateBeneficiary = (summaryId: string, name: string) => {
     const rows = filteredRows.filter((row) => row.beneficiaryId === summaryId && row.statusInfo.status === "payable");
     if (rows.length === 0) {
       toast.info(t("Nessun compenso pagabile per questo beneficiario"));
       return;
     }
-    const amount = rows.reduce((sum, row) => sum + row.net, 0);
+    const amount = rows.reduce((sum, row) => sum + row.payable, 0);
+    setPaymentAmount(String(Math.round(amount * 100) / 100).replace(".", ","));
     setPaymentDate(format(new Date(), "yyyy-MM-dd"));
     setLiquidateTarget({ name, rows, amount });
   };
@@ -1631,6 +1687,14 @@ export function OrderCommissionsOverview() {
                 <div><p className="text-muted-foreground">{t("Pagamento previsto")}</p><p className="mt-1 font-medium">{formatDate(selectedRow.expectedDate) || t("Da definire")}</p></div>
                 <div><p className="text-muted-foreground">{t("Pagato il")}</p><p className="mt-1 font-medium">{formatDate(selectedRow.paidDate) || t("Non registrato")}</p></div>
               </div>
+              {selectedRow.source === "legacy" && (selectedRow.quando || (selectedRow.paid > 0 && selectedRow.paid < selectedRow.net)) && (
+                <div className="grid gap-3 rounded-lg bg-muted/40 p-4 text-sm sm:grid-cols-3">
+                  <div><p className="text-muted-foreground">{t("Quando si paga")}</p><p className="mt-1 font-medium">{t(QUANDO_SI_PAGA[selectedRow.quando ?? "contratto"])}</p></div>
+                  <div><p className="text-muted-foreground">{t("Già pagato")}</p><p className="mt-1 font-medium tabular-nums">{formatCurrency(selectedRow.paid)}</p></div>
+                  <div><p className="text-muted-foreground">{t("Da pagare ora")}</p><p className="mt-1 font-medium tabular-nums">{formatCurrency(selectedRow.payable)}</p></div>
+                </div>
+              )}
+              <PagamentiProvvigione pagamenti={selectedRow.pagamenti ?? []} readOnly={readOnly} onTolto={() => refreshFinancialQueries(queryClient)} />
               {selectedRow.currentAgreement && <details className="rounded-md border p-3 text-sm"><summary className="cursor-pointer font-medium">{t("Accordo attuale del venditore")}</summary><p className="mt-2">{formatAgreement(selectedRow.agreementSource, t)}</p><p className="mt-1 text-xs text-muted-foreground">{t("La riga riguarda il compenso della commessa con la regola riportata sopra; l'accordo attuale può essere diverso da quello assegnato alla commessa.")}</p></details>}
               {selectedRow.source === "local" && <p role="note" className="rounded-md border p-3 text-sm">{t("Compenso di prova salvato solo in questo browser, non condiviso con gli altri dispositivi.")}</p>}
               {selectedRow.source !== "legacy" && <p className="text-xs text-muted-foreground">{t("Il dettaglio mostra il calcolo registrato all'inserimento. Verifica eventuali incassi o variazioni successivi prima del pagamento.")}</p>}
@@ -1647,8 +1711,8 @@ export function OrderCommissionsOverview() {
               </div>
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t bg-background px-6 py-4">
                 {selectedRow.order && <Button asChild variant="outline"><Link to={`/azienda/ordini/${selectedRow.order.id}`}>{t("Apri commessa / contratto")}</Link></Button>}
-                {!readOnly && selectedRow.statusInfo.status === "payable" && <Button onClick={() => { setPaymentDate(format(new Date(), "yyyy-MM-dd")); setLiquidateTarget({ name: selectedRow.beneficiaryName, rows: [selectedRow], amount: selectedRow.net }); setSelectedRowId(null); }}>{t("Registra pagamento")}</Button>}
-                {!readOnly && selectedRow.statusInfo.status === "paid" && <Button variant="outline" disabled={setPaidMutation.isPending} onClick={() => setPaidMutation.mutate({ rows: [selectedRow], paid: false })}>{t("Annulla registrazione pagamento")}</Button>}
+                {!readOnly && selectedRow.statusInfo.status === "payable" && <Button onClick={() => { setPaymentDate(format(new Date(), "yyyy-MM-dd")); apriPagamento(selectedRow); setSelectedRowId(null); }}>{t("Registra pagamento")}</Button>}
+                {!readOnly && selectedRow.statusInfo.status === "paid" && !selectedRow.pagamenti?.length && <Button variant="outline" disabled={setPaidMutation.isPending} onClick={() => setPaidMutation.mutate({ rows: [selectedRow], paid: false })}>{t("Annulla registrazione pagamento")}</Button>}
               </div>
             </>
           )}
@@ -1800,18 +1864,25 @@ export function OrderCommissionsOverview() {
             </div>
           </div>
           <div className="max-h-40 overflow-y-auto rounded-md border p-3 text-sm space-y-2">
-            {liquidateTarget?.rows.map((row) => <div key={row.id} className="flex justify-between gap-3"><span>{orderName(row.order)}</span><span className="tabular-nums">{formatCurrency(row.net)}</span></div>)}
+            {liquidateTarget?.rows.map((row) => <div key={row.id} className="flex justify-between gap-3"><span>{orderName(row.order)}</span><span className="tabular-nums">{formatCurrency(row.payable)}</span></div>)}
           </div>
+          {unaSola && <div className="space-y-2">
+            <Label htmlFor="commission-payment-amount">{t("Importo pagato")}</Label>
+            <Input id="commission-payment-amount" inputMode="decimal" value={paymentAmount} aria-invalid={!importoValido} onChange={(event) => setPaymentAmount(event.target.value)} />
+            <p className={cn("text-xs", importoValido ? "text-muted-foreground" : "text-destructive")}>{importoValido
+              ? t("Da pagare {importo}. Puoi pagarla anche in più volte.", { importo: formatCurrency(unaSola.payable) })
+              : t("Scrivi un importo fino a {importo}.", { importo: formatCurrency(unaSola.payable) })}</p>
+          </div>}
           <div className="space-y-2"><Label htmlFor="commission-payment-date">{t("Data del pagamento")}</Label><Input id="commission-payment-date" type="date" max={format(new Date(), "yyyy-MM-dd")} value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} /></div>
           <div className="flex justify-end gap-2">
             <Button variant="outline" disabled={setPaidMutation.isPending} onClick={() => setLiquidateTarget(null)}>{t("Annulla")}</Button>
             <Button
               className="gap-1.5"
-              onClick={() => liquidateTarget && setPaidMutation.mutate({ rows: liquidateTarget.rows, paid: true, date: paymentDate })}
-              disabled={setPaidMutation.isPending || !!legacyError || !!genericError || !!ledgerError || !paymentDate || paymentDate > format(new Date(), "yyyy-MM-dd")}
+              onClick={() => liquidateTarget && setPaidMutation.mutate({ rows: liquidateTarget.rows, paid: true, date: paymentDate, importo: unaSola ? importoScritto : undefined })}
+              disabled={setPaidMutation.isPending || !!legacyError || !!genericError || !!ledgerError || !importoValido || !paymentDate || paymentDate > format(new Date(), "yyyy-MM-dd")}
             >
               {setPaidMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <BadgeCheck className="h-4 w-4" />}
-              {t("Conferma pagamento {importo}", { importo: formatCurrency(liquidateTarget?.amount ?? 0) })}
+              {t("Conferma pagamento {importo}", { importo: formatCurrency(importoValido ? importoScritto : 0) })}
             </Button>
           </div>
         </DialogContent>

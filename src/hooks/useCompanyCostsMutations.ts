@@ -564,7 +564,11 @@ export function useCompanyCostsMutations({
 
   const markCommissionUnpaidMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("order_salespeople").update({ is_paid: false, paid_date: null } as any).eq("id", id);
+      // «provvigione:pagamento»: una delle quote versate, si toglie solo quella.
+      const pagamento = id.split(":")[1];
+      const { error } = pagamento
+        ? await supabase.from("provvigioni_pagamenti").delete().eq("id", pagamento)
+        : await supabase.from("order_salespeople").update({ is_paid: false, paid_date: null } as any).eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
