@@ -1,4 +1,4 @@
-// affida_righe (migrazione in attesa 20300214090000): reinvio, concorrenza, residui, prezzi, permessi.
+// affida_righe (migrazione 20300214090000): reinvio, concorrenza, residui, prezzi, permessi.
 // La parte SAL della migrazione si prova in sal.test.mjs.
 import assert from 'node:assert/strict';
 import { database, conAffidaRighe, id, order, voce, user } from './database.mjs';

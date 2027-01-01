@@ -1,7 +1,7 @@
 -- 20300214090000_affida_righe_e_origine_sal.sql
 --
--- IN ATTESA: non è applicata. Va applicata PRIMA di pubblicare il codice che la usa
--- (finestra «Assegna lavorazioni» e «Prepara SAL per la ditta»). Senza, l'app lo dice e non scrive.
+-- Applicata in produzione il 01/01/2027, prima del codice che la usa
+-- (finestra «Assegna lavorazioni» e «Prepara SAL per la ditta»).
 --
 -- 1. affida_righe: più righe, più ditte, quantità e prezzo per riga, tutto o niente.
 --    affida_voci SOMMA alla quota in bozza della stessa ditta: se la risposta si perde e l'utente

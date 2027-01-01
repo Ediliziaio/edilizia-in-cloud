@@ -5,7 +5,7 @@ export const id = n => `00000000-0000-4000-a000-${String(n).padStart(12, '0')}`;
 export const company = id(1), otherCompany = id(2), order = id(10), voce = id(20), user = id(90);
 /** La parte «affida_righe» della migrazione in attesa: le tabelle dei SAL qui sono ridotte, quelle si provano a parte. */
 export async function conAffidaRighe(db) {
-  const sql = await readFile(new URL('../../supabase/migrations-pending/20300214090000_affida_righe_e_origine_sal.sql', import.meta.url), 'utf8');
+  const sql = await readFile(new URL('../../supabase/migrations/20300214090000_affida_righe_e_origine_sal.sql', import.meta.url), 'utf8');
   await db.exec(sql.slice(0, sql.indexOf('-- ── SAL: da dove viene')) + 'commit;');
 }
 export async function database(dataDir) {
