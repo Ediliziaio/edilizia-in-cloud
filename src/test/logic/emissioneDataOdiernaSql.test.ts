@@ -242,11 +242,21 @@ describe("Emissione con una data scelta (fatture di fine mese, 01/12/2026)", () 
 
   it("il 31 dicembre mantiene il progressivo dell'anno chiuso e non consuma il contatore nuovo", async () => {
     const id = await novembre2026();
-    await db.exec("update anagrafica_azienda set anno_corrente_fattura=2027, ultimo_numero_fattura=2");
-    const result = (await emitData(id, "2026-12-31")).rows[0].r;
-    expect(result).toMatchObject({ numero: "FPR 74/26", numero_progressivo: 74 });
-    expect((await get(id)).anno).toBe(2026);
-    expect(await counter()).toBe(2);
+    const primaDiGennaio = await draft();
+    const secondaDiGennaio = await draft();
+    const orologio = new Date();
+    try {
+      vi.setSystemTime(new Date("2027-01-01T00:01:00+01:00"));
+      expect(await today()).toBe("2027-01-01");
+      expect((await emit(primaDiGennaio)).rows[0].r.numero).toBe("FPR 1/27");
+      expect((await emit(secondaDiGennaio)).rows[0].r.numero).toBe("FPR 2/27");
+      const result = (await emitData(id, "2026-12-31")).rows[0].r;
+      expect(result).toMatchObject({ numero: "FPR 74/26", numero_progressivo: 74 });
+      expect((await get(id)).anno).toBe(2026);
+      expect(await counter()).toBe(2);
+    } finally {
+      vi.setSystemTime(orologio);
+    }
   });
 
   it("senza data vale oggi, come l'emissione di sempre", async () => {
