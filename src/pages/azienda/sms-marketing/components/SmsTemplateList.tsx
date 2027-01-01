@@ -101,7 +101,7 @@ export function SmsTemplateList() {
                   <div className="flex gap-1 shrink-0">
                     <Sheet>
                       <SheetTrigger asChild>
-                        <Button
+                        <Button aria-label={tr("Modifica")}
                           variant="ghost"
                           size="sm"
                           className="h-7 w-7 p-0"
@@ -114,7 +114,7 @@ export function SmsTemplateList() {
                     </Sheet>
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
-                        <Button disabled={!canPrepare} variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive hover:text-destructive">
+                        <Button aria-label={tr("Elimina")} disabled={!canPrepare} variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive hover:text-destructive">
                           {isRemoving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                         </Button>
                       </AlertDialogTrigger>

@@ -505,7 +505,7 @@ export function ComputoUploadModal({ open, onOpenChange, onComplete, initialComp
               />
               {file ? (
                 <FileScelto nome={file.name} file={file} dettaglio={formatBytes(file.size)}>
-                  <Button
+                  <Button aria-label={tr("Rimuovi")}
                     variant="ghost"
                     size="sm"
                     onClick={(e) => { e.stopPropagation(); setFile(null); }}

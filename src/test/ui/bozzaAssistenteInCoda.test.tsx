@@ -20,7 +20,7 @@ it("una bozza in attesa si apre e si legge; un'azione fatta no", async () => {
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><QueueTab /></MemoryRouter></QueryClientProvider>);
   await screen.findAllByText("azione-a");
   const frecce = screen.getAllByRole("button", { name: /dettagli/i });
-  expect(frecce).toHaveLength(2); // una per la tabella e una per il telefono: solo la bozza
+  expect(frecce).toHaveLength(1); // solo la bozza, e una volta sola: si disegna la forma che si vede
   fireEvent.click(frecce[0]);
   expect(screen.getAllByText("Testo della bozza").length).toBeGreaterThan(0);
   expect(screen.getAllByRole("button", { name: "Copia il testo" }).length).toBeGreaterThan(0);

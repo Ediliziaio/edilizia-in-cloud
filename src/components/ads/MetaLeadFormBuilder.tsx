@@ -783,10 +783,10 @@ function QuestionRow({
           {isPrefilled ? prefilledLabel : custom?.label}
         </p>
         {custom?.required && <Badge className="bg-rose-500 text-[9px] text-white max-md:text-[11px]">{t("obbligatoria")}</Badge>}
-        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onMoveUp} disabled={index === 0}>
+        <Button aria-label={t("Sposta su")} variant="ghost" size="icon" className="h-7 w-7" onClick={onMoveUp} disabled={index === 0}>
           <ChevronUp className="h-3 w-3" />
         </Button>
-        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onMoveDown} disabled={index === total - 1}>
+        <Button aria-label={t("Sposta giù")} variant="ghost" size="icon" className="h-7 w-7" onClick={onMoveDown} disabled={index === total - 1}>
           <ChevronDown className="h-3 w-3" />
         </Button>
         {custom && (
@@ -794,7 +794,7 @@ function QuestionRow({
             {expanded ? t("Chiudi") : t("Modifica")}
           </Button>
         )}
-        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onRemove}>
+        <Button aria-label={t("Elimina")} variant="ghost" size="icon" className="h-7 w-7" onClick={onRemove}>
           <Trash2 className="h-3.5 w-3.5 text-rose-500" />
         </Button>
       </div>

@@ -292,7 +292,7 @@ export function UserAvailabilityTab() {
                               className="w-32"
                             />
                             {daySlots.length > 1 && (
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => removeSlotFromDay(day.id, slotIdx)}>
+                              <Button aria-label={t("Elimina")} variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => removeSlotFromDay(day.id, slotIdx)}>
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
                             )}
@@ -382,7 +382,7 @@ export function UserAvailabilityTab() {
                       className="max-w-xs h-8 text-sm"
                     />
                   </div>
-                  <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive shrink-0" onClick={() => removeException(idx)}>
+                  <Button aria-label={t("Elimina")} variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive shrink-0" onClick={() => removeException(idx)}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>

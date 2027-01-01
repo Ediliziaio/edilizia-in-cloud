@@ -449,7 +449,7 @@ export function TicketChat({
               <span className="text-xs text-muted-foreground flex-shrink-0">
                 {(selectedFile.size / 1024 / 1024).toFixed(1)}MB
               </span>
-              <Button
+              <Button aria-label={t("Rimuovi")}
                 type="button"
                 variant="ghost"
                 size="icon"

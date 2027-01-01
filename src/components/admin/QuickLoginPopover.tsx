@@ -250,7 +250,7 @@ export function QuickLoginPopover() {
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setSearch(""); setRoleFilter("all"); } }}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2">
+        <Button aria-label="Accedi come utente" variant="outline" size="sm" className="gap-2">
           <UserCog className="h-4 w-4" />
           <span className="hidden sm:inline">Accedi come utente</span>
         </Button>

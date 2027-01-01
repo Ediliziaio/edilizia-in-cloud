@@ -1,6 +1,12 @@
+import { subscribeChannel } from "@/lib/realtime/subscribeChannel";
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+
+/** Il canale avvisa dei cambiamenti: il giro serve solo a recuperare un evento perso. Era 10 s. */
+export const GIRO_CON_CANALE_MS = 120_000;
+/** Documenti della ditta: nessun evento in diretta, li rilegge il giro. */
+export const GIRO_SENZA_CANALE_MS = 60_000;
 
 const keys = {
   fatture_ricevute: ["movimenti-sal", "fatture-sub", "fornitore-fatture-debiti", "fattura-controllo-subappalto"],
@@ -9,6 +15,8 @@ const keys = {
   contratti_subappalto: ["contratti-sub", "firme-subappalto"],
   subappaltatori_sicurezza: ["subappaltatore", "documenti-sub", "sub-doc-compliance"],
 };
+
+const seguite = new Set(Object.values(keys).flat());
 
 export function useSubappaltoRealtime(companyId: string, id?: string) {
   const client = useQueryClient();
@@ -34,7 +42,14 @@ export function useSubappaltoRealtime(companyId: string, id?: string) {
         }, 150);
       });
     }
-    channel.subscribe();
+    // Alla riconnessione si rilegge: gli eventi passati mentre il canale era giù non tornano.
+    let collegato = false;
+    subscribeChannel(channel, "ditta", {
+      onSubscribed: () => {
+        if (collegato) void client.invalidateQueries({ type: "active", predicate: q => seguite.has(String(q.queryKey[0])) });
+        collegato = true;
+      },
+    });
     return () => {
       clearTimeout(timer);
       void supabase.removeChannel(channel);

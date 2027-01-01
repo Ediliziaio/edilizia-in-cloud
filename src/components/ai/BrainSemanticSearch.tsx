@@ -234,7 +234,7 @@ export function BrainSemanticSearch({
           )}
         />
         {query && (
-          <button
+          <button aria-label={t("Chiudi")}
             className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-300 hover:text-white"
             onClick={() => { setOpen(false); setQuery(""); }}
             type="button"

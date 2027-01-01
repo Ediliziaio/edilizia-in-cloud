@@ -1269,7 +1269,7 @@ export function FotovoltaicoTemplateEditor({ embedded: _embedded = false, localM
                 />
               </div>
               <div className="col-span-2 md:col-span-1 flex items-end">
-                <Button
+                <Button aria-label={t("Elimina")}
                   type="button"
                   size="icon"
                   variant="ghost"
@@ -1325,7 +1325,7 @@ export function FotovoltaicoTemplateEditor({ embedded: _embedded = false, localM
                 />
               </div>
               <div className="col-span-2 md:col-span-1 flex items-end">
-                <Button
+                <Button aria-label={t("Elimina")}
                   type="button"
                   size="icon"
                   variant="ghost"
@@ -1375,7 +1375,7 @@ export function FotovoltaicoTemplateEditor({ embedded: _embedded = false, localM
                   />
                 </div>
                 <div className="col-span-2 md:col-span-1">
-                  <Button size="icon" variant="ghost" onClick={() => setDelCertIdx(idx)} className="h-9 w-9">
+                  <Button aria-label={t("Elimina")} size="icon" variant="ghost" onClick={() => setDelCertIdx(idx)} className="h-9 w-9">
                     <Trash2 className="h-3.5 w-3.5 text-rose-600" />
                   </Button>
                 </div>
@@ -1427,7 +1427,7 @@ export function FotovoltaicoTemplateEditor({ embedded: _embedded = false, localM
               />
             </div>
             <div className="col-span-2 md:col-span-1 flex items-end">
-              <Button
+              <Button aria-label={t("Elimina")}
                 type="button"
                 size="icon"
                 variant="ghost"
@@ -1923,7 +1923,7 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
                     />
                   </div>
                   <div className="col-span-2 md:col-span-1 flex items-end">
-                    <Button
+                    <Button aria-label={t("Elimina")}
                       type="button"
                       size="icon"
                       variant="ghost"

@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom";
 import { configure } from "@testing-library/dom";
-import { beforeEach } from "vitest";
+import { afterAll, beforeEach } from "vitest";
 import { svuotaTutteLeMemorie } from "@/lib/memorieDaSvuotare";
 
 // Il client dell'app nei test non parla MAI col database vero. Prima era `??=`: in CI (senza .env) andava
@@ -15,6 +15,12 @@ if (process.env.EIC_TEST_DB_VERO !== "1") {
 
 // Un secondo (il valore di serie) non basta su un computer carico: cadeva ogni volta una prova diversa. Chi trova subito non aspetta.
 configure({ asyncUtilTimeout: 4000 });
+
+// Chiudendosi, una finestra Radix restituisce il fuoco con un setTimeout a zero. Se la prova finisce in quell'istante il timer
+// scatta a jsdom già smontato e fa fallire tutto il gruppo con ogni prova verde («parameter 1 is not of type 'Event'»).
+// Si lascia passare un giro di timer veri, anche dove la prova usa quelli finti.
+const attesaVera = globalThis.setTimeout;
+afterAll(() => new Promise<void>((fatto) => { attesaVera(fatto, 0); }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

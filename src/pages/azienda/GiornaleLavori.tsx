@@ -1,7 +1,7 @@
 import { useFirma } from "@/hooks/useFirma";
 import { usePreferenzeDocumentiCantiere } from "@/hooks/usePreferenzeDocumentiCantiere";
 import type { TablesUpdate } from "@/integrations/supabase/types";
-import { useEffect, useState, useRef, useId } from "react";
+import { useEffect, useState, useRef, useId, type ReactNode } from "react";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -150,8 +150,9 @@ interface EsitoBozza {
  * Commesse → Rapportini (`incorporata`), dove il titolo lo dà già la pillola: lì la
  * testata grande sparisce e i suoi due pulsanti scendono nella riga dei filtri.
  */
-function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelectedOrderId }: {
+function GiornaleCorpo({ orderIdFisso, sezioni, incorporata, selectedOrderId, setSelectedOrderId }: {
   orderIdFisso?: string;
+  sezioni?: ReactNode;
   incorporata?: boolean;
   selectedOrderId: string;
   setSelectedOrderId: (valore: string) => void;
@@ -986,7 +987,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
 
       {/* Nella commessa la stessa testata delle altre schede (23/12/2026). */}
       {orderIdFisso ? (
-        <RiquadroCommessa vista icona={<NotebookPen />} titolo={tr("Giornale lavori")} conteggio={isLoading ? undefined : entries.length}
+        <RiquadroCommessa vista icona={<NotebookPen />} titolo={tr("Giornale lavori")} numeri={sezioni} conteggio={isLoading || entriesError ? undefined : entries.length}
           riassunto={tr("Una pagina per ogni giorno di questa commessa")} avvisi={gpsAttivo} azioni={azioni}>
           <div className="space-y-3">{elenco}</div>
         </RiquadroCommessa>
@@ -1704,11 +1705,12 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
  * cantiere era da scegliere di nuovo. Dentro una commessa non c'è scelta da ricordare — il
  * cantiere è quello — e lì l'indirizzo non si tocca.
  */
-export function GiornaleLavoriContenuto({ orderIdFisso, incorporata }: { orderIdFisso?: string; incorporata?: boolean }) {
+export function GiornaleLavoriContenuto({ orderIdFisso, incorporata, sezioni }: { orderIdFisso?: string; sezioni?: ReactNode; incorporata?: boolean }) {
   if (orderIdFisso) {
     return (
       <GiornaleCorpo
         orderIdFisso={orderIdFisso}
+        sezioni={sezioni}
         incorporata={incorporata}
         selectedOrderId={orderIdFisso}
         setSelectedOrderId={() => {}}

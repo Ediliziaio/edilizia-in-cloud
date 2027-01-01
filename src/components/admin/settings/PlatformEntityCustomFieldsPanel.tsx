@@ -14,7 +14,7 @@ import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
 import { TabsContent } from "@/components/ui/tabs";
 import { formatDateShort } from "@/lib/formatters";
 import { formatError } from "@/lib/errors";
@@ -216,41 +216,21 @@ export function PlatformEntityCustomFieldsPanel() {
             </p>
           )}
           <Card className="overflow-hidden"><CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow className="whitespace-nowrap">
-                  <TableHead>Oggetto</TableHead>
-                  <TableHead>Stato render</TableHead>
-                  <TableHead className="text-right">Campi sistema</TableHead>
-                  <TableHead className="text-right">Campi aziende</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {coverageRows.map((row) => (
-                  <TableRow key={row.value} className="whitespace-nowrap">
-                    <TableCell className="font-medium">{row.label}</TableCell>
-                    <TableCell>
-                      {row.rendered
-                        ? <span className="inline-flex items-center gap-1.5"><CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />Nelle schede</span>
-                        : <span className="inline-flex items-center gap-1.5 text-orange-800 dark:text-orange-300"><AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 text-orange-600" />Da collegare</span>}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums text-muted-foreground">{row.systemCount}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {row.companyCount > 0 ? (
-                        <span className={cn(
-                          "font-semibold",
-                          !row.rendered && "text-orange-700 dark:text-orange-300",
-                        )}>
-                          {row.companyCount}
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">0</span>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <ElencoTabella
+              nome="Copertura dei campi"
+              righe={coverageRows}
+              chiave={(row) => row.value}
+              colonne={[
+                { titolo: "Oggetto", cella: (row) => row.label },
+                { titolo: "Stato render", telefono: "destra", cella: (row) => row.rendered
+                  ? <span className="inline-flex items-center gap-1.5"><CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />Nelle schede</span>
+                  : <span className="inline-flex items-center gap-1.5 text-orange-800 dark:text-orange-300"><AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 text-orange-600" />Da collegare</span> },
+                { titolo: "Campi sistema", numero: true, classe: "text-muted-foreground", cella: (row) => row.systemCount },
+                { titolo: "Campi aziende", numero: true, cella: (row) => row.companyCount > 0
+                  ? <span className={cn("font-semibold", !row.rendered && "text-orange-700 dark:text-orange-300")}>{row.companyCount}</span>
+                  : <span className="text-muted-foreground">0</span> },
+              ]}
+            />
           </CardContent></Card>
         </TabsContent>
 
@@ -264,77 +244,34 @@ export function PlatformEntityCustomFieldsPanel() {
             </Select>
           </BarraElenco>
           <Card className="overflow-hidden"><CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow className="whitespace-nowrap">
-                  <TableHead>Azienda</TableHead>
-                  <TableHead>Campo</TableHead>
-                  <TableHead>Oggetto</TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead>Variabile</TableHead>
-                  <TableHead className="text-right">Creato</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {fieldsQuery.isLoading ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
-                      Caricamento campi…
-                    </TableCell>
-                  </TableRow>
-                ) : fieldsQuery.isError ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="py-10 text-center text-sm">
-                      <div className="flex flex-col items-center gap-2 text-destructive">
-                        <span>Errore caricamento: {formatError(fieldsQuery.error)}</span>
-                        <Button variant="outline" size="sm" onClick={() => fieldsQuery.refetch()}>Riprova</Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ) : filteredCompanyFields.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
-                      {companyFields.length === 0
-                        ? "Nessuna azienda ha ancora creato campi personalizzati."
-                        : "Nessun campo corrisponde ai filtri."}
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredCompanyFields.map((f) => {
-                    const rendered = isObjectRendered(f.object_type);
-                    return (
-                      <TableRow key={f.id} className="whitespace-nowrap">
-                        <TableCell className="font-medium">
-                          <span className="inline-flex items-center gap-1.5">
-                            <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-                            {f.companies?.name ?? "—"}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          {f.name}
-                          {f.is_required && <span className="ml-1 text-xs text-destructive">*</span>}
-                        </TableCell>
-                        <TableCell>
-                          <span className="inline-flex items-center gap-1.5">
-                            {objectLabel(f.object_type)}
-                            {!rendered && <span className="text-[10px] text-orange-700">(API)</span>}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">{f.field_type}</TableCell>
-                        <TableCell>
-                          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
-                            {customFieldKey(f) || "—"}
-                          </code>
-                        </TableCell>
-                        <TableCell className="text-right text-sm text-muted-foreground">
-                          {formatDateShort(f.created_at)}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                )}
-              </TableBody>
-            </Table>
+            {fieldsQuery.isLoading ? (
+              <p className="py-10 text-center text-sm text-muted-foreground">Caricamento campi…</p>
+            ) : fieldsQuery.isError ? (
+              <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-destructive">
+                <span>Errore caricamento: {formatError(fieldsQuery.error)}</span>
+                <Button variant="outline" size="sm" onClick={() => fieldsQuery.refetch()}>Riprova</Button>
+              </div>
+            ) : filteredCompanyFields.length === 0 ? (
+              <p className="py-10 text-center text-sm text-muted-foreground">
+                {companyFields.length === 0
+                  ? "Nessuna azienda ha ancora creato campi personalizzati."
+                  : "Nessun campo corrisponde ai filtri."}
+              </p>
+            ) : (
+              <ElencoTabella
+                nome="Campi creati dalle aziende"
+                righe={filteredCompanyFields}
+                chiave={(f) => f.id}
+                colonne={[
+                  { titolo: "Azienda", cella: (f) => <span className="inline-flex items-center gap-1.5"><Building2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />{f.companies?.name ?? "—"}</span> },
+                  { titolo: "Campo", cella: (f) => <>{f.name}{f.is_required && <span className="ml-1 text-xs text-destructive">*</span>}</> },
+                  { titolo: "Oggetto", cella: (f) => <span className="inline-flex items-center gap-1.5">{objectLabel(f.object_type)}{!isObjectRendered(f.object_type) && <span className="text-[10px] text-orange-700">(API)</span>}</span> },
+                  { titolo: "Tipo", classe: "text-muted-foreground", cella: (f) => f.field_type },
+                  { titolo: "Variabile", telefono: "intera", cella: (f) => <code className="break-all rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{customFieldKey(f) || "—"}</code> },
+                  { titolo: "Creato", numero: true, classe: "text-muted-foreground", cella: (f) => formatDateShort(f.created_at) },
+                ]}
+              />
+            )}
           </CardContent></Card>
         </TabsContent>
 
@@ -352,41 +289,21 @@ export function PlatformEntityCustomFieldsPanel() {
             </Select>
           </BarraElenco>
           <Card className="overflow-hidden"><CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow className="whitespace-nowrap">
-                  <TableHead>Campo</TableHead>
-                  <TableHead>Oggetto</TableHead>
-                  <TableHead>Cartella</TableHead>
-                  <TableHead>Variabile</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredSystemFields.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="py-10 text-center text-sm text-muted-foreground">
-                      Nessun campo corrisponde ai filtri.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredSystemFields.map((bf) => (
-                    <TableRow key={bf.id} className="whitespace-nowrap">
-                      <TableCell>
-                        <span className="inline-flex items-center gap-2 font-medium">
-                          <Lock className="h-3.5 w-3.5 text-muted-foreground" />
-                          {bf.name}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{bf.object}</TableCell>
-                      <TableCell className="text-muted-foreground">{FOLDER_LABELS[bf.folder] ?? bf.folder}</TableCell>
-                      <TableCell>
-                        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{bf.uniqueKey}</code>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+            {filteredSystemFields.length === 0 ? (
+              <p className="py-10 text-center text-sm text-muted-foreground">Nessun campo corrisponde ai filtri.</p>
+            ) : (
+              <ElencoTabella
+                nome="Campi di sistema"
+                righe={filteredSystemFields}
+                chiave={(bf) => bf.id}
+                colonne={[
+                  { titolo: "Campo", cella: (bf) => <span className="inline-flex items-center gap-2"><Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />{bf.name}</span> },
+                  { titolo: "Oggetto", classe: "text-muted-foreground", cella: (bf) => bf.object },
+                  { titolo: "Cartella", classe: "text-muted-foreground", cella: (bf) => FOLDER_LABELS[bf.folder] ?? bf.folder },
+                  { titolo: "Variabile", telefono: "intera", cella: (bf) => <code className="break-all rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{bf.uniqueKey}</code> },
+                ]}
+              />
+            )}
           </CardContent></Card>
         </TabsContent>
     </PaginaAzienda>

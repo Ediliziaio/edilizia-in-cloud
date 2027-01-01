@@ -98,7 +98,7 @@ export default function OrderDiaryPage() {
     <div className="md:min-h-screen md:bg-gray-50">
       {telefono ? <TestataScheda titolo={t("Registro attività")} icona={History} sotto={order && <span dir="auto">{order.order_code} · {order.description}</span>} /> : <div className="sticky top-0 z-10 border-b border-gray-100 bg-white">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3 sm:px-6">
-          <button
+          <button aria-label={t("Torna alla commessa")}
             onClick={() => navigate(`/azienda/ordini/${id}`)}
             className="flex shrink-0 items-center gap-1.5 text-sm text-gray-500 transition-colors hover:text-gray-800"
           >

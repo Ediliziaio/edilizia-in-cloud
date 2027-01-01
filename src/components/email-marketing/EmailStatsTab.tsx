@@ -208,7 +208,7 @@ export function EmailStatsTab() {
           dalla scheda Campagne, questa è la pagina dei risultati. */}
       <div className="flex flex-wrap items-center gap-3 max-md:gap-2">
         <Select value={campaignFilter} onValueChange={setCampaignFilter}>
-          <SelectTrigger className="w-[180px] max-md:w-full"><SelectValue placeholder={tr("Tutte le campagne")} /></SelectTrigger>
+          <SelectTrigger aria-label={tr("Tutte le campagne")} className="w-[180px] max-md:w-full"><SelectValue placeholder={tr("Tutte le campagne")} /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{tr("Tutte le campagne")}</SelectItem>
             {campaigns.map((c: any) => (

@@ -466,7 +466,7 @@ function ButtonProperties({
           />
           {props.url && !props.url.startsWith("{{") && (
             <a href={props.url} target="_blank" rel="noopener noreferrer" title={t("Apri link in nuova scheda")}>
-              <Button type="button" variant="outline" size="icon" className="h-8 w-8 shrink-0">
+              <Button aria-label={t("Apri")} type="button" variant="outline" size="icon" className="h-8 w-8 shrink-0">
                 <ExternalLink className="h-3.5 w-3.5" />
               </Button>
             </a>

@@ -1023,7 +1023,7 @@ function ContenutoDDTRicezioneDetail() {
                         </p>
                         <p className="text-[10px] text-muted-foreground">{t("unità")}</p>
                       </div>
-                      <Button
+                      <Button aria-label={t("Elimina")}
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7 shrink-0 text-destructive hover:text-destructive"
@@ -1250,13 +1250,13 @@ function ContenutoDDTRicezioneDetail() {
                   {ritiro ? t("Ritirata da noi") : t("Chi ha portato la merce")}
                 </CardTitle>
                 {!isEditingConsegna ? (
-                  <Button size="sm" variant="ghost" className="-mr-3" onClick={startEditConsegna}>
+                  <Button aria-label={t("Modifica")} size="sm" variant="ghost" className="-mr-3" onClick={startEditConsegna}>
                     <Edit3 className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">{t("Modifica")}</span>
                   </Button>
                 ) : (
                   <div className="flex gap-1">
-                    <Button
+                    <Button aria-label={t("Annulla")}
                       size="sm"
                       variant="ghost"
                       onClick={() => {
@@ -1512,13 +1512,13 @@ function ContenutoDDTRicezioneDetail() {
                   {t("Ricevente & controllo qualità")}
                 </CardTitle>
                 {!isEditingQC ? (
-                  <Button size="sm" variant="ghost" className="-mr-3" onClick={startEditQC}>
+                  <Button aria-label={t("Modifica")} size="sm" variant="ghost" className="-mr-3" onClick={startEditQC}>
                     <Edit3 className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">{t("Modifica")}</span>
                   </Button>
                 ) : (
                   <div className="flex gap-1">
-                    <Button
+                    <Button aria-label={t("Annulla")}
                       size="sm"
                       variant="ghost"
                       onClick={() => setIsEditingQC(false)}

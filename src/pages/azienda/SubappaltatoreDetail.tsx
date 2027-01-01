@@ -1,7 +1,7 @@
 import { useIsMobile } from "@/hooks/use-mobile";
 import { TestataScheda } from "@/components/orders/TestataScheda";
 import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
-import { useSubappaltoRealtime } from "@/hooks/useSubappaltoRealtime";
+import { GIRO_CON_CANALE_MS, GIRO_SENZA_CANALE_MS, useSubappaltoRealtime } from "@/hooks/useSubappaltoRealtime";
 import { ScadenzeFascicoloDitta } from "@/components/subappaltatori/ScadenzeFascicoloDitta";
 import { ProposteSalDitta } from "@/components/subappaltatori/ProposteSalDitta";
 import { RichiesteUfficio } from "@/components/subappaltatori/ScambiDitta";
@@ -155,7 +155,7 @@ export default function SubappaltatoreDetail() {
   // ── Fetch subappaltatore ─────────────────────────────────────────────────
   const { data: sub, isLoading: loadingSub, error: erroreSub, refetch: ricaricaSub } = useQuery({
     queryKey: ['subappaltatore', id, companyId],
-    refetchInterval: 10000,
+    refetchInterval: GIRO_CON_CANALE_MS,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('subappaltatori_sicurezza')
@@ -209,7 +209,7 @@ export default function SubappaltatoreDetail() {
   // ── Fetch SAL ────────────────────────────────────────────────────────────
   const { data: salList = [], isLoading: salCaricamento, isError: salErrore, refetch: ricaricaSal } = useQuery({
     queryKey: ['sal-sub', contratto?.id, companyId],
-    refetchInterval: 10000,
+    refetchInterval: GIRO_CON_CANALE_MS,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('sal_subappaltatori')
@@ -226,7 +226,7 @@ export default function SubappaltatoreDetail() {
   // ── Fetch ritenute ───────────────────────────────────────────────────────
   const { data: ritenute = [], isLoading: ritenuteLoading, isError: ritenuteError, refetch: ricaricaRitenute } = useQuery({
     queryKey: ['ritenute-sub', contratto?.id, companyId],
-    refetchInterval: 10000,
+    refetchInterval: GIRO_CON_CANALE_MS,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('ritenute_garanzia')
@@ -243,7 +243,7 @@ export default function SubappaltatoreDetail() {
   // ── Fetch documenti ──────────────────────────────────────────────────────
   const { data: documenti = [], isLoading: attesaDoc, isError: erroreDoc, refetch: rileggiDoc } = useQuery({
     queryKey: ['documenti-sub', id],
-    refetchInterval: 10000,
+    refetchInterval: GIRO_SENZA_CANALE_MS,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('documenti_subappaltatore')
@@ -270,7 +270,7 @@ export default function SubappaltatoreDetail() {
   };
   const { data: documentiCompliance = [], isLoading: attesaApp, isError: erroreApp, refetch: rileggiApp } = useQuery({
     queryKey: ['sub-doc-compliance', sub?.campo_subappaltatore_id],
-    refetchInterval: 10000,
+    refetchInterval: GIRO_SENZA_CANALE_MS,
     enabled: !!sub?.campo_subappaltatore_id,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
@@ -1007,7 +1007,7 @@ export default function SubappaltatoreDetail() {
         azioni={<NuovaAttivitaCollegata kind="subappaltatori_sicurezza" id={id} />} /> : <div className={`rounded-2xl border border-primary/15 bg-primary/[0.08] px-4 shadow-sm sm:px-6 py-3 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none`}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between max-sm:gap-2">
           <div className="flex min-w-0 items-start gap-3">
-        {!schedaCommessa && <Button variant="ghost" size="icon" className="max-sm:hidden" onClick={() => navigate('/azienda/manodopera?tab=subappaltatori')}>
+        {!schedaCommessa && <Button aria-label={t("Indietro")} variant="ghost" size="icon" className="max-sm:hidden" onClick={() => navigate('/azienda/manodopera?tab=subappaltatori')}>
           <ArrowLeft className="h-5 w-5" />
         </Button>}
         <div className="flex-1 min-w-0">
@@ -1213,7 +1213,7 @@ export default function SubappaltatoreDetail() {
                         </div>
                         <div className="flex items-center gap-1">
                         <ImportaArchivioFascicolo fonte={doc} companyId={companyId} subId={id!} />
-                        <Button variant="ghost" size="sm" onClick={() => openDocument(doc)}>
+                        <Button aria-label={t("Apri")} variant="ghost" size="sm" onClick={() => openDocument(doc)}>
                             <ExternalLink className="h-3.5 w-3.5" />
                         </Button>
                           <Button

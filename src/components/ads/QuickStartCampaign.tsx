@@ -638,10 +638,10 @@ export function QuickStartCampaign({
                   <Eye className="h-3.5 w-3.5 text-slate-500" />
                   <p className="text-xs font-semibold text-slate-700">{tr("Anteprima ad")}</p>
                   <div className="ml-auto flex gap-1">
-                    <button onClick={() => setPreviewPlatform("facebook")} className={cn("rounded px-2 py-1", previewPlatform === "facebook" ? "bg-blue-100 text-blue-700" : "text-slate-500")}>
+                    <button aria-label="Facebook" onClick={() => setPreviewPlatform("facebook")} className={cn("rounded px-2 py-1", previewPlatform === "facebook" ? "bg-blue-100 text-blue-700" : "text-slate-500")}>
                       <Facebook className="h-3 w-3" />
                     </button>
-                    <button onClick={() => setPreviewPlatform("instagram")} className={cn("rounded px-2 py-1", previewPlatform === "instagram" ? "bg-blue-100 text-blue-700" : "text-slate-500")}>
+                    <button aria-label="Instagram" onClick={() => setPreviewPlatform("instagram")} className={cn("rounded px-2 py-1", previewPlatform === "instagram" ? "bg-blue-100 text-blue-700" : "text-slate-500")}>
                       <Instagram className="h-3 w-3" />
                     </button>
                   </div>

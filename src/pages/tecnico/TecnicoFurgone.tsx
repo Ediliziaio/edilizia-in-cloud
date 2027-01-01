@@ -134,7 +134,7 @@ export default function TecnicoFurgone() {
 
                   {/* Stepper */}
                   <div className="flex items-center gap-2">
-                    <button
+                    <button aria-label="Diminuisci"
                       onClick={() => updateQtaMutation.mutate({ id: s.id, delta: -1 })}
                       disabled={updateQtaMutation.isPending || s.quantita <= 0}
                       className="w-11 h-11 bg-slate-700 rounded-xl flex items-center justify-center text-white active:bg-slate-600 disabled:opacity-40"
@@ -144,7 +144,7 @@ export default function TecnicoFurgone() {
                     <span className="text-white font-bold text-xl w-10 text-center">
                       {s.quantita ?? 0}
                     </span>
-                    <button
+                    <button aria-label="Aumenta"
                       onClick={() => updateQtaMutation.mutate({ id: s.id, delta: 1 })}
                       disabled={updateQtaMutation.isPending}
                       className="w-11 h-11 bg-slate-700 rounded-xl flex items-center justify-center text-white active:bg-slate-600 disabled:opacity-40"

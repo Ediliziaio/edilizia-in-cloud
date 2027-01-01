@@ -1,6 +1,6 @@
 import {beforeAll,beforeEach,afterAll,it,expect} from 'vitest';
 import {PGlite} from '@electric-sql/pglite';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 let db:any,nativeFactory:(()=>Promise<any>)|undefined;
@@ -59,3 +59,14 @@ it('legacy job with flow_id and no source queue is refused after the original cr
 it('raw private runtime payload is hidden without view_values while service runtime payload stays usable and masked',async()=>{await adminNode();await actor(USER);expect(await v('select count(*)::int from automation_queue where id=$1',[QUEUE])).toBe(0);await owner();expect((await v('select commercial_automation_payload($1,$2,$3,$4)',[C,FLOW,JSON.stringify({pipeline_id:PIPE,calendar_id:null,opportunity_id:OPP}),JSON.stringify({name:'Still usable',value:900})])).name).toBe('Still usable');});
 it('top-level sender and scheduling semantics stamp editor and change the render fence, and top-level targets stay private',async()=>{await owner();await db.exec('ALTER TABLE automation_flows ADD COLUMN IF NOT EXISTS sender_email text,ADD COLUMN IF NOT EXISTS stop_on_won_pipeline_id uuid,ADD COLUMN IF NOT EXISTS time_window_active boolean');await adminNode();const proof=await v('select commercial_automation_render_fence($1,$2)',[C,QUEUE]);await actor(USER);await q("UPDATE automation_flows SET sender_email='safe@example.invalid',time_window_active=true WHERE id=$1",[FLOW]);await owner();const after=await v('select commercial_automation_render_fence($1,$2)',[C,QUEUE]);expect(after.actor_id).toBe(USER);expect(after.definition_hash).not.toBe(proof.definition_hash);await actor(ADMIN);await q('UPDATE automation_flows SET stop_on_won_pipeline_id=$1 WHERE id=$2',[PIPE,PUBLICFLOW]);await owner();expect((await v('select private.commercial_flow_targets($1,$2)',[C,PUBLICFLOW])).pipeline_ids).toContain(PIPE);});
 it('unconfigured legacy automation queue jobs remain usable without a captured advanced fence',async()=>{await openwaInput();await q('DELETE FROM commercial_resource_policies WHERE company_id=$1',[C]);await q("UPDATE automation_flows SET config_json='{}' WHERE id=$1",[FLOW]);await q("UPDATE automation_queue SET context_json='{}' WHERE id=$1",[QUEUE]);const job=await v("select company_openwa_enqueue_job($1,$2,$3,$4,'legacy-queue','legacy-queue-proof','transactional','Legacy', '08:00'::time,'20:00'::time,'Europe/Rome',$5,NULL,$6,NULL)",[C,SESSION,CONTACT,ADMIN,FLOW,QUEUE]);expect(await v('select commercial_openwa_context_allowed($1,$2)',[C,job.id])).toBe(true);});
+// Elenco delle tabelle in una lettura sola (20300214080100): stessa risposta prima, dopo e dopo il ritorno.
+it('fast table list answers exactly like the table-by-table one',async()=>{
+ const nome='20300214080100_automazioni_elenco_tabelle_veloce';
+ const nuova=readFileSync(['migrations','migrations-pending'].map(c=>`supabase/${c}/${nome}.sql`).find(existsSync)!,'utf8');
+ const leggi=async()=>{await owner();await db.exec('SET ROLE service_role');const r=await v('SELECT commercial_automation_database_mode($1,$2)',[C,QUEUE]);await owner();return{...r,tables:[...r.tables].sort()}};
+ const giudizi=async()=>q("SELECT c.relname,private.commercial_database_table(c.relname) si FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relkind IN('r','p') ORDER BY 1");
+ const prima=await leggi(),giudiziPrima=await giudizi();expect(prima.tables).toContain('marketing_contacts');
+ await db.exec(`BEGIN;${nuova};COMMIT`);expect(await leggi()).toEqual(prima);expect(await giudizi()).toEqual(giudiziPrima);
+ await actor(USER);await expect(db.query('SELECT commercial_automation_database_mode($1,$2)',[C,QUEUE])).rejects.toThrow('permission denied');await owner();
+ await db.exec(`BEGIN;${readFileSync(`supabase/rollback/${nome}.sql`,'utf8')};COMMIT`);expect(await leggi()).toEqual(prima);
+});

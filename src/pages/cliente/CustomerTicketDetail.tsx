@@ -91,7 +91,7 @@ export default function CustomerTicketDetail() {
   if (ticketError || messagesError) {
     return (
       <div className="space-y-6">
-        <Button variant="ghost" size="icon" onClick={() => navigate("/cliente/assistenza")}>
+        <Button aria-label="Indietro" variant="ghost" size="icon" onClick={() => navigate("/cliente/assistenza")}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <Alert variant="destructive">
@@ -125,7 +125,7 @@ export default function CustomerTicketDetail() {
   return (
     <div className="space-y-6">
       <div className="flex items-start gap-4">
-        <Button variant="ghost" size="icon" onClick={() => navigate("/cliente/assistenza")}>
+        <Button aria-label="Indietro" variant="ghost" size="icon" onClick={() => navigate("/cliente/assistenza")}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div className="flex-1">

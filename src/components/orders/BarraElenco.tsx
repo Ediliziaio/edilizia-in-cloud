@@ -75,7 +75,7 @@ export function VisteElenco<T extends string>({ valore, onCambia, viste, label, 
   className?: string;
 }) {
   return (
-    <div role={comeSchede ? "tablist" : "group"} aria-label={label} className={cn("inline-flex max-w-full shrink-0 gap-0.5 rounded-lg bg-muted/50 p-0.5", className)}>
+    <div role={comeSchede ? "tablist" : "group"} aria-label={label} className={cn("inline-flex max-w-full shrink-0 flex-wrap gap-0.5 rounded-lg bg-muted/50 p-0.5", className)}>
       {viste.map(({ id, nome, icona: Icona, aria, avviso }) => {
         const scelta = valore === id;
         return (

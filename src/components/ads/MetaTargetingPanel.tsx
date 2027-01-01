@@ -197,7 +197,7 @@ export function MetaTargetingPanel({
                   >
                     {loc.excluded ? tr("Includi") : tr("Escludi")}
                   </Button>
-                  <Button
+                  <Button aria-label={tr("Elimina")}
                     variant="ghost"
                     size="sm"
                     onClick={() =>

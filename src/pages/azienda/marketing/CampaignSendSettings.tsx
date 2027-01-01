@@ -104,7 +104,12 @@ export default function CampaignSendSettings() {
     );
   }
 
-  if (!campaign) return <Button onClick={() => refetch()}>{tr("Riprova")}</Button>;
+  if (!campaign) return (
+    <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 p-6 text-center">
+      <p className="text-muted-foreground">{tr("Campagna non trovata")}</p>
+      <Button onClick={() => refetch()}>{tr("Riprova")}</Button>
+    </div>
+  );
   return <CampaignForm key={company?.id + ":" + campaign.id} campaign={campaign} />;
 }
 
@@ -1130,7 +1135,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
             <DialogTitle className="flex items-center justify-between">
               <span>{tr("Anteprima email")}</span>
               <div className="flex gap-1">
-                <Button
+                <Button aria-label="Computer"
                   variant={previewDevice === "desktop" ? "scelta" : "outline"}
                   size="icon"
                   className="h-8 w-8"
@@ -1138,7 +1143,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                 >
                   <Monitor className="h-4 w-4" />
                 </Button>
-                <Button
+                <Button aria-label={tr("Telefono")}
                   variant={previewDevice === "mobile" ? "scelta" : "outline"}
                   size="icon"
                   className="h-8 w-8"

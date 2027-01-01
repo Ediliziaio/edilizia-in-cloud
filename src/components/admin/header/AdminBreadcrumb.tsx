@@ -79,7 +79,7 @@ export function AdminBreadcrumb() {
     return (
       <nav className="flex min-w-0 items-center gap-1" aria-label="Breadcrumb">
         {parentSeg?.href && (
-          <Link to={parentSeg.href} aria-label={`Torna a ${parentSeg.label}`} className="-ml-1 flex size-10 shrink-0 items-center justify-center rounded-md text-foreground">
+          <Link data-indietro-app to={parentSeg.href} aria-label={`Torna a ${parentSeg.label}`} className="-ml-1 flex size-10 shrink-0 items-center justify-center rounded-md text-foreground">
             <ArrowLeft className="size-5" aria-hidden="true" />
           </Link>
         )}

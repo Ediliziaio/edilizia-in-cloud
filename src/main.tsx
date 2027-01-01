@@ -14,6 +14,8 @@ import { initWebVitalsReporter } from "./lib/velocity/webVitalsReporter";
 import { initFacebookClickTracker } from "./lib/meta/fbcTracker";
 import { isNative } from "./lib/mobile/platform";
 import { bloccaZoomCampiIos } from "./lib/mobile/zoomCampiIos";
+import { segnalaTestoGrande } from "./lib/mobile/testoGrande";
+import { seguiTastiera } from "./lib/mobile/tastieraAperta";
 import { mettiDaParteLaPaginaPreparata } from "@/lib/paginaPreparata";
 
 // 🚨 Service worker stale: si toglie tutto tranne il nostro /sw.js.
@@ -127,6 +129,8 @@ if (window.location.search.includes("__recovery=")) {
 // iPhone e iPad: niente ingrandimento al tocco di un campo, così i campi
 // possono stare a 14px (vedi zoomCampiIos.ts). Prima del render.
 bloccaZoomCampiIos();
+segnalaTestoGrande();
+seguiTastiera();
 
 // iOS/Android (WKWebView) — rete di sicurezza contro i crash da unhandled rejection.
 // Una promise non-catchata (es. fetch a una edge function fallito per CORS/cold-start,

@@ -113,7 +113,7 @@ export default function AcceptInvite() {
                     className="pr-10"
                     onKeyDown={(e) => e.key === "Enter" && handleAccept()}
                   />
-                  <button
+                  <button aria-label="Mostra password"
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground"

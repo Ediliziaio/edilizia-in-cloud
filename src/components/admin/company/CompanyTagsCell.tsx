@@ -67,7 +67,7 @@ export function CompanyTagsCell({ companyId, tags }: CompanyTagsCellProps) {
           style={{ borderColor: t.color, color: t.color }}
         >
           {t.tag}
-          <button
+          <button aria-label="Rimuovi"
             onClick={() => deleteMutation.mutate(t.id)}
             className="opacity-0 group-hover:opacity-100 transition-opacity ml-0.5"
           >
@@ -77,7 +77,7 @@ export function CompanyTagsCell({ companyId, tags }: CompanyTagsCellProps) {
       ))}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button className="h-5 w-5 rounded border border-dashed border-muted-foreground/40 flex items-center justify-center hover:border-primary transition-colors">
+          <button aria-label="Aggiungi" className="h-5 w-5 rounded border border-dashed border-muted-foreground/40 flex items-center justify-center hover:border-primary transition-colors">
             <Plus className="h-3 w-3 text-muted-foreground" />
           </button>
         </PopoverTrigger>

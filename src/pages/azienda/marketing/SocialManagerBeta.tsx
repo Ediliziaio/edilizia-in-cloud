@@ -935,9 +935,9 @@ function CalendarioTab({
 
       {/* ── NAVIGAZIONE E FILTRI ─────────────────────────────────────── */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <button type="button" aria-label={t("Periodo precedente")} onClick={() => vaiA(-1)} className="rounded-xl p-2 hover:bg-slate-100"><ChevronLeft className="h-4 w-4" /></button>
-          <span className="min-w-[9.5rem] text-center text-sm font-bold text-slate-800 dark:text-slate-100">{titoloPeriodo}</span>
+          <span className="min-w-[min(9.5rem,40vw)] text-center text-sm font-bold text-slate-800 dark:text-slate-100">{titoloPeriodo}</span>
           <button type="button" aria-label={t("Periodo successivo")} onClick={() => vaiA(1)} className="rounded-xl p-2 hover:bg-slate-100"><ChevronRight className="h-4 w-4" /></button>
           <button type="button" onClick={vaiAOggi}
             className="ml-1 rounded-xl border border-slate-200 px-3 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:text-slate-300">
@@ -3736,7 +3736,7 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
               {/* Close */}
               <div className="flex items-center justify-between">
                 <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{t("Dettaglio")}</p>
-                <button type="button" onClick={() => setSelectedId(null)} className="rounded-full p-1 text-slate-400 hover:bg-slate-100">
+                <button aria-label={t("Chiudi")} type="button" onClick={() => setSelectedId(null)} className="rounded-full p-1 text-slate-400 hover:bg-slate-100">
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -3903,7 +3903,7 @@ function BulkScheduleModal({
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">{t("Importa post da CSV")}</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">{t("Carica fino a 30 post programmati in una volta sola")}</p>
           </div>
-          <button type="button" disabled={importing} onClick={onClose} className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
+          <button aria-label={t("Chiudi")} type="button" disabled={importing} onClick={onClose} className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
             <X className="h-5 w-5" />
           </button>
         </div>

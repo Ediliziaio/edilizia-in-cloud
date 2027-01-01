@@ -251,7 +251,7 @@ export default function CustomerDocuments() {
                     </span>
                     <span className="text-sm font-semibold tabular-nums">{fmtCur(inv.total || 0)}</span>
                     {inv.pdf_url && (
-                      <button
+                      <button aria-label="Scarica"
                         onClick={() => handleDownloadInvoice(inv.pdf_url)}
                         className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-muted transition-colors"
                       >
@@ -288,7 +288,7 @@ export default function CustomerDocuments() {
                     </p>
                   </div>
                 </div>
-                <button
+                <button aria-label="Scarica"
                   onClick={() => handleDownloadAttachment(att.file_url, att.file_name)}
                   className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-muted transition-colors shrink-0"
                 >

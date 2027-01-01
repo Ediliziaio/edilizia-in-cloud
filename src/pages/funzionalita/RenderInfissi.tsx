@@ -613,7 +613,7 @@ function RoiCalculator({ onRequestInfo }: { onRequestInfo: () => void }) {
 function DashboardMock() {
   return (
     <div className="relative">
-      <div className="absolute -inset-6 rounded-[32px] bg-orange-500/15 blur-3xl" aria-hidden="true" />
+      <div className="absolute -inset-y-6 inset-x-0 sm:-inset-x-6 rounded-[32px] bg-orange-500/15 blur-3xl" aria-hidden="true" />
       <div
         className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0a1222] shadow-2xl"
         style={{ transform: "perspective(1200px) rotateX(2deg)" }}
@@ -698,8 +698,8 @@ function DashboardMock() {
 
 function PhoneFollowUpMock() {
   return (
-    <div className="relative mx-auto max-w-sm">
-      <div className="absolute -inset-5 rounded-[40px] bg-orange-500/20 blur-3xl" aria-hidden="true" />
+    <div className="relative mx-auto w-full min-w-0 max-w-sm">
+      <div className="absolute -inset-y-5 inset-x-0 sm:-inset-x-5 rounded-[40px] bg-orange-500/20 blur-3xl" aria-hidden="true" />
       <div className="relative overflow-hidden rounded-[34px] border-[10px] border-slate-950 bg-slate-950 shadow-2xl">
         <div className="bg-slate-100 px-4 pb-5 pt-4">
           <div className="mx-auto mb-3 h-1.5 w-16 rounded-full bg-slate-300" />
@@ -1506,7 +1506,7 @@ export default function RenderInfissi() {
 
         {/* WHATSAPP FOLLOW-UP MOCK */}
         <section aria-labelledby="followup-visual-title" data-render-reveal className="bg-[#f8fafc] px-6 py-20">
-          <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
             <div>
               <p className="text-sm font-black uppercase tracking-[0.2em] text-eic-orange-dark">
                 Follow-up che si vede
@@ -1736,7 +1736,7 @@ export default function RenderInfissi() {
               </p>
             </div>
 
-            <div className="mt-12 grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr]">
+            <div className="mt-12 grid grid-cols-1 items-center gap-10 lg:grid-cols-[1.05fr_0.95fr]">
               <DashboardMock />
               <div className="space-y-5">
                 {integrationPillars.map((p) => (

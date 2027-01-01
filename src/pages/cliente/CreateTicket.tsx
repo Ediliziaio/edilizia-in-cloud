@@ -175,7 +175,7 @@ export default function CreateTicket() {
     <div className="space-y-5">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <button
+        <button aria-label="Indietro"
           onClick={() => navigate("/cliente/assistenza")}
           className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-muted transition-colors shrink-0"
         >
@@ -260,7 +260,7 @@ export default function CreateTicket() {
                   <div key={`${f.name}-${i}`} className="flex items-center gap-2 text-sm p-3 rounded-xl border bg-muted/30">
                     <span className="truncate flex-1">{f.name}</span>
                     <span className="text-xs text-muted-foreground">{(f.size / 1024).toFixed(0)} KB</span>
-                    <button type="button" className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-destructive/10 text-destructive transition-colors" onClick={() => setPendingFiles(prev => prev.filter((_, j) => j !== i))}><X className="h-3.5 w-3.5" /></button>
+                    <button aria-label="Rimuovi" type="button" className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-destructive/10 text-destructive transition-colors" onClick={() => setPendingFiles(prev => prev.filter((_, j) => j !== i))}><X className="h-3.5 w-3.5" /></button>
                   </div>
                 ))}
                 <p className="text-xs text-muted-foreground">{pendingFiles.length}/{MAX_FILES} file — max 10MB ciascuno</p>

@@ -734,7 +734,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
                   {t("Riassunto AI")}
                 </span>
               </div>
-              <button
+              <button aria-label={t("Chiudi")}
                 type="button"
                 className="text-violet-600 hover:text-violet-800"
                 onClick={() => setAiSummary(null)}
@@ -834,7 +834,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
               <Sparkles className="h-3 w-3" />
               {t("Suggerite da AI · clicca per usarne una")}
             </p>
-            <button
+            <button aria-label={t("Chiudi")}
               type="button"
               className="text-violet-600 hover:text-violet-800"
               onClick={() => setAiSuggestions(null)}

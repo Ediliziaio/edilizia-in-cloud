@@ -3276,7 +3276,7 @@ export default function QuoteBuilder({ localEditor, areaAdmin = false }: { areaA
                                 {/* Come il PDF: senza le righe opzionali, che non sono nel totale. */}
                                 {formatCurrency(subtotaleFinoA(items, idx))}
                               </span>
-                              <Button
+                              <Button aria-label={tr("Elimina")}
                                 variant="ghost"
                                 size="icon"
                                 className="h-9 w-9 md:h-7 md:w-7 text-destructive"
@@ -3289,7 +3289,7 @@ export default function QuoteBuilder({ localEditor, areaAdmin = false }: { areaA
                             <div className="flex items-start gap-2">
                               <StickyNote className="h-4 w-4 text-amber-500 shrink-0" />
                               <QuoteDescriptionFields name={item.name} description={item.description || ""} onChange={(field,value)=>updateItem(idx,field,value)} />
-                              <Button
+                              <Button aria-label={tr("Elimina")}
                                 variant="ghost"
                                 size="icon"
                                 className="h-9 w-9 md:h-7 md:w-7 text-destructive"

@@ -72,7 +72,7 @@ export const AlertBanner = memo(function AlertBanner({ alerts, isLoading }: Prop
             </div>
           )}
         </div>
-        <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => setExpanded(e => !e)}>
+        <Button aria-label={t("Dettagli")} variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => setExpanded(e => !e)}>
           {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         </Button>
       </div>

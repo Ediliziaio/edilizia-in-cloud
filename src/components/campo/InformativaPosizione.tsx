@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MapPin } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePostoRicordato } from "@/lib/mobile/postoRicordato";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export const VERSIONE_INFORMATIVA_POSIZIONE = "1";
@@ -52,8 +53,11 @@ export function useInformativaPosizione() {
 
 export function InformativaPosizione({ onLetta }: { onLetta?: () => void }) {
   const t = useT();
+  const { user } = useAuth();
   const { letta, accetta } = useInformativaPosizione();
-  if (letta !== false) return null;
+  // Finché il server non risponde vale l'ultima volta: l'avviso ancora da leggere sta al suo posto da subito.
+  const daLeggere = usePostoRicordato(`informativa-posizione:${user?.id ?? ""}`, letta === null ? undefined : !letta);
+  if (!daLeggere) return null;
   return (
     <section aria-label={t("Come usiamo la tua posizione")} className="space-y-2 rounded-2xl border border-sky-200 bg-sky-50 p-3 text-sm">
       <p className="flex items-center gap-2 font-semibold"><MapPin className="size-4 text-sky-700" aria-hidden="true" />{t("Come usiamo la tua posizione")}</p>

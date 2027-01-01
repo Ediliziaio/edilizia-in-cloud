@@ -244,7 +244,7 @@ export function EditorTopBar({
         {/* Actions */}
         <div className="flex flex-wrap items-center gap-2 sm:border-l sm:pl-3 sm:ml-1 max-sm:w-full max-sm:gap-1">
           {/* Preview button */}
-          <Button
+          <Button aria-label={t("Anteprima")}
             variant="outline"
             size="sm"
             className="h-8 text-xs gap-1.5 max-sm:w-9 max-sm:px-0"
@@ -351,7 +351,7 @@ export function EditorTopBar({
             <>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button
+                  <Button aria-label={t("Elimina")}
                     variant="ghost"
                     size="sm"
                     disabled={isSaving || isEmitting || !canRemove}

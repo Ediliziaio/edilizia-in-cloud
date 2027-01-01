@@ -1,3 +1,4 @@
+import { useDebounce } from "@/hooks/useDebounce";
 import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useRef, useState } from "react";
@@ -153,6 +154,7 @@ export function EnrollContactDialog({
   const t = useT();
   const { user } = useAuth();
   const [search, setSearch] = useState("");
+  const cercata = useDebounce(search.trim());
   const [selectedContact, setSelectedContact] = useState<any>(null);
   const [enrolling, setEnrolling] = useState(false);
   const enrollLock = useRef(false);
@@ -160,7 +162,7 @@ export function EnrollContactDialog({
   const queryClient = useQueryClient();
 
   const { data: contacts = [], isLoading } = useQuery({
-    queryKey: ["enroll-contact-search", companyId, search],
+    queryKey: ["enroll-contact-search", companyId, cercata],
     queryFn: async () => {
       let q = (supabase as any)
         .from("marketing_contacts")
@@ -169,7 +171,7 @@ export function EnrollContactDialog({
         .is("deleted_at", null)
         .order("created_at", { ascending: false })
         .limit(10);
-      for (const filtro of filtriRicercaContatti(search)) q = q.or(filtro);
+      for (const filtro of filtriRicercaContatti(cercata)) q = q.or(filtro);
       const { data } = await q;
       return data ?? [];
     },
@@ -350,6 +352,7 @@ export function WorkflowCronologia({ flowId }: Props) {
   const t = useT();
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const cercata = useDebounce(search.trim());
   const [page, setPage] = useState(0);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -373,7 +376,7 @@ export function WorkflowCronologia({ flowId }: Props) {
   const companyId = flowData?.company_id;
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
-    queryKey: ["flow-enrollments", flowId, statusFilter, search, page],
+    queryKey: ["flow-enrollments", flowId, statusFilter, cercata, page],
     queryFn: async () => {
       let q = (supabase as any)
         .from("automation_enrollments")
@@ -383,14 +386,14 @@ export function WorkflowCronologia({ flowId }: Props) {
         .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
 
       if (statusFilter !== "all") q = q.eq("status", statusFilter);
-      if (search.trim()) {
+      if (cercata) {
         // entity_id è UUID: ilike su uuid = errore Postgres 42883 e tabella
         // vuota. La ricerca "per contatto" passa da nome/email → id.
         let cercaContatti = (supabase as any)
           .from("marketing_contacts")
           .select("id")
           .eq("company_id", companyId!);
-        for (const filtro of filtriRicercaContatti(search)) cercaContatti = cercaContatti.or(filtro);
+        for (const filtro of filtriRicercaContatti(cercata)) cercaContatti = cercaContatti.or(filtro);
         const { data: matches, error: erroreRicerca } = await cercaContatti.limit(100);
         if (erroreRicerca) throw erroreRicerca;
         const ids = (matches ?? []).map((m: any) => m.id);

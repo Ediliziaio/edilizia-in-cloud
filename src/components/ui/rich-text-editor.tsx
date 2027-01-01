@@ -415,7 +415,7 @@ function Toolbar({
       {/* Link */}
       <Popover>
         <PopoverTrigger asChild>
-          <Button variant={editor.isActive("link") ? "scelta" : "ghost"} size="icon" className="h-7 w-7">
+          <Button aria-label={t("Link")} variant={editor.isActive("link") ? "scelta" : "ghost"} size="icon" className="h-7 w-7">
             <LinkIcon className="h-3.5 w-3.5" />
           </Button>
         </PopoverTrigger>

@@ -1,3 +1,4 @@
+import { GIRO_CON_CANALE_MS } from "@/hooks/useSubappaltoRealtime";
 import { QuotaSal } from "./QuotaSal";
 import { totaleVariante } from "@/lib/subappaltatori/pianificazioneDitta";
 import { AffidaContrattoDaCommessa } from "@/components/orders/AffidaContrattoDialog";
@@ -244,7 +245,7 @@ export function ContrattiSubappalto({
 
   const { data: sal = [], isLoading: caricoSal, isError: erroreSal } = useQuery({
     queryKey: [...chiaviContratti.salTutti(sub.id), ids.join(","), companyId],
-    refetchInterval: 10000,
+    refetchInterval: GIRO_CON_CANALE_MS,
     queryFn: async () => {
       const { data, error } = await supabase.from("sal_subappaltatori" as never)
         .select("id, company_id, contratto_id, numero_sal, importo_lordo, oneri_quota, ritenuta_importo, acconto_recuperato, importo_netto, pagato_registrato, stato, data_emissione")
@@ -293,7 +294,7 @@ export function ContrattiSubappalto({
   const chiaveFatture = ["fatture-sub", sub.id, companyId, ids.join(","), pivaSub] as const;
   const { data: fatture = [], isLoading: caricoFatture, isError: erroreFatture } = useQuery({
     queryKey: chiaveFatture,
-    refetchInterval: 10000,
+    refetchInterval: GIRO_CON_CANALE_MS,
     queryFn: async (): Promise<FatturaContrattoSub[]> => {
       const filtri = [ids.length ? `contratto_subappalto_id.in.(${ids.join(",")})` : null,
         ...valoriPivaSub(pivaSub).map(piva => `cedente_piva.ilike.${piva}`)].filter(Boolean).join(",");
@@ -1452,7 +1453,7 @@ export function useQuadroDitta(subId:string){
 
   const { data: sal = [], isLoading: caricoSal, isError: erroreSal, refetch: ricaricaSal } = useQuery({
     queryKey: [...chiaviContratti.salTutti(subId), ids.join(",")],
-    refetchInterval: 10000,
+    refetchInterval: GIRO_CON_CANALE_MS,
     queryFn: async () => {
       const data = await loadCatalogPages((from, to) => supabase.from("sal_subappaltatori" as never)
         .select("id, contratto_id, data_emissione, data_pagamento, numero_sal, importo_lordo, oneri_quota, ritenuta_importo, acconto_recuperato, importo_netto, pagato_registrato, stato").in("contratto_id", ids).order("id").range(from, to));
@@ -1472,7 +1473,7 @@ export function useQuadroDitta(subId:string){
   });
   const { data: fatture = [], isLoading: caricoFatture, isError: erroreFatture, refetch: rileggiFatture } = useQuery({
     queryKey: ["fatture-sub", subId, "quadro", ids.join(",")],
-    refetchInterval: 10000,
+    refetchInterval: GIRO_CON_CANALE_MS,
     queryFn: async () => {
       const data = await loadCatalogPages((from, to) => supabase.from("fatture_ricevute" as never)
         .select("id, stato, imponibile_totale, totale_documento, tipo_documento, contratto_subappalto_id, sal_subappaltatore_id, subappalto_acconto")

@@ -331,7 +331,7 @@ export function CampoTimbroCard({ preferOrderId = null, onPunched }: {
             type="button"
             disabled={occupato || !partenza}
             onClick={() => timbraUnaVolta("entrata")}
-            className="flex min-h-14 w-full items-center justify-center gap-3 rounded-full bg-green-600 px-4 py-4 text-[15px] font-bold text-white disabled:opacity-50"
+            className="flex min-h-14 w-full items-center justify-center gap-3 rounded-full bg-green-700 px-4 py-4 text-[15px] font-bold text-white disabled:opacity-50"
           >
             {timbra.isPending ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" aria-hidden="true" /> : <LogIn className="h-5 w-5 shrink-0" aria-hidden="true" />}
             <span className="inline-block lowercase first-letter:uppercase">{t("INIZIA LA GIORNATA")}</span>

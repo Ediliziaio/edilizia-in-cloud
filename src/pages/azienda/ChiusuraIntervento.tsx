@@ -383,7 +383,7 @@ export default function ChiusuraIntervento() {
     <div className="p-6 space-y-6 max-w-2xl max-md:space-y-3 max-md:p-0">
       {/* Header */}
       {telefono ? <TestataScheda titolo={t("Chiusura Intervento")} icona={ClipboardList} indietro={{ etichetta: t("Indietro"), onClick: goBack }} sotto={ticket.subject} /> : <div className="flex items-start gap-3">
-        <Button
+        <Button aria-label={t("Torna indietro")}
           variant="ghost"
           size="sm"
           onClick={goBack}

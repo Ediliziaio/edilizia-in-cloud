@@ -389,7 +389,7 @@ export default function StoricoImpianto() {
       {/* Header */}
       {telefono ? <TestataScheda titolo={tr("Storico Interventi")} icona={Wrench} sotto={[impianto.marca, impianto.modello].filter(Boolean).join(" ") || impianto.tipo_impianto || tr("Manutenzione")}
         indietro={{ etichetta: tr("Torna indietro"), onClick: () => navigate(`/azienda/manutenzione/impianto/${impiantoId}`) }} nuovo={{ etichetta: tr("Nuovo intervento"), disabled: !modifica, onClick: handleNuovoIntervento }} /> : <div className="flex items-start gap-3">
-        <Button
+        <Button aria-label={tr("Indietro")}
           variant="ghost"
           size="sm"
           onClick={() => navigate(`/azienda/manutenzione/impianto/${impiantoId}`)}

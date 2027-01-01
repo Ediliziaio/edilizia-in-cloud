@@ -391,7 +391,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
                 ))}
               </SelectContent>
             </Select>
-            <Button
+            <Button aria-label={tr("Pagina precedente")}
               variant="outline"
               size="sm"
               disabled={page === 0}
@@ -402,7 +402,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
             <span className="text-xs">
               {page + 1} / {totalPages || 1}
             </span>
-            <Button
+            <Button aria-label={tr("Pagina successiva")}
               variant="outline"
               size="sm"
               disabled={page >= totalPages - 1}

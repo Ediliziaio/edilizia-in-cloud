@@ -2,6 +2,7 @@
  * Hook CRUD per i contatti SMS.
  * Gestisce list, create, update, remove e importCsv.
  */
+import { filtriRicercaParole } from "@/lib/ricerca/ricercaContatti";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useSmsMarketingAccess } from "@/hooks/useSmsMarketingAccess";
@@ -41,11 +42,8 @@ export function useSmsContatti(filtri?: SmsContattoFiltri) {
       if (filtri?.soloPropri) q = q.eq("opt_out", false);
       if (filtri?.soloOptOut) q = q.eq("opt_out", true);
       if (filtri?.tags && filtri.tags.length > 0) q = q.overlaps("tags", filtri.tags);
-      if (filtri?.search) {
-        q = q.or(
-          `nome.ilike.%${filtri.search}%,cognome.ilike.%${filtri.search}%,telefono.ilike.%${filtri.search}%`
-        );
-      }
+      // Una condizione per parola: «Mario Rossi» si trova, e una virgola nel testo non fa fallire la lettura.
+      for (const filtro of filtriRicercaParole(filtri?.search ?? "", ["nome", "cognome", "telefono"])) q = q.or(filtro);
 
       const { data, error: queryError } = await q;
       if (queryError) {
