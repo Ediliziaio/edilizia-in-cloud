@@ -118,7 +118,8 @@ export const eventi: Record<string, string[]> = {
   fattura: ["auto_credito"],
   incassi: ["auto_credito"],
   gestione: ["auto_margine"],
-  lavoro: ["auto_enea", "auto_margine"],
+  // Nella singola commessa il rischio è già indicato nella previsione economica.
+  lavoro: ["auto_enea"],
   cantieri: ["auto_enea", "auto_margine"],
   opportunita: ["auto_campagna"],
   preventivi: ["auto_contratto"],

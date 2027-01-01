@@ -118,6 +118,7 @@ const OrderErrors = lazy(() => import("@/components/orders/OrderErrors").then((m
 const RendicontoAppalto = lazy(() => import("@/components/orders/RendicontoAppalto").then((m) => ({ default: m.RendicontoAppalto })));
 const SicurezzaCommessa = lazy(() => import("@/components/sicurezza/SicurezzaCommessa").then((m) => ({ default: m.SicurezzaCommessa })));
 const PianoMezziCantiere = lazy(() => import("@/components/mezzi/PianoMezziCantiere").then((m) => ({ default: m.PianoMezziCantiere })));
+const IndirizzoCommessa = lazy(() => import("@/components/orders/CantiereLogistica").then((m) => ({ default: m.IndirizzoCommessa })));
 const CantiereLogistica = lazy(() => import("@/components/orders/CantiereLogistica").then((m) => ({ default: m.CantiereLogistica })));
 const TracciaCommessa = lazy(() => import("@/components/orders/TracciaCommessa"));
 const PrevistoRealeCommessa = lazy(() => import("@/components/orders/PrevistoRealeCommessa").then((m) => ({ default: m.PrevistoRealeCommessa })));
@@ -1867,6 +1868,7 @@ function OrderDetailInner() {
       <OrdineDetailHeader
         orderCode={order.order_code || "—"}
         descrizione={order.description}
+        indirizzo={<ErrorBoundary><Suspense fallback={null}><IndirizzoCommessa key={id} orderId={id!} compatto /></Suspense></ErrorBoundary>}
         dataCreazione={order.created_at}
         nomeCliente={nomeCliente}
         referente={referente}
@@ -2572,7 +2574,7 @@ function OrderDetailInner() {
               </OrderDisclosure>
             </div>}
             {vistaCantiere === "lavorazioni" && <div id="section-mezzi" className="scroll-mt-36 space-y-3 md:scroll-mt-24">
-              <ErrorBoundary><CantiereLogistica key={id} orderId={id!} showSiteEquipment={false} /></ErrorBoundary>
+              <ErrorBoundary><CantiereLogistica key={id} orderId={id!} showSiteEquipment={false} mostraIndirizzo={false} /></ErrorBoundary>
               <ErrorBoundary><PianoMezziCantiere key={id} orderId={id!} conViaggi /></ErrorBoundary>
             </div>}
             {vistaCantiere === "giornale" && <div id="section-giornale" className="scroll-mt-24"><GiornaleLavoriContenuto key={id} orderIdFisso={id!} /></div>}

@@ -1,9 +1,15 @@
 import {describe,expect,it,vi} from "vitest";
 import {compila,type Contesto} from "@/modules/servizi/Contesto";
-import {posizione,riferimento,collegamentoDa} from "@/modules/servizi/posizioni";
+import {eventi,posizione,riferimento,collegamentoDa} from "@/modules/servizi/posizioni";
 vi.mock("@/integrations/supabase/client",()=>({supabase:{}}));
 const esempio:Contesto={servizio:"enea",voce:"Serramenti e infissi",titolo:"Avvia",evento:"auto_enea",fonte:"c3410000-0000-4000-8000-000000000003",luogo:"Villa, Roma",fine:"2026-12-28"};
 describe("Suggerimenti aziendali",()=>{
+ it("lascia la segnalazione commerciale sul margine alle viste di insieme",()=>{
+   expect(eventi.lavoro).not.toContain("auto_margine");
+   expect(eventi.lavoro).toContain("auto_enea");
+   expect(eventi.gestione).toContain("auto_margine");
+   expect(eventi.cantieri).toContain("auto_margine");
+ });
  it.each([["ordini/nuovo","","nuovo_lavoro"],["ordini","?tab=acquisto","acquisti"],["documenti","?tab=incassi","incassi"],["marketing/contatti","","contatti"],["manodopera","?tab=subappaltatori","subappaltatori"],["marketing/social","","social"],["ordini/"+esempio.fonte,"","lavoro"]])("riconosce %s %s",(path,search,expected)=>expect(posizione("/azienda/"+path,search)).toBe(expected));
  it("mantiene solo il riferimento nell'indirizzo",()=>{
  const link=collegamentoDa(esempio,esempio.evento,esempio.fonte);
