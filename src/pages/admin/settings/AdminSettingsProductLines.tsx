@@ -32,14 +32,11 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
 import {
   Package, Pencil, Trash2, Loader2, Cloud, Megaphone, Trophy, BarChart3, Handshake, Layers, Users,
 } from "lucide-react";
 import { ProductPackagesDialog } from "@/components/admin/settings/ProductPackagesDialog";
-import { cn } from "@/lib/utils";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
 interface ProductLine {
@@ -178,56 +175,38 @@ export default function AdminSettingsProductLines() {
           ) : rows.length === 0 ? (
             <StatoVuoto icona={Package} titolo="Nessun servizio nel catalogo" testo="Aggiungi il primo con «Nuovo servizio»." />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="whitespace-nowrap">
-                  <TableHead>Servizio</TableHead>
-                  <TableHead>Attivo</TableHead>
-                  <TableHead>Categoria</TableHead>
-                  <TableHead className="text-right">Prezzo</TableHead>
-                  <TableHead>Ricorrenza</TableHead>
-                  <TableHead className="text-right">LTV</TableHead>
-                  <TableHead className="text-right">Clienti/mese</TableHead>
-                  <TableHead>Pacchetti</TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead><span className="sr-only">Azioni</span></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((r) => {
+            <ElencoTabella
+              nome="Catalogo servizi"
+              righe={rows}
+              chiave={(r) => r.id}
+              classeRiga={(r) => !r.attivo && "text-muted-foreground"}
+              colonne={[
+                { titolo: "Servizio", suggerimento: (r) => r.nome, cella: (r) => {
                   const Icon = ICON_MAP[r.icona ?? "Package"] ?? Package;
+                  // Il colore è quello scelto per il servizio, lo stesso delle card del CRM.
                   return (
-                    <TableRow key={r.id} className={cn("whitespace-nowrap", !r.attivo && "text-muted-foreground")}>
-                      <TableCell>
-                        {/* Il colore è quello scelto per il servizio, lo stesso delle card del CRM. */}
-                        <span className="flex max-w-64 items-center gap-2 font-medium" title={r.nome}>
-                          <Icon aria-hidden="true" className="h-4 w-4 shrink-0" style={{ color: r.colore ?? "hsl(var(--chart-1))" }} />
-                          <span className="truncate">{r.nome}</span>
-                        </span>
-                      </TableCell>
-                      <TableCell><Switch checked={r.attivo} onCheckedChange={(v) => save.mutate({ ...r, attivo: v })} aria-label={r.attivo ? `Disattiva ${r.nome}` : `Attiva ${r.nome}`} /></TableCell>
-                      <TableCell>{CATEGORIE.find((x) => x.value === r.categoria)?.label ?? r.categoria}</TableCell>
-                      <TableCell className="text-right tabular-nums">{eur(r.prezzo_indicativo)}</TableCell>
-                      <TableCell className="text-muted-foreground">{RICORRENZE.find((x) => x.value === r.ricorrenza)?.label ?? r.ricorrenza}</TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">{eur(r.ltv_target)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{r.quota_mensile}</TableCell>
-                      <TableCell className="py-1">
-                        <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" aria-label={`Pacchetti di ${r.nome}: ${pkgCounts[r.id] ?? 0}`} onClick={() => setPkgLine({ id: r.id, nome: r.nome })}>
-                          <Layers className="h-3.5 w-3.5" /> {pkgCounts[r.id] ?? 0}
-                        </Button>
-                      </TableCell>
-                      <TableCell className="max-w-56 truncate text-muted-foreground" title={r.tipo ?? undefined}>{r.tipo || "—"}</TableCell>
-                      <TableCell className="py-1">
-                        <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(r)} aria-label={`Modifica ${r.nome}`}><Pencil className="h-4 w-4" /></Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setDeleteLine(r)} aria-label={`Elimina ${r.nome}`}><Trash2 className="h-4 w-4" /></Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
+                    <span className="flex items-center gap-2 font-medium md:max-w-64">
+                      <Icon aria-hidden="true" className="h-4 w-4 shrink-0" style={{ color: r.colore ?? "hsl(var(--chart-1))" }} />
+                      <span className="min-w-0 md:truncate">{r.nome}</span>
+                    </span>
                   );
-                })}
-              </TableBody>
-            </Table>
+                } },
+                { titolo: "Attivo", telefono: "destra", cella: (r) => <Switch checked={r.attivo} onCheckedChange={(v) => save.mutate({ ...r, attivo: v })} aria-label={r.attivo ? `Disattiva ${r.nome}` : `Attiva ${r.nome}`} /> },
+                { titolo: "Categoria", cella: (r) => CATEGORIE.find((x) => x.value === r.categoria)?.label ?? r.categoria },
+                { titolo: "Prezzo", numero: true, cella: (r) => eur(r.prezzo_indicativo) },
+                { titolo: "Ricorrenza", classe: "text-muted-foreground", cella: (r) => RICORRENZE.find((x) => x.value === r.ricorrenza)?.label ?? r.ricorrenza },
+                { titolo: "LTV", numero: true, classe: "font-medium", cella: (r) => eur(r.ltv_target) },
+                { titolo: "Clienti/mese", numero: true, cella: (r) => r.quota_mensile },
+                { titolo: "Tipo", classe: "max-w-56 truncate text-muted-foreground", suggerimento: (r) => r.tipo, cella: (r) => r.tipo || "—" },
+              ]}
+              comandi={(r) => <>
+                <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" title="Pacchetti" aria-label={`Pacchetti di ${r.nome}: ${pkgCounts[r.id] ?? 0}`} onClick={() => setPkgLine({ id: r.id, nome: r.nome })}>
+                  <Layers className="h-3.5 w-3.5" /> {pkgCounts[r.id] ?? 0}
+                </Button>
+                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(r)} aria-label={`Modifica ${r.nome}`}><Pencil className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setDeleteLine(r)} aria-label={`Elimina ${r.nome}`}><Trash2 className="h-4 w-4" /></Button>
+              </>}
+            />
           )}
         </CardContent>
       </Card>

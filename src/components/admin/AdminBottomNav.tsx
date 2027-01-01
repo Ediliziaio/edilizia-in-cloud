@@ -136,6 +136,8 @@ export function AdminBottomNav() {
       // layout) dentro il container relative di AdminLayout; il main ha pb-28
       // per la raggiungibilità dell'ultimo elemento.
       data-barra-basso
+      // Sparisce quando la pagina ha un piede suo (preventivo, computo): senza, copriva «Salva» e «Avanti».
+      data-nav-telefono
       className="pointer-events-none absolute inset-x-0 bottom-0 z-40 bg-transparent px-3 md:hidden"
       style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)" }}
       aria-label="Navigazione admin"
