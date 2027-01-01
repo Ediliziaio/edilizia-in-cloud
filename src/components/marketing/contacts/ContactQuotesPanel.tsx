@@ -66,7 +66,7 @@ export function ContactQuotesPanel({ contactId, companyId }: { contactId: string
           // Ogni tipo ha la sua pagina. Se il tipo non è fra quelli noti la riga
           // resta visibile ma non cliccabile: un preventivo che si vede e non si
           // apre è meglio di un clic che porta a una pagina vuota.
-          const stato = STATI_COMMITTENTE[statoCommittente({ status: q.tipo === "classico" ? q.stato_raw : q.status, expires_at: q.expires_at }, oggi)];
+          const stato = STATI_COMMITTENTE[statoCommittente({ status: q.tipo === "classico" || q.stato_raw === "scaduto" ? q.stato_raw : q.status, expires_at: q.expires_at }, oggi)];
           const href = q.tipo === TITOLO_COMPUTO ? linkDallaScheda({ id: q.id, title: q.tipo }) : linkPreventivo(q.tipo, q.id, q.stato_raw, puoModificare && (q.tipo !== "fotovoltaico" || permessi.canEditMarketingOpportunities));
           return (
             <div
