@@ -533,13 +533,14 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
   const inBozza = elencoRichieste.filter((r) => !r.inviataIl && !r.offerta && !r.contrattoId);
 
   const passo = disponibile ? prossimoPassoSubappalto(registro.richieste, datiContratti.data.contratti, new Map(righe.filter((r) => !r.interna).map((r) => [r.ambito.id, r.residua]))) : null;
-  const testoPasso = !passo ? "" : passo.tipo === "prepara-contratto"
-    ? passo.n > 1 ? t("Hai {n} offerte complete: confrontale e prepara il contratto.", { n: passo.n }) : t("Offerta di {ditta} ricevuta: prepara il contratto.", { ditta: passo.ditta })
+  const testoPasso = !passo ? "" : "contrattoId" in passo
+    ? passo.tipo === "firma" ? t("Il contratto {numero} non è ancora firmato: completa condizioni e firma.", { numero: passo.numero })
+      : t("Il contratto {numero} è firmato: quando i lavori avanzano, prepara il SAL.", { numero: passo.numero })
+    : passo.tipo === "prepara-contratto"
+      ? passo.n > 1 ? t("Hai {n} offerte complete: confrontale e prepara il contratto.", { n: passo.n }) : t("Offerta di {ditta} ricevuta: prepara il contratto.", { ditta: passo.ditta })
     : passo.tipo === "completa-offerta" ? t("L’offerta di {ditta} ha voci senza prezzo: completala.", { ditta: passo.ditta })
     : passo.tipo === "invia" ? passo.n > 1 ? t("Hai {n} richieste in bozza: inviale alle ditte.", { n: passo.n }) : t("La richiesta per {ditta} è in bozza: inviala.", { ditta: passo.ditta })
-    : passo.tipo === "attendi" ? t("Aspetti l’offerta di {ditta}: quando arriva, registrala.", { ditta: passo.ditta })
-    : passo.tipo === "firma" ? t("Il contratto {numero} non è ancora firmato: completa condizioni e firma.", { numero: passo.numero })
-    : t("Il contratto {numero} è firmato: quando i lavori avanzano, prepara il SAL.", { numero: passo.numero });
+    : t("Aspetti l’offerta di {ditta}: quando arriva, registrala.", { ditta: passo.ditta });
   /** Porta nel punto giusto e basta: inviare, firmare o salvare resta un gesto di chi lavora. */
   const vaiAlPasso = () => {
     if (!passo) return;
