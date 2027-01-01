@@ -53,7 +53,7 @@ import { RegistraGiornata } from "@/components/campo/RegistraGiornata";
 import { FotoRapportinoCarta } from "@/components/campo/FotoRapportinoCarta";
 import { MezzoAlVolo } from "@/components/campo/MezzoAlVolo";
 import { ElencoReso, useElencoReso, type ScelteReso } from "@/components/campo/ElencoReso";
-import { accodaReso } from "@/lib/campo/resoInCoda";
+import { accodaReso, idRigaReso, stessoMateriale } from "@/lib/campo/resoInCoda";
 import { unitaConfrontabile } from "@/lib/distinta/confrontaTavole";
 import { formatoQuantitaMagazzino } from "@/lib/campo/magazzino";
 import type { RapportinoLetto } from "../../../supabase/functions/ai-rapportini-da-documento/mappa";
@@ -738,9 +738,10 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   });
   const materialiConsegnati = (delivered.data ?? []).filter(item =>
     !materialiCommessa.some(article => article.stock_item_id === item.stock_item_id));
-  // Il materiale avanzato: solo quello uscito dal magazzino per questo cantiere, senza ciò che si dichiara usato qui.
+  // Il materiale avanzato, uscito dal magazzino o consegnato qui dal fornitore, senza ciò che si dichiara usato qui.
   const reso = useElencoReso(companyId, user?.id, orderId, resoSel, !confermaCliente && !soloOreAllOperaio, articolo =>
-    Object.values(materialiSel).reduce((somma, m) => m.stockItemId === articolo.stock_item_id
+    Object.values(materialiSel).reduce((somma, m) => (articolo.stock_item_id ? m.stockItemId === articolo.stock_item_id
+      : !m.stockItemId && ((!!articolo.order_item_id && m.orderItemId === articolo.order_item_id) || stessoMateriale(m.nome, articolo.nome)))
       && (!m.unita || unitaConfrontabile(m.unita) === unitaConfrontabile(articolo.unita_misura)) ? somma + (Number(m.quantita) || 0) : somma, 0));
   // La ricerca vale su tutte e due le liste: un materiale non si cerca sapendo da dove arriva.
   // Quelli già scelti non spariscono mai, o si perderebbe di vista cosa si sta dichiarando.
@@ -1888,8 +1889,8 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
 
     </>
   );
-  // Compare solo se c'è davvero qualcosa da riportare: chi non usa il magazzino non vede una domanda in più.
-  const bloccoReso = reso.materiali.length > 0 && (
+  // Compare solo dove il magazzino si usa: chi non ce l'ha riceve un rifiuto e non vede una domanda in più.
+  const bloccoReso = (reso.elenco.isSuccess || reso.materiali.length > 0) && (
     <details className="rounded-2xl border bg-background px-3 shadow-sm sm:px-4">
       <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">{t("È avanzato del materiale?")}{reso.scelti.length > 0 ? ` · ${reso.scelti.length}` : ""}</summary>
       <div className="space-y-2 pb-3">
@@ -2652,7 +2653,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
             {reso.righe.length > 0 && (
               <BloccoRiepilogo titolo={t("Torna in magazzino")}>
                 {reso.righe.map(r => (
-                  <p key={r.stock_item_id} className="text-sm text-foreground">
+                  <p key={idRigaReso(r)} className="text-sm text-foreground">
                     {r.name} <span className="font-semibold text-primary">× {formatoQuantitaMagazzino.format(r.quantita)} {r.unita}</span>
                   </p>
                 ))}

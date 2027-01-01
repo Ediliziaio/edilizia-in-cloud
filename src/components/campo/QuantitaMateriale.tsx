@@ -21,7 +21,7 @@ export function QuantitaMateriale({ id, articolo, valore, disponibile, errore, b
   onRemove: () => void;
 }) {
   const t = useT();
-  const quantita = quantitaPrelievo(valore);
+  const quantita = valore.trim() ? quantitaPrelievo(valore) : 0;
   const meno = Number((quantita - 1).toFixed(8));
   const piu = Math.min(disponibile, Number((quantita + 1).toFixed(8)));
 

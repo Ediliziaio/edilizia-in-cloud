@@ -83,6 +83,17 @@ beforeAll(async () => {
       return_movement_id uuid not null, stock_unit_id uuid, quantity numeric not null);
   `);
   await db.exec(saldo[0]);
+  await db.exec(`
+    alter table warehouse_stock add column prezzo_da_definire boolean default false;
+    create table ddt_ricezione(id uuid primary key, company_id uuid, order_id uuid, destinazione text default 'cantiere', stato text default 'ricevuto',
+      ricezione_esplicita boolean default false, data_ricezione date default current_date);
+    create table ddt_righe(id uuid primary key default gen_random_uuid(), company_id uuid, ddt_ricezione_id uuid, descrizione text, unita_misura text,
+      quantita numeric, prezzo_unitario numeric, order_item_id uuid, movimento_id uuid);
+    create table ddt_consegne(ddt_id uuid, riga_id uuid, order_id uuid, tipo text, destinazione text, quantita numeric);
+    create table purchase_orders(id uuid primary key, company_id uuid, order_id uuid, status text);
+    create table purchase_order_items(purchase_order_id uuid, order_item_id uuid, quantity numeric, unit_price numeric, line_total numeric, discount_percent numeric);
+    create or replace function ddt_unita(v text) returns text language sql immutable as $$ select case lower(btrim(coalesce(v,''))) when 'm' then 'ml' else lower(btrim(coalesce(v,''))) end $$;
+  `);
   await db.transaction(async (tx) => {
     await tx.exec(resoDalCantiere);
     await tx.exec(resoDalCantiere);
@@ -95,7 +106,8 @@ beforeEach(async () => {
   await db.exec(`
     truncate companies, profiles, staff_permissions, warehouses, warehouse_assignments, warehouse_stock, warehouse_sections,
       warehouse_movements, orders, prelievi_campo, order_campo_assignments, squadre_commesse, squadre_test,
-      order_items, campo_rapportini, warehouse_return_allocations, employees;
+      order_items, campo_rapportini, warehouse_return_allocations, employees,
+      ddt_ricezione, ddt_righe, ddt_consegne, purchase_orders, purchase_order_items;
     insert into companies values ('${azienda}', true), ('${esterna}', false);
     insert into profiles(id,company_id,role) values ('${operaio}','${azienda}','employee'),
       ('${collega}','${azienda}','employee'), ('${admin}','${azienda}','company_admin');
@@ -404,5 +416,103 @@ describe("app operaio — il materiale avanzato torna in magazzino", () => {
       [cantiere, azienda, collega, JSON.stringify([{ stock_item_id: tubo, quantita: 2, unita: "m" }, { stock_item_id: tubo, quantita: 9, unita: "kg" }])]);
     expect(await come(operaio, "select rendibile::float r, gia_usato::float u, conferma from campo_magazzino_da_rendere($1,$2)", [azienda, cantiere]))
       .toEqual([{ r: 5, u: 2, conferma: false }]);
+  });
+
+  describe("quello consegnato direttamente in cantiere", () => {
+    const bolla = uuid(801), voce = uuid(802);
+    type Riga = { nome: string; r: number; u: number; conferma: boolean; chiave: string; origine: string; stock_item_id: string | null };
+    const elenco = () => come<Riga>(operaio, `select nome, rendibile::float r, gia_usato::float u, conferma, chiave, origine, stock_item_id
+      from campo_magazzino_da_rendere($1,$2)`, [azienda, cantiere]);
+    const arriva = async (righe: [nome: string, unita: string | null, quantita: number, prezzo: number | null, voce?: string][], id = bolla, campi = "") => {
+      await db.query(`insert into ddt_ricezione(id,company_id,order_id) values ($1,$2,$3)`, [id, azienda, cantiere]);
+      if (campi) await db.query(`update ddt_ricezione set ${campi} where id = $1`, [id]);
+      for (const [nome, unita, quantita, prezzo, riga] of righe) await db.query(`insert into ddt_righe(company_id,ddt_ricezione_id,descrizione,unita_misura,quantita,prezzo_unitario,order_item_id)
+        values ($1,$2,$3,$4,$5,$6,$7)`, [azienda, id, nome, unita, quantita, prezzo, riga ?? null]);
+    };
+    const manda = async (righe: unknown[], id = reso) =>
+      (await come<{ e: { stato: string } }>(operaio, "select campo_magazzino_rendi($1,$2,$3::jsonb,null,$4) e", [azienda, cantiere, JSON.stringify(righe), id]))[0].e.stato;
+    const conferma = (destinazioni: unknown, id = reso, utente = admin) => come(utente, "select reso_campo_conferma($1,$2::jsonb)", [id, JSON.stringify(destinazioni)]);
+    const carichi = async () => (await db.query(`select s.name, m.quantity::float q, m.unit_cost::float c, m.order_item_id voce, m.order_id ordine
+      from warehouse_movements m join warehouse_stock s on s.id = m.stock_item_id where m.movement_type = 'carico' order by s.name, q`)).rows;
+
+    it("lo elenca dalle bolle, sommato, senza ciò che non può tornare; i prezzi restano in ufficio", async () => {
+      await arriva([["Collante  C2", "sacchi", 30, 8], ["CALCESTRUZZO RCK 30", "mc", 9, 90], ["Trasporto", null, 1, 50]]);
+      await arriva([["collante c2", "sacco", 10, 12]], uuid(803));
+      await arriva([["Rete", "mq", 50, 2]], uuid(804), "stato = 'atteso'");
+      await arriva([["Chiodi", "kg", 5, 2]], uuid(805), "destinazione = 'magazzino'");
+      await db.query("insert into campo_rapportini values ($1,$2,$3,'approvato',$4::jsonb)",
+        [cantiere, azienda, collega, JSON.stringify([{ nome: "Collante C2", quantita: "25", unita: "sacchi" }])]);
+      const righe = await elenco();
+      expect(righe).toMatchObject([{ r: 40, u: 25, conferma: true, origine: "cantiere", stock_item_id: null }]);
+      await expect(come(operaio, "select * from private.campo_reso_arrivi($1,$2)", [azienda, cantiere])).rejects.toThrow(/permission denied/);
+    });
+
+    it("con la consegna confermata valgono le sue quantità, e solo quelle andate in cantiere", async () => {
+      await arriva([["Pannello", "pz", 20, 30]], bolla, "ricezione_esplicita = true");
+      expect(await elenco()).toEqual([]);
+      const riga = (await db.query<{ id: string }>("select id from ddt_righe")).rows[0].id;
+      await db.query(`insert into ddt_consegne values ($1,$2,$3,'ingresso','cantiere',12), ($1,$2,$3,'reso','cantiere',2), ($1,$2,null,'ingresso','magazzino',8)`, [bolla, riga, cantiere]);
+      expect(await elenco()).toMatchObject([{ nome: "Pannello", r: 10 }]);
+    });
+
+    it("aspetta sempre l'ufficio, che ne fa un articolo nuovo col costo della bolla; non si riporta due volte", async () => {
+      await senzaConferma();
+      await arriva([["Collante C2", "sacchi", 40, 8]]);
+      const [{ chiave }] = await elenco();
+      await expect(manda([{ chiave, quantita: 41 }])).rejects.toThrow(/rimasto in cantiere/);
+      expect(await manda([{ chiave, quantita: 15 }])).toBe("richiesto");
+      expect(await elenco()).toMatchObject([{ r: 25 }]);
+      await expect(come(admin, "select prelievo_campo_approva($1)", [reso])).rejects.toThrow(/Scegli a quale articolo/);
+      await expect(conferma({ 0: { warehouse_id: deposito } }, reso, operaio)).rejects.toThrow(/non autorizzata/);
+      await expect(conferma({ 0: { warehouse_id: depositoEsterno } })).rejects.toThrow(/questo magazzino/);
+      await expect(conferma({ 0: { stock_item_id: esterno } })).rejects.toThrow(/non trovato/);
+      expect(await carichi()).toEqual([]);
+      await conferma({ 0: { warehouse_id: deposito, quantita: 14 } });
+      expect(await carichi()).toEqual([{ name: "Collante C2", q: 14, c: 8, voce: null, ordine: cantiere }]);
+      expect((await db.query("select quantity::float q, unita_misura u from warehouse_stock where name = 'Collante C2'")).rows).toEqual([{ q: 14, u: "sacchi" }]);
+      expect(await elenco()).toMatchObject([{ r: 26 }]);
+      await expect(conferma({ 0: { warehouse_id: deposito } })).rejects.toThrow(/già gestito/);
+      // Lo stesso materiale, un'altra volta: stesso articolo, non un doppione.
+      await manda([{ chiave, quantita: 1 }], uuid(806));
+      await conferma({ 0: { warehouse_id: deposito } }, uuid(806));
+      expect((await db.query("select quantity::float q from warehouse_stock where name = 'Collante C2'")).rows).toEqual([{ q: 15 }]);
+    });
+
+    it("su un articolo che c'è già non consuma ciò che era uscito dal magazzino, e prende il costo dell'ordine", async () => {
+      await uscite([[5, 10]]);
+      await db.query("insert into order_items(id,order_id,unita_misura) values ($1,$2,'m')", [voce, cantiere]);
+      await db.query("insert into purchase_orders values ($1,$2,$3,'ricevuto')", [uuid(810), azienda, cantiere]);
+      await db.query("insert into purchase_order_items values ($1,$2,20,7,120,0)", [uuid(810), voce]);
+      await arriva([["Tubo flessibile", "m", 20, 9, voce]]);
+      const righe = await elenco();
+      expect(righe.map(r => [r.nome, r.r])).toEqual([["Tubo", 5], ["Tubo flessibile", 20]]);
+      await manda([{ stock_item_id: tubo, quantita: 2 }, { chiave: righe[1].chiave, quantita: 4 }]);
+      const indice = (await db.query<{ righe: { chiave?: string }[] }>("select righe from prelievi_campo")).rows[0].righe.findIndex(r => r.chiave);
+      await conferma({ [indice]: { stock_item_id: tubo } });
+      expect(await carichi()).toEqual([{ name: "Tubo", q: 2, c: 10, voce: null, ordine: cantiere }, { name: "Tubo", q: 4, c: 6, voce, ordine: cantiere }]);
+      expect((await elenco()).map(r => [r.nome, r.r])).toEqual([["Tubo", 3], ["Tubo flessibile", 16]]);
+    });
+
+    it("il materiale mai registrato si scrive a mano; l'ufficio lo converte, lo esclude o rifiuta tutto", async () => {
+      await senzaConferma();
+      for (const riga of [{ nome: "x", unita: "pz", quantita: 1 }, { nome: "Tubo vecchio", quantita: 1 }, { nome: "Tubo vecchio", unita: "pz", quantita: 0 }, { nome: "Tubo vecchio", unita: "pz", quantita: "3" }]) {
+        await expect(manda([riga])).rejects.toThrow(/Controlla le quantità/);
+      }
+      expect(await manda([{ nome: "Assi da ponteggio", unita: "pz", quantita: 6 }, { nome: "Tubo  vecchio", unita: "rotolo", quantita: 2 }])).toBe("richiesto");
+      await expect(conferma({ 0: { escludi: true }, 1: { escludi: true } })).rejects.toThrow(/rifiuta il reso/);
+      await expect(conferma({ 0: { escludi: true }, 1: { stock_item_id: tubo } })).rejects.toThrow(/si conta in m/);
+      await conferma({ 0: { escludi: true }, 1: { stock_item_id: tubo, quantita: 50 } });
+      expect(await carichi()).toMatchObject([{ name: "Tubo", q: 50, voce: null }]);
+      expect((await db.query("select righe from prelievi_campo")).rows).toMatchObject([{ righe: [{ name: "Tubo vecchio", quantita: 2, caricato: 50, articolo: "Tubo" }] }]);
+    });
+
+    it("dove il magazzino non si usa non si chiede niente", async () => {
+      await db.exec("delete from warehouse_stock where company_id = '" + azienda + "'");
+      await arriva([["Rete", "mq", 50, 2]], uuid(807));
+      expect(await elenco()).toHaveLength(1); // magazzino vuoto: l'avanzo può essere il primo articolo
+      await db.exec("update warehouses set is_active = false where company_id = '" + azienda + "'");
+      await arriva([["Collante C2", "sacchi", 40, 8]]);
+      await expect(elenco()).rejects.toThrow(/non in uso/);
+    });
   });
 });

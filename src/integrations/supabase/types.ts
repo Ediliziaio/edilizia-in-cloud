@@ -160856,10 +160856,13 @@ export type Database = {
       campo_magazzino_da_rendere: {
         Args: { p_azienda: string; p_cantiere: string }
         Returns: {
+          chiave: string
           conferma: boolean
           gia_usato: number
           magazzino: string
           nome: string
+          order_item_id: string
+          origine: string
           rendibile: number
           stock_item_id: string
           unita_misura: string
@@ -171360,6 +171363,10 @@ export type Database = {
           p_tokens_in?: number
           p_tokens_out?: number
         }
+        Returns: Json
+      }
+      reso_campo_conferma: {
+        Args: { p_destinazioni: Json; p_prelievo_id: string }
         Returns: Json
       }
       prelievo_campo_approva: { Args: { p_prelievo_id: string }; Returns: Json }

@@ -6,24 +6,28 @@ import { PrelieviCampoCard } from "@/components/warehouse/PrelieviCampoCard";
 const state = vi.hoisted(() => ({
   prelievi: [] as Record<string, unknown>[],
   errore: null as unknown,
+  articoli: [] as Record<string, unknown>[],
+  rpc: vi.fn(),
   /** Finché non si sblocca, l'elenco dei prelievi resta in lettura. */
   attesa: null as Promise<void> | null,
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company" } }) }));
+vi.mock("@/hooks/useWarehouses", () => ({ useWarehouses: () => ({ warehouses: [{ id: "d1", name: "Deposito", type: "main", is_default: true }], isLoading: false }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: (tabella: string) => {
     const leggi = async () => {
+      if (tabella === "warehouse_stock") return { data: state.articoli, error: null as unknown };
       if (tabella !== "prelievi_campo") return { data: [] as unknown[], error: null as unknown };
       if (state.attesa) await state.attesa;
       return { data: state.errore ? null : state.prelievi, error: state.errore };
     };
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "or", "order", "in"]) q[m] = () => q;
+    for (const m of ["select", "eq", "or", "order", "in", "neq", "range"]) q[m] = () => q;
     q.then = (si: (r: unknown) => unknown, no: (e: unknown) => unknown) => leggi().then(si, no);
     return q;
   },
-  rpc: vi.fn(async () => ({ data: null as unknown, error: null as unknown })),
+  rpc: async (...a: unknown[]) => { state.rpc(...a); return { data: null as unknown, error: null as unknown }; },
 } }));
 
 const prelievo = () => ({
@@ -35,7 +39,7 @@ const mostra = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><PrelieviCampoCard /></QueryClientProvider>,
 );
 
-beforeEach(() => { state.prelievi = []; state.errore = null; state.attesa = null; });
+beforeEach(() => { state.prelievi = []; state.errore = null; state.attesa = null; state.articoli = []; state.rpc.mockClear(); });
 afterEach(cleanup);
 
 describe("Prelievi da cantiere (Magazzino)", () => {
@@ -56,6 +60,26 @@ describe("Prelievi da cantiere (Magazzino)", () => {
     expect(screen.getAllByText("Torna in magazzino")).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Approva" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Conferma il rientro" })).toBeInTheDocument();
+  });
+
+  it("la merce mai passata dal magazzino aspetta un articolo: proposto se c'è, nuovo, o non arrivata", async () => {
+    state.articoli = [{ id: "a1", name: "COLLANTE C2", unita_misura: "sacchi", internal_code: null, barcode: null, tracking_mode: "fungible", warehouses: { name: "Deposito" } }];
+    state.prelievi = [{ ...prelievo(), tipo: "reso", righe: [
+      { stock_item_id: "s1", name: "Profilo", quantita: 2, unita: "m" },
+      { stock_item_id: null, chiave: "b:1", origine: "cantiere", name: "Collante C2", quantita: 10, unita: "sacchi" },
+      { stock_item_id: null, origine: "altro", name: "Assi da ponteggio", quantita: 6, unita: "pz" },
+      { stock_item_id: null, origine: "altro", name: "Secchio", quantita: 1, unita: "pz" },
+    ] }];
+    mostra();
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Articolo per Collante C2" })).toHaveTextContent("COLLANTE C2"));
+    const conferma = screen.getByRole("button", { name: "Conferma il rientro" });
+    expect(conferma).toBeDisabled();
+    fireEvent.click(screen.getAllByRole("button", { name: "Nuovo articolo" })[1]);
+    fireEvent.click(screen.getByRole("button", { name: "Non è arrivato: Secchio" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Quantità di Collante C2" }), { target: { value: "9" } });
+    fireEvent.click(conferma);
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledWith("reso_campo_conferma", { p_prelievo_id: "p1", p_destinazioni: {
+      1: { stock_item_id: "a1", quantita: 9 }, 2: { warehouse_id: "d1", quantita: 6 }, 3: { escludi: true } } }));
   });
 
   it("scrive la quantità all'italiana con la sua unità", async () => {

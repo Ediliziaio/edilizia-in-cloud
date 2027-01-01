@@ -7,6 +7,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMieiPrelievi, useRichiediDdt } from "@/hooks/campo/useCampoPrelievo";
 import { useCodaCampo } from "@/hooks/campo/useCodaCampo";
 import { formatoQuantitaMagazzino, nomeCantierePrelievo, quantitaPrelievo } from "@/lib/campo/magazzino";
+import { idRigaReso } from "@/lib/campo/resoInCoda";
 import { syncQueue } from "@/lib/campo/sync-queue";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -73,7 +74,7 @@ export function ResiInCoda({ companyId, userId }: { companyId: string; userId: s
             </span>
           </div>
           <ul className="space-y-1">
-            {voce.payload.righe.map(riga => <li key={riga.stock_item_id} className="flex items-start justify-between gap-2">
+            {voce.payload.righe.map(riga => <li key={idRigaReso(riga)} className="flex items-start justify-between gap-2">
               <span className="min-w-0 break-words">{riga.name}</span>
               <span className="shrink-0 font-medium">{formatoQuantitaMagazzino.format(riga.quantita)} {riga.unita}</span>
             </li>)}

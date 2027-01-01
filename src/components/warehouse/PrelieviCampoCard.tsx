@@ -16,9 +16,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 import { queryKeys } from "@/lib/queryKeys";
+import { ResoDaSistemare } from "@/components/warehouse/ResoDaSistemare";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-interface Riga { stock_item_id: string; name: string; quantita: number; unita?: string | null }
+/** Senza `stock_item_id`: un avanzo che in magazzino non era mai passato. */
+interface Riga { stock_item_id: string | null; name: string; quantita: number; unita?: string | null }
 interface PrelievoRow {
   id: string; tipo: "prelievo" | "reso"; data: string; righe: Riga[]; note: string | null;
   order_id: string | null; operaio_id: string | null;
@@ -78,15 +80,16 @@ export function PrelieviCampoCard() {
   });
 
   const azione = useMutation({
-    mutationFn: async ({ id, tipo, motivo }: { id: string; tipo: "approva" | "rifiuta" | "genera_ddt"; motivo?: string }) => {
-      const fn = tipo === "approva" ? "prelievo_campo_approva" : tipo === "rifiuta" ? "prelievo_campo_rifiuta" : "prelievo_campo_genera_ddt";
-      const args = tipo === "rifiuta" ? { p_prelievo_id: id, p_motivo: motivo ?? null } : { p_prelievo_id: id };
+    mutationFn: async ({ id, tipo, motivo, destinazioni }: { id: string; tipo: "approva" | "rifiuta" | "genera_ddt"; motivo?: string; destinazioni?: Record<string, unknown> }) => {
+      const fn = destinazioni ? "reso_campo_conferma" : tipo === "approva" ? "prelievo_campo_approva" : tipo === "rifiuta" ? "prelievo_campo_rifiuta" : "prelievo_campo_genera_ddt";
+      const args = destinazioni ? { p_prelievo_id: id, p_destinazioni: destinazioni } : tipo === "rifiuta" ? { p_prelievo_id: id, p_motivo: motivo ?? null } : { p_prelievo_id: id };
       const { error } = await supabase.rpc(fn as never, args as never);
       if (error) throw error;
     },
     onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey: ["prelievi-campo-attesa"] });
       qc.invalidateQueries({ queryKey: ["warehouse-stock"] });
+      qc.invalidateQueries({ queryKey: ["reso-articoli"] });
       if (v.tipo === "approva" && companyId) {
         const orderId = prelievi.find(p => p.id === v.id)?.order_id;
         void qc.invalidateQueries({ queryKey: queryKeys.warehouse.movementsRegistry(companyId) });
@@ -127,6 +130,15 @@ export function PrelieviCampoCard() {
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Da confermare")}</p>
             {daConfermare.map((p) => {
               const busy = busyId === p.id && azione.isPending;
+              const daSistemare = p.tipo === "reso" && (p.righe ?? []).some(r => !r.stock_item_id);
+              if (daSistemare) return (
+                <div key={p.id} className="rounded-xl border p-3">
+                  <RigaTesta p={{ ...p, righe: p.righe.filter(r => r.stock_item_id) }} operai={operai} commesse={commesse} />
+                  <ResoDaSistemare companyId={companyId!} righe={p.righe} busy={busy}
+                    onRifiuta={() => { setBusyId(p.id); azione.mutate({ id: p.id, tipo: "rifiuta" }); }}
+                    onConferma={destinazioni => { setBusyId(p.id); azione.mutate({ id: p.id, tipo: "approva", destinazioni }); }} />
+                </div>
+              );
               return (
                 <div key={p.id} className="rounded-xl border p-3">
                   <RigaTesta p={p} operai={operai} commesse={commesse} />

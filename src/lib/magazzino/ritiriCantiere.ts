@@ -2,7 +2,7 @@
  * Ritiri degli operai dall'app (prelievi_campo) sommati per materiale (24/11/2026): quanto è stato consegnato,
  * quanto è tornato, quanto aspetta l'approvazione e chi l'ha preso. I rifiutati non contano.
  */
-export interface RigaRitiro { stock_item_id: string; name: string; quantita: number; unita?: string | null }
+export interface RigaRitiro { stock_item_id: string | null; name: string; quantita: number; unita?: string | null }
 export interface RitiroCampo {
   id: string; tipo?: string; data: string; righe: RigaRitiro[] | null; note: string | null; order_id: string | null;
   operaio_id: string | null; stato: string; documento_numero: string | null; motivo_rifiuto: string | null;

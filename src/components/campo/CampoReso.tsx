@@ -52,6 +52,8 @@ function ModuloReso({ companyId, userId, orderId, nomeCantiere, conferma, chiudi
   const { elenco, materiali, scelti, inErrore, righe } = useElencoReso(companyId, userId, orderId, scelte, true);
   const [note, setNote] = useState("");
   const [invio, setInvio] = useState(false);
+  // La merce che in magazzino non era mai passata la riceve sempre l'ufficio.
+  const aspetta = conferma || scelti.some(m => m.origine !== "magazzino");
   const pronto = scelti.length > 0 && scelti.length <= 100 && !inErrore && !invio;
 
   const registra = async () => {
@@ -82,12 +84,12 @@ function ModuloReso({ companyId, userId, orderId, nomeCantiere, conferma, chiudi
           </div>
         ))}
         {elenco.data !== undefined && materiali.length === 0 && (
-          <div className="flex flex-col items-center gap-1 py-6 text-center text-sm text-muted-foreground">
+          <div className="flex flex-col items-center gap-1 py-3 text-center text-sm text-muted-foreground">
             <PackageCheck aria-hidden="true" className="size-7 opacity-50" />
             <p>{t("Non c’è materiale da riportare per questo cantiere.")}</p>
           </div>
         )}
-        {materiali.length > 0 && <ElencoReso materiali={materiali} scelte={scelte} bloccato={invio} onChange={setScelte} />}
+        {elenco.data !== undefined && <ElencoReso materiali={materiali} scelte={scelte} bloccato={invio} onChange={setScelte} />}
         {scelti.length > 0 && (
           <div className="space-y-1 pt-1">
             <Label htmlFor="reso-note" className="text-xs">{t("Note facoltative")}</Label>
@@ -99,7 +101,7 @@ function ModuloReso({ companyId, userId, orderId, nomeCantiere, conferma, chiudi
         {!online && scelti.length > 0 && <p role="status" className="text-xs text-muted-foreground">{t("Il reso parte quando torna la rete.")}</p>}
         <Button type="button" className="min-h-11 w-full gap-1.5" disabled={!pronto} onClick={() => void registra()}>
           {invio ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : <Undo2 aria-hidden="true" className="size-4" />}
-          {!online ? t("Metti in coda") : conferma ? t("Invia il reso") : t("Registra il reso")}
+          {!online ? t("Metti in coda") : aspetta ? t("Invia il reso") : t("Registra il reso")}
         </Button>
       </div>
     </>

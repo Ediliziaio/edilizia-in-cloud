@@ -6,6 +6,12 @@
 -- dichiarare, ma è sempre l'ufficio a confermarlo. Chi è su «Nessun accesso» o in sola lettura resta fuori.
 -- Il rientro riprende il costo dello scarico da cui viene ed è legato a lui in warehouse_return_allocations,
 -- come il reso fatto dall'ufficio (warehouse_return_material_v2): la commessa si alleggerisce di quanto era costato.
+--
+-- Da dove viene un avanzo:
+--   «magazzino» = uscito dal magazzino per il cantiere: si sa che articolo è, quanto ne resta e quanto era costato.
+--   «cantiere»  = consegnato dal fornitore direttamente in cantiere: lo dicono le bolle, ma in magazzino non c'è.
+--   «altro»     = nessuno l'ha registrato: l'operaio scrive cos'è e quanto.
+-- Per gli ultimi due l'articolo di magazzino lo sceglie (o lo crea) l'ufficio quando riceve la merce: si conferma sempre.
 
 set local lock_timeout = '3s';
 set local statement_timeout = '60s';
@@ -20,11 +26,50 @@ comment on column public.prelievi_campo.tipo is 'prelievo = dal magazzino al can
 create or replace function private.campo_reso_residui(p_cantiere uuid)
 returns table(stock_item_id uuid, order_item_id uuid, residuo numeric)
 language sql stable security definer set search_path to '' as $f$
-  select c.stock_item_id, c.order_item_id,
-    coalesce((public.warehouse_return_state_v2(p_cantiere, c.stock_item_id, c.order_item_id)->>'remaining')::numeric, 0)
+  -- Un avanzo arrivato dal fornitore può finire sullo stesso articolo: non consuma ciò che è uscito dal magazzino.
+  select c.stock_item_id, c.order_item_id, case
+      when d.quanto is null or s.stato->>'used' is null
+        or exists (select 1 from public.order_items i where i.id = c.order_item_id and i.status = 'installato')
+        then coalesce((s.stato->>'remaining')::numeric, 0)
+      else greatest((s.stato->>'issued')::numeric - (s.stato->>'returned')::numeric + d.quanto - (s.stato->>'used')::numeric, 0) end
   from (select distinct m.stock_item_id, m.order_item_id from public.warehouse_movements m
          where m.order_id = p_cantiere and m.movement_type = 'scarico' and m.stock_item_id is not null
            and coalesce(m.notes, '') not like 'Divisione tra le fasi:%') c
+  cross join lateral (select public.warehouse_return_state_v2(p_cantiere, c.stock_item_id, c.order_item_id) as stato) s
+  left join lateral (select sum(m.quantity) as quanto from public.warehouse_movements m
+    where m.order_id = p_cantiere and m.stock_item_id = c.stock_item_id and m.order_item_id is not distinct from c.order_item_id
+      and m.movement_type = 'carico' and m.rientro_commessa and m.notes = 'Avanzo arrivato in cantiere (app)') d on true
+$f$;
+
+-- La merce consegnata direttamente in cantiere, sommata per descrizione e unità. Con la consegna confermata valgono
+-- le sue quantità; senza, quelle della bolla. Calcestruzzo, trasporti e spese non tornano in magazzino.
+-- «prezzo» serve al carico: all'operaio non si manda.
+create or replace function private.campo_reso_arrivi(p_azienda uuid, p_cantiere uuid)
+returns table(chiave text, nome text, unita text, arrivato numeric, order_item_id uuid, prezzo numeric, ultimo date)
+language sql stable security definer set search_path to '' as $f$
+  with righe as (
+    select regexp_replace(btrim(r.descrizione), '\s+', ' ', 'g') as nome, coalesce(nullif(btrim(r.unita_misura), ''), 'pz') as unita,
+      r.order_item_id, r.prezzo_unitario, d.data_ricezione,
+      case when q.confermate then q.quanto
+           when d.destinazione = 'cantiere' and d.order_id = p_cantiere and not d.ricezione_esplicita and r.movimento_id is null then r.quantita end as quanto
+    from public.ddt_ricezione d
+    join public.ddt_righe r on r.ddt_ricezione_id = d.id and r.company_id = p_azienda
+    cross join lateral (
+      select count(*) > 0 as confermate, sum(case when c.tipo = 'reso' then -c.quantita else c.quantita end)
+          filter (where c.riga_id = r.id and c.order_id = p_cantiere and c.destinazione = 'cantiere' and c.tipo in ('ingresso', 'reso')) as quanto
+      from public.ddt_consegne c where c.ddt_id = d.id) q
+    where d.company_id = p_azienda and d.stato in ('parziale', 'ricevuto', 'verificato')
+      and (d.order_id = p_cantiere or exists (select 1 from public.ddt_consegne c where c.ddt_id = d.id and c.order_id = p_cantiere))
+      and btrim(coalesce(r.descrizione, '')) <> ''
+      and r.descrizione !~* '^\s*(calcestruzz|cls\M|trasport|spese\M|contribut|nolo\M|noleggi|servizi|preventivo)'
+  ), misurate as (
+    select r.*, public.ddt_unita(public.unita_confrontabile(r.unita)) as um from righe r where r.quanto > 0
+  )
+  select 'b:' || md5(lower(m.nome) || '|' || m.um), min(m.nome), min(m.unita), sum(m.quanto),
+    case when count(*) = count(m.order_item_id) and count(distinct m.order_item_id) = 1 then min(m.order_item_id::text)::uuid end,
+    sum(m.quanto * m.prezzo_unitario) filter (where m.prezzo_unitario > 0) / nullif(sum(m.quanto) filter (where m.prezzo_unitario > 0), 0),
+    max(m.data_ricezione)::date
+  from misurate m where m.um <> 'a corpo' group by lower(m.nome), m.um
 $f$;
 
 -- 'diretto' = come i prelievi, conferma secondo l'azienda; 'da_confermare' = lo decide sempre l'ufficio; null = no.
@@ -43,7 +88,8 @@ $f$;
 -- «gia_usato» = dichiarato nei rapportini che l'ufficio non ha ancora approvato: non blocca, ma l'app propone di
 -- riportare solo il resto. «conferma» = il reso di questa persona aspetta l'ufficio.
 create or replace function private.campo_magazzino_da_rendere(p_azienda uuid, p_cantiere uuid)
-returns table(stock_item_id uuid, nome text, unita_misura text, warehouse_id uuid, magazzino text, rendibile numeric, gia_usato numeric, conferma boolean)
+returns table(stock_item_id uuid, nome text, unita_misura text, warehouse_id uuid, magazzino text, rendibile numeric, gia_usato numeric, conferma boolean,
+  chiave text, origine text, order_item_id uuid)
 language plpgsql stable security definer set search_path to '' as $f$
 declare v_accesso text := private.campo_reso_accesso(p_azienda);
 begin
@@ -51,6 +97,10 @@ begin
     select 1 from public.orders o where o.id = p_cantiere and o.company_id = p_azienda and o.deleted_at is null
       and public.campo_lavoro_su_commessa(o.id)) then
     raise exception 'Resi non autorizzati' using errcode = '42501';
+  end if;
+  -- Chi non ha un magazzino attivo non ha dove riportare, anche se riceve bolle in cantiere: l'app non fa domande.
+  if not exists (select 1 from public.warehouses w where w.company_id = p_azienda and w.is_active) then
+    raise exception 'Magazzino non in uso' using errcode = '42501';
   end if;
   return query
     with residui as (
@@ -68,7 +118,8 @@ begin
     )
     select s.id, s.name, s.unita_misura, s.warehouse_id, w.name, r.quanto - coalesce(a.quanto, 0),
       coalesce((select d.quanto from dichiarati d where d.id = s.id::text and d.unita = public.unita_confrontabile(s.unita_misura)), 0),
-      v_accesso <> 'diretto' or coalesce((select c.magazzino_prelievo_conferma from public.companies c where c.id = p_azienda), true)
+      v_accesso <> 'diretto' or coalesce((select c.magazzino_prelievo_conferma from public.companies c where c.id = p_azienda), true),
+      s.id::text, 'magazzino'::text, null::uuid
     from residui r
     join public.warehouse_stock s on s.id = r.id and s.company_id = p_azienda
     left join public.warehouses w on w.id = s.warehouse_id
@@ -76,6 +127,32 @@ begin
     where r.quanto > coalesce(a.quanto, 0) and s.tracking_mode is distinct from 'serialized'
       and private.campo_magazzino_ubicazione(p_azienda, s.warehouse_id)
     order by s.name, s.id;
+  return query
+    with resi as (
+      select e->>'chiave' as id, sum((e->>'quantita')::numeric) as quanto
+      from public.prelievi_campo p cross join lateral jsonb_array_elements(p.righe) e
+      where p.company_id = p_azienda and p.order_id = p_cantiere and p.tipo = 'reso' and p.stato in ('richiesto', 'consegnato')
+        and e->>'origine' = 'cantiere' group by 1
+    ), usi as (
+      select lower(regexp_replace(btrim(m->>'nome'), '\s+', ' ', 'g')) as nome, m->>'order_item_id' as voce,
+        public.ddt_unita(public.unita_confrontabile(m->>'unita')) as um, replace(btrim(m->>'quantita'), ',', '.')::numeric as quanto
+      from public.campo_rapportini c
+      cross join lateral jsonb_array_elements(case when jsonb_typeof(c.materiali_usati) = 'array' then c.materiali_usati else '[]'::jsonb end) m
+      where c.order_id = p_cantiere and c.stato in ('inviato', 'approvato') and nullif(m->>'stock_item_id', '') is null
+        and replace(btrim(coalesce(m->>'quantita', '')), ',', '.') ~ '^[0-9]+([.][0-9]+)?$'
+    )
+    select null::uuid, a.nome, a.unita, null::uuid, null::text, a.arrivato - coalesce(r.quanto, 0) - u.ufficio,
+      coalesce((select sum(x.quanto) from usi x where x.um = public.ddt_unita(public.unita_confrontabile(a.unita))
+        and (x.nome = lower(a.nome) or x.voce = a.order_item_id::text)), 0), true, a.chiave, 'cantiere'::text, a.order_item_id
+    from private.campo_reso_arrivi(p_azienda, p_cantiere) a
+    left join resi r on r.id = a.chiave
+    -- I rientri che l'ufficio ha già registrato sulla stessa voce, senza un'uscita dal magazzino.
+    cross join lateral (select greatest(coalesce(sum(case when m.movement_type = 'scarico' then -m.quantity else m.quantity end), 0), 0) as ufficio
+      from public.warehouse_movements m where m.order_id = p_cantiere and m.order_item_id = a.order_item_id
+        and (m.movement_type = 'scarico' or (m.movement_type = 'carico' and m.rientro_commessa))
+        and coalesce(m.notes, '') <> 'Avanzo arrivato in cantiere (app)' and coalesce(m.notes, '') not like 'Divisione tra le fasi:%') u
+    where a.arrivato - coalesce(r.quanto, 0) - u.ufficio > 0
+    order by a.ultimo desc nulls last, a.nome limit 300;
 end $f$;
 
 -- Il carico vero e proprio, riga per riga, sulle uscite più vecchie.
@@ -109,6 +186,7 @@ begin
         left join lateral (select sum(x.quantity) as quanto from public.warehouse_return_allocations x where x.return_movement_id = m.id) a on true
         where m.order_id = p_cantiere and m.stock_item_id = v_stock.id and m.order_item_id is not distinct from v_linea.order_item_id
           and m.movement_type = 'carico' and m.rientro_commessa and m.rendiconto_id is null
+          and coalesce(m.notes, '') <> 'Avanzo arrivato in cantiere (app)'
           and coalesce(m.notes, '') not like 'Divisione tra le fasi:%';
       for v_uscita in select * from public.warehouse_movements m
           where m.order_id = p_cantiere and m.stock_item_id = v_stock.id and m.order_item_id is not distinct from v_linea.order_item_id
@@ -142,10 +220,11 @@ create or replace function private.campo_magazzino_rendi(p_azienda uuid, p_canti
 returns jsonb language plpgsql security definer set search_path to '' as $f$
 declare
   v_uid uuid := auth.uid(); v_accesso text := private.campo_reso_accesso(p_azienda);
-  v_stato text; v_righe jsonb; v_numero int; v_magazzini int; v_magazzino uuid;
+  v_stato text; v_righe jsonb; v_numero int; v_magazzini int; v_magazzino uuid; v_da_sistemare boolean;
 begin
   set local lock_timeout = '3s';
-  if v_accesso is null then
+  if v_accesso is null or not exists (select 1 from public.orders o where o.id = p_cantiere and o.company_id = p_azienda
+      and o.deleted_at is null and public.campo_lavoro_su_commessa(o.id)) then
     raise exception 'Resi non autorizzati' using errcode = '42501';
   end if;
   -- Un reso alla volta per cantiere: due richieste insieme non superano ciò che c'è.
@@ -161,19 +240,36 @@ begin
     raise exception 'Aggiungi da 1 a 100 articoli per reso' using errcode = '22023';
   end if;
   with richieste as (
-    select (r->>'stock_item_id')::uuid as id, sum((r->>'quantita')::numeric) as qta from jsonb_array_elements(p_righe) r
-    where case when jsonb_typeof(r->'quantita') = 'number' then (r->>'quantita')::numeric > 0 else false end group by 1
+    select r->>'stock_item_id' as id, null::text as nome, null::text as unita, 'magazzino' as origine, r->'quantita' as qta
+      from jsonb_array_elements(p_righe) r where r->>'stock_item_id' is not null
+    union all
+    select r->>'chiave', null, null, 'cantiere', r->'quantita' from jsonb_array_elements(p_righe) r
+      where r->>'stock_item_id' is null and r->>'chiave' is not null
+    union all
+    select null, regexp_replace(btrim(r->>'nome'), '\s+', ' ', 'g'), btrim(r->>'unita'), 'altro', r->'quantita' from jsonb_array_elements(p_righe) r
+      where r->>'stock_item_id' is null and r->>'chiave' is null
+        and length(btrim(r->>'nome')) between 2 and 200 and length(btrim(r->>'unita')) between 1 and 20
+  ), sommate as (
+    select id, nome, unita, origine, sum(qta::text::numeric) as qta from richieste
+    where case when jsonb_typeof(qta) = 'number' then qta::text::numeric > 0 and qta::text::numeric < 1000000000 else false end group by 1, 2, 3, 4
+  ), pronte as (
+    select d.warehouse_id, d.nome, r.origine, jsonb_build_object('stock_item_id', d.stock_item_id, 'name', d.nome, 'unita', d.unita_misura,
+        'quantita', r.qta, 'warehouse_id', d.warehouse_id)
+        || case when r.origine = 'cantiere' then jsonb_build_object('chiave', d.chiave, 'origine', r.origine) else '{}'::jsonb end as riga
+      from sommate r join private.campo_magazzino_da_rendere(p_azienda, p_cantiere) d
+        on d.chiave = r.id and d.origine = r.origine and r.qta <= d.rendibile
+    union all
+    select null, r.nome, r.origine, jsonb_build_object('stock_item_id', null, 'name', r.nome, 'unita', r.unita, 'quantita', r.qta, 'origine', r.origine)
+      from sommate r where r.origine = 'altro'
   )
-  select jsonb_agg(jsonb_build_object('stock_item_id', d.stock_item_id, 'name', d.nome, 'unita', d.unita_misura,
-                                      'quantita', r.qta, 'warehouse_id', d.warehouse_id) order by d.stock_item_id),
-         count(*), count(distinct coalesce(d.warehouse_id::text, '')), min(d.warehouse_id::text)::uuid
-    into v_righe, v_numero, v_magazzini, v_magazzino
-    from richieste r join private.campo_magazzino_da_rendere(p_azienda, p_cantiere) d on d.stock_item_id = r.id and r.qta <= d.rendibile;
+  select jsonb_agg(p.riga order by p.origine, p.riga->>'stock_item_id', p.nome), count(*),
+         count(distinct coalesce(p.warehouse_id::text, '')), min(p.warehouse_id::text)::uuid, bool_or(p.origine <> 'magazzino')
+    into v_righe, v_numero, v_magazzini, v_magazzino, v_da_sistemare from pronte p;
   if v_numero <> jsonb_array_length(p_righe) then
     raise exception 'Controlla le quantità: puoi riportare solo il materiale rimasto in cantiere' using errcode = '22023';
   end if;
 
-  select case when v_accesso = 'diretto' and c.magazzino_prelievo_conferma is false then 'consegnato' else 'richiesto' end into v_stato
+  select case when v_accesso = 'diretto' and not v_da_sistemare and c.magazzino_prelievo_conferma is false then 'consegnato' else 'richiesto' end into v_stato
     from public.companies c where c.id = p_azienda;
   insert into public.prelievi_campo(id, company_id, warehouse_id, order_id, operaio_id, righe, note, stato, approvato_da, approvato_at, tipo)
   values (p_richiesta_id, p_azienda, case when v_magazzini = 1 then v_magazzino end, p_cantiere, v_uid, v_righe, nullif(btrim(p_note), ''), v_stato,
@@ -183,7 +279,8 @@ begin
 end $f$;
 
 create or replace function public.campo_magazzino_da_rendere(p_azienda uuid, p_cantiere uuid)
-returns table(stock_item_id uuid, nome text, unita_misura text, warehouse_id uuid, magazzino text, rendibile numeric, gia_usato numeric, conferma boolean)
+returns table(stock_item_id uuid, nome text, unita_misura text, warehouse_id uuid, magazzino text, rendibile numeric, gia_usato numeric, conferma boolean,
+  chiave text, origine text, order_item_id uuid)
 language sql stable set search_path to '' as $f$ select * from private.campo_magazzino_da_rendere(p_azienda, p_cantiere) $f$;
 
 create or replace function public.campo_magazzino_rendi(p_azienda uuid, p_cantiere uuid, p_righe jsonb, p_note text, p_richiesta_id uuid)
@@ -193,8 +290,96 @@ begin
   return private.campo_magazzino_rendi(p_azienda, p_cantiere, p_righe, p_note, p_richiesta_id);
 end $f$;
 
+-- Carica gli avanzi che in magazzino non erano mai passati. Per ogni riga (la posizione in «righe», da zero)
+-- p_destinazioni dice dove va: {"stock_item_id"} su un articolo che c'è, {"warehouse_id"} come articolo nuovo,
+-- {"escludi": true} se non è arrivata; «quantita» corregge quanto è arrivato, nell'unità dell'articolo scelto.
+-- Il costo è quello dell'ordine o della bolla: su una voce coperta da un ordine la commessa si alleggerisce da sola.
+create or replace function private.campo_reso_carica_arrivi(p_reso public.prelievi_campo, p_destinazioni jsonb)
+returns jsonb language plpgsql security definer set search_path to '' as $f$
+declare
+  v_riga jsonb; v_dest jsonb; v_fatte jsonb := '[]'; v_stock public.warehouse_stock; v_arrivo record; v_voce uuid;
+  v_nome text; v_unita text; v_stessa boolean; v_dichiarata numeric; v_quanto numeric; v_costo numeric; v_magazzino uuid; v_i int;
+begin
+  for v_riga, v_i in select e.value, e.ordinality - 1 from jsonb_array_elements(p_reso.righe) with ordinality e loop
+    if v_riga->>'stock_item_id' is not null then v_fatte := v_fatte || jsonb_build_array(v_riga); continue; end if;
+    v_dest := p_destinazioni->(v_i::text);
+    v_nome := v_riga->>'name'; v_unita := v_riga->>'unita'; v_dichiarata := (v_riga->>'quantita')::numeric;
+    if v_dest->'escludi' = 'true'::jsonb then continue; end if;
+    if coalesce(v_dest->>'stock_item_id', v_dest->>'warehouse_id') is null then
+      raise exception 'Scegli a quale articolo di magazzino va «%»', v_nome using errcode = '22023';
+    end if;
+    v_costo := null; v_voce := null;
+    select a.order_item_id, a.prezzo into v_arrivo from private.campo_reso_arrivi(p_reso.company_id, p_reso.order_id) a where a.chiave = v_riga->>'chiave';
+    if found then
+      v_voce := v_arrivo.order_item_id;
+      select sum(coalesce(i.line_total, i.quantity * i.unit_price * (1 - coalesce(i.discount_percent, 0) / 100))) / nullif(sum(i.quantity), 0) into v_costo
+        from public.purchase_order_items i join public.purchase_orders o on o.id = i.purchase_order_id
+        where i.order_item_id = v_voce and o.order_id = p_reso.order_id and o.company_id = p_reso.company_id
+          and o.status in ('inviato', 'confermato', 'parziale', 'ricevuto');
+      v_costo := coalesce(nullif(v_costo, 0), v_arrivo.prezzo);
+    end if;
+
+    if v_dest->>'stock_item_id' is not null then
+      select * into v_stock from public.warehouse_stock s
+        where s.id = (v_dest->>'stock_item_id')::uuid and s.company_id = p_reso.company_id for update;
+      if not found then raise exception 'Articolo non trovato in magazzino' using errcode = '22023'; end if;
+      if v_stock.tracking_mode = 'serialized' then
+        raise exception '% ha le matricole: caricalo da Magazzino', v_stock.name using errcode = '22023';
+      end if;
+      v_magazzino := v_stock.warehouse_id;
+    else
+      v_magazzino := (v_dest->>'warehouse_id')::uuid;
+    end if;
+    if not private.campo_magazzino_ubicazione(p_reso.company_id, v_magazzino) then
+      raise exception 'Non puoi caricare merce in questo magazzino' using errcode = '42501';
+    end if;
+    if v_dest->>'stock_item_id' is null then
+      -- Due avanzi con lo stesso nome non fanno due articoli.
+      perform pg_advisory_xact_lock(hashtextextended('articolo:' || v_magazzino::text || lower(v_nome), 0));
+      select * into v_stock from public.warehouse_stock s where s.company_id = p_reso.company_id and s.warehouse_id = v_magazzino
+          and lower(btrim(s.name)) = lower(v_nome) and s.tracking_mode is distinct from 'serialized'
+          and public.ddt_unita(public.unita_confrontabile(s.unita_misura)) = public.ddt_unita(public.unita_confrontabile(v_unita))
+        order by s.id limit 1 for update;
+      if not found then
+        insert into public.warehouse_stock(id, company_id, warehouse_id, name, description, unita_misura, quantity, unit_cost, prezzo_da_definire)
+          select gen_random_uuid(), p_reso.company_id, v_magazzino, v_nome, 'Avanzo della commessa ' || coalesce(o.order_code, ''), v_unita, 0,
+            coalesce(round(v_costo, 4), 0), coalesce(v_costo, 0) <= 0
+          from public.orders o where o.id = p_reso.order_id returning * into v_stock;
+      end if;
+    end if;
+
+    v_stessa := public.ddt_unita(public.unita_confrontabile(v_stock.unita_misura)) = public.ddt_unita(public.unita_confrontabile(v_unita));
+    if not v_stessa and v_dest->'quantita' is null then
+      raise exception '«%» si conta in %: scrivi quanti ne sono arrivati', v_stock.name, coalesce(v_stock.unita_misura, 'pz') using errcode = '22023';
+    end if;
+    v_quanto := coalesce((v_dest->>'quantita')::numeric, v_dichiarata);
+    if v_quanto is null or v_quanto <= 0 or v_quanto >= 1000000000 or v_quanto = 'NaN'::numeric then
+      raise exception 'Indica una quantità positiva per ogni articolo' using errcode = '22023';
+    end if;
+    if not v_stessa then v_costo := v_costo * v_dichiarata / v_quanto; end if;
+    -- La voce della commessa si lega solo se parla dello stesso articolo nella stessa unità: ci si appoggia il costo.
+    if not exists (select 1 from public.order_items i where i.id = v_voce and i.order_id = p_reso.order_id
+        and (i.stock_item_id is null or i.stock_item_id = v_stock.id)
+        and public.ddt_unita(public.unita_confrontabile(i.unita_misura)) = public.ddt_unita(public.unita_confrontabile(v_stock.unita_misura))) then
+      v_voce := null;
+    end if;
+    insert into public.warehouse_movements(id, stock_item_id, order_item_id, movement_type, quantity, notes, performed_by,
+        company_id, warehouse_id, order_id, unit_cost, rientro_commessa)
+      values (gen_random_uuid(), v_stock.id, v_voce, 'carico', v_quanto, 'Avanzo arrivato in cantiere (app)', p_reso.operaio_id,
+        p_reso.company_id, v_stock.warehouse_id, p_reso.order_id, round(v_costo, 4), true);
+    update public.warehouse_stock set quantity = quantity + v_quanto, updated_at = now() where id = v_stock.id;
+    -- «quantita» resta nell'unità della bolla: è ciò che si scala da quanto era arrivato.
+    v_fatte := v_fatte || jsonb_build_array(v_riga || jsonb_build_object('stock_item_id', v_stock.id, 'warehouse_id', v_stock.warehouse_id,
+      'quantita', case when v_stessa then v_quanto else v_dichiarata end, 'caricato', v_quanto, 'articolo', v_stock.name));
+  end loop;
+  if jsonb_array_length(v_fatte) = 0 then
+    raise exception 'Non è arrivato niente: rifiuta il reso' using errcode = '22023';
+  end if;
+  return v_fatte;
+end $f$;
+
 -- L'ufficio conferma un reso con lo stesso pulsante dei prelievi.
-create or replace function private.campo_magazzino_decidi(p_prelievo_id uuid, p_approva boolean, p_motivo text)
+create or replace function private.campo_magazzino_decidi(p_prelievo_id uuid, p_approva boolean, p_motivo text, p_destinazioni jsonb)
 returns jsonb language plpgsql security definer set search_path to '' as $f$
 declare
   v_azienda uuid := public.get_my_company_id();
@@ -211,17 +396,29 @@ begin
   if not found or v_prelievo.stato <> 'richiesto' then raise exception 'Prelievo non trovato o già gestito'; end if;
 
   if p_approva and v_prelievo.tipo = 'reso' then
-    perform private.campo_reso_carica(v_azienda, v_prelievo.order_id, v_prelievo.righe, v_prelievo.operaio_id);
+    perform private.campo_reso_carica(v_azienda, v_prelievo.order_id,
+      jsonb_path_query_array(v_prelievo.righe, '$[*] ? (@.stock_item_id != null)'), v_prelievo.operaio_id);
+    v_prelievo.righe := private.campo_reso_carica_arrivi(v_prelievo, p_destinazioni);
   elsif p_approva then
     perform public._prelievo_campo_scarica(v_azienda, v_prelievo.warehouse_id, v_prelievo.order_id,
                                             v_prelievo.righe, v_prelievo.operaio_id, v_prelievo.note);
   end if;
   update public.prelievi_campo
-  set stato = v_stato, approvato_da = v_uid, approvato_at = now(),
+  set stato = v_stato, righe = v_prelievo.righe, approvato_da = v_uid, approvato_at = now(),
       motivo_rifiuto = case when not p_approva then nullif(btrim(p_motivo), '') end
   where id = v_prelievo.id;
   return jsonb_build_object('id', v_prelievo.id, 'stato', v_stato);
 end $f$;
+
+create or replace function private.campo_magazzino_decidi(p_prelievo_id uuid, p_approva boolean, p_motivo text)
+returns jsonb language sql security definer set search_path to '' as $f$
+  select private.campo_magazzino_decidi(p_prelievo_id, p_approva, p_motivo, '{}'::jsonb)
+$f$;
+
+create or replace function public.reso_campo_conferma(p_prelievo_id uuid, p_destinazioni jsonb)
+returns jsonb language sql set search_path to '' as $f$
+  select private.campo_magazzino_decidi(p_prelievo_id, true, null, coalesce(p_destinazioni, '{}'::jsonb))
+$f$;
 
 -- La bolla si chiede per ciò che esce, non per ciò che torna.
 create or replace function private.campo_magazzino_ddt(p_prelievo_id uuid)
@@ -238,8 +435,10 @@ begin
   if not found then raise exception 'Prelievo consegnato non trovato' using errcode = '42501'; end if;
 end $f$;
 
-revoke all on function private.campo_reso_residui(uuid), private.campo_reso_accesso(uuid), private.campo_reso_carica(uuid, uuid, jsonb, uuid) from public, anon, authenticated;
+revoke all on function private.campo_reso_residui(uuid), private.campo_reso_arrivi(uuid, uuid), private.campo_reso_carica_arrivi(public.prelievi_campo, jsonb), private.campo_reso_accesso(uuid), private.campo_reso_carica(uuid, uuid, jsonb, uuid) from public, anon, authenticated;
 revoke all on function private.campo_magazzino_da_rendere(uuid, uuid), private.campo_magazzino_rendi(uuid, uuid, jsonb, text, uuid),
   public.campo_magazzino_da_rendere(uuid, uuid), public.campo_magazzino_rendi(uuid, uuid, jsonb, text, uuid) from public, anon;
 grant execute on function private.campo_magazzino_da_rendere(uuid, uuid), private.campo_magazzino_rendi(uuid, uuid, jsonb, text, uuid),
   public.campo_magazzino_da_rendere(uuid, uuid), public.campo_magazzino_rendi(uuid, uuid, jsonb, text, uuid) to authenticated, service_role;
+revoke all on function private.campo_magazzino_decidi(uuid, boolean, text, jsonb), public.reso_campo_conferma(uuid, jsonb) from public, anon;
+grant execute on function private.campo_magazzino_decidi(uuid, boolean, text, jsonb), public.reso_campo_conferma(uuid, jsonb) to authenticated, service_role;
