@@ -958,11 +958,24 @@ html .react-flow .react-flow__edges svg {
    compensavano, e le linguette Conversazioni/Team spariscono. */
 @media (max-width: 767px) {
   body.chat-mobile-conv-open [data-app-header] { display: none !important; }
-  body.chat-mobile-conv-open nav[aria-label="Navigazione principale"] { display: none !important; }
+  body.chat-mobile-conv-open [data-nav-telefono] { display: none !important; }
   body.chat-mobile-conv-open [data-campo-nav] { display: none !important; }
   body.chat-mobile-conv-open #main-content { padding: 0 0 env(safe-area-inset-bottom) 0 !important; }
   body.chat-mobile-conv-open [data-chat-hub] { margin: 0 !important; }
   body.chat-mobile-conv-open [data-chat-hub-tabs] { display: none !important; }
+}
+
+/* Mentre si compila un preventivo in basso resta una barra sola: quella con Indietro
+   e Avanti. Con il menu sotto, le due barre coprivano quasi un terzo dello schermo.
+   Si esce con la freccia in alto. Dove :has() non c'è, tutto resta com'era. */
+@supports selector(:has(*)) {
+  @media (max-width: 767px) {
+    body:has([data-piede-telefono]) [data-nav-telefono] { display: none !important; }
+    /* Il piede «sticky» si appoggia al margine in fondo del main (meno 1,5rem). */
+    body:has([data-piede-telefono="scorre"]) #main-content { padding-bottom: calc(max(0.5rem, env(safe-area-inset-bottom)) + 1.5rem) !important; }
+    [data-piede-telefono="fisso"] { bottom: 0 !important; padding-bottom: env(safe-area-inset-bottom); }
+    [data-piede-telefono="staccato"] { bottom: max(0.5rem, env(safe-area-inset-bottom)) !important; }
+  }
 }
 
 /* ── Hero della home: animazione della replica della piattaforma (PlatformMockup) ──

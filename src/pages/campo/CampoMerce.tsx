@@ -414,11 +414,13 @@ function CampoMerceEditor() {
         <textarea id="merce-note" rows={2} className="w-full resize-none rounded-xl border bg-background px-3 py-2 text-base" value={note} onChange={e => setNote(e.target.value)} />
       </section>
 
-      <button type="button" disabled={bozza.conflict || registra.isPending || invioAttivo || fase === "leggo" || !!nuovaFoto} onClick={() => void invia()}
-        className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-base font-bold text-white disabled:opacity-60">
-        {registra.isPending ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : null}
-        {t("Invia all’ufficio")}
-      </button>
+      <div className="max-md:sticky max-md:bottom-[calc(env(safe-area-inset-bottom)-1.25rem)] max-md:z-30 max-md:rounded-2xl max-md:bg-background">
+        <button type="button" disabled={bozza.conflict || registra.isPending || invioAttivo || fase === "leggo" || !!nuovaFoto} onClick={() => void invia()}
+          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-base font-bold text-white disabled:opacity-60">
+          {registra.isPending ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : null}
+          {t("Invia all’ufficio")}
+        </button>
+      </div>
       </fieldset>
 
       {(daSpuntare.data?.length ?? 0) > 0 && (

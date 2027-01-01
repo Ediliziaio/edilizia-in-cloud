@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Download, FileArchive, FileSpreadsheet, FileText, ImageOff, Loader2 } from "lucide-react";
 import { DocumentFileLink } from "@/components/shared/DocumentFileLink";
+import { FotoZoom } from "@/components/ui/FotoZoom";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
@@ -32,7 +33,7 @@ export function FotoChat({ msg, className }: { msg: ConAllegato; className?: str
             <DialogDescription className="sr-only">{t("Foto a grandezza intera")}</DialogDescription>
             {href && <DocumentFileLink href={href} download={nome} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium hover:bg-muted"><Download className="h-4 w-4" />{t("Scarica")}</DocumentFileLink>}
           </div>
-          {href && <img src={href} alt={nome} className="mx-auto min-h-0 max-w-full flex-1 rounded-lg object-contain" style={{ maxHeight: "78dvh" }} />}
+          {href && <div className="h-[78dvh] min-h-0 overflow-hidden"><FotoZoom src={href} alt={nome} imgClassName="rounded-lg" /></div>}
         </DialogContent>
       </Dialog>
     </>

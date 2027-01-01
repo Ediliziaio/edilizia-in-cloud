@@ -984,7 +984,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
           preparaPreventivo={async (input) => ({ id: await preparaPreventivoComputo(input) })} />} />}
     </fieldset>
     </CorpoPreventivatore>
-    <nav aria-label={tr("Navigazione fasi")} className={`flex items-center justify-between gap-2 border-t pt-2 max-lg:sticky max-lg:z-30 max-lg:rounded-lg max-lg:border max-lg:bg-white dark:max-lg:bg-card max-lg:p-2 max-lg:shadow-md ${STICKY_BASSO}`}>
+    <nav aria-label={tr("Navigazione fasi")} data-piede-telefono="scorre" className={`flex items-center justify-between gap-2 border-t pt-2 max-lg:sticky max-lg:z-30 max-lg:rounded-lg max-lg:border max-lg:bg-white dark:max-lg:bg-card max-lg:p-2 max-lg:shadow-md ${STICKY_BASSO}`}>
       <Button variant="outline" disabled={step === 0 || caricando || esportando} onClick={() => cambiaFase(step - 1)} className="min-h-11"><ArrowLeft className="mr-1 h-4 w-4" />{tr("Indietro")}</Button>
       {/* Senza voci la cosa da fare è aggiungerne una: «Avanti» c'è, ma non è il bottone pieno. */}
       {step === 2 && !bozza.voci.length ? <Button variant="outline" disabled={caricando || esportando} onClick={() => cambiaFase(3)} className="min-h-11">{tr("Avanti")}</Button> : step < 4 && <QuotePrimaryButton disabled={caricando || esportando} onClick={() => cambiaFase(step === 0 ? 2 : step + 1)} className="min-h-11">{step === 0 ? tr("Vai al computo") : tr("Avanti")}</QuotePrimaryButton>}

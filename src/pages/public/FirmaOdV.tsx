@@ -1,5 +1,6 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
+import { useFirma } from "@/hooks/useFirma";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -64,8 +65,7 @@ function PropostaCliente({ token }: { token?: string }) {
   const [accepted, setAccepted] = useState(false);
   const [documentBusy,setDocumentBusy] = useState(false);
   const [reload, setReload] = useState(0);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const isDrawingRef = useRef(false);
+  const { riquadro, tela, cancella: cancellaFirma } = useFirma({ colore: "#1a1a1a", onTratto: () => setHasDrawn(true) });
 
   // Si passa dalla RPC e non dalla tabella: la policy anon che permetteva la
   // lettura diretta ("firma_token IS NOT NULL") esponeva TUTTE le varianti in
@@ -99,58 +99,8 @@ function PropostaCliente({ token }: { token?: string }) {
     }catch(e){toast.error(e instanceof Error?e.message:"Documento non disponibile");}finally{setDocumentBusy(false);}
   };
 
-  // ── Canvas drawing ────────────────────────────────────────────
-  const getPos = (e: React.MouseEvent | React.TouchEvent) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return { x: 0, y: 0 };
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    if ("touches" in e) {
-      return {
-        x: (e.touches[0].clientX - rect.left) * scaleX,
-        y: (e.touches[0].clientY - rect.top) * scaleY,
-      };
-    }
-    return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
-    };
-  };
-
-  const startDraw = (e: React.MouseEvent | React.TouchEvent) => {
-    e.preventDefault();
-    isDrawingRef.current = true;
-    const ctx = canvasRef.current?.getContext("2d");
-    if (!ctx) return;
-    const pos = getPos(e);
-    ctx.beginPath();
-    ctx.moveTo(pos.x, pos.y);
-  };
-
-  const draw = (e: React.MouseEvent | React.TouchEvent) => {
-    if (!isDrawingRef.current) return;
-    e.preventDefault();
-    const ctx = canvasRef.current?.getContext("2d");
-    if (!ctx) return;
-    const pos = getPos(e);
-    ctx.lineWidth = 2;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = "#1a1a1a";
-    ctx.lineTo(pos.x, pos.y);
-    ctx.stroke();
-    setHasDrawn(true);
-  };
-
-  const endDraw = () => { isDrawingRef.current = false; };
-
   const clearCanvas = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    cancellaFirma();
     setHasDrawn(false);
   };
 
@@ -159,7 +109,7 @@ function PropostaCliente({ token }: { token?: string }) {
     if (!hasDrawn || !token || !odv || !accepted || firmatoDa.trim().length < 2 || pageStatus === "submitting") return;
 
     // Guard: canvas must be serializable
-    const firmaData = canvasRef.current?.toDataURL("image/png");
+    const firmaData = tela.current?.toDataURL("image/png");
     if (!firmaData) {
       toast.error("Impossibile acquisire la firma. Riprova.");
       return;
@@ -346,14 +296,12 @@ function PropostaCliente({ token }: { token?: string }) {
             <div id="odv-firma-area" className="relative overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-white">
               {!hasDrawn && <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-slate-400">Firma qui</p>}
               <canvas
-                ref={canvasRef}
+                ref={riquadro}
                 width={460}
                 height={180}
                 aria-label="Riquadro della firma"
                 className="block w-full cursor-crosshair touch-none"
                 style={{ touchAction: "none" }}
-                onMouseDown={startDraw} onMouseMove={draw} onMouseUp={endDraw} onMouseLeave={endDraw}
-                onTouchStart={startDraw} onTouchMove={draw} onTouchEnd={endDraw}
               />
             </div>
             {hasDrawn && (

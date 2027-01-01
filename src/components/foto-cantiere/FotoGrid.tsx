@@ -3,6 +3,7 @@ import { Camera, ChevronLeft, ChevronRight, ExternalLink, Loader2, Trash2 } from
 import { format, parseISO } from 'date-fns';
 import { FotoCantiere } from '@/hooks/useFotoCantiere';
 import { formatDateTime } from '@/lib/formatters';
+import { FotoZoom } from '@/components/ui/FotoZoom';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -63,11 +64,15 @@ function FotoInGrande({
           <DialogDescription>{t("Foto {indice} di {n}. Usa le frecce per scorrere.", { indice: indice + 1, n: foto.length })}</DialogDescription>
         </DialogHeader>
 
-        <div className="relative flex min-h-[240px] max-h-[70vh] items-center justify-center bg-black">
+        <div className="relative flex h-[70vh] max-h-[70vh] min-h-[240px] items-center max-md:h-[60dvh] justify-center bg-black">
           {carica ? (
             <Loader2 className="h-6 w-6 animate-spin text-white/70" aria-label={t("Caricamento foto")} />
           ) : url ? (
-            <img src={url} alt={corrente.descrizione ?? t("Foto cantiere")} className="max-h-[70vh] w-auto max-w-full object-contain" />
+            <FotoZoom
+              src={url}
+              alt={corrente.descrizione ?? t("Foto cantiere")}
+              onScorri={(v) => { if (v > 0 ? dopo : prima) onVai(indice + v); }}
+            />
           ) : (
             <p className="text-sm text-white/70">{t("Immagine non disponibile")}</p>
           )}
@@ -76,7 +81,7 @@ function FotoInGrande({
               type="button"
               onClick={() => onVai(indice - 1)}
               aria-label={t("Foto precedente")}
-              className="absolute left-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+              className="absolute left-2 top-1/2 flex peer-data-[ingrandita=true]:hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -86,7 +91,7 @@ function FotoInGrande({
               type="button"
               onClick={() => onVai(indice + 1)}
               aria-label={t("Foto successiva")}
-              className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+              className="absolute right-2 top-1/2 flex peer-data-[ingrandita=true]:hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
             >
               <ChevronRight className="h-5 w-5" />
             </button>

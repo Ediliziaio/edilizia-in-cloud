@@ -66,6 +66,7 @@ export function PiedePreventivatore({ stato, avviso, children, telefono, classNa
   return (
     <div
       data-ui="piede-preventivatore"
+      data-piede-telefono="scorre"
       className={cn(
         "sticky z-30 mt-auto shrink-0 border-t border-slate-200 bg-white/95 shadow-[0_-4px_12px_rgba(15,23,42,0.08)] backdrop-blur",
         "max-md:mx-2 max-md:rounded-xl max-md:border",

@@ -3,8 +3,9 @@
  * Pattern ripreso dalla firma cliente di src/components/interventi/RapportinoForm.tsx.
  * onChange riceve il dataURL PNG della firma, o null quando la firma viene cancellata.
  */
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Eraser } from "lucide-react";
+import { useFirma } from "@/hooks/useFirma";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface FirmaPadProps {
@@ -14,70 +15,16 @@ interface FirmaPadProps {
 
 export function FirmaPad({ label, onChange }: FirmaPadProps) {
   const t = useT();
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const isDrawingRef = useRef(false);
-  const hasDrawnRef = useRef(false);
   const [hasDrawn, setHasDrawn] = useState(false);
 
-  const getPos = (e: React.MouseEvent | React.TouchEvent) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return { x: 0, y: 0 };
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    if ("touches" in e) {
-      return {
-        x: (e.touches[0].clientX - rect.left) * scaleX,
-        y: (e.touches[0].clientY - rect.top) * scaleY,
-      };
-    }
-    return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
-    };
-  };
-
-  const startDraw = (e: React.MouseEvent | React.TouchEvent) => {
-    isDrawingRef.current = true;
-    const ctx = canvasRef.current?.getContext("2d");
-    if (!ctx) return;
-    const pos = getPos(e);
-    ctx.beginPath();
-    ctx.moveTo(pos.x, pos.y);
-  };
-
-  const draw = (e: React.MouseEvent | React.TouchEvent) => {
-    if (!isDrawingRef.current) return;
-    const ctx = canvasRef.current?.getContext("2d");
-    if (!ctx) return;
-    const pos = getPos(e);
-    ctx.lineWidth = 2;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = "#1a1a1a";
-    ctx.lineTo(pos.x, pos.y);
-    ctx.stroke();
-    if (!hasDrawnRef.current) {
-      hasDrawnRef.current = true;
-      setHasDrawn(true);
-    }
-  };
-
-  const endDraw = () => {
-    if (!isDrawingRef.current) return;
-    isDrawingRef.current = false;
-    // Emetti il dataURL solo se c'è effettivamente un tratto disegnato
-    if (hasDrawnRef.current && canvasRef.current) {
-      onChange(canvasRef.current.toDataURL("image/png"));
-    }
-  };
+  const { riquadro, cancella: cancellaFirma } = useFirma({
+    colore: "#1a1a1a",
+    onTratto: () => setHasDrawn(true),
+    onFine: (tela) => onChange(tela.toDataURL("image/png")),
+  });
 
   const clearCanvas = () => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
-    isDrawingRef.current = false;
-    hasDrawnRef.current = false;
+    cancellaFirma();
     setHasDrawn(false);
     onChange(null);
   };
@@ -99,19 +46,11 @@ export function FirmaPad({ label, onChange }: FirmaPadProps) {
       </div>
       <div className="overflow-hidden rounded-xl border border-dashed border-border bg-white">
         <canvas
-          ref={canvasRef}
+          ref={riquadro}
           width={560}
           height={210}
           className="w-full touch-none cursor-crosshair"
           style={{ touchAction: "none" }}
-          onMouseDown={startDraw}
-          onMouseMove={draw}
-          onMouseUp={endDraw}
-          onMouseLeave={endDraw}
-          onTouchStart={startDraw}
-          onTouchMove={draw}
-          onTouchEnd={endDraw}
-          onTouchCancel={endDraw}
           aria-label={t("Area {cosa}", { cosa: label.toLowerCase() })}
         />
       </div>
