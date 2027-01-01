@@ -320,11 +320,11 @@ export default function ProgrammazioneGiornata() {
   /** Dai 1280 px viste, modi e giorno stanno in una barra sola; sotto, i modi hanno una riga loro. */
   const barraStretta = useSottoLarghezza(1280);
   /** Sul telefono il giorno è una pagina sua: le altre viste (settimana, mese, mappa, appunti) restano quelle. */
-  const giornoTelefono = mobile && ["lavagna", "giorno", "ibrida"].includes(vista);
-  /** Girato di lato un telefono supera i 768 px: il percorso già aperto non deve sparire. */
+  const paginaLavoro = usePaginaLavoro(), cambiaTelefono = paginaLavoro.aperto?.cosa ? paginaLavoro.aperto : null;
+  const giornoTelefono = (mobile || (!!paginaLavoro.aperto && telefonoDiLato())) && ["lavagna", "giorno", "ibrida"].includes(vista);
+  /** Girato di lato un telefono supera i 768 px: il percorso e il lavoro già aperti non devono sparire. */
   const percorsoAperto = (mobile || telefonoDiLato()) && parametri.get("programma") === "1";
   const [daSpostare, setDaSpostare] = useState<string | null>(null);
-  const paginaLavoro = usePaginaLavoro(), cambiaTelefono = paginaLavoro.aperto?.cosa ? paginaLavoro.aperto : null;
   const idPannelli = useId();
   const lavagnaVisibile = vista === "lavagna" || vista === "ibrida" || vista === "note";
   const [pannelli,cambiaPannelli]=usePannelli(user?.id && companyId ? "eic.pannelli."+JSON.stringify([companyId,user.id,auth.viewAsUserId,auth.viewAsRole,mobile]) : null,mobile);
