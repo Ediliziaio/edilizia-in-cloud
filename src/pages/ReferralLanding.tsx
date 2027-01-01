@@ -9,7 +9,7 @@ import { CheckCircle, ArrowRight, Loader2 } from 'lucide-react';
 export default function ReferralLanding() {
   const { code }     = useParams<{ code: string }>();
   const navigate     = useNavigate();
-  const [referrer, setReferrer] = useState<any>(null);
+  const [referrer, setReferrer] = useState<{ name: string | null; referral_tiers: { name: string | null; icon: string | null } | null } | null>(null);
   const [loading, setLoading]   = useState(true);
   const [invalid, setInvalid]   = useState(false);
 

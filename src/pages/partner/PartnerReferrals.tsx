@@ -112,7 +112,7 @@ export default function PartnerReferrals() {
   return (
     <div className="space-y-5 p-3 sm:p-6 max-w-6xl mx-auto">
       <PartnerPageHeading title="Referenze" description="Segui le aziende segnalate dalla registrazione all’attivazione." actions={<><ReportRete titolo="Referenze" sintesi={`${filtered.length} di ${referrals.length} referenze · Valore ${formatCurrency(totals.revenue)}`}
-        righe={filtered.map(r => ({ Azienda: r.companies?.name || r.company_id || "—", Stato: statusLabel[r.status] || r.status,
+        righe={filtered.map(r => ({ Azienda: r.companies?.name || r.company_id || "—", Stato: r.fraud_status === "blocked" ? "Bloccato" : r.fraud_status === "review" ? "In verifica" : statusLabel[r.status] || r.status,
           Data: new Date(r.created_at).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" }),
           "Valore €": Number(r.revenue || 0).toFixed(2), "Commissione €": Number(r.commission_amount || 0).toFixed(2) }))} />
         <PartnerPageLink to="/partner/link">Apri il tuo link</PartnerPageLink></>} />
@@ -146,13 +146,15 @@ export default function PartnerReferrals() {
                 <Input className="pl-8 w-full sm:w-64" aria-label="Cerca azienda o identificativo" placeholder="Cerca azienda o ID…" value={search} onChange={(e) => setSearch(e.target.value)} />
               </div>
               <Select value={status} onValueChange={setStatus}>
-                <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Filtra per stato" className="w-40"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tutti gli stati</SelectItem>
                   <SelectItem value="registered">Registrati</SelectItem>
                   <SelectItem value="active">Attivi</SelectItem>
                   <SelectItem value="paying">Paganti</SelectItem>
                   <SelectItem value="approved">Approvati</SelectItem>
+                  <SelectItem value="rejected">Rifiutati</SelectItem>
+                  <SelectItem value="expired">Scaduti</SelectItem>
                 </SelectContent>
               </Select>
             </div>

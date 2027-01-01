@@ -66,7 +66,7 @@ export default function PartnerDashboard() {
       }))];
       const { data: plans, error } = planIds.length
         ? await supabase.from("subscription_plans").select("id, name").in("id", planIds)
-        : { data: [], error: null };
+        : { data: [] as { id: string; name: string }[], error: null };
       if (error) throw error;
       return rows.map(rc => {
         const company = companies.get(rc.company_id ?? "");
