@@ -26,6 +26,12 @@ export function eventoVisibile(e: Evento): Evento {
 export function archivioVisibile(dati: Dati): Dati {
   return {
     ...dati,
+    // I cataloghi già configurati possono ancora includere il vecchio documento.
+    schede: dati.schede.map((s) =>
+      s.id === "visure"
+        ? { ...s, opzioni: s.opzioni.filter((voce) => voce !== "Estratto di mappa") }
+        : s,
+    ),
     richieste: dati.richieste.map((r) => ({
       ...r,
       partner: etichetta(r.partner || ""),

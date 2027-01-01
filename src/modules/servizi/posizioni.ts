@@ -39,7 +39,10 @@ export function posizione(path: string, search: string) {
   )
     return "contratti";
   if (/^marketing\/preventivi(\/|$)/.test(p)) return "preventivi";
-  const tab = new URLSearchParams(search).get("tab");
+  const params = new URLSearchParams(search);
+  const tab = params.get("tab");
+  if (p === "clienti" && params.get("tipo") === "committenti") return "committenti";
+  if (p === "documenti" && tab === "fiscalita") return "fisco";
   if (
     (p === "ordini" && tab === "acquisto") ||
     p.startsWith("ordini-acquisto/")
@@ -57,7 +60,7 @@ export function posizione(path: string, search: string) {
     return "subappaltatori";
   if (p === "documenti" && tab === "incassi") return "incassi";
   if (p === "documenti")
-    return new URLSearchParams(search).get("tipo") === "preventivo"
+    return params.get("tipo") === "preventivo"
       ? "preventivi"
       : "documenti";
   if (/^controllo-gestione(\/|$)/.test(p)) return "gestione";
@@ -100,32 +103,11 @@ export function collegamento({ servizio, titolo, voce }: Pulsante) {
   return { titolo, url: "/azienda/servizi?" + query };
 }
 
-export const soglie: Record<string, [string, number, number]> = {
-  auto_credito: [
-    "Giorni di ritardo oltre i quali proporre il recupero",
-    60,
-    3650,
-  ],
-  auto_margine: ["Margine inferiore a (%)", 10, 100],
-  auto_campagna: ["Giorni senza nuove opportunità", 30, 3650],
-  auto_fornitore: ["Giorni dalla creazione del fornitore", 7, 3650],
-  auto_iban: ["Giorni dalla modifica delle coordinate", 7, 3650],
-  auto_visura: ["Mesi dall’ultima visura aziendale", 6, 120],
-};
-export const eventi: Record<string, string[]> = {
-  scadenze: ["auto_credito"],
-  documenti: ["auto_credito"],
-  fattura: ["auto_credito"],
-  incassi: ["auto_credito"],
-  gestione: ["auto_margine"],
-  lavoro: ["auto_enea", "auto_margine"],
-  cantieri: ["auto_enea", "auto_margine"],
-  opportunita: ["auto_campagna"],
-  preventivi: ["auto_contratto"],
-  fornitori: ["auto_iban", "auto_fornitore"],
-  tesoreria: ["auto_iban"],
-  azienda: ["auto_visura"],
-};
+// Le vecchie origini restano leggibili nello storico delle richieste.
+export const paginePulsante = Object.fromEntries(
+  Object.entries(pagine).filter(([pagina]) => !pagina.startsWith("auto_")),
+);
+
 export function riferimento(pagina: string, path: string) {
   if (!["fattura", "lavoro", "contatti"].includes(pagina)) return;
   return path.match(
