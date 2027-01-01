@@ -1,6 +1,6 @@
 -- 20300214091000_acconto_non_paga_il_sal.sql
 --
--- IN ATTESA: non è applicata. Non dipende dall'altra migrazione in attesa né dall'app: si può applicare da sola.
+-- Applicata in produzione il 01/01/2027. Non dipende dalla migrazione 20300214090000 né dall'app.
 --
 -- Il netto di un SAL è già senza l'acconto recuperato (20290415120000). Ma per pagare il SAL
 -- «pagamenti_sal_candidati» offriva anche il pagamento della fattura d'acconto, e la finestra lo

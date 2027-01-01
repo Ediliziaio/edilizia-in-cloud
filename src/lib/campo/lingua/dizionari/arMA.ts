@@ -6565,6 +6565,7 @@ const dizionario: Dizionario = {
   "Contratto creato in bozza.": "الكونطرا تصاوبات فالمسودة.",
   "Voci aggiunte al contratto in bozza.": "البنود تزادو للكونطرا فالمسودة.",
   "Contratto non creato.": "الكونطرا ما تصاوباتش.",
+  "Non so ancora se il contratto è stato salvato. Controlla la connessione e riprova: non si crea un doppione.": "مازال ما عرفتش واش الكونطرا تسجلات. شوف الكونيكسيون وعاود جرب: ما غاديش تصاوب وحدة مكررة.",
   "Controlla lavorazioni e quantità da quotare.": "شوف الخدمات والكميات اللي خاصهم يتقوّمو.",
   "Una richiesta può contenere fino a {n} voci.": "طلب واحد يقدر يكون فيه حتى {n} بنود.",
   "Non riesco a preparare il computo. Riprova.": "ماقدرتش نوجد الميتري. عاود جرب.",

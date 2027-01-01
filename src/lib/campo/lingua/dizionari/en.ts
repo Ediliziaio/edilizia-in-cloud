@@ -6565,6 +6565,7 @@ const dizionario: Dizionario = {
   "Contratto creato in bozza.": "Contract created as draft.",
   "Voci aggiunte al contratto in bozza.": "Items added to the draft contract.",
   "Contratto non creato.": "Contract not created.",
+  "Non so ancora se il contratto è stato salvato. Controlla la connessione e riprova: non si crea un doppione.": "We don't know yet whether the contract was saved. Check your connection and try again: no duplicate will be created.",
   "Controlla lavorazioni e quantità da quotare.": "Check work items and quantities to be priced.",
   "Una richiesta può contenere fino a {n} voci.": "A request can contain up to {n} items.",
   "Non riesco a preparare il computo. Riprova.": "I can't prepare the bill of quantities. Try again.",

@@ -6565,6 +6565,7 @@ const dizionario: Dizionario = {
   "Contratto creato in bozza.": "Vertrag als Entwurf erstellt.",
   "Voci aggiunte al contratto in bozza.": "Positionen zum Vertragsentwurf hinzugefügt.",
   "Contratto non creato.": "Vertrag nicht erstellt.",
+  "Non so ancora se il contratto è stato salvato. Controlla la connessione e riprova: non si crea un doppione.": "Noch ist nicht klar, ob der Vertrag gespeichert wurde. Prüfe die Verbindung und versuche es erneut: Es entsteht kein Duplikat.",
   "Controlla lavorazioni e quantità da quotare.": "Prüf die anzubietenden Arbeiten und Mengen.",
   "Una richiesta può contenere fino a {n} voci.": "Eine Anfrage kann bis zu {n} Positionen enthalten.",
   "Non riesco a preparare il computo. Riprova.": "Ich kann die Mengenermittlung nicht vorbereiten. Versuch es noch einmal.",

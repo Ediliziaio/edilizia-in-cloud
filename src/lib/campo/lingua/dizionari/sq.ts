@@ -7474,6 +7474,7 @@ const dizionario: Dizionario = {
   "Contratto creato in bozza.": "Kontrata u krijua si draft.",
   "Voci aggiunte al contratto in bozza.": "Zërat u shtuan në kontratën draft.",
   "Contratto non creato.": "Kontrata nuk u krijua.",
+  "Non so ancora se il contratto è stato salvato. Controlla la connessione e riprova: non si crea un doppione.": "Nuk e di ende nëse kontrata u ruajt. Kontrollo lidhjen dhe provo përsëri: nuk krijohet një kopje e dyfishtë.",
   "Controlla lavorazioni e quantità da quotare.": "Kontrollo punimet dhe sasitë për t'u kuotuar.",
   "Una richiesta può contenere fino a {n} voci.": "Një kërkesë mund të përmbajë deri në {n} zëra.",
   "Non riesco a preparare il computo. Riprova.": "Nuk arrij të përgatis preventivin metrik. Provo përsëri.",

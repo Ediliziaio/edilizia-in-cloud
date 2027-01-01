@@ -6565,6 +6565,7 @@ const dizionario: Dizionario = {
   "Contratto creato in bozza.": "العقد اتعمل كمسودة.",
   "Voci aggiunte al contratto in bozza.": "البنود اتضافت لمسودة العقد.",
   "Contratto non creato.": "العقد معملش.",
+  "Non so ancora se il contratto è stato salvato. Controlla la connessione e riprova: non si crea un doppione.": "لسه مش معروف إذا كان العقد اتحفظ. راجع الاتصال وجرّب تاني: مش هيتعمل عقد مكرر.",
   "Controlla lavorazioni e quantità da quotare.": "راجع بنود الشغل والكميات اللي محتاجة تتسعّر.",
   "Una richiesta può contenere fino a {n} voci.": "الطلب الواحد ممكن يكون فيه لحد {n} بند.",
   "Non riesco a preparare il computo. Riprova.": "مش قادر أجهّز حصر الكميات. حاول تاني.",

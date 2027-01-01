@@ -7474,6 +7474,7 @@ const dizionario: Dizionario = {
   "Contratto creato in bozza.": "Contract creat în ciornă.",
   "Voci aggiunte al contratto in bozza.": "Articole adăugate la contractul în ciornă.",
   "Contratto non creato.": "Contractul nu a fost creat.",
+  "Non so ancora se il contratto è stato salvato. Controlla la connessione e riprova: non si crea un doppione.": "Nu știu încă dacă contractul a fost salvat. Verifică conexiunea și încearcă din nou: nu se creează un duplicat.",
   "Controlla lavorazioni e quantità da quotare.": "Verifică lucrările și cantitățile de cotat.",
   "Una richiesta può contenere fino a {n} voci.": "O cerere poate conține până la {n} articole.",
   "Non riesco a preparare il computo. Riprova.": "Nu pot pregăti antemăsurătoarea. Mai încearcă.",

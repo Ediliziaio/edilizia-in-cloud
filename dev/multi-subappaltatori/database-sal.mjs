@@ -81,4 +81,4 @@ export const conOrigine = db => {
   const s = leggi('migrations-pending/20300214090000_affida_righe_e_origine_sal.sql');
   return db.exec('begin;' + s.slice(s.indexOf('-- ── SAL: da dove viene')));
 };
-export const conAcconto = db => db.exec(leggi('migrations-pending/20300214091000_acconto_non_paga_il_sal.sql'));
+export const conAcconto = db => db.exec(leggi('migrations/20300214091000_acconto_non_paga_il_sal.sql'));
