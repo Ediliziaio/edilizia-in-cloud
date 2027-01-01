@@ -6,16 +6,18 @@ import { CampanellaCampo } from "@/components/campo/CampanellaCampo";
 import type { Notification } from "@/hooks/useNotifications";
 
 const stato = vi.hoisted(() => ({
-  leggi: vi.fn(), leggiTutte: vi.fn(), chiudi: vi.fn(), aggiorna: vi.fn(),
+  leggi: vi.fn(), leggiTutte: vi.fn(), chiudi: vi.fn(), chiudiTante: vi.fn(), spegni: vi.fn(), aggiorna: vi.fn(),
   voci: [] as Notification[], online: true, errore: false,
 }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "utente" }, effectiveCompany: { id: "azienda" }, viewAsUserId: null as string | null }) }));
+vi.mock("@/hooks/useUserNotificationPrefs", () => ({ useSpegniGruppoAvvisi: () => ({ mutate: stato.spegni, isPending: false, isSuccess: false }) }));
 vi.mock("@/hooks/campo/useNetworkStatus", () => ({ useNetworkStatus: () => stato.online }));
 vi.mock("@/hooks/useNotifications", () => ({
   useNotifications: (_enabled: boolean, { avvisiAzienda }: { avvisiAzienda: boolean }) => {
     const notifications = stato.voci.filter(n => avvisiAzienda || n.type !== "lifecycle");
     return { notifications, unreadCount: notifications.filter(n => !n.is_read).length,
       unreadMessagesCount: notifications.filter(n => !n.is_read && n.type !== "lifecycle").length,
-      markAsRead: stato.leggi, markAllAsRead: stato.leggiTutte, dismiss: stato.chiudi,
+      markAsRead: stato.leggi, markAllAsRead: stato.leggiTutte, dismiss: stato.chiudi, dismissMany: stato.chiudiTante,
       refresh: stato.aggiorna, isError: stato.errore, isLoading: false, isRefreshing: false, isMarkingAll: false };
   },
 }));
@@ -79,4 +81,25 @@ it("mantiene l’avviso aziendale e rende indisponibili le modifiche quando manc
   expect(pannello.getByRole("status")).toHaveTextContent("Sei offline");
   expect(pannello.getByRole("button", { name: "Tutte lette" })).toBeDisabled();
   expect(pannello.getByRole("button", { name: "Chiudi avviso · Controlla la liquidità" })).toBeDisabled();
+});
+
+it("quattro scadenze dello stesso tipo stanno in una riga sola, anche sul telefono: si nascondono insieme o non arrivano più", () => {
+  const scadenze = [1, 2, 3, 4].map(n => voce({ id: `m${n}`, type: "mezzo_scadenza", title: `Revisione furgone ${n}`, entity_type: "mezzo", entity_id: `e${n}` }));
+  stato.voci = [...scadenze, voce({ id: "solo", type: "ticket", title: "Ticket nuovo" })];
+  const pannello = apri();
+  const riga = pannello.getByText("Mezzi e attrezzature").closest("details") as HTMLElement;
+  expect(within(riga).getByText("4 avvisi · Revisione furgone 1")).toBeInTheDocument();
+  expect(within(riga).queryByText("Ticket nuovo")).toBeNull();
+  fireEvent.click(within(riga).getByText("Mezzi e attrezzature"));
+  fireEvent.click(within(riga).getByText("Nascondi tutte"));
+  expect(stato.chiudiTante).toHaveBeenCalledWith(["m1", "m2", "m3", "m4"]);
+  fireEvent.click(within(riga).getByText("Non ricevere più"));
+  expect(stato.spegni).toHaveBeenCalledWith("mezzi", expect.anything());
+});
+
+it("tre restano tre righe: il mucchio serve solo quando sono tante", () => {
+  stato.voci = [1, 2, 3].map(n => voce({ id: `m${n}`, type: "mezzo_scadenza", title: `Revisione furgone ${n}` }));
+  const pannello = apri();
+  expect(pannello.queryByText("Mezzi e attrezzature")).toBeNull();
+  expect(pannello.getByText("Revisione furgone 3")).toBeInTheDocument();
 });

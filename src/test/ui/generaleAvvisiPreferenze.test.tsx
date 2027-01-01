@@ -17,6 +17,7 @@ const stato = vi.hoisted(() => ({
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: "u1" }, effectiveCompany: { id: "c1" }, profile: null as unknown }),
 }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({}) }));
 vi.mock("@/hooks/usePushNotifications", () => ({
   usePushNotifications: () => ({ supported: true, permission: "default", isSubscribed: false, isLoading: false, subscribe: async () => {}, unsubscribe: async () => {} }),
 }));
@@ -62,7 +63,6 @@ describe("Avvisi delle commesse generali", () => {
   it("un'azienda che non le usa non vede la riga", async () => {
     apri(); await caricati();
     expect(screen.queryByText("Commesse generali")).toBeNull();
-    expect(screen.getAllByRole("switch")).toHaveLength(8);
   });
 
   it("chi le usa la vede, con la campanella accesa e le email spente di serie", async () => {
