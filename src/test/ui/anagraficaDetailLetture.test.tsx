@@ -18,8 +18,9 @@ vi.mock("@/integrations/supabase/client", () => ({
     }),
   },
 }));
+const scheda = vi.hoisted(() => ({ assente: false, refetch: vi.fn() }));
 vi.mock("@/hooks/useAnagraficheNative", () => ({
-  useAnagraficaNative: () => ({ data: { id: "a", ragione_sociale: "Cliente", fatturato_totale: 1000, numero_fatture: 1 } }),
+  useAnagraficaNative: () => scheda.assente ? { data: null, isEnabled: true, isLoading: false, refetch: scheda.refetch } : ({ data: { id: "a", ragione_sociale: "Cliente", fatturato_totale: 1000, numero_fatture: 1 } }),
 }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ solaLettura: true }) }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda" }));
@@ -45,7 +46,15 @@ function apri() {
   </QueryClientProvider>);
   return client;
 }
-afterEach(() => { cleanup(); leggi.mockReset(); });
+afterEach(() => { cleanup(); leggi.mockReset(); scheda.assente = false; });
+it("per una scheda non disponibile termina il caricamento e permette di riprovare", () => {
+  scheda.assente = true;
+  leggi.mockResolvedValue(pagina([]));
+  apri();
+  expect(screen.getByRole("alert")).toHaveTextContent("Anagrafica non disponibile");
+  fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+  expect(scheda.refetch).toHaveBeenCalledOnce();
+});
 type Pagina = { data: unknown[] | null; count: number | null; error: { message: string } | null };
 const pagina = (data: unknown[], count: number | null = data.length): Pagina => ({ data, count, error: null });
 const errore: Pagina = { data: null, error: { message: "errore" }, count: null };

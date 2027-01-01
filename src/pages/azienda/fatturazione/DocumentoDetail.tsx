@@ -94,7 +94,7 @@ export default function DocumentoDetail() {
   const inPopup = useDentroPopupDocumento();
   const telefono = useIsMobile();
   const navigate = useNavigaDocumento();
-  const { data: doc, isLoading, refetch } = useDocumentoFiscale(id);
+  const { data: doc, isLoading, isEnabled, refetch } = useDocumentoFiscale(id);
   useTitoloScheda([doc?.numero, nomeCliente(doc?.cliente_snapshot as never)].filter(Boolean).join(" · "));
   const rateQuery = useRateDellaFattura(id);
   const rateCommessa = rateQuery.data ?? [];
@@ -130,7 +130,14 @@ export default function DocumentoDetail() {
     return () => window.clearInterval(giro);
   }, [fase, refetch]);
 
-  if (isLoading || !doc) {
+  if (!doc && !isLoading) {
+    return <div role="alert" className="space-y-3 p-6 text-center">
+      <p>{t("Documento non disponibile.")}</p>
+      {id && isEnabled && <Button variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button>}
+    </div>;
+  }
+
+  if (!doc) {
     return <div className="flex items-center justify-center h-96"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
   }
 
