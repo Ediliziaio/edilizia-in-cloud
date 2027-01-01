@@ -17598,6 +17598,8 @@ const dizionario: Dizionario = {
   "Chiudi dettagli": "Mbyll detajet",
   "Prepara contratto": "Përgatit kontratën",
   "Prepara email": "Përgatit email-in",
+  "Sostituita il {data}": "Zëvendësuar më {data}",
+  "Sostituita il {data} da {nome}": "Zëvendësuar më {data} nga {nome}",
   "Offerta del {data}": "Oferta e {data}",
   "Non riesco a scaricare il PDF.": "Nuk arrij ta shkarkoj PDF-në.",
   "Segna come inviata": "Shëno si të dërguar",

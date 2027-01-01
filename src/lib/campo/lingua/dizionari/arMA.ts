@@ -16662,6 +16662,8 @@ const dizionario: Dizionario = {
   "Chiudi dettagli": "سد التفاصيل",
   "Prepara contratto": "وجّد الكونطرا",
   "Prepara email": "وجّد الإيميل",
+  "Sostituita il {data}": "تبدّل نهار {data}",
+  "Sostituita il {data} da {nome}": "تبدّل نهار {data} من طرف {nome}",
   "Offerta del {data}": "العرض ديال {data}",
   "Non riesco a scaricare il PDF.": "ما قدرتش ننزّل PDF.",
   "Segna come inviata": "علّم بلي تصيفط",

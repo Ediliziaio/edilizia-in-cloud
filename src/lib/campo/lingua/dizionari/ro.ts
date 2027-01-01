@@ -17598,6 +17598,8 @@ const dizionario: Dizionario = {
   "Chiudi dettagli": "Închide detaliile",
   "Prepara contratto": "Pregătește contractul",
   "Prepara email": "Pregătește emailul",
+  "Sostituita il {data}": "Înlocuită la {data}",
+  "Sostituita il {data} da {nome}": "Înlocuită la {data} de {nome}",
   "Offerta del {data}": "Oferta din {data}",
   "Non riesco a scaricare il PDF.": "Nu reușesc să descarc PDF-ul.",
   "Segna come inviata": "Marchează ca trimisă",

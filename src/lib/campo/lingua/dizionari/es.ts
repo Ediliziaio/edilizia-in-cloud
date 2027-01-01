@@ -16662,6 +16662,8 @@ const dizionario: Dizionario = {
   "Chiudi dettagli": "Cerrar detalles",
   "Prepara contratto": "Preparar contrato",
   "Prepara email": "Preparar email",
+  "Sostituita il {data}": "Sustituida el {data}",
+  "Sostituita il {data} da {nome}": "Sustituida el {data} por {nome}",
   "Offerta del {data}": "Oferta del {data}",
   "Non riesco a scaricare il PDF.": "No consigo descargar el PDF.",
   "Segna come inviata": "Marcar como enviada",

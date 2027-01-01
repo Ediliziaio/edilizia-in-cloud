@@ -739,6 +739,23 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
                   <span className="break-words">{v.descrizione}</span>
                   <span className="block text-xs text-muted-foreground">{[r.risposta!.escluse.includes(v.id) && t("La ditta non la fa"), r.risposta!.note[v.id]].filter(Boolean).join(" · ")}</span></li>)}
               </ul>}
+              {!!r.revisioni?.length && <section aria-label={t("Versioni precedenti")} className="rounded-lg border text-sm">
+                <h5 className="border-b px-3 py-2 text-xs font-semibold">{t("Versioni precedenti")}</h5>
+                <ul className="divide-y">{[...r.revisioni].reverse().map((v) => {
+                  const suo = riepilogoOfferta(r.righe, v.offerta.prezzi);
+                  return <li key={v.il}><details>
+                    <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-x-3 px-3 py-2">
+                      <span className="min-w-0 break-words">{t("Offerta del {data}", { data: dataIt(v.offerta.data) })}{v.offerta.riferimento && ` · ${v.offerta.riferimento}`}
+                        <span className="block text-xs text-muted-foreground">{v.chi ? t("Sostituita il {data} da {nome}", { data: dataIt(v.il), nome: v.chi }) : t("Sostituita il {data}", { data: dataIt(v.il) })}</span></span>
+                      <span className="text-right font-medium tabular-nums">{formatCurrency(suo.totale)}
+                        {suo.parziale && <span className="block text-xs font-normal text-muted-foreground">{t("{n} di {totale} voci quotate", { n: suo.quotate, totale: r.righe.length })}</span>}</span>
+                    </summary>
+                    <ul className="space-y-1 border-t bg-muted/25 px-3 py-2 text-xs">{r.righe.filter((x) => v.offerta.prezzi[x.id] != null || r.offerta?.prezzi[x.id] != null).map((x) =>
+                      <li key={x.id} className="flex justify-between gap-3"><span className="min-w-0 break-words">{x.descrizione}</span>
+                        <span className="shrink-0 tabular-nums">{v.offerta.prezzi[x.id] == null ? "—" : formatCurrency(v.offerta.prezzi[x.id])}{x.unita && ` / ${x.unita}`}</span></li>)}</ul>
+                  </details></li>;
+                })}</ul>
+              </section>}
               <ComputoSubappaltoAnteprima dati={r} richiesta={r} />
             </div>}
             {inModifica && contrattoId && <p role="status">{t("Un altro operatore ha collegato il contratto. L’offerta è ora in sola lettura.")}</p>}
