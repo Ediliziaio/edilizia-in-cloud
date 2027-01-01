@@ -5,6 +5,7 @@
  * «Sano» finché non c'è una stima a fine lavori, e lo stato segue la stima e non i costi di oggi.
  */
 import { costiDelLavoro, margineAffidabile } from "@/lib/marginalita/fasceMargine";
+import type { MaterialiDaComprare } from "@/lib/marginalita/materialiDaComprare";
 
 export interface AvanzamentoLavoro {
   work_state?: "open" | "completed" | "support" | "cancelled";
@@ -17,6 +18,9 @@ export interface RigaEconomica {
   preventivo_totale: number | null;
   consuntivo: number | null;
   costo_provvigioni?: number | null;
+  costo_acquisti?: number | null;
+  costo_materiali_magazzino?: number | null;
+  costo_errori?: number | null;
   movimenti_magazzino_senza_costo?: number | null;
   work_start_date: string | null;
   percentuale_avanzamento: number | null;
@@ -34,11 +38,16 @@ export function lavoroFinito(riga: Pick<RigaEconomica, "percentuale_avanzamento"
  * Margine % sul contratto a fine lavori, prima della struttura. Vince il costo previsto della commessa, se c'è per
  * tutte le lavorazioni (lo stesso conto del cruscotto); altrimenti la proiezione dall'avanzamento, che sotto il 20%
  * non esiste. Mai meglio dei costi già registrati.
+ *
+ * Con l'avanzamento crescono solo manodopera, ditte, altri costi diretti e rimborsi. La merce comprata non si
+ * ricompra: si aggiunge quella che manca, al suo prezzo. Se non si sa quanta ne manca resta la proiezione prudente,
+ * che fa crescere tutto.
  */
 export function margineFineLavori(
   riga: RigaEconomica,
   avanzamento?: AvanzamentoLavoro | null,
   previsto?: { costo: number; parziale: boolean } | null,
+  materiali?: MaterialiDaComprare | null,
 ): number | null {
   if (!margineAffidabile(riga) || lavoroFinito(riga, avanzamento)) return null;
   const ricavo = numero(riga.preventivo_totale);
@@ -49,6 +58,12 @@ export function margineFineLavori(
     return ((ricavo - aFine) / ricavo) * 100;
   }
   if (!avanzamento || avanzamento.margine_atteso_perc === null || numero(avanzamento.pct_avanzamento) <= 0) return null;
+  const comprati = numero(riga.costo_acquisti) + numero(riga.costo_materiali_magazzino);
+  if (materiali && !materiali.senzaPrezzo && comprati > 0) {
+    const cresce = Math.max(0, registrati - comprati - numero(riga.costo_errori) - numero(riga.costo_provvigioni));
+    const aFine = registrati - cresce + cresce / Math.min(1, avanzamento.pct_avanzamento) + materiali.costo;
+    return ((ricavo - aFine) / ricavo) * 100;
+  }
   return Math.min(avanzamento.margine_atteso_perc, ((ricavo - registrati) / ricavo) * 100);
 }
 

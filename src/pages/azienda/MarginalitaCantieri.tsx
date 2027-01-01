@@ -25,6 +25,7 @@ import { useMarginalitaCommesse } from "@/hooks/controlloGestione/useMarginalita
 import { calculateOrderStructureImpact, strutturaResidua } from "@/lib/controlloGestione/strutturaCommessa";
 import { leggiCostoPrevistoCommesse } from "@/lib/orders/costoPrevistoCommesse";
 import { lavoroFinito, margineFineLavori } from "@/lib/marginalita/statoLavoro";
+import { leggiMaterialiDaComprare } from "@/lib/marginalita/materialiDaComprare";
 import { leggiOreSenzaCosto } from "@/lib/marginalita/oreSenzaCosto";
 import { CompletaDatiMargine } from "@/components/marginalita/CompletaDatiMargine";
 import { useSedeFilter } from "@/store/sedeFilterStore";
@@ -501,9 +502,24 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     staleTime: 2 * 60 * 1000,
   });
 
+  // Dove manca il costo previsto la stima parte dall'avanzamento, e serve sapere quanta merce è ancora da comprare.
+  const senzaPrevisto = useMemo(
+    () => (previsti || previstiError ? daStimare.filter((id) => {
+      const previsto = previsti?.get(id);
+      return !(previsto && previsto.costo > 0 && !previsto.parziale) && (avanzamentoPerCommessa.get(id)?.margine_atteso_perc ?? null) !== null;
+    }) : []),
+    [daStimare, previsti, previstiError, avanzamentoPerCommessa],
+  );
+  const { data: materiali, error: materialiError, isLoading: isLoadingMateriali, refetch: refetchMateriali } = useQuery({
+    queryKey: ["marginalita-materiali-da-comprare", companyId, senzaPrevisto],
+    queryFn: () => leggiMaterialiDaComprare(companyId!, senzaPrevisto),
+    enabled: !!companyId && senzaPrevisto.length > 0,
+    staleTime: 2 * 60 * 1000,
+  });
+
   // Struttura, avanzamento e costi previsti arrivano dopo le righe. Finché mancano, stati e totali che ne dipendono
   // restano in attesa: prima si leggeva un numero che dopo qualche secondo cambiava senza dirlo.
-  const inArrivo = !!righeLette && rows.length > 0 && !error && (!!structure.isLoading || !!commesseCdg.isLoading || isLoadingPrevisti);
+  const inArrivo = !!righeLette && rows.length > 0 && !error && (!!structure.isLoading || !!commesseCdg.isLoading || isLoadingPrevisti || isLoadingMateriali);
 
   const { data: oreSenzaCosto, error: oreSenzaCostoError, refetch: refetchOreSenzaCosto } = useQuery({
     queryKey: ["marginalita-ore-senza-costo", companyId],
@@ -518,7 +534,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     const adjusted = getAdjustedMargin(row);
     const affidabile = hasReliableMargin(row);
     const aperto = !lavoroFinito(row, avanzamento);
-    const fineLavoriPct = margineFineLavori(row, avanzamento, previsti?.get(row.id));
+    const fineLavoriPct = margineFineLavori(row, avanzamento, previsti?.get(row.id), materiali?.get(row.id));
     const ricavo = safeNumber(row.preventivo_totale);
     // Alla struttura di oggi si aggiunge quella che manca fino alla fine lavori, se le date la dicono.
     const futura = adjusted.source === "automatic" && ricavo > 0
@@ -531,7 +547,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       giudicatoPct: stimaNettaPct === null ? adjusted.adjustedMarginPct : Math.min(stimaNettaPct, adjusted.adjustedMarginPct),
       fascia: fasciaMargine({ affidabile, nettoPct: adjusted.adjustedMarginPct, targetPct: targetMarginPct, aperto, stimaNettaPct }),
     };
-  }, [avanzamentoPerCommessa, getAdjustedMargin, previsti, structure.data, targetMarginPct]);
+  }, [avanzamentoPerCommessa, getAdjustedMargin, previsti, materiali, structure.data, targetMarginPct]);
 
   const {
     data: anomalies = [],
@@ -945,6 +961,14 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     const totConsuntivo = filtered.reduce((s, r) => s + safeNumber(r.consuntivo), 0);
     const reliableRevenue = reliableRows.reduce((s, r) => s + safeNumber(r.preventivo_totale), 0);
     const totMargine = reliableRows.reduce((s, r) => s + safeNumber(r.margine), 0);
+    // Un lavoro finito ha tutti i costi, uno aperto no: insieme danno una percentuale che non è di nessuno dei due.
+    const percentoDi = (aperte: boolean) => {
+      const righe = reliableRows.filter((r) => statoMargine(r).aperto === aperte);
+      const ricavo = righe.reduce((s, r) => s + safeNumber(r.preventivo_totale), 0);
+      return ricavo > 0 ? (righe.reduce((s, r) => s + safeNumber(r.margine), 0) / ricavo) * 100 : null;
+    };
+    const finitiPerc = percentoDi(false);
+    const apertiPerc = percentoDi(true);
     const avgMarginePerc = reliableRevenue > 0 ? (totMargine / reliableRevenue) * 100 : 0;
     // «Dopo struttura» somma solo le commesse che una quota di struttura ce l'hanno davvero.
     const structuredRows = reliableRows.filter((row) => getAdjustedMargin(row).source === "automatic");
@@ -988,6 +1012,8 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
       totConsuntivo,
       totMargine,
       avgMarginePerc,
+      finitiPerc,
+      apertiPerc,
       avgMargineNettoPerc,
       adjustedMarginTotal,
       allocatedStructureTotal,
@@ -1047,6 +1073,11 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
       .sort((a, b) => b.margine_pct - a.margine_pct);
   }, [piuSedi, sedePerCommessa, rows, periodo, sediData, sediSelezionate, tipoSede]);
 
+  const percento = (n: number) => `${n.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`;
+  const separati = inArrivo || kpi.apertiPerc === null ? null
+    : kpi.finitiPerc === null ? t("solo lavori aperti: provvisorio")
+    : t("finiti {finiti} · aperti {aperti}, provvisorio", { finiti: percento(kpi.finitiPerc), aperti: percento(kpi.apertiPerc) });
+
   const rigaDettaglio = drillRow ? rows.find((row) => row.id === drillRow.id) ?? drillRow : null;
   const dettaglio = rigaDettaglio ? statoMargine(rigaDettaglio) : null;
 
@@ -1070,6 +1101,7 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
                 await structure.refetch();
                 await commesseCdg.refetch();
                 if (daStimare.length > 0) await refetchPrevisti();
+                if (senzaPrevisto.length > 0) await refetchMateriali();
               } finally { setRefreshing(false); }
             }}
             disabled={isFetching || refreshing}
@@ -1130,11 +1162,12 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
         />
       )}
       {previstiError && <p role="alert" className="text-xs text-orange-700 dark:text-orange-300">{t("Costi previsti non caricati: la stima a fine lavori usa solo l'avanzamento. Premi Aggiorna dati per riprovare.")}</p>}
+      {materialiError && <p role="alert" className="text-xs text-orange-700 dark:text-orange-300">{t("Materiali da comprare non caricati: la stima a fine lavori è più prudente del vero. Premi Aggiorna dati per riprovare.")}</p>}
       <FasciaNumeri label={t("Riepilogo marginalità")} titolo={t("Marginalità della vista")} nota={t("Importi imponibili · percentuali ponderate sui ricavi")}
         destra={<span className="text-xs">{t("Target dopo struttura {percento}%", { percento: targetMarginPct.toLocaleString(intlCampo(), {maximumFractionDigits:1}) })}</span>}>
         <Dato nome={t("Contratto − costi")} icona={BarChart3}
             valore={error || kpi.reliableCount === 0 ? "—" : formatCurrency(kpi.totMargine)} inAttesa={isLoading}
-            spiega={t("{n} commesse calcolabili", { n: String(kpi.reliableCount ?? "") })} dettaglio={t("{n} commesse calcolabili", { n: String(kpi.reliableCount ?? "") })}
+            spiega={separati ?? t("{n} commesse calcolabili", { n: String(kpi.reliableCount ?? "") })} dettaglio={separati ?? t("{n} commesse calcolabili", { n: String(kpi.reliableCount ?? "") })}
             extra={!error && kpi.reliableCount > 0 && <span title={t("Contratto − costi")}>{kpi.avgMarginePerc.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%</span>}
             info={t("Ricavi contrattuali meno costi diretti registrati, senza IVA. La percentuale è ponderata sui ricavi. Le commesse senza costi completi sono escluse; sulle commesse aperte il dato è provvisorio.")} />
         <Dato nome={t("Dopo struttura")} icona={HardHat}
