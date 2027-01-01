@@ -23,14 +23,14 @@ type ReferralClickRow = {
 export default function PartnerLink() {
   const { user } = useAuth();
   const [copied, setCopied] = useState(false);
-  const [copiedUtm, setCopiedUtm] = useState(false);
+
   const [utmSource, setUtmSource] = useState("");
   const [medium, setMedium] = useState("");
   const [utmCampaign, setUtmCampaign] = useState("");
   const [showQR, setShowQR] = useState(false);
 
   const { data: referrer, isLoading, isError: referrerError, refetch: reloadReferrer } = useQuery({
-    queryKey: ["my-referrer", user?.id],
+    queryKey: ["my-referrer", user?.id, "link"],
     enabled: !!user?.id,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -68,9 +68,10 @@ export default function PartnerLink() {
     queryKey: ["partner-link-qr", utmLink],
     enabled: showQR && !!baseLink,
     staleTime: Infinity,
+    gcTime: 0,
     queryFn: async () => {
       const QRCode = await import("qrcode");
-      return QRCode.toDataURL(utmLink, { width: 200, margin: 2 });
+      return QRCode.toDataURL(utmLink, { width: 1024, margin: 4 });
     },
   });
 
@@ -78,12 +79,12 @@ export default function PartnerLink() {
 
   // Top sources
   const sources = useMemo(() => {
-    const map: Record<string, number> = {};
+    const map = new Map<string, number>();
     clicks.forEach((c) => {
       const src = c.utm_source || "direct";
-      map[src] = (map[src] || 0) + 1;
+      map.set(src, (map.get(src) || 0) + 1);
     });
-    return Object.entries(map)
+    return Array.from(map)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5);
   }, [clicks]);
@@ -131,15 +132,43 @@ export default function PartnerLink() {
     <div className="space-y-5 p-3 sm:p-6 max-w-4xl mx-auto">
       <PartnerPageHeading title="Link referral" description="Condividi il link diretto o aggiungi una campagna per riconoscere la provenienza delle visite." actions={<PartnerPageLink to="/partner/performance">Vedi performance</PartnerPageLink>} />
 
+      {/* UTM Builder */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Crea una campagna</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {["WhatsApp", "Facebook", "Instagram", "Newsletter"].map(canale => <Button key={canale} variant={utmSource === canale.toLowerCase() ? "default" : "outline"} size="sm"
+              aria-pressed={utmSource === canale.toLowerCase()} onClick={() => {
+                setUtmSource(canale.toLowerCase());
+                setMedium(canale === "Newsletter" ? "email" : canale === "WhatsApp" ? "messaggio" : "social");
+              }}>{canale}</Button>)}
+            <Button size="sm" variant="ghost" onClick={() => {setUtmSource(""); setMedium(""); setUtmCampaign("");}}>Azzera</Button>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <label className="space-y-1.5 text-xs">Mezzo<Input maxLength={120} placeholder="es. social" value={medium} onChange={e => setMedium(e.target.value)} /></label>
+            <div className="space-y-1.5">
+              <Label className="text-xs" htmlFor="fonte">Fonte</Label>
+              <Input id="fonte" maxLength={120} placeholder="es. facebook" value={utmSource} onChange={(e) => setUtmSource(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs" htmlFor="campagna">Campagna</Label>
+              <Input id="campagna" maxLength={160} placeholder="es. fiera-milano" value={utmCampaign} onChange={(e) => setUtmCampaign(e.target.value)} />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Main link */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Link diretto</CardTitle>
+          <CardTitle className="text-base">{utmLink === baseLink ? "Link diretto" : "Link della campagna"}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center gap-2">
-            <code className="flex-1 bg-muted px-3 py-2 rounded text-sm font-mono truncate">{baseLink}</code>
-            <Button variant="outline" size="sm" onClick={() => copyToClipboard(baseLink, setCopied)} aria-label={copied ? "Link copiato" : "Copia link referral"}>
+            <code className="flex-1 bg-muted px-3 py-2 rounded text-sm font-mono break-all select-all">{utmLink}</code>
+            <Button variant="outline" size="sm" onClick={() => copyToClipboard(utmLink, setCopied)} aria-label={copied ? "Link copiato" : "Copia link referral"}>
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             </Button>
           </div>
@@ -148,51 +177,18 @@ export default function PartnerLink() {
             <Button variant="outline" size="sm" onClick={() => setShowQR(!showQR)} aria-expanded={showQR}>
               <QrCode className="h-4 w-4 mr-1.5" /> QR Code
             </Button>
-            <Button variant="outline" size="sm" onClick={shareWhatsApp}>
+            <Button variant="outline" size="sm" aria-label="Condividi su WhatsApp" onClick={shareWhatsApp}>
               <Share2 className="h-4 w-4 mr-1.5" /> WhatsApp
             </Button>
           </div>
           {showQR && (
-            <div className="flex justify-center p-4 bg-white rounded-lg">
-              {qrUrl ? <img src={qrUrl} alt="Codice QR del link referral" className="h-48 w-48" />
+            <div className="flex flex-col items-center gap-3 rounded-xl bg-muted/50 p-3">
+              {qrUrl ? <>
+                  <img src={qrUrl} alt="Codice QR del link referral" className="aspect-square w-48 max-w-full rounded-xl" />
+                  <Button asChild variant="outline"><a href={qrUrl} download="referral-qr.png">Scarica QR in PNG</a></Button>
+                </>
                 : qrError ? <PartnerLoadError message="Impossibile generare il codice QR." retry={() => void retryQr()} />
                 : <p role="status" className="text-sm text-muted-foreground">Generazione del codice QR…</p>}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* UTM Builder */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Crea una campagna</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-2">
-            {["WhatsApp", "Facebook", "Instagram", "Newsletter"].map(canale => <Button key={canale} variant="outline" size="sm"
-              aria-pressed={utmSource === canale.toLowerCase()} onClick={() => {
-                setUtmSource(canale.toLowerCase());
-                setMedium(canale === "Newsletter" ? "email" : canale === "WhatsApp" ? "messaggio" : "social");
-              }}>{canale}</Button>)}
-            <Button size="sm" variant="ghost" onClick={() => {setUtmSource(""); setMedium(""); setUtmCampaign("");}}>Azzera</Button>
-          </div>
-          <div className="grid sm:grid-cols-3 gap-4">
-            <label className="space-y-1.5 text-xs">Mezzo<Input placeholder="es. social" value={medium} onChange={e => setMedium(e.target.value)} /></label>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Fonte (utm_source)</Label>
-              <Input placeholder="es. facebook" value={utmSource} onChange={(e) => setUtmSource(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Campagna (utm_campaign)</Label>
-              <Input placeholder="es. estate-2026" value={utmCampaign} onChange={(e) => setUtmCampaign(e.target.value)} />
-            </div>
-          </div>
-          {utmLink !== baseLink && (
-            <div className="flex items-center gap-2">
-              <code className="flex-1 bg-muted px-3 py-2 rounded text-xs font-mono truncate">{utmLink}</code>
-              <Button variant="outline" size="sm" aria-label="Copia link campagna" onClick={() => copyToClipboard(utmLink, setCopiedUtm)}>
-                {copiedUtm ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-              </Button>
             </div>
           )}
         </CardContent>
@@ -203,7 +199,7 @@ export default function PartnerLink() {
         {/* Chart */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Click ultimi 7 giorni</CardTitle>
+            <CardTitle className="text-base">Clic negli ultimi 7 giorni</CardTitle>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={200}>
@@ -221,7 +217,7 @@ export default function PartnerLink() {
         {/* Top Sources */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Top Sorgenti</CardTitle>
+            <CardTitle className="text-base">Principali fonti</CardTitle>
           </CardHeader>
           <CardContent>
             {sources.length === 0 ? (

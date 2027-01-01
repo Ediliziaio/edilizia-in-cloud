@@ -28,6 +28,7 @@ const QuoteWizardProjectPanel = lazy(() => import('@/components/quotes/dev/Quote
 import { descrizioneCommerciale, prezziVenditaCompleti } from "@/lib/preventivi/configurazioneSemplice";
 import { campiContratto, erroriCampiContratto, leggiValoriContratto, valoriConNoti, valoriPerIlDocumento } from '../../../../supabase/functions/_shared/campiContratto';
 import { useIsMobile } from "@/hooks/use-mobile";
+import { ChiediSeInviato } from "@/components/moduli/ChiediSeInviato";
 import { useNavigate, useParams, useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { vistaImpresaConsentita } from "@/lib/authorization/consultazioniAccess";
@@ -471,6 +472,7 @@ export default function QuoteBuilder({ localEditor, areaAdmin = false }: { areaA
   // IMP09: Bundle dialog
   const [bundleOpen, setBundleOpen] = useState(false);
   // Anteprima del PDF VERO (edge generate-quote-pdf), non del mock statico.
+  const [scaricato, setScaricato] = useState(0);
   const [anteprimaPdf, setAnteprimaPdf] = useState<{ blob: Blob; path?: string; quoteId: string } | null>(null);
   const [anteprimaLoading, setAnteprimaLoading] = useState(false);
   // Dopo l'anteprima di un preventivo NUOVO si passa in modifica: un secondo
@@ -4312,8 +4314,10 @@ export default function QuoteBuilder({ localEditor, areaAdmin = false }: { areaA
             <>
               <AnteprimaPdfVero genera={async () => anteprimaPdf.blob} chiave="preventivo-salvato" attivo
                 className="h-auto min-h-0 flex-1 xl:h-auto xl:min-h-0" />
+              {scaricato > 0 && companyId && !localEditor && <ChiediSeInviato companyId={companyId} id={anteprimaPdf.quoteId} statoDocumento={existingQuote?.status ?? "bozza"}
+                cliente={clientName} titolo={`Preventivo ${existingQuote?.quote_number ?? ""}`.trim()} scaricato={scaricato} />}
               <DialogFooter className="shrink-0">
-                <Button type="button" variant="outline" className="min-h-11" onClick={() => void downloadQuotePdf(anteprimaPdf.blob, anteprimaPdf.path).catch(() => toast.error(tr("Impossibile salvare il PDF. Riprova.")))}>
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => void downloadQuotePdf(anteprimaPdf.blob, anteprimaPdf.path).then((ok) => { if (ok) setScaricato((n) => n + 1); }).catch(() => toast.error(tr("Impossibile salvare il PDF. Riprova.")))}>
                   {tr("Scarica PDF")}
                 </Button>
                 {canEditPreventivi && (!existingQuote || preventivoInviabile(existingQuote.status)) && (

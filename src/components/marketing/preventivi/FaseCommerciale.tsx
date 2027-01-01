@@ -33,7 +33,11 @@ export function useFasiCommerciali(companyId?: string | null, id?: string) {
 }
 
 /** Salva la fase scelta a mano (o torna all'automatico). La usano il menu dell'elenco e la testata del preventivatore. */
-export function useSalvaFaseCommerciale({ companyId, id, computo = false, modulo }: { companyId: string; id: string; computo?: boolean; modulo?: ModuloCommessa }) {
+export function useSalvaFaseCommerciale({ companyId, id, computo = false, modulo, silenzioso = false }: {
+  companyId: string; id: string; computo?: boolean; modulo?: ModuloCommessa;
+  /** Chi salva dice da sé com'è andata: qui si avvisa solo dell'errore. */
+  silenzioso?: boolean;
+}) {
   const t = useT();
   const client = useQueryClient();
   const query = useFasiCommerciali(companyId,id);
@@ -49,7 +53,7 @@ export function useSalvaFaseCommerciale({ companyId, id, computo = false, modulo
     onSettled: async (_,error) => {
       await client.invalidateQueries({queryKey:["preventivi-fasi",companyId]});
       if (error) toast.error(t("Stato non salvato. Controlla che il preventivo sia salvato e riprova."));
-      else toast.success(t("Stato commerciale aggiornato"));
+      else if (!silenzioso) toast.success(t("Stato commerciale aggiornato"));
     },
   });
 }

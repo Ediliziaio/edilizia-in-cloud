@@ -25,11 +25,13 @@ interface Props {
   generaPdf: () => Promise<Blob>;
   /** Perché il PDF non si può ancora fare (computo vuoto…): al tocco si dice questo. */
   pdfBloccato?: string | null;
+  /** Il PDF è uscito dall'app: scaricato o mandato davvero, non annullato né solo guardato. */
+  onConsegnato?: () => void;
   /** L'azione principale, larga quanto resta della barra. */
   children: ReactNode;
 }
 
-export function BarraInvioMobile({ onIndietro, titolo, generaPdf, pdfBloccato, children }: Props) {
+export function BarraInvioMobile({ onIndietro, titolo, generaPdf, pdfBloccato, onConsegnato, children }: Props) {
   const t = useT();
   const [pdfInCorso, setPdfInCorso] = useState(false);
   const pdfPronto = useRef<Promise<Blob> | null>(null);
@@ -50,14 +52,15 @@ export function BarraInvioMobile({ onIndietro, titolo, generaPdf, pdfBloccato, c
     try {
       const blob = await preparaPdf();
       if (azione === "scarica") {
-        await downloadQuotePdf(blob, nomeFile);
+        if (await downloadQuotePdf(blob, nomeFile)) onConsegnato?.();
         return;
       }
       if (azione === "manda") {
         const esito = await condividiFile(blob, nomeFile, titolo);
+        if (esito === "condiviso") onConsegnato?.();
         if (esito === "serve-un-tocco") {
           toast.success(t("PDF pronto"), {
-            action: { label: t("Manda"), onClick: () => { void condividiFile(blob, nomeFile, titolo); } },
+            action: { label: t("Manda"), onClick: () => { void condividiFile(blob, nomeFile, titolo).then((e) => { if (e === "condiviso") onConsegnato?.(); }); } },
             duration: 10000,
           });
         }

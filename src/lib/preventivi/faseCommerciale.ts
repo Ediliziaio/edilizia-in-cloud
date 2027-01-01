@@ -52,3 +52,9 @@ export function faseAutomatica(status: string) {
     superata: (f?: Fase) => (auto === "inviato" && (f === "pronto" || f === "inviato")) || (auto === "pronto" && f === "pronto"),
   };
 }
+
+/** Scaricato il PDF: si chiede se va al cliente solo finché il preventivo è aperto e non risulta già mandato. */
+export function daChiedereSeInviato(status: string, fase?: Fase): boolean {
+  const s = situazioneCommerciale(status, fase);
+  return (s.stato_unif === "bozza" || s.stato_unif === "in_corso") && (!("fase" in s) || s.fase === "pronto");
+}

@@ -1,3 +1,4 @@
+import { useProvaCommessa } from "@/hooks/useProvaCommessa";
 import { ProiezioneCommessa, type ContestoProiezione } from "./ProiezioneCommessa";
 import { ImportiClienteCommessa } from "./ImportiClienteCommessa";
 import { importiClienteCommessa } from "@/lib/orders/importiClienteCommessa";
@@ -97,7 +98,7 @@ const cerchioMargine = (nome: string, pct: number | null | undefined, parziale: 
 
 export function OrderFinancialOverview(props: Props) {
   return props.letturaConto && props.canViewAmounts && props.canViewCosts && props.canViewMargins
-    ? <ContoVerificato {...props} /> : <Numeri {...props} />;
+    ? <ContoVerificato key={JSON.stringify([props.orderId, props.letturaConto.ambitoEconomico, props.proiezione?.azienda, props.andamento])} {...props} /> : <Numeri {...props} />;
 }
 
 function ContoVerificato(props: Props) {
@@ -112,6 +113,8 @@ function Numeri(props: Props & {
 }) {
   const t = useT();
   const { totalAmount, vatRate, items, canViewAmounts, canViewMargins } = props;
+  // La rilettura sospende gli importi e smonta la proiezione, ma non la prova.
+  const sessione = useProvaCommessa();
   const [consumi, mostraConsumi] = useState(false);
   const [cassa, setCassa] = useState(false);
   const [ivaScelta, setIvaScelta] = useState(leggiConIva);
@@ -272,7 +275,7 @@ function Numeri(props: Props & {
   const dettagli = andamento && verifiche && (
     <section aria-label={t("Importi")} className="border-t text-xs">
       {props.proiezione && props.letturaConto?.foto && realeReady && registrati != null ?
-        <ProiezioneCommessa maturato={maturato} azioni={azioni} {...props.proiezione} key={props.letturaConto.ambitoEconomico + props.orderId}
+        <ProiezioneCommessa sessione={sessione} maturato={maturato} azioni={azioni} {...props.proiezione} key={props.letturaConto.ambitoEconomico + props.orderId}
           ordine={props.orderId} ambito={props.letturaConto.ambitoEconomico ?? ""} foto={props.letturaConto.foto}
           avanzamento={props.chiusa ? 100 : props.avanzamentoPct ?? null} ricavo={actual.revenue} registrati={registrati}
           budget={budgetCompleto ? numeri.previsto?.costo ?? null : null}

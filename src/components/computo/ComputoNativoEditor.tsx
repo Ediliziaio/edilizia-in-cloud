@@ -31,6 +31,7 @@ import ComputoDocumento from "./ComputoDocumento";
 import { valoriCampiComputo } from "@/lib/computo/testiDocumentoComputo";
 import ComputoRevisioni from "./ComputoRevisioni";
 import { InviaFirmaCard } from "@/components/moduli/InviaFirmaCard";
+import { ChiediSeInviatoComputo } from "@/components/moduli/ChiediSeInviato";
 import type { ModuleQuoteInput } from "@/lib/moduli/quoteBridge";
 import { calcolaDetrazione } from "@/lib/computo/detrazioneComputo";
 import { calcolaSconto } from "@/lib/computo/scontoComputo";
@@ -242,6 +243,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
   const [salvato, setSalvato] = useState(!!iniziale.raw);
   const [conflitto, setConflitto] = useState(false);
   const [esportando, setEsportando] = useState(false);
+  const [scaricato, setScaricato] = useState(0);
   const senzaPrezzi = bozza.formatoPdf === "senza-prezzi" || ((bozza.formatoPdf === "riepilogo" || bozza.mostraPrezziUnitariPdf === false) && bozza.mostraImportiPdf === false);
   const [documentoPronto, setDocumentoPronto] = useState(false);
   const [anteprima, setAnteprima] = useState<Blob | null>(null);
@@ -584,7 +586,11 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         setAnteprimaParziale(!!parziale);
         setAnteprima(blob);
       // Il documento scaricato è quello che va al cliente: niente «Bozza» stampato sopra.
-      } else await esportaComputoPdf(voci, { ...datiDocumento, stato: "" }, allegati);
+      } else {
+        await esportaComputoPdf(voci, { ...datiDocumento, stato: "" }, allegati);
+        // Senza prezzi, o con importi da completare, non è ancora l'offerta per il cliente.
+        if (!senzaPrezzi && !importiParziali) setScaricato((n) => n + 1);
+      }
       setDocumentoPronto(!importiParziali && !erroreIva && !sconto.errore);
       setErrore("");
     } catch (e) { setErrore(e instanceof Error ? e.message : "PDF non generato. Riprova."); }
@@ -992,6 +998,8 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         {esportando ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}{tr("Scarica PDF")}
       </QuotePrimaryButton>}
     </nav>
+    {firmaOnline && scaricato > 0 && <ChiediSeInviatoComputo companyId={firmaOnline.companyId} id={firmaOnline.draftId} cliente={bozza.committente}
+      titolo={bozza.titolo} scaricato={scaricato} />}
     {analisiAperta && puoUsareAnalisi && <Suspense fallback={<p role="status">{tr("Apro l’analisi…")}</p>}>
       <AnalisiCostiComputoDialog open onOpenChange={open => { if (!open) apriAnalisi(null); }} voceIniziale={analisiAperta.voce} stimaIniziale={analisiAperta.stima}
         companyId={companyId} draftId={analisiCosti.draftId} modifica={analisiCosti.modifica && !conflitto}
@@ -1021,7 +1029,8 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         }) : undefined}
         onScaricaCliente={async () => {
           if (bloccaDocumento) throw new Error("Completa lavorazioni, IVA e sconti prima di scaricare l’offerta.");
-          await downloadQuotePdf(await generaPdfDefinitivo(), "offerta-" + (bozza.numero || "bozza").replace(/[^a-zA-Z0-9-]/g, "-") + ".pdf");
+          const uscito = await downloadQuotePdf(await generaPdfDefinitivo(), "offerta-" + (bozza.numero || "bozza").replace(/[^a-zA-Z0-9-]/g, "-") + ".pdf");
+          if (uscito) setScaricato((n) => n + 1);
         }} />
     </Suspense>}
     {revisioniAperte && <ComputoRevisioni bozza={bozza} open onOpenChange={setRevisioniAperte} onChange={cambiaParte} />}
