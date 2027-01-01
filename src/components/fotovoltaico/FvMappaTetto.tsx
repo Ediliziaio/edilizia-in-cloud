@@ -45,7 +45,7 @@ import {
   type PuntoFv,
 } from "../../../supabase/functions/_shared/fvDisegnoCommerciale";
 import { aggiornaPianoDaMappaFv, erroreFaldeMappaFv, pianoDaMappaFv } from "./tetto/mappaGeometria";
-import { bordoVicino, agganciaPuntoFv, impostaLunghezzaLatoFv } from "./tetto/aggancioMappa";
+import { angoloChiusuraFv, bordoVicino, agganciaPuntoFv, impostaLunghezzaLatoFv } from "./tetto/aggancioMappa";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 export type RiferimentoTettoFv = {
@@ -174,9 +174,9 @@ export function FvMappaTetto(
     setFalde(next);
   };
   const selezionata = tutto ? undefined : falde.find((f) => f.id === attiva);
-  const erroreGeometria = erroreFaldeMappaFv(falde);
-  const contorniInvariati = piano?.mappa &&
-    JSON.stringify(piano.mappa.falde) === JSON.stringify(falde) &&
+  const erroreGeometria = useMemo(() => erroreFaldeMappaFv(falde), [falde]);
+  const stesseFalde = useMemo(() => JSON.stringify(piano?.mappa?.falde) === JSON.stringify(falde), [piano?.mappa?.falde, falde]);
+  const contorniInvariati = piano?.mappa && stesseFalde &&
     piano.mappa.distanzaOstacoli === ostacoli && piano.distanzaBordo === bordo;
   const anteprima = useMemo(() => {
     if (!piano?.mappa || !contorniInvariati || erroreGeometria) return null;
@@ -221,6 +221,13 @@ export function FvMappaTetto(
       if (bordo) {
         setGuidaAggancio("Aggancio al bordo della falda");
         return bordo;
+      }
+    }
+    if (!escludi && r.tipo !== "vertice") {
+      const chiusura = angoloChiusuraFv(p, precedenti, tolleranza);
+      if (chiusura) {
+        setGuidaAggancio(tr("Quarto angolo in squadra"));
+        return chiusura;
       }
     }
     setGuidaAggancio(r.tipo === "vertice" ? tr("Aggancio a un vertice") : r.tipo ? tr("Lato allineato") : "");
@@ -674,6 +681,8 @@ export function FvMappaTetto(
                       return;
                     }
                     const prossimo = e.altKey ? metriDaCoordinate(p, origine) : aggancia(metriDaCoordinate(p, origine), punti);
+                    if (punti.some(v => Math.hypot(v.x - prossimo.x, v.y - prossimo.y) < .001)) return;
+                    setCursore(null);
                     setPunti((v) => [...v, prossimo]);
                   }
                 }}
@@ -875,14 +884,30 @@ export function FvMappaTetto(
                     <polyline points={serializza([inizio,cursore??inizio])} stroke="#fb923c" strokeWidth={3} strokeDasharray="6 3"/>
                     <circle cx={schermo(inizio).x} cy={schermo(inizio).y} r={5} fill="#fb923c"/>
                   </g>}
-                  {punti.length > 0 && (
-                    <polyline
-                      points={serializza(cursore ? [...punti, cursore] : punti)}
-                      fill="none"
-                      stroke="#f97316"
-                      strokeWidth={2}
-                    />
-                  )}
+                  {tool === "poligono" && punti.length > 0 && (() => {
+                    const ultimo = punti[punti.length - 1];
+                    const lato = cursore ? Math.hypot(cursore.x - ultimo.x, cursore.y - ultimo.y) : 0;
+                    const chiude = cursore && punti.length >= 3 && Math.hypot(cursore.x - punti[0].x, cursore.y - punti[0].y) < .001;
+                    const bozza = cursore && lato > .001 && !chiude ? [...punti, cursore] : punti;
+                    const valido = bozza.length >= 3 && entroLimiti(bozza) && poligonoValido(bozza);
+                    const colore = bozza.length < 3 ? "#fb923c" : valido ? "#34d399" : "#f87171";
+                    const q = schermo(cursore ?? ultimo);
+                    const testo = [
+                      lato > .001 ? num(lato) + " m" : "",
+                      valido ? num(areaPoligono(bozza)) + " m² " + tr("in pianta") :
+                        bozza.length >= 3 ? tr("Verifica contorno") : "",
+                    ].filter(Boolean).join(" · ");
+                    const larghezza = Math.min(dimensioni.w, 20 + 7.5 * testo.length);
+                    return <g pointerEvents="none">
+                      {bozza.length >= 3 && <polygon points={serializza(bozza)} fill={colore} fillOpacity={.16}
+                        stroke={colore} strokeDasharray="5 4" strokeWidth={2}/>}
+                      <polyline points={serializza(bozza)} fill="none" stroke={colore} strokeWidth={2.5}/>
+                      {testo && <g transform={`translate(${Math.max(0, Math.min(dimensioni.w - larghezza, q.x - larghezza / 2))} ${q.y < 42 ? q.y + 14 : q.y - 40})`}>
+                        <rect width={larghezza} height={26} rx={6} fill="#0f172a" stroke={colore}/>
+                        <text x={larghezza / 2} y={17} textAnchor="middle" fill="white" fontSize={12} fontWeight={600}>{testo}</text>
+                      </g>}
+                    </g>;
+                  })()}
                   {tool === "poligono" && punti.map((p, i) => {
                     const q = schermo(p);
                     return (

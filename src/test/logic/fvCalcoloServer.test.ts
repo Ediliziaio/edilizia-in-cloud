@@ -759,3 +759,19 @@ describe("fv-calcolo-finanziario — la cassa del primo anno, mese per mese", ()
     expect(somma(r)).toBeCloseTo(r.produzione_annua_kwh, 0);
   });
 });
+
+it("rispetta la potenza delle batterie dal catalogo anche nel primo anno del piano e nei flussi del PDF", async () => {
+  const { flussiDelDocumentoFv } = await import("../../../supabase/functions/_shared/fvCalcoli");
+  const listino = righeListino();
+  listino.fv_componenti_progetto.push({ progetto_id: "p1", categoria: "accumulo", quantita: 2,
+    potenza_unitaria_kw: .25, capacita_kwh: 5, prezzo_unitario_vendita: 1800, prezzo_unitario_netto: 1000 });
+  prepara(progetto({con_accumulo:true,capacita_accumulo_kwh:10}),listino);
+  const r = await calcola();
+  expect(r.potenza_accumulo_kw).toBe(.5);
+  const doc = flussiDelDocumentoFv({ potenza_kwp:6, consumo_annuo_kwh:4500, produzione_kwh:r.produzione_annua_kwh,
+    profilo_consumo:"misto", has_accumulo:true, capacita_accumulo_kwh:10, potenzaAccumuloKw:r.potenza_accumulo_kw },
+    null,r.autoconsumo_pct);
+  expect(doc.flussi.autoconsumo_kwh).toBeCloseTo(r.energia_autoconsumata_kwh,2);
+  expect(doc.flussi.ceduto_rete_kwh).toBeCloseTo(r.energia_immessa_rete_kwh,2);
+  expect(r.cassa_anno_per_anno[1].risparmio_bolletta_eur).toBeCloseTo(doc.flussi.autoconsumo_kwh*.32,2);
+});

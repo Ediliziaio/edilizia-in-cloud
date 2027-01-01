@@ -1,7 +1,7 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { FvConfrontoConfigurazioni } from "./FvConfrontoConfigurazioni";
-import { proposteImpiantoFv, type PropostaImpiantoFv } from "@/lib/fotovoltaico/proposteImpianto";
+import { analisiPropostaFv, potenzaPropostaFv, proposteImpiantoFv, type PropostaImpiantoFv } from "@/lib/fotovoltaico/proposteImpianto";
 import { leggiPiano } from "../../../supabase/functions/_shared/fvPianoTetto";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -433,49 +433,37 @@ export function FvScenariEnergia({
   onScenario: (p: ScenarioPatch) => void;
 }) {
   const t = useT();
-  const a = data.analisi_consumi ??
-      analisiConsumiIniziale(data.cliente_tipo === "azienda"),
-    piano = leggiDisegnoCommerciale(data.layout_overlay),
-    articolo = listino.pannelli.find((p) => p.id === data.pannello_id),
-    watt = Number(articolo?.potenza_w);
+  const a = analisiPropostaFv(data);
+  const piano = useMemo(() => leggiDisegnoCommerciale(data.layout_overlay), [data.layout_overlay]);
+  const watt = potenzaPropostaFv(data, listino);
+  const daRivedere = useMemo(() => piano ? pannelliDaRivedere(piano) : [], [piano]);
   const [capacita, setCapacita] = useState<
       { firma: string; piano: DisegnoCommercialeFv } | null
     >(null),
-    [errore, setErrore] = useState("");
-  const firma = JSON.stringify(
-    piano &&
-      [
-        piano.falde,
-        piano.ostacoli,
-        piano.modulo,
-        piano.distanzaBordo,
-        piano.spazioModuli,
-        piano.mappa?.distanzaOstacoli,
-      ],
-  );
-  const valida = capacita?.firma === firma ? capacita.piano : null;
-  const calcola = () => {
-    if (!piano) return;
+    [errorePosa, setErrore] = useState<{ firma: string; messaggio: string } | null>(null);
+  // L'anteprima non tocca la posa salvata. Una modifica alle falde, al sole
+  // o alle distanze invalida i candidati prima del successivo aggiornamento.
+  const firma = useMemo(() => piano ? JSON.stringify({ ...piano, pannelli: [] }) : "", [piano]);
+  const valida = capacita?.firma === firma && watt > 0 ? capacita.piano : null;
+  const calcola = useCallback(() => {
+    if (!firma) return;
     try {
-      if (piano.modulo.stimato) {
-        throw Error(
-          "Inserisci le dimensioni reali del modulo prima di calcolare quanti pannelli entrano.",
-        );
-      }
-      const next = disponiModuliOttimizzati(
-        { ...piano, pannelli: [] },
-        limiteModuliDisegno(piano),
-      );
+      const base = JSON.parse(firma) as DisegnoCommercialeFv;
+      if (base.modulo.stimato) return;
+      const next = disponiModuliOttimizzati(base, limiteModuliDisegno(base));
       setCapacita({ firma, piano: next });
-      setErrore("");
+      setErrore(null);
     } catch (e) {
-      setErrore(
-        e instanceof Error
-          ? e.message
-          : "Verifica le dimensioni del modulo e le falde.",
-      );
+      setErrore({ firma, messaggio: e instanceof Error ? e.message : "Verifica le dimensioni del modulo e le falde." });
     }
-  };
+  }, [firma]);
+  const pronto = !!piano && !piano.modulo.stimato && watt > 0;
+  const errore = pronto && errorePosa?.firma === firma ? errorePosa.messaggio : "";
+  useEffect(() => {
+    if (!pronto || valida) return;
+    const timer = setTimeout(calcola, 180);
+    return () => clearTimeout(timer);
+  }, [pronto, calcola, valida]);
   const senzaMappa = !piano && !leggiPiano(data.layout_overlay);
   const confronto = useMemo(() => (valida || senzaMappa) ? proposteImpiantoFv(data, listino, regoleSconto, valida) : null,
     [data, listino, regoleSconto, valida, senzaMappa]);
@@ -500,7 +488,7 @@ export function FvScenariEnergia({
         {t("Spazio disponibile e impianto consigliato")}
       </h3>
       <p className="mt-1 text-sm text-slate-600">
-        {piano ? t("La capienza deriva dai moduli che entrano nelle falde, provando posa verticale e orizzontale. La proposta è una ricerca limitata di griglie, da verificare nel sopralluogo.") : t("Confronta quantità, consumo nelle diverse ore e prezzi delle voci inserite. Il riferimento energetico annuo non coincide necessariamente con la taglia più conveniente.")}
+        {piano ? t("La capienza deriva dai moduli che entrano nelle falde, provando file verticali, orizzontali e, dove possibile, miste. La proposta è una ricerca limitata di griglie, da verificare nel sopralluogo.") : t("Confronta le configurazioni in base agli orari di consumo e ai prezzi inseriti.")}
       </p>
       {a.scenario && (
         <div className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-950" role="status">
@@ -585,14 +573,15 @@ export function FvScenariEnergia({
                 {t("Seleziona un modulo con potenza Wp dal catalogo per calcolare la disposizione.")}
               </p>
             )}
-            {valida && !confronto && (
+            {valida && !valida.pannelli.length && <p role="status" className="mt-2 text-sm text-orange-800">{t("Nessun modulo entra con queste misure. Verifica falde, distanze e ostacoli.")}</p>}
+            {valida && valida.pannelli.length > 0 && !confronto && (
               <p role="status" className="mt-2 text-sm text-orange-800">
                 {t("Completa consumo annuo, stima di produzione e profilo orario per ottenere una potenza consigliata.")}
               </p>
             )}
-            {capacita && !valida && (
+            {pronto && !valida && !errore && (
               <p role="status" className="mt-2 text-sm text-orange-800">
-                {t("Geometria o modulo cambiati: ricalcola la capienza. Il layout attuale resta da verificare.")}
+                {t("Calcolo della capienza in corso…")}
               </p>
             )}
             {valida && (
@@ -616,7 +605,7 @@ export function FvScenariEnergia({
               </>
             )}
             {schede}
-            {!!pannelliDaRivedere(piano).length && (
+            {!!daRivedere.length && (
               <p role="alert" className="mt-3 text-sm text-orange-800">
                 {t("Controlla i pannelli evidenziati nell’editor prima di confermare il preventivo.")}
               </p>
@@ -625,7 +614,7 @@ export function FvScenariEnergia({
         )
         : (
           <div>
-            <p className="mt-3 text-sm text-slate-600">{t("Disegna le falde in Impianto · Posa sul tetto per verificare lo spazio disponibile. Prima del disegno puoi confrontare le taglie usando consumi, orari e catalogo.")}</p>
+
             {schede || <p role="status" className="mt-3 text-sm text-orange-800">{t("Completa consumo annuo, modello di pannello e stima solare per ottenere le proposte.")}</p>}
           </div>
         )}
@@ -633,7 +622,10 @@ export function FvScenariEnergia({
         <p role="alert" className="mt-3 text-sm text-red-700">{errore}</p>
       )}
       <p className="mt-3 text-xs text-slate-500">
-        {t("Risultati indicativi su profilo orario sintetico: accumulo con capacità utile del 90% e rendimento di ciclo del 90%. Rientro semplice senza incentivi, interessi e manutenzione. Inverter, accessori e lavorazioni restano da confermare nel preventivo.")}
+        {confronto?.proposte.every(s => s.flussi.serieOrariaPvgis)
+          ? t("Produzione oraria PVGIS 2023 riproporzionata sulle stime mensili. Consumi simulati.")
+          : t("Produzione e consumi su profili orari sintetici.")}{" "}
+        {t("Capacità utile stimata al 90% e rendimento di ciclo al 90%. Rientro semplice senza incentivi, interessi e manutenzione. Inverter, accessori e lavorazioni restano da confermare nel preventivo.")}
       </p>
     </section>
   );

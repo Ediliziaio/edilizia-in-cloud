@@ -240,3 +240,12 @@ describe("Fase impianto e totale documento", () => {
     });
   }
 });
+
+it("senza vista impresa omette anche i costi delle singole righe e mantiene i prezzi", () => {
+  const anteprima = costruisci({}, { conImpresa: false });
+  expect(anteprima.impresa).toBeNull();
+  const righe = anteprima.gruppi.flatMap(g => g.righe);
+  expect(righe.length).toBeGreaterThan(0);
+  expect(righe.every(r => r.costo === null)).toBe(true);
+  expect(anteprima.totaleDocumento).toBe(costruisci().totaleDocumento);
+});

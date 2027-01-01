@@ -14,6 +14,7 @@
  *  5. Economia  — sconto/IVA/detrazione + riepilogo              (Task 19, in arrivo)
  *  6. PDF       — generazione preventivo brandizzato             (Task 22, in arrivo)
  */
+import { usePuoVedereImpresa } from "@/components/preventivatore/usePuoVedereImpresa";
 import { StatoCommercialeModulo } from "@/components/moduli/StatoCommercialeModulo";
 import { useStatoPreventivoModulo } from "@/hooks/useStatoPreventivoModulo";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -98,6 +99,7 @@ export default function PiscineWizard() {
   const requestedModel = searchParams.get("modello");
   const modelSupport = useSupportoModelloPreventivo("piscine");
   const { user, effectiveCompany } = useAuth();
+  const conImpresa = usePuoVedereImpresa();
   const [resumeDismissed, setResumeDismissed] = useState(false);
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
   // Riprendi bozza su "nuovo": ultima bozza propria (l'azienda la scopa la RLS)
@@ -339,11 +341,12 @@ export default function PiscineWizard() {
   const [opzioniPdf, setOpzioniPdf] = useState<OpzioniPdfComputo>(OPZIONI_PDF_DI_SERIE);
   const datiAnteprima = useMemo(
     () => anteprimaComputo(vociAnteprima, { ...(detail?.progetto ?? {}), ...form }, calcoliPis, {
+      conImpresa,
       emittente: templatePdf?.ragione_sociale ?? effectiveCompany?.name ?? null,
       titolo: model?.title ?? null,
       ivaDefault: IVA_PREDEFINITA_PCT,
     }),
-    [vociAnteprima, detail?.progetto, form, templatePdf?.ragione_sociale, effectiveCompany?.name, model],
+    [conImpresa, vociAnteprima, detail?.progetto, form, templatePdf?.ragione_sociale, effectiveCompany?.name, model],
   );
   // Le misure del passo 2, come sono a video adesso: il computo le propone alle voci.
   const misure = useMemo(() => misurePasso2("piscine", form), [form]);

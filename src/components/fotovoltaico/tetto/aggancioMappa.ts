@@ -41,3 +41,16 @@ export function bordoVicino(p: PuntoFv, falde: {punti:PuntoFv[]}[], soglia:numbe
   }
   return punto;
 }
+
+/** Quarto angolo di una falda rettangolare, anche ruotata. Solo se il terzo
+ * vertice è già in squadra e il puntatore è vicino al punto di chiusura. */
+export function angoloChiusuraFv(p: PuntoFv, punti: PuntoFv[], soglia: number) {
+  if (punti.length !== 3 || !(soglia > 0)) return null;
+  const [a, b, c] = punti;
+  const ux = b.x - a.x, uy = b.y - a.y, vx = c.x - b.x, vy = c.y - b.y;
+  const l = Math.hypot(ux, uy);
+  if (Math.min(l, Math.hypot(vx, vy)) <= 2 * soglia ||
+      Math.abs(ux * vx + uy * vy) > 1e-5 * l) return null;
+  const q = { x: a.x + vx, y: a.y + vy };
+  return Math.hypot(p.x - q.x, p.y - q.y) <= soglia ? q : null;
+}

@@ -6,6 +6,7 @@
  * I numeri attesi sono fatti a mano al centesimo (ogni riga arrotondata, poi somme) e spiegati
  * accanto allo scenario; le tre viste devono dire esattamente lo stesso numero.
  */
+import { progressioneIniziale } from "@/lib/preventivi/progressioneVoce";
 import { renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -112,7 +113,15 @@ interface Scenario {
   /** Imponibile e totale attesi, fatti a mano (dipendono dall'IVA di riserva se il progetto non ne ha una). */
   atteso?: (ivaRiserva: number) => { imponibile: number; totale: number };
 }
+const base = progressioneIniziale({ quantita: 3, vendita: 120, costo: 60 });
+const speciali = [
+  { ...voce("a", "Lavori", 3, 120), progressione_dati: { ...base, basePrezzo: "corpo" as const } },
+  { ...voce("b", "Lavori", 3, 120), progressione_dati: { ...base, trattamento: "omaggio" as const } },
+  { ...voce("c", "Lavori", 3, 120), progressione_dati: { ...base, partecipazione: "esclusa" as const } },
+];
 const SCENARI: Scenario[] = [
+  { nome: "prezzo a corpo una sola volta, omaggio ed esclusa fuori dal totale", voci: speciali,
+    progetto: { sconto_pct: 10, iva_pct: 10 }, atteso: () => ({ imponibile: 108, totale: 118.8 }) },
   // IVA 22% su 4.549,94 = 1.000,9868 → 1.000,99; totale 5.550,93
   { nome: "senza sconto, IVA 22%", voci: VOCI, progetto: { sconto_pct: 0, iva_pct: 22, prezzo_manuale: null }, atteso: () => ({ imponibile: 4549.94, totale: 5550.93 }) },
   // sconto 7,5%: 4.549,94 × 0,925 = 4.208,6945 → 4.208,69; IVA 10% = 420,869 → 420,87; totale 4.629,56
