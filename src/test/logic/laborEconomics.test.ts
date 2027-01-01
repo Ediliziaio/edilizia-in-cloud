@@ -94,3 +94,15 @@ describe("Verifiche manodopera in commessa", () => {
     expect(laborEconomics([row()], true).people[0].missingSavedRate).toBe(false);
   });
 });
+
+it("distingue il numero di assegnazioni senza preventivo da un totale aggregato", () => {
+  const actual = canonicalOrderEconomics({ preventivo_totale: 6200, consuntivo: 758, margine: 5442 });
+  const senzaBudget: { total_cost: number; cost_preventivo: null } = { total_cost: 208, cost_preventivo: null };
+  const avviso = (employees: Parameters<typeof assessOrderEconomicsQuality>[0]["employees"]) =>
+    assessOrderEconomicsQuality({ sourceAvailable: true, actual, items: [], teams: [], employees })
+      .issues.find(i => i.code === "labor_without_budget");
+  expect(avviso([senzaBudget])).toMatchObject({ count: 1, label: "1 assegnazione di manodopera senza costo previsto" });
+  expect(avviso([senzaBudget, senzaBudget])?.count).toBe(2);
+  expect(avviso(righeCostoPersonale({ cost: 448, budget: null, unpriced: false })))
+    .toEqual({ code: "labor_without_budget", label: "Manodopera senza costo previsto" });
+});
