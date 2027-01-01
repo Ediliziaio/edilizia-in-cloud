@@ -31,23 +31,25 @@ export function orientamentoJpeg(bytes: Uint8Array): number {
 
 /**
  * Le pagine selezionate sono UNA bolla: un PDF di lettura unico, senza
- * rasterizzare i PDF o ricomprimere le foto. Gli originali restano al chiamante.
+ * rasterizzare i PDF. Solo le foto con un contorno riconosciuto vengono raddrizzate. Gli originali restano al chiamante.
  */
-export async function preparaPagineBolla(files: ReadonlyArray<File>, signal?: AbortSignal): Promise<File> {
+export async function preparaPagineBolla(files: ReadonlyArray<File>, signal?: AbortSignal, copie: readonly (File | null | undefined)[] = []): Promise<File> {
   signal?.throwIfAborted();
   if (!files.length) throw new Error("Scegli almeno una pagina della bolla.");
   if (files.length > MAX_PAGINE_DDT) throw new Error(`Scegli al massimo ${MAX_PAGINE_DDT} file per una bolla, oppure raccogli le pagine in un PDF.`);
   if (files.reduce((n, f) => n + f.size, 0) > MAX_DOCUMENTO_BYTE) throw new Error("Le pagine della bolla superano complessivamente 18 MB. Nessuna pagina è stata inviata.");
+  // undefined = automatico, null = foto intera, File = anteprima approvata.
+  const prepara = (index: number) => preparaDocumento(copie[index] ?? files[index], copie[index] === undefined ? { signal } : undefined);
   if (files.length === 1) {
-    const unico = await preparaDocumento(files[0]); signal?.throwIfAborted();
+    const unico = await prepara(0); signal?.throwIfAborted();
     return unico.lettura;
   }
   const { PDFDocument, pushGraphicsState, popGraphicsState, concatTransformationMatrix } = await import("pdf-lib");
   const pdf = await PDFDocument.create();
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
     signal?.throwIfAborted();
     try {
-      let { lettura } = await preparaDocumento(file);
+      let { lettura } = await prepara(index);
       signal?.throwIfAborted();
       if (mimeDocumento(lettura) === "image/webp") {
         lettura = await convertiWebpDocumento(lettura);

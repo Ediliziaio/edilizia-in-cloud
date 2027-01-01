@@ -1,3 +1,4 @@
+import { automatica } from "../scanner/scansione";
 import { copiaLeggibileDocumento } from "@/lib/files/qualitaDocumento";
 import { ESTENSIONI_DOCUMENTO_OCR, MAX_DOCUMENTO_OCR_BYTE, mimeDocumentoOcr } from "../../../shared/documenti/formati";
 
@@ -30,6 +31,7 @@ export function erroreDocumento(
 }
 export async function preparaDocumento(
   file: File,
+  scanner?: { signal?: AbortSignal },
 ): Promise<{ originale: File; lettura: File }> {
   const errore = erroreDocumento(file);
   if (errore) throw new Error(errore);
@@ -40,6 +42,9 @@ export async function preparaDocumento(
     throw new Error(
       "La conversione supera 18 MB: scegli una foto più piccola.",
     );
+  if (scanner && import.meta.env.VITE_SCANNER_DDT_AUTO !== "false" && mime.startsWith("image/") && typeof createImageBitmap === "function") {
+    return { originale: file, lettura: await automatica(lettura, scanner.signal) };
+  }
   return { originale: file, lettura };
 }
 export async function improntaDocumenti(files: Blob[]): Promise<string> {
