@@ -38,6 +38,7 @@ import { useAccessoAppunti } from "./useAccessoAppunti";
 import { useAuth } from "@/contexts/AuthContext";
 import { ContrattoFirmatoCard, FirmatoSuCartaDialog } from "./FirmatoSuCarta";
 import { numeroFv, SchedaFotovoltaico, useImpiantoFotovoltaico } from "./SchedaFotovoltaico";
+import { ChiediSeInviato } from "@/components/moduli/ChiediSeInviato";
 import { StampaPdf, type DocumentoFirmato } from "./StampaPdf";
 import { openAttachmentInTab } from "@/components/orders/filePreviewUtils";
 import { statoDocumentoModulo } from "@/lib/preventivi/faseCommerciale";
@@ -350,6 +351,7 @@ export function AnteprimaHub({
   const { user } = useAuth();
   const client = useQueryClient();
   const [pdf, mostra] = useState(false);
+  const [scaricato, setScaricato] = useState(0);
   // Il popup si apre dall'elenco, senza un suo bottone: chi l'ha aperto si ricorda qui, per ridargli il cursore alla chiusura.
   const [apertoDa] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
   const [vinto, apriVinto] = useState(false);
@@ -1001,7 +1003,11 @@ export function AnteprimaHub({
           {/* Sul telefono i bottoni stanno in fila e vanno a capo solo se non ci stanno: più spazio al contenuto. */}
           <DialogFooter className="gap-2 max-sm:!flex max-sm:!flex-row max-sm:flex-wrap max-sm:!gap-1.5 max-sm:space-x-0 sm:justify-between">
             <div className="flex flex-wrap gap-2 max-sm:contents [&>*]:max-sm:min-h-11 [&>*]:max-sm:flex-auto [&>*]:max-sm:px-2">
-              <StampaPdf r={r} firmati={firmati} />
+              <StampaPdf r={r} firmati={firmati} onScaricato={() => setScaricato((n) => n + 1)} />
+              {scaricato > 0 && puoiCambiareFase && !r.scaduto && (
+                <ChiediSeInviato companyId={company} id={r.id} computo={r.tipo === "computo"} modulo={r.tipo === "classico" || r.tipo === "computo" ? undefined : modulo}
+                  documentoId={r.tipo === "computo" ? q?.id ?? null : r.id} statoDocumento={statoPerFase!} cliente={r.cliente} titolo={`Preventivo ${r.numero}`.trim()} scaricato={scaricato} />
+              )}
               {duplica && (
                 <Button variant="outline" onClick={() => possoUscire() && duplica()}>
                   {t("Duplica")}

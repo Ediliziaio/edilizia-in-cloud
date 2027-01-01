@@ -85282,5 +85282,12 @@ const dizionario: Dizionario = {
   "Al {data} il magazzino era vuoto.": "On {data} the warehouse was empty.",
   "A quella data non c'era abbastanza merce: la rettifica varrà da oggi.": "There was not enough stock on that date: the adjustment will count from today.",
   "Vedi e stampa i materiali al 31/12": "View and print materials at 31/12",
+  "Lo stai mandando al cliente?": "Are you sending it to the client?",
+  "Lo segniamo «Inviato al cliente». Da qui non parte nessun messaggio.": "We'll mark it as “Sent to client”. No message is sent from here.",
+  "Ricordami di richiamarlo": "Remind me to call them back",
+  "Sì, segna inviato": "Yes, mark as sent",
+  "Segnato come inviato": "Marked as sent",
+  "Promemoria per richiamarlo: {data}.": "Reminder to call them back: {data}.",
+  "Il promemoria non è stato creato: aggiungilo dalle Attività.": "The reminder was not created: add it from Activities.",
 };
 export default dizionario;

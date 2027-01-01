@@ -85282,5 +85282,12 @@ const dizionario: Dizionario = {
   "Al {data} il magazzino era vuoto.": "El {data} el almacén estaba vacío.",
   "A quella data non c'era abbastanza merce: la rettifica varrà da oggi.": "En esa fecha no había suficiente mercancía: el ajuste valdrá desde hoy.",
   "Vedi e stampa i materiali al 31/12": "Ver e imprimir los materiales al 31/12",
+  "Lo stai mandando al cliente?": "¿Se lo estás enviando al cliente?",
+  "Lo segniamo «Inviato al cliente». Da qui non parte nessun messaggio.": "Lo marcamos como «Enviado al cliente». Desde aquí no sale ningún mensaje.",
+  "Ricordami di richiamarlo": "Recuérdame volver a llamarlo",
+  "Sì, segna inviato": "Sí, marcar como enviado",
+  "Segnato come inviato": "Marcado como enviado",
+  "Promemoria per richiamarlo: {data}.": "Recordatorio para volver a llamarlo: {data}.",
+  "Il promemoria non è stato creato: aggiungilo dalle Attività.": "El recordatorio no se ha creado: añádelo desde Actividades.",
 };
 export default dizionario;

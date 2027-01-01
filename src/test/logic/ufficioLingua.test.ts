@@ -3026,6 +3026,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/mobile/FiltriMobile.tsx",
     "src/components/moduli/BarraInvioMobile.tsx",
     "src/components/moduli/CampiAnnoPiani.tsx",
+    "src/components/moduli/ChiediSeInviato.tsx",
     "src/components/moduli/CondizioniDelPreventivoCard.tsx",
     "src/components/moduli/ConvertiInCommessaCard.tsx",
     "src/components/moduli/CronoprogrammaCard.tsx",

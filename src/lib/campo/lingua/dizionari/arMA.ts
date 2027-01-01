@@ -85282,5 +85282,12 @@ const dizionario: Dizionario = {
   "Al {data} il magazzino era vuoto.": "ف {data} كان المخزن خاوي.",
   "A quella data non c'era abbastanza merce: la rettifica varrà da oggi.": "ف داك التاريخ ما كانتش سلعة كافية: التصحيح غادي يتحسب من اليوم.",
   "Vedi e stampa i materiali al 31/12": "شوف وطبع المواد ف 31/12",
+  "Lo stai mandando al cliente?": "واش غادي تصيفطو للكليان؟",
+  "Lo segniamo «Inviato al cliente». Da qui non parte nessun messaggio.": "غادي نعلّمو عليه «تصيفط للكليان». من هنا ما كيتصيفط حتى ميساج.",
+  "Ricordami di richiamarlo": "فكّرني نعيط ليه",
+  "Sì, segna inviato": "إيه، علّم بلي تصيفط",
+  "Segnato come inviato": "تعلّم بلي تصيفط",
+  "Promemoria per richiamarlo: {data}.": "تذكير باش تعيط ليه: {data}.",
+  "Il promemoria non è stato creato: aggiungilo dalle Attività.": "التذكير ما تصاوبش: زيدو من الأنشطة.",
 };
 export default dizionario;

@@ -175,6 +175,7 @@ jobs:
           src/test/logic/emailEstrazioneTentativi.test.ts
           src/test/ui/statoCodaAllegati.test.tsx
           src/test/ui/caricamentoFile.test.tsx
+          src/test/ui/chiediSeInviato.test.tsx
           src/test/logic/caricaConRipresa.test.ts
           src/test/logic/caricamentiComuni.test.ts
           src/test/ui/caricamentiSottofondo.test.tsx

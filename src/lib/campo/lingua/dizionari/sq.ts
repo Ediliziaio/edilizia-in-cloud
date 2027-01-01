@@ -85544,5 +85544,12 @@ const dizionario: Dizionario = {
   "Al {data} il magazzino era vuoto.": "Më {data} magazina ishte bosh.",
   "A quella data non c'era abbastanza merce: la rettifica varrà da oggi.": "Në atë datë nuk kishte mall të mjaftueshëm: korrigjimi do të vlejë nga sot.",
   "Vedi e stampa i materiali al 31/12": "Shiko dhe printo materialet më 31/12",
+  "Lo stai mandando al cliente?": "Po ia dërgon klientit?",
+  "Lo segniamo «Inviato al cliente». Da qui non parte nessun messaggio.": "E shënojmë «Dërguar klientit». Nga këtu nuk niset asnjë mesazh.",
+  "Ricordami di richiamarlo": "Më kujto ta telefonoj",
+  "Sì, segna inviato": "Po, shëno si dërguar",
+  "Segnato come inviato": "Shënuar si dërguar",
+  "Promemoria per richiamarlo: {data}.": "Kujtesë për ta telefonuar: {data}.",
+  "Il promemoria non è stato creato: aggiungilo dalle Attività.": "Kujtesa nuk u krijua: shtoje te Aktivitetet.",
 };
 export default dizionario;

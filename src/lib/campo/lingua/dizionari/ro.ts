@@ -85564,5 +85564,12 @@ const dizionario: Dizionario = {
   "Al {data} il magazzino era vuoto.": "La {data} depozitul era gol.",
   "A quella data non c'era abbastanza merce: la rettifica varrà da oggi.": "La acea dată nu era destulă marfă: corecția va fi valabilă de azi.",
   "Vedi e stampa i materiali al 31/12": "Vezi și tipărește materialele la 31/12",
+  "Lo stai mandando al cliente?": "Îl trimiți clientului?",
+  "Lo segniamo «Inviato al cliente». Da qui non parte nessun messaggio.": "Îl marcăm «Trimis clientului». De aici nu pleacă niciun mesaj.",
+  "Ricordami di richiamarlo": "Amintește-mi să-l sun",
+  "Sì, segna inviato": "Da, marchează ca trimis",
+  "Segnato come inviato": "Marcat ca trimis",
+  "Promemoria per richiamarlo: {data}.": "Memento pentru a-l suna: {data}.",
+  "Il promemoria non è stato creato: aggiungilo dalle Attività.": "Mementoul nu a fost creat: adaugă-l din Activități.",
 };
 export default dizionario;
