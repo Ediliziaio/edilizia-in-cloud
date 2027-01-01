@@ -46,7 +46,7 @@ export default function AnagraficaDetail() {
 
   if (!anagrafica && !isLoading) {
     return <div role="alert" className="space-y-3 p-6 text-center">
-      <p>{t("Anagrafica non disponibile.")}</p>
+      <p>{t("Anagrafica non disponibile")}</p>
       {id && isEnabled && <Button variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button>}
     </div>;
   }
