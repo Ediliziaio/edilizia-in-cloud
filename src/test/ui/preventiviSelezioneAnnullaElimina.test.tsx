@@ -18,6 +18,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ role: stato.role, u
 vi.mock("@/integrations/supabase/client", () => ({
   get supabase() { return (stato.db as { client: unknown }).client; },
 }));
+vi.mock("@/hooks/useLossReasons", () => ({ useLossReasons: () => ({ motivi: [{ value: "prezzo", label: "Prezzo troppo alto", predefinito: true }] }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 import { UnifiedBulkToolbar, segnaComePersi, righeDaSegnarePerse, eliminaComputi } from "@/components/marketing/preventivi/UnifiedBulkToolbar";
@@ -41,6 +42,7 @@ function semina() {
       { id: "k1", company_id: "c1", title: "Nuovo computo metrico" },
       { id: "k2", company_id: "c2", title: "Di un'altra azienda" },
     ],
+    preventivi_fasi: [{ company_id: "c1", documento_id: "q1", quote_id: "q1", fase: "trattativa", motivo_perdita: null }],
   });
 }
 
@@ -53,7 +55,7 @@ describe("Segna come persi", () => {
       riga("f1", "fotovoltaico", "in_corso"), riga("k1", "computo", "bozza")];
     expect(righeDaSegnarePerse(righe).map((r) => r.id)).toEqual(["q1", "s1", "f1"]);
     const esito = await segnaComePersi(righe, "c1");
-    expect(esito).toEqual({ aggiornati: 3, errors: [] });
+    expect(esito).toEqual({ aggiornati: 3, errors: [], senzaMotivo: 0 });
     expect(db.tabelle.quotes.find((r) => r.id === "q1")?.status).toBe("rifiutata");
     expect(db.tabelle.quotes.find((r) => r.id === "q2")?.status).toBe("accettata");
     expect(db.tabelle.sr_progetti[0].stato).toBe("rifiutato");
@@ -99,14 +101,17 @@ describe("La barra in alto", () => {
     expect(screen.queryByRole("button", { name: /Segna come persi/ })).toBeNull();
   });
 
-  it("conferma, scrive e avvisa la lista; dice che i vinti restano", async () => {
+  it("chiede il motivo, scrive e avvisa la lista; dice che i vinti restano", async () => {
     const onDone = vi.fn();
     render(<UnifiedBulkToolbar selectedRows={[riga("q1", "classico", "in_corso"), riga("q2", "classico", "vinto")]} companyId="c1" onClear={vi.fn()} onDone={onDone} puoModificare />);
     fireEvent.click(screen.getByRole("button", { name: /Segna come persi/ }));
     expect(screen.getByText(/Il preventivo vinto selezionato resta com'è/)).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole("button", { name: "Segna come persi" }).at(-1)!);
+    expect(screen.getByRole("button", { name: "Segna come perso" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Prezzo troppo alto" }));
+    fireEvent.click(screen.getByRole("button", { name: "Segna come perso" }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect((stato.db as DbFinto).tabelle.quotes.find((r) => r.id === "q1")?.status).toBe("rifiutata");
+    expect((stato.db as DbFinto).tabelle.preventivi_fasi).toMatchObject([{ fase: "trattativa", motivo_perdita: "prezzo" }]);
   });
 
   it("elimina sposta nel cestino, non cancella", async () => {

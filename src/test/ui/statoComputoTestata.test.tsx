@@ -8,6 +8,7 @@ import { pianoRiaperturaComputo } from "@/lib/preventivi/spostamentoPipeline";
 const finti = vi.hoisted(() => ({ quote: null as Record<string, unknown> | null, update: vi.fn(), eq: vi.fn() }));
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string, v?: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v?.[k] ?? "") }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditPreventivi: true, solaLettura: false }) }));
+vi.mock("@/hooks/useLossReasons", () => ({ useLossReasons: () => ({ motivi: [{ value: "prezzo", label: "Prezzo troppo alto", predefinito: true }] }) }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => () => Promise.resolve(true) }));
 vi.mock("@/components/marketing/preventivi/FaseCommerciale", () => ({
   useFasiCommerciali: () => ({ data: new Map(), isLoading: false }), useSalvaFaseCommerciale: () => ({ isPending: false, mutate: vi.fn() }),
@@ -46,6 +47,9 @@ it("col documento già pronto non ne crea un altro", async () => {
   finti.quote = { ...base, status: "inviata", sent_at: "2026-12-20" };
   monta();
   await scegli("Inviato al cliente", "Segna come perso");
+  expect(finti.update).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole("button", { name: "Prezzo troppo alto" }));
+  fireEvent.click(screen.getByRole("button", { name: "Segna come perso" }));
   await waitFor(() => expect(finti.update).toHaveBeenCalledWith({ status: "rifiutata" }));
   expect(prepara).not.toHaveBeenCalled();
   expect(finti.eq).toHaveBeenCalledWith("id", "q");
