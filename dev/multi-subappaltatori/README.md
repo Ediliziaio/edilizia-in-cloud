@@ -21,3 +21,13 @@ npx vitest run src/test/ui/affidaVociDialog.test.tsx src/test/ui/multiSubappalta
 Le quote con attività vuota mantengono la ripartizione storica per quantità. Le attività nominate possono sovrapporsi sulla stessa quantità della voce; all'interno di una stessa attività la somma delle quote non può superarla. La normalizzazione ignora maiuscole e spazi ripetuti. Il prezzo dell'intera voce a listino non viene attribuito automaticamente a una singola attività. L'importo acquisito resta unico; nessuna distribuzione automatica del ricavo o dei materiali tra attività.
 
 Il controllo TypeScript globale (`tsconfig.app.json`) ha esaurito il limite di 12 GB durante questa sessione: non è un controllo superato. Per la verifica circoscritta usare la configurazione riportata sopra.
+
+## Collaudo di assegnazioni e SAL
+
+- `collaudo.html` — finestra «Assegna lavorazioni» (`?dati=grande`: 100 fasi e oltre 1.000 ditte).
+  Con `?vista=voce` si apre «Organizza il lavoro» su una voce sola, con l'assegnazione dalla sua riga.
+- `collaudo-sal.html` — la pagina vera della ditta con le funzioni SQL vere dei SAL (`?contratto=…`, `?senza=canViewCosts`).
+- `node dev/multi-subappaltatori/affidaRighe.test.mjs` e `sal.test.mjs` — casi B–E, permessi, doppi invii (PGlite).
+- `node dev/multi-subappaltatori/concorrenza.test.mjs` — caso F con più sessioni vere; serve PostgreSQL 17 (`PG_BIN` per un'altra cartella).
+
+Dati sintetici in memoria: nessun collegamento a Supabase. Tabelle ridotte alle colonne usate; la contabilizzazione delle fatture è simulata.

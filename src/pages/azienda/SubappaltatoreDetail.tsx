@@ -28,7 +28,7 @@ import { ScegliContrattoDitta } from "@/components/subappaltatori/ContrattiDitta
 import { riepilogoContratto } from "@/lib/subappaltatori/riconciliazioneContratto";
 import { euroSub } from "@/lib/subappaltatori/lavoriMisure";
 import { differenceInCalendarDays } from "date-fns";
-import { useContext, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -64,6 +64,7 @@ import type {
   ContrattoSubappalto, SALSubappaltatore, RitenutaGaranzia,
   DocumentoSubappaltatore, StatoSALSub, TipoDocumentoSub,
 } from '@/types/subappaltatori';
+import { chiaveBozzaSal, leggiBozzaSal, salvaBozzaSal, togliBozzaSal, type DatiSal } from '@/lib/subappaltatori/bozzaSal';
 import {
   TIPO_DOC_LABELS, classifyTipoDocumento, guessScadenzaFromName,
   SUBAPPALTATORI_DOCUMENTI_BUCKET as DOCUMENT_BUCKET,
@@ -660,6 +661,9 @@ export default function SubappaltatoreDetail() {
   const [salDialog, setSalDialog] = useState(false);
   const [salLavori, setSalLavori] = useState<ContrattoCompleto | null>(null);
   const [salControlloBase, setSalControlloBase] = useState(false);
+  // Il contratto sullo schermo adesso: se cambia mentre si controlla la base lavori, il SAL non si apre sull'altro.
+  const contrattoAttivo = useRef<string | undefined>(undefined);
+  useEffect(() => { contrattoAttivo.current = contratto?.id; }, [contratto?.id]);
   const [salVerbale, setSalVerbale] = useState<SALSubappaltatore | null>(null);
   const [salForm, setSalForm] = useState({
     numero_sal: '',
@@ -668,11 +672,19 @@ export default function SubappaltatoreDetail() {
     ritenuta_pct: contratto?.ritenuta_garanzia_pct != null ? contratto.ritenuta_garanzia_pct.toString() : '5',
     note: '',
     stato: 'ricevuto' as StatoSALSub,
+    origine: 'preparato_impresa' as DatiSal['origine'],
   });
 
-  const [bozzeSal,setBozzeSal]=useState(()=>new Map<string,{dati:typeof salForm;richiesta:ReturnType<typeof crypto.randomUUID>}>());
-  const chiaveBozza=[user?.id,companyId,id,contratto?.id].join("/");
-  const bozzaSal=bozzeSal.get(chiaveBozza);
+  // La bozza resta su questo dispositivo anche se la pagina si ricarica, con lo stesso id di richiesta:
+  // ripresa dopo una risposta persa, non registra un secondo SAL.
+  const [salRichiestaId, setSalRichiestaId] = useState<string>(() => crypto.randomUUID());
+  const chiaveBozza=chiaveBozzaSal(user?.id,companyId,id,contratto?.id);
+  const [giroBozza,setGiroBozza]=useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const bozzaSal=useMemo(()=>leggiBozzaSal(chiaveBozza),[chiaveBozza,giroBozza]);
+  useEffect(()=>{
+    if(salDialog&&contratto?.id===salDestinazione&&(salForm.importo_lordo||salForm.note))salvaBozzaSal(chiaveBozza,salForm,salRichiestaId);
+  },[salDialog,salForm,salRichiestaId,chiaveBozza,contratto?.id,salDestinazione]);
   // DURC: un AVVISO, non un blocco (Florin, 10/11/2026: «il DURC non deve bloccare i SAL»). Si vede
   // nella finestra del SAL e dopo il salvataggio; SAL e pagamenti si registrano comunque.
   const avvisoDurc = (): string | null => {
@@ -697,8 +709,6 @@ export default function SubappaltatoreDetail() {
     }
     return null;
   };
-
-  const [salRichiestaId, setSalRichiestaId] = useState(() => crypto.randomUUID());
 
   // ── SAL senza contratto (10/12/2026) ─────────────────────────────────────
   // Una ditta che lavora senza contratto scritto ha comunque i suoi SAL: il database crea (o ritrova) un
@@ -726,25 +736,22 @@ export default function SubappaltatoreDetail() {
       const { data, error } = await supabase.rpc('subappalto_lavori_senza_contratto' as never, { p_subappaltatore: id, p_order: orderId } as never);
       if (error) throw new Error(error.message);
       const contrattoId = data as unknown as string;
-      const { data: ultimo, error: errUltimo } = await (supabase as any).from('sal_subappaltatori').select('numero_sal')
-        .eq('company_id', companyId).eq('contratto_id', contrattoId).order('numero_sal', { ascending: false }).limit(1);
-      if (errUltimo) throw new Error(errUltimo.message);
       // Un contratto scritto con la base lavori si fattura dai lavori misurati, come da «Nuovo SAL».
       const { data: base, error: errBase } = await supabase.from('subappalto_quadri_lavori' as never).select('id')
         .eq('company_id', companyId).eq('contratto_id', contrattoId).limit(1);
       if (errBase) throw new Error(t("Non è stato possibile verificare la base lavori. Riprova prima di registrare il SAL."));
       const { data: aggiornati } = await ricaricaContratti();
-      return { contrattoId, prossimo: Number(ultimo?.[0]?.numero_sal ?? 0) + 1, conLavori: (base as unknown[] | null)?.length
+      return { contrattoId, conLavori: (base as unknown[] | null)?.length
         ? ((aggiornati ?? []) as ContrattoCompleto[]).find((c) => c.id === contrattoId) ?? null : null };
     },
-    onSuccess: ({ contrattoId, prossimo, conLavori }) => {
+    onSuccess: ({ contrattoId, conLavori }) => {
       setSalDestinazione(contrattoId);
       setContrattoSelId(contrattoId);
       setSenzaContratto(null);
       if (conLavori) { setSalLavori(conLavori); return; }
       setSalRichiestaId(crypto.randomUUID());
       const scelto = contratti.find((c) => c.id === contrattoId);
-      setSalForm((f) => ({ ...f, stato:"ricevuto",data_emissione:format(new Date(),"yyyy-MM-dd"), numero_sal: String(prossimo), importo_lordo: '', note: '',
+      setSalForm((f) => ({ ...f, stato:"ricevuto",data_emissione:format(new Date(),"yyyy-MM-dd"), numero_sal: '', importo_lordo: '', note: '',
         ritenuta_pct: scelto?.ritenuta_garanzia_pct != null ? String(scelto.ritenuta_garanzia_pct) : '0' }));
       setApriPdfSal(false);setPassoSal(0);setSalDialog(true);
     },
@@ -758,22 +765,29 @@ export default function SubappaltatoreDetail() {
       if (!(importoLordo > 0)) throw new Error(t("Scrivi l'importo del SAL"));
       // Lo 0% è una ritenuta valida: prima `|| 5` la trasformava in 5%.
       const ritenutaPct = salForm.ritenuta_pct.trim() ? parseDecimalITStrict(salForm.ritenuta_pct) : Number(contratto.ritenuta_garanzia_pct ?? 0);
-      const numero = Number(salForm.numero_sal);
-      if (!Number.isInteger(numero) || numero < 1) throw new Error(t("Indica un numero SAL intero e positivo"));
+      const numero = salForm.numero_sal.trim() ? Number(salForm.numero_sal) : null;
+      if (numero !== null && (!Number.isInteger(numero) || numero < 1)) throw new Error(t("Indica un numero SAL intero e positivo"));
       if (!Number.isFinite(ritenutaPct) || ritenutaPct < 0 || ritenutaPct > 100) throw new Error(t("Ritenuta non valida"));
-      const { data, error } = await supabase.rpc('sal_sub_registra_con_garanzia' as never, {
-        p_company: companyId, p_contratto: contratto.id, p_id: salRichiestaId,
-        p_numero: numero, p_data: salForm.data_emissione, p_lordo: importoLordo,
-        p_ritenuta: ritenutaPct, p_stato: salForm.stato, p_note: salForm.note.trim() || null,
-      } as never);
+      const comuni = { p_company: companyId, p_contratto: contratto.id, p_id: salRichiestaId, p_data: salForm.data_emissione,
+        p_lordo: importoLordo, p_ritenuta: ritenutaPct, p_stato: salForm.stato, p_note: salForm.note.trim() || null };
+      let { data, error } = await supabase.rpc('sal_sub_prepara' as never, { ...comuni, p_origine: salForm.origine, p_numero: numero } as never);
+      let senzaOrigine = false;
+      if (error?.code === 'PGRST202') {
+        // Il database non ha ancora la funzione nuova: si registra come prima, e si dice che l'origine non c'è.
+        senzaOrigine = true;
+        const gia = salList.find((s) => s.id === salRichiestaId)?.numero_sal;
+        ({ data, error } = await supabase.rpc('sal_sub_registra_con_garanzia' as never, {
+          ...comuni, p_numero: numero ?? gia ?? prossimoSal } as never));
+      }
       if (error) throw new Error(error.message);
       const esito = data as unknown;
       if (!esito || typeof esito !== 'object' || !('id' in esito) || esito.id !== salRichiestaId) throw new Error(t("Registrazione SAL non confermata: rileggi i dati prima di riprovare"));
-
+      return { senzaOrigine };
     },
-    onSuccess: () => {
-      setBozzeSal(prev=>{const next=new Map(prev);next.delete(chiaveBozza);return next;});
+    onSuccess: ({ senzaOrigine }) => {
+      togliBozzaSal(chiaveBozza);setGiroBozza(n=>n+1);
       toast.success(t("SAL e relativa garanzia registrati"));
+      if (senzaOrigine) toast.warning(t("Il SAL è salvato, ma il sistema non ha potuto annotare chi l’ha preparato."));
       if(apriPdfSal && contratto?.id===salDestinazione) {
         void supabase.from("sal_subappaltatori").select("*").eq("company_id",companyId).eq("contratto_id",contratto!.id)
           .eq("id",salRichiestaId).single().then(({data,error})=>{
@@ -790,7 +804,7 @@ export default function SubappaltatoreDetail() {
       queryClient.invalidateQueries({ queryKey: ['ritenute-sub', contratto?.id] });
       queryClient.invalidateQueries({ queryKey: ['ritenute-sub-tutte', id] });
       setSalDialog(false);
-      setSalForm({ numero_sal: '', data_emissione: format(new Date(), 'yyyy-MM-dd'), importo_lordo: '', ritenuta_pct: contratto?.ritenuta_garanzia_pct?.toString() ?? '5', note: '', stato: 'ricevuto' });
+      setSalForm({ numero_sal: '', data_emissione: format(new Date(), 'yyyy-MM-dd'), importo_lordo: '', ritenuta_pct: contratto?.ritenuta_garanzia_pct?.toString() ?? '5', note: '', stato: 'ricevuto', origine: 'preparato_impresa' });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -901,18 +915,50 @@ export default function SubappaltatoreDetail() {
   const supera=salForm.stato!=="contestato" && conti && conti.valore>0 && (parseDecimalITStrict(salForm.importo_lordo)||0)>conti.residuo;
   const lordoInserito=parseDecimalITStrict(salForm.importo_lordo);
   const percentualeInserita=parseDecimalITStrict(salForm.ritenuta_pct);
-  const erroreSalForm=!Number.isInteger(Number(salForm.numero_sal))||Number(salForm.numero_sal)<1?t("Indica un numero SAL intero e positivo"):
-    salList.some(x=>Number(x.numero_sal)===Number(salForm.numero_sal))?t("Questo numero SAL è già presente sul contratto."):
+  const prossimoSal=Math.max(0,...salList.map(s=>Number(s.numero_sal)))+1;
+  const erroreSalForm=salForm.numero_sal.trim()&&(!Number.isInteger(Number(salForm.numero_sal))||Number(salForm.numero_sal)<1)?t("Indica un numero SAL intero e positivo"):
+    salForm.numero_sal.trim()&&salList.some(x=>Number(x.numero_sal)===Number(salForm.numero_sal)&&x.id!==salRichiestaId)?t("Questo numero SAL è già presente sul contratto."):
     !salForm.data_emissione||!dataPlausibile(salForm.data_emissione)?t("Controlla la data di emissione."):
     passoSal>0&&salForm.stato==="contestato"&&!salForm.note.trim()?t("Indica il motivo della contestazione nelle note."):
     lordoInserito>0&&Math.abs(lordoInserito*100-Math.round(lordoInserito*100))>1e-6?t("Usa al massimo due decimali per il lordo."):
     !(percentualeInserita>=0&&percentualeInserita<=100)?t("Indica una ritenuta da 0 a 100."):
     salForm.importo_lordo&&!(lordoInserito>0)?t("Inserisci un importo positivo, ad esempio 1.250,00."):null;
-  const chiudiSal=async()=>{
+  // Chiudere non perde niente: quello che è scritto resta in bozza, e si butta solo con «Scarta bozza».
+  const chiudiSal=()=>{
     if(saveSalMutation.isPending)return;
-    if((salForm.importo_lordo||salForm.note)&&!await confirm({title:t("Chiudere senza salvare?"),description:t("L’importo e le note di questo SAL andranno persi."),confirmLabel:t("Scarta modifiche")}))return;
-    setBozzeSal(prev=>{const next=new Map(prev);next.delete(chiaveBozza);return next;});
-    setSalDialog(false);
+    if(salForm.importo_lordo||salForm.note){
+      if(salvaBozzaSal(chiaveBozza,salForm,salRichiestaId))toast.success(t("Bozza salvata su questo dispositivo"));
+      else toast.warning(t("Il browser non conserva la bozza: i dati restano finché non chiudi la pagina."));
+    }
+    setGiroBozza(n=>n+1);setSalDialog(false);
+  };
+  const scartaSal=async()=>{
+    if(saveSalMutation.isPending)return;
+    if(!await confirm({title:t("Scartare la bozza?"),description:t("L’importo e le note di questo SAL andranno persi."),confirmLabel:t("Scarta bozza")}))return;
+    togliBozzaSal(chiaveBozza);setGiroBozza(n=>n+1);setSalDialog(false);
+  };
+  const scriveSal=!!(permessi.canEditOrders&&permessi.canViewSubappaltatoriAmministrazione&&permessi.canViewCosts&&!permessi.solaLettura);
+  const apriSal=async(origine:DatiSal["origine"])=>{
+    if(!contratto||salControlloBase)return;
+    if(avvisoSal&&!await confirm({title:t("Verifica il contratto prima di procedere"),description:[selezionato?.numero_contratto,selezionato?.stato,t("Residuo lavori"),euroSub(conti?.residuo??0),t("Controlla extra, rettifiche e commessa prima di creare un altro SAL.")].join(" · "),confirmLabel:t("Continua con il SAL")}))return;
+    setSalControlloBase(true);
+    try {
+      const {data,error}=await supabase.from('subappalto_quadri_lavori' as never).select('id').eq('company_id',companyId).eq('contratto_id',contratto.id).limit(1);
+      if(error)throw error;
+      if(contrattoAttivo.current!==contratto.id){toast.warning(t("Verifica il contratto. Riapri il SAL dopo aver aggiornato la pagina."));return;}
+      if(data?.length){
+        const completo=contratti.find(c=>c.id===contratto.id);
+        if(!completo)throw Error(t("Contratto non disponibile"));
+        setSalLavori(completo);return;
+      }
+    } catch {
+      toast.error(t("Non è stato possibile verificare la base lavori. Riprova prima di registrare il SAL."));return;
+    } finally {setSalControlloBase(false);}
+    const bozza=leggiBozzaSal(chiaveBozza);
+    setSalRichiestaId(bozza?.richiesta??crypto.randomUUID());
+    setSalForm(bozza?.dati??{data_emissione:format(new Date(),"yyyy-MM-dd"),stato:"ricevuto",note:"",importo_lordo:"",numero_sal:"",origine,
+      ritenuta_pct:contratto.ritenuta_garanzia_pct!=null?String(contratto.ritenuta_garanzia_pct):"5"});
+    setSalDestinazione(contratto.id);setApriPdfSal(false);setPassoSal(0);setSalDialog(true);
   };
   const chiudiDocumento=async()=>{
     if(uploadDocumentMutation.isPending)return;
@@ -1299,45 +1345,18 @@ export default function SubappaltatoreDetail() {
               {contratto && economico && sub.campo_subappaltatore_id && <ProposteSalDitta key={contratto.id} contratto={contratto.id} app={false} scrive={!!permessi.canEditOrders&&!permessi.solaLettura}/>}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-base font-semibold">{t("Stati di avanzamento lavori")}</h3>
-            {permessi.canEditOrders&&permessi.canViewSubappaltatoriAmministrazione&&permessi.canViewCosts&&!permessi.solaLettura&&(
+            {scriveSal&&(
             <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" disabled={caricoContratti||!!erroreContratti} onClick={()=>setSenzaContratto({orderId:""})}>{t("SAL senza contratto")}</Button>
-            {contratto&&(
-            <Button
-              size="sm"
-              disabled={!contratto || !(permessi.canEditOrders && permessi.canViewSubappaltatoriAmministrazione && permessi.canViewCosts && !permessi.solaLettura) || salCaricamento || salErrore || salControlloBase}
-              onClick={async () => {
-                if (!contratto || salControlloBase) return;
-                if(avvisoSal && !await confirm({title:t("Verifica il contratto prima di procedere"),description:[selezionato?.numero_contratto,selezionato?.stato,t("Residuo lavori"),euroSub(conti?.residuo??0),t("Controlla extra, rettifiche e commessa prima di creare un altro SAL.")].join(" · "),confirmLabel:t("Continua con il SAL")}))return;
-                setSalControlloBase(true);
-                try {
-                  const {data, error} = await supabase.from('subappalto_quadri_lavori' as never).select('id').eq('company_id',companyId).eq('contratto_id',contratto.id).limit(1);
-                  if (error) throw error;
-                  if (data?.length) {
-                    const completo = contratti.find(c => c.id === contratto.id);
-                    if (!completo) throw Error(t("Contratto non disponibile"));
-                    setSalLavori(completo); return;
-                  }
-                } catch {
-                  toast.error(t("Non è stato possibile verificare la base lavori. Riprova prima di registrare il SAL."));
-                  return;
-                } finally { setSalControlloBase(false); }
-
-                if(bozzaSal){
-                  setSalRichiestaId(bozzaSal.richiesta);setSalForm(bozzaSal.dati);
-                  setSalDestinazione(contratto.id);setApriPdfSal(false);setPassoSal(0);setSalDialog(true);
-                  return;
-                }
-                setSalRichiestaId(crypto.randomUUID());
-                setSalForm(f => ({ ...f, data_emissione:format(new Date(),"yyyy-MM-dd"),stato:"ricevuto",note:"",importo_lordo:"", ritenuta_pct: contratto?.ritenuta_garanzia_pct != null ? contratto.ritenuta_garanzia_pct.toString() : '5', numero_sal: (Math.max(0, ...salList.map(s => s.numero_sal)) + 1).toString() }));
-                setSalDestinazione(contratto.id);setApriPdfSal(false);setPassoSal(0);setSalDialog(true);
-              }}
-            >
+            {contratto&&!bozzaSal&&<Button size="sm" variant="outline" disabled={salCaricamento||salErrore||salControlloBase} onClick={()=>void apriSal("ricevuto_dalla_ditta")}>{t("Registra SAL ricevuto")}</Button>}
+            {contratto&&<Button size="sm" disabled={salCaricamento||salErrore||salControlloBase} onClick={()=>void apriSal("preparato_impresa")}>
               <Plus className="h-4 w-4 mr-1" />
-              {salControlloBase ? t("Apertura…") : bozzaSal?t("Riprendi bozza SAL"):t("Nuovo SAL")}
-            </Button>)}
+              {salControlloBase?t("Apertura…"):bozzaSal?t("Riprendi bozza SAL"):t("Prepara SAL per la ditta")}
+            </Button>}
             </div>)}
           </div>
+          {!scriveSal&&<p role="note" className="rounded-lg bg-muted px-3 py-2 text-sm">{permessi.solaLettura?t("Il tuo accesso è in sola lettura: puoi consultare i SAL, non registrarli."):
+            t("Per preparare o registrare un SAL servono questi permessi: {permessi}.",{permessi:[!permessi.canEditOrders&&t("modifica delle commesse"),!permessi.canViewSubappaltatoriAmministrazione&&t("amministrazione dei subappaltatori"),!permessi.canViewCosts&&t("costi")].filter(Boolean).join(", ")})}</p>}
           {avvisoSal&&conti&&<p className="rounded-lg border border-primary/15 bg-primary/5 px-3 py-2 text-sm">{conti.valore>0&&conti.residuo===0?t("L’importo dei lavori è interamente contabilizzato. Controlla eventuali lavori extra prima di aggiungere un SAL."):t("Controlla lo stato del contratto e i lavori extra prima di aggiungere un SAL.")}</p>}
           {!contratto&&!contratti.length&&!caricoContratti&&!erroreContratti&&(
             <Alert className="border-amber-500/40 bg-amber-50/50 dark:bg-amber-900/10">
@@ -1602,12 +1621,12 @@ export default function SubappaltatoreDetail() {
       </Dialog>
 
       {/* ── Dialog Nuovo SAL ──────────────────────────────────────────────── */}
-      <Dialog open={salDialog} onOpenChange={v=>{if(!v)void chiudiSal()}}>
+      <Dialog open={salDialog} onOpenChange={v=>{if(!v)chiudiSal()}}>
         <DialogContent ampiezza="conferma" struttura="scorrevole" className="p-0 gap-0 [&>.commessa-modal-body]:p-5">
           <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
             <DialogTitle className="flex items-center gap-2">
               <Euro className="h-5 w-5 text-primary" />
-              {t("Nuovo SAL subappaltatore")}
+              {salForm.origine==="preparato_impresa"?t("Prepara SAL per la ditta"):t("Registra SAL ricevuto")}
             </DialogTitle>
             <DialogDescription>{sub.ragione_sociale} · {selezionato?.numero_contratto}</DialogDescription>
           </DialogHeader>
@@ -1624,13 +1643,18 @@ export default function SubappaltatoreDetail() {
               <p role="status" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{avvisoDurc()}</p>
             )}
             {passoSal===0 && <>
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-xs">
-                <span className="min-w-0 flex-1 basis-48">{t("La bozza resta disponibile finché questa scheda della ditta rimane aperta.")}</span>
-                <Button variant="outline" size="sm" disabled={saveSalMutation.isPending || !contratto || contratto.id!==salDestinazione}
-                  onClick={()=>{setBozzeSal(prev=>new Map(prev).set(chiaveBozza,{dati:salForm,richiesta:salRichiestaId}));setSalDialog(false);toast.success(t("Bozza mantenuta nella scheda"))}}>
-                  {t("Tieni in bozza")}
-                </Button>
-              </div>
+              <fieldset className="space-y-1.5">
+                <legend className="text-sm font-medium">{t("Chi ha scritto questo SAL")}</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {([["preparato_impresa",t("Lo prepariamo noi"),t("La ditta non deve entrare nell’app. Non risulta accettato da lei.")],
+                    ["ricevuto_dalla_ditta",t("Ce l’ha mandato la ditta"),t("Riporti gli importi del documento che hai ricevuto.")]] as const).map(([v,nome,nota])=>
+                    <label key={v} className={"flex cursor-pointer gap-2 rounded-lg border p-3 text-sm "+(salForm.origine===v?"border-primary bg-primary/5":"")}>
+                      <input type="radio" name="origine-sal" className="mt-1" checked={salForm.origine===v}
+                        onChange={()=>setSalForm(f=>({...f,origine:v,stato:v==="preparato_impresa"&&f.stato==="contestato"?"ricevuto":f.stato}))}/>
+                      <span><span className="font-medium">{nome}</span><span className="block text-xs text-muted-foreground">{nota}</span></span>
+                    </label>)}
+                </div>
+              </fieldset>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="nuovo-sal-numero_sal">{t("N. SAL")}</Label>
@@ -1638,7 +1662,7 @@ export default function SubappaltatoreDetail() {
                   type="number"
                   value={salForm.numero_sal}
                   onChange={(e) => setSalForm(f => ({ ...f, numero_sal: e.target.value }))}
-                  placeholder={`${salList.length + 1}`}
+                  placeholder={t("Automatico ({n})",{n:prossimoSal})}
                 />
               </div>
               <div className="space-y-1.5">
@@ -1675,9 +1699,9 @@ export default function SubappaltatoreDetail() {
               <Select value={salForm.stato} onValueChange={(v) => setSalForm(f => ({ ...f, stato: v as StatoSALSub }))}>
                 <SelectTrigger id="stato-sal"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ricevuto">{t("Ricevuto")}</SelectItem>
+                  <SelectItem value="ricevuto">{salForm.origine==="preparato_impresa"?t("Da verificare"):t("Ricevuto")}</SelectItem>
                   <SelectItem value="verificato">{t("Verificato")}</SelectItem>
-                  <SelectItem value="contestato">{t("Contestato")}</SelectItem>
+                  {salForm.origine==="ricevuto_dalla_ditta"&&<SelectItem value="contestato">{t("Contestato")}</SelectItem>}
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">{salForm.stato==="ricevuto"?t("Da controllare prima di approvare il pagamento."):salForm.stato==="contestato"?t("Escluso dai totali. Descrivi il motivo nelle note."):t("Il SAL risulterà approvato. Il pagamento si registra a parte.")}</p>
@@ -1689,8 +1713,9 @@ export default function SubappaltatoreDetail() {
             </>}
             {passoSal===2 && <div className="space-y-2 rounded-lg border p-3 text-sm" aria-live="polite">
               <label className="flex min-h-10 items-center gap-2"><input type="checkbox" checked={apriPdfSal} disabled={saveSalMutation.isPending} onChange={e=>setApriPdfSal(e.target.checked)}/>{t("Apri l’anteprima del verbale PDF dopo il salvataggio")}</label>
-              <strong>SAL #{salForm.numero_sal} · {salForm.data_emissione && format(parseISO(salForm.data_emissione),"dd/MM/yyyy")}</strong>
-              <p>{t("Stato")} · {salForm.stato==="verificato"?t("Verificato"):salForm.stato==="ricevuto"?t("Ricevuto"):t("Contestato")}</p>
+              <strong>{salForm.numero_sal.trim()?t("SAL #{numero_sal}",{numero_sal:salForm.numero_sal}):t("SAL #{numero_sal} (il numero si conferma al salvataggio)",{numero_sal:String(prossimoSal)})} · {salForm.data_emissione && format(parseISO(salForm.data_emissione),"dd/MM/yyyy")}</strong>
+              <p>{t("Stato")} · {salForm.stato==="verificato"?t("Verificato"):salForm.stato==="contestato"?t("Contestato"):salForm.origine==="preparato_impresa"?t("Da verificare"):t("Ricevuto")}</p>
+              <p>{salForm.origine==="preparato_impresa"?t("Preparato dalla nostra impresa. Alla ditta non parte nessun avviso."):t("Ricevuto dalla ditta")}</p>
               {salForm.note && <p className="whitespace-pre-wrap break-words">{salForm.note}</p>}
               {conti && <p>{t("Già contabilizzato")} · {euroSub(conti.eseguito)}</p>}
               <p>{t("Lordo del periodo")} · {euroSub(lordoInserito)}</p>
@@ -1724,13 +1749,16 @@ export default function SubappaltatoreDetail() {
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => void chiudiSal()} disabled={saveSalMutation.isPending}>{t("Annulla")}</Button>
+            {(salForm.importo_lordo||salForm.note)?<>
+              <Button variant="ghost" onClick={()=>void scartaSal()} disabled={saveSalMutation.isPending}>{t("Scarta bozza")}</Button>
+              <Button variant="outline" onClick={chiudiSal} disabled={saveSalMutation.isPending}>{t("Salva bozza")}</Button>
+            </>:<Button variant="outline" onClick={chiudiSal}>{t("Annulla")}</Button>}
             {passoSal>0 && <Button variant="outline" disabled={saveSalMutation.isPending} onClick={()=>setPassoSal(p=>p-1)}>{t("Indietro")}</Button>}
             {passoSal<2 ? <Button disabled={!contratto||contratto.id!==salDestinazione||salCaricamento||!!salErrore||!!erroreSalForm||!(lordoInserito>0)}
               onClick={()=>setPassoSal(p=>p+1)}>{passoSal===0?t("Continua"):t("Rivedi SAL")}</Button> :
             <Button onClick={async () => {if(supera&&salForm.stato!=="contestato"&&!await confirm({title:t("Importo oltre il residuo"),description:t("Confermi la registrazione di un SAL superiore al residuo lavori?"),confirmLabel:t("Conferma SAL")}))return;saveSalMutation.mutate()}} disabled={!contratto||contratto.id!==salDestinazione||salCaricamento||salErrore||saveSalMutation.isPending || !!erroreSalForm || !(lordoInserito>0)}>
               {saveSalMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {t("Registra SAL")}
+              {salForm.origine==="preparato_impresa"?t("Salva SAL"):t("Registra SAL")}
             </Button>}
           </DialogFooter>
         </DialogContent>
