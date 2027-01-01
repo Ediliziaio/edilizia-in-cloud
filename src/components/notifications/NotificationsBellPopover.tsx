@@ -16,6 +16,8 @@ import { useNotifications, type Notification } from "@/hooks/useNotifications";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useNetworkStatus } from "@/hooks/campo/useNetworkStatus";
 import { isNative } from "@/lib/mobile/platform";
+import { useSpegniGruppoAvvisi } from "@/hooks/useUserNotificationPrefs";
+import { gruppoDellAvviso, type GruppoAvvisi } from "@/lib/notifiche/gruppiAvvisi";
 import { percorsoNotifica } from "@/lib/notifiche/percorsoNotifica";
 import { cn } from "@/lib/utils";
 // Lingua dell'operaio nell'area campo; fuori dal campo t() restituisce l'italiano (l'ufficio non cambia).
@@ -134,27 +136,66 @@ function NotificaRiga({ voce, apri, chiudi, leggi, online, indirizzo }: {
   </li>;
 }
 
-function RaggruppaNotifiche({ elenco, raggruppa, ...azioni }: {
-  elenco: Notification[]; raggruppa: boolean;
+/** In cima a un mucchio aperto: toglierli tutti, o non riceverli più. */
+function ComandiMucchio({ gruppo, voci, chiudiTutte, online }: {
+  gruppo: GruppoAvvisi; voci: Notification[]; chiudiTutte: (ids: string[]) => void; online: boolean;
+}) {
+  const t = useT();
+  const { user, viewAsUserId } = useAuth();
+  const spegni = useSpegniGruppoAvvisi(voci[0].user_id, voci[0].company_id);
+  const mie = !viewAsUserId && user?.id === voci[0].user_id;
+  return <div className="flex flex-wrap gap-1 pb-1 pl-8 pr-2">
+    <Button type="button" size="sm" variant="ghost" className="min-h-11 px-2 text-xs md:min-h-8" disabled={!online}
+      onClick={() => chiudiTutte(voci.map(v => v.id))}>{t("Nascondi tutte")}</Button>
+    {mie && <Button type="button" size="sm" variant="ghost" className="min-h-11 px-2 text-xs md:min-h-8"
+      disabled={!online || spegni.isPending || spegni.isSuccess}
+      onClick={() => spegni.mutate(gruppo.id, {
+        onSuccess: () => toast.success(t("Non riceverai più «{gruppo}»", { gruppo: t(gruppo.etichetta) }), { description: t("Li riaccendi da Preferenze notifiche.") }),
+        onError: () => toast.error(t("Non sono riuscito a salvare"), { description: t("Riprova tra qualche secondo.") }),
+      })}>{t("Non ricevere più")}</Button>}
+  </div>;
+}
+
+/** Da quanti avvisi dello stesso gruppo, nello stesso periodo, conviene una riga sola. */
+const MUCCHIO = 4;
+
+function RaggruppaNotifiche({ elenco, raggruppa, chiudiTutte, ...azioni }: {
+  elenco: Notification[]; raggruppa: boolean; chiudiTutte: (ids: string[]) => void;
 } & Omit<Parameters<typeof NotificaRiga>[0], "voce">) {
   const t = useT();
-  const gruppi = new Map<string, Notification[]>();
+  const quante = new Map<string, number>();
+  const mucchioDi = (n: Notification) => {
+    const gruppo = gruppoDellAvviso(n.type, n.body);
+    return gruppo?.aMucchi ? gruppo : undefined;
+  };
   for (const n of elenco) {
-    const chiave = raggruppa && n.entity_type && n.entity_id ? `${n.entity_type}:${n.entity_id}` : n.id;
-    const voci = gruppi.get(chiave);
-    if (voci) voci.push(n);
-    else gruppi.set(chiave, [n]);
+    const id = mucchioDi(n)?.id;
+    if (id) quante.set(id, (quante.get(id) ?? 0) + 1);
+  }
+  const gruppi = new Map<string, { voci: Notification[]; mucchio?: GruppoAvvisi }>();
+  for (const n of elenco) {
+    const gruppo = mucchioDi(n);
+    const mucchio = gruppo && quante.get(gruppo.id)! >= MUCCHIO ? gruppo : undefined;
+    const chiave = mucchio ? `gruppo:${mucchio.id}`
+      : raggruppa && n.entity_type && n.entity_id ? `${n.entity_type}:${n.entity_id}` : n.id;
+    const gia = gruppi.get(chiave);
+    if (gia) gia.voci.push(n);
+    else gruppi.set(chiave, { voci: [n], mucchio });
   }
   return <ul className="divide-y divide-border/70">
-    {[...gruppi].map(([chiave, voci]) => voci.length === 1
+    {[...gruppi].map(([chiave, { voci, mucchio }]) => voci.length === 1
       ? <NotificaRiga key={chiave} voce={voci[0]} {...azioni} />
       : <li key={chiave}>
         <details className="group">
           <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
             <ChevronDown className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
-            <span className="min-w-0 flex-1"><span className="block truncate font-medium" dir="auto">{traduciTestoNotifica(voci[0].title, t)}</span>
-              <span className="block text-xs text-muted-foreground">{t("{n} aggiornamenti", { n: voci.length })}</span></span>
+            <span className="min-w-0 flex-1"><span className="block truncate font-medium" dir="auto">{mucchio ? t(mucchio.etichetta) : traduciTestoNotifica(voci[0].title, t)}</span>
+              <span className="block truncate text-xs text-muted-foreground" dir="auto">{mucchio
+                ? t("{n} avvisi · {ultimo}", { n: voci.length, ultimo: traduciTestoNotifica(voci[0].title, t) ?? "" })
+                : t("{n} aggiornamenti", { n: voci.length })}</span></span>
+            {mucchio && voci.some(v => !v.is_read) && <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />}
           </summary>
+          {mucchio && <ComandiMucchio gruppo={mucchio} voci={voci} chiudiTutte={chiudiTutte} online={azioni.online} />}
           <ul className="ml-3 divide-y border-l">{voci.map(voce => <NotificaRiga key={voce.id} voce={voce} {...azioni} />)}</ul>
         </details>
       </li>)}
@@ -173,7 +214,7 @@ export function NotificationsBellPopover({ badgePronti = true, className, avvisi
   const [open, setOpen] = useState(false);
   const [soloNonLette, setSoloNonLette] = useState(false);
   const { notifications, unreadCount, unreadMessagesCount, isLoading, isError, isRefreshing, isMarkingAll,
-    markAsRead, markAllAsRead, dismiss, refresh } = useNotifications(badgePronti || open, { elenco: open, avvisiAzienda });
+    markAsRead, markAllAsRead, dismiss, dismissMany, refresh } = useNotifications(badgePronti || open, { elenco: open, avvisiAzienda });
 
   const gruppi = useMemo(() => {
     const data = new Map<Periodo, Notification[]>();
@@ -239,7 +280,7 @@ export function NotificationsBellPopover({ badgePronti = true, className, avvisi
         const elenco = gruppi.get(chiave);
         return elenco && <section key={chiave} aria-label={t(chiave)}>
           <h3 className="sticky top-0 z-10 border-b bg-background px-3 py-1.5 text-xs font-semibold text-muted-foreground">{t(chiave)}</h3>
-          <RaggruppaNotifiche elenco={elenco} raggruppa={!telefono} apri={apri} indirizzo={(url) => trasformaLink ? trasformaLink(url) : url} chiudi={dismiss} leggi={markAsRead} online={online} />
+          <RaggruppaNotifiche elenco={elenco} raggruppa={!telefono} apri={apri} indirizzo={(url) => trasformaLink ? trasformaLink(url) : url} chiudi={dismiss} chiudiTutte={dismissMany} leggi={markAsRead} online={online} />
         </section>;
       })}
     </div>

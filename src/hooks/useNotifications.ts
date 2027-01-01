@@ -400,6 +400,24 @@ export function useNotifications(enabled = true, { elenco = true, avvisiAzienda 
     onSettled: aggiornaMessaggi,
   });
 
+  /** Un mucchio di avvisi dello stesso gruppo, in una scrittura sola. */
+  const dismissMany = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const { error } = await supabase
+        .from("notifications")
+        .update({ is_dismissed: true })
+        .in("id", ids)
+        .eq("company_id", companyId!)
+        .eq("user_id", userId!);
+      if (error) throw error;
+    },
+    onSuccess: (_, ids) => {
+      queryClient.setQueryData<Notification[]>(listKey, old => old?.filter(n => !ids.includes(n.id)));
+    },
+    onError: () => toast.error("Non riesco a chiudere le notifiche. Riprova."),
+    onSettled: aggiornaMessaggi,
+  });
+
   return {
     notifications: notificheUnificate,
     unreadCount,
@@ -413,5 +431,6 @@ export function useNotifications(enabled = true, { elenco = true, avvisiAzienda 
     markAsRead: markAsRead.mutate,
     markAllAsRead: markAllAsRead.mutate,
     dismiss: dismiss.mutate,
+    dismissMany: dismissMany.mutate,
   };
 }

@@ -63,7 +63,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { ResiConfermati } from "@/components/warehouse/ResiConfermati";
 import { PrelieviCampoCard } from "@/components/warehouse/PrelieviCampoCard";
 import { RitiriDalCantiere } from "@/components/warehouse/RitiriDalCantiere";
 import { AcquistiCampoCard } from "@/components/warehouse/AcquistiCampoCard";
@@ -928,7 +927,6 @@ function WarehousePage() {
         {!isReadOnly && <PrelieviCampoCard />}
         <AcquistiCampoCard />
         <RigheDaAbbinareCard />
-        {!isReadOnly && <ResiConfermati />}
       </div>
 
       <Dialog open={prelievoSettingsOpen} onOpenChange={setPrelievoSettingsOpen}>
