@@ -41,7 +41,7 @@ it("apre le attività sulla fase scelta e permette poi la vista di tutte le voci
   expect(screen.getByRole("dialog", { name: "Affidamenti attività" })).toHaveTextContent("Ponteggi");
   expect(screen.getByRole("dialog", { name: "Affidamenti attività" })).not.toHaveTextContent("Tetto");
   fireEvent.click(screen.getByRole("button", { name: "Torna alle ditte" }));
-  fireEvent.click(screen.getByRole("button", { name: "Ripartisci tra più ditte" }));
+  fireEvent.click(screen.getByRole("button", { name: "Assegna lavorazioni" }));
   expect(screen.getByRole("dialog", { name: "Affidamenti attività" })).toHaveTextContent("Tetto");
 });
 

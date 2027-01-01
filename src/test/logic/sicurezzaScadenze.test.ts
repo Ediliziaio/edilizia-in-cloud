@@ -163,8 +163,8 @@ describe("Chi riceve l'avviso", () => {
     expect(fn).toContain('.eq("can_view_sicurezza_cantiere", true)');
   });
 
-  it("non ripete lo stesso avviso entro la settimana", () => {
-    expect(fn).toMatch(/eq\("type", "sicurezza_scadenza"\)[\s\S]{0,200}gte\("created_at", since\)/);
+  it("non ripete lo stesso avviso: lo storico decide (avvisiScadenzaRipetuti.test.ts)", () => {
+    expect(fn).toMatch(/avvisiMandati\(admin, \["sicurezza_scadenza"\][\s\S]{0,200}giaAvvisato\(/);
   });
 
   it("gli arretrati di mesi fa non fanno suonare niente", () => {

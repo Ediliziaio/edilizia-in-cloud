@@ -34,6 +34,8 @@ export interface AffidamentoChiFaCosa {
   stato: "bozza" | "a_contratto";
   /** Il contratto che la contiene (lotto 5): una quota a contratto si cambia dal contratto. */
   contratto_id?: string | null;
+  /** Il nome della ditta, quando chi legge può vederla. */
+  ditta?: { ragione_sociale: string } | null;
 }
 
 /** La chiave della cache degli affidamenti di una commessa. */
