@@ -177,6 +177,12 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
   const [vociAperte, setVociAperte] = useState<string | null>(null);
   const [abbinaAperto, setAbbinaAperto] = useState(false);
   const [affidaAperto, setAffidaAperto] = useState(false);
+  // Il codice della commessa per il titolo di «Assegna lavorazioni»: si legge solo quando serve.
+  const codice = useQuery({ queryKey: ["codice-commessa", orderId], enabled: affidaAperto, queryFn: async () => {
+    const { data, error } = await supabase.from("orders").select("order_code").eq("id", orderId).maybeSingle();
+    if (error) throw error;
+    return data?.order_code ?? null;
+  } });
   const [faseAffidamento, setFaseAffidamento] = useState<string | null>(null);
   /** Aperto, ed eventualmente già pieno delle voci di un'offerta ricevuta («Usa offerta»). */
   const [affidaContratto, setAffidaContratto] = useState<null | { partenza?: ComputoDaLavorazioni }>(null);
@@ -298,7 +304,7 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
               ].filter(Boolean).join(" · ")}
           </span>
           {onVaiAlSubappalto && <Button size="sm" variant="ghost" onClick={onVaiAlSubappalto}>{tr("Vedi richieste")}</Button>}
-          {listaVoci.length > 0 && <Button size="sm" variant="outline" onClick={() => { setFaseAffidamento(null); setAffidaAperto(true); }} title={tr("Attività e prezzi distinti sulla stessa voce del computo")}>{tr("Ripartisci tra più ditte")}</Button>}
+          {listaVoci.length > 0 && <Button size="sm" variant="outline" onClick={() => { setFaseAffidamento(null); setAffidaAperto(true); }} title={tr("Attività e prezzi distinti sulla stessa voce del computo")}>{tr("Assegna lavorazioni")}</Button>}
           {canViewSubappaltatoriAmministrazione && !solaLettura && <Button size="sm" onClick={() => setAffidaContratto({})}>{tr("Prezzi e contratto")}</Button>}
         </div>
       )}
@@ -324,8 +330,8 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
           onChiudi={() => setAffidaContratto(null)} onFatto={invalida} />
       )}
       {affidaAperto && (
-        <AffidaVociDialog orderId={orderId} companyId={companyId} fasi={d.fasi}
-          voci={listaVoci.filter((v) => !faseAffidamento || v.phase_id === faseAffidamento).map((v) => ({ id: v.id, phase_id: v.phase_id, descrizione: v.descrizione, unita: v.unita, quantita: v.quantita, importo: v.importo, costo_materiali: v.costo_materiali }))}
+        <AffidaVociDialog orderId={orderId} companyId={companyId} fasi={d.fasi} titolo={codice.data ?? undefined}
+          voci={listaVoci.filter((v) => !faseAffidamento || v.phase_id === faseAffidamento).map((v) => ({ id: v.id, phase_id: v.phase_id, descrizione: v.descrizione, unita: v.unita, quantita: v.quantita, importo: v.importo, costo_materiali: v.costo_materiali, costo_manodopera: v.costo_manodopera }))}
           onChiudi={() => setAffidaAperto(false)} onCambio={invalida} />
       )}
       {tariffe.isError && (

@@ -175,7 +175,7 @@ jobs:
           src/test/logic/emailEstrazioneTentativi.test.ts
           src/test/ui/statoCodaAllegati.test.tsx
           src/test/ui/caricamentoFile.test.tsx
-          src/test/ui/chiediSeInviato.test.tsx
+          src/test/ui/chiediSeInviato.test.tsx src/test/ui/motivoPerso.test.tsx
           src/test/logic/caricaConRipresa.test.ts
           src/test/logic/caricamentiComuni.test.ts
           src/test/ui/caricamentiSottofondo.test.tsx
@@ -664,6 +664,48 @@ jobs:
           name: frontend-${{ github.sha }}
           path: dist
           include-hidden-files: true
+          retention-days: 7
+
+  # Ogni pagina su 19 larghezze (pieghevoli, telefoni, tablet, di lato) nei tre motori dei browser veri,
+  # sulla versione appena compilata e con dati finti: docs/telefoni-supportati.md.
+  telefoni:
+    name: Every page on every screen width / ${{ matrix.motore }} ${{ matrix.parte }}
+    needs: [frontend-build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: mcr.microsoft.com/playwright:v1.60.0-noble
+      options: --shm-size=2g
+    strategy:
+      fail-fast: false
+      matrix:
+        motore: [chromium, webkit, firefox]
+        parte: ['1/2', '2/2']
+    env:
+      HOME: /root
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://rsbrguhkodgnqfomrevo.supabase.co' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Bun
+        run: npm install --global bun@1.4.4
+      - name: Install frozen dependencies
+        run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-${{ github.sha }}
+          path: dist
+      - name: Open every page at every width
+        run: node scripts/qa-telefoni-browser.mjs dist work/telefoni-browser --motore=${{ matrix.motore }} --parte=${{ matrix.parte }}
+      - name: Save what failed
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telefoni-${{ matrix.motore }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: work/telefoni-browser
+          if-no-files-found: warn
           retention-days: 7
 
   # ─────────────────────────────────────────────────────────────────────────

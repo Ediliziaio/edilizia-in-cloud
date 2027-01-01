@@ -324,13 +324,13 @@ function SortableFvPageItem({
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5">
-        <Button size="icon" variant="ghost" onClick={onMoveUp} disabled={isFirst} className="h-7 w-7">
+        <Button aria-label={t("Sposta su")} size="icon" variant="ghost" onClick={onMoveUp} disabled={isFirst} className="h-7 w-7">
           <ChevronUp className="h-3.5 w-3.5" />
         </Button>
-        <Button size="icon" variant="ghost" onClick={onMoveDown} disabled={isLast} className="h-7 w-7">
+        <Button aria-label={t("Sposta giù")} size="icon" variant="ghost" onClick={onMoveDown} disabled={isLast} className="h-7 w-7">
           <ChevronDown className="h-3.5 w-3.5" />
         </Button>
-        <Button
+        <Button aria-label={item.visible ? t("Nascondi") : t("Mostra")}
           size="icon"
           variant="ghost"
           onClick={onToggleVisible}

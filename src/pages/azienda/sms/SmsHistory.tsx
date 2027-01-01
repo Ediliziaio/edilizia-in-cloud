@@ -4,6 +4,7 @@
  * @date 2026-04-07
  */
 
+import { useDebounce } from "@/hooks/useDebounce";
 import { useState } from "react";
 import { RigaMobile } from "@/components/mobile/FiltriMobile";
 import { format } from "date-fns";
@@ -30,12 +31,13 @@ export function SmsHistory() {
   const t = useT();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const cercato = useDebounce(search.trim());
   const [filterStatus, setFilterStatus] = useState<SmsStatus | "tutti">("tutti");
   const [filterDirection, setFilterDirection] = useState<SmsDirection | "tutti">("tutti");
 
   const { messages, totalCount, isLoading, hasNextPage } = useSmsMessages({
     filtri: {
-      search: search || undefined,
+      search: cercato || undefined,
       status: filterStatus !== "tutti" ? filterStatus : undefined,
       direction: filterDirection !== "tutti" ? filterDirection : undefined,
     },
@@ -179,7 +181,7 @@ export function SmsHistory() {
               <div className="flex items-center justify-between px-4 py-3 border-t text-sm text-muted-foreground">
                 <span>{t("Pagina {page} di {totalPages}", { page, totalPages })}</span>
                 <div className="flex gap-2">
-                  <Button
+                  <Button aria-label={t("Pagina precedente")}
                     variant="outline"
                     size="sm"
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
@@ -187,7 +189,7 @@ export function SmsHistory() {
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
-                  <Button
+                  <Button aria-label={t("Pagina successiva")}
                     variant="outline"
                     size="sm"
                     onClick={() => setPage((p) => p + 1)}

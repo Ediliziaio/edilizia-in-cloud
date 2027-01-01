@@ -264,7 +264,8 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
   const { registro, annullate = [], annullabili = false, aggiorna, disponibile, carica, errore, riprova, salvaInCorso } = useRegistroSubappaltoLocale(companyId, orderId, user?.id);
   const misurate = useVociPrevisteFasi(orderId, true);
   const affidamenti = useAffidamentiCommessa(orderId);
-  const [ripartisci, setRipartisci] = useState(false);
+  /** Le voci aperte in «Assegna lavorazioni»: una sola dalla sua riga, tutte dal pulsante in alto. */
+  const [daAssegnare, setDaAssegnare] = useState<readonly string[]>();
   const datiContratti = useDatiAffidaContratto(orderId, companyId);
   const [scheda, setScheda] = useState<SchedaSubappalto>(apertura === "lavorazioni" || !disponibile ? "lavorazioni" : "offerte");
   const [composizione, setEditor] = useState<ComputoDaLavorazioni | "dalla-selezione" | undefined>(
@@ -319,7 +320,10 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
       situazione.inAffidamentoBozza > 0 && t("{q} {unita} assegnati in bozza", { q: misura.format(situazione.inAffidamentoBozza), unita }),
       situazione.residua > 0 && (unita === "a corpo" ? t("A corpo") : t(situazione.interna ? "{q} {unita} interni" : "{q} {unita} da affidare", { q: misura.format(situazione.residua), unita })),
     ].filter(Boolean).join(" · ");
-    return { ambito, chiusa: !!ambito.faseId && !!chiuse?.has(ambito.faseId), ...situazione, dettaglio: situazione.attivita.length ? situazione.attivita.join(" · ") : importi };
+    // Chi fa la voce, e quanta: si legge qui, senza aprire niente.
+    const ditte = (affidamenti.data ?? []).filter((a) => a.voce_id === ambito.voceId && a.ditta).map((a) =>
+      `${a.ditta!.ragione_sociale}${a.attivita ? ` (${a.attivita})` : ""} ${misura.format(a.quantita)} ${unita}`.trim()).join(" · ");
+    return { ambito, ditte, misurata: !!misuraVoce && quantita > 0, chiusa: !!ambito.faseId && !!chiuse?.has(ambito.faseId), ...situazione, dettaglio: situazione.attivita.length ? situazione.attivita.join(" · ") : importi };
   });
   const chiavi = new Set(righe.map((r) => r.ambito.id));
   const fasiSelezionate = new Set(ambiti.filter((a) => a.id === a.faseId).map((a) => a.id));
@@ -467,6 +471,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
         <div className="min-w-0 sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-3 [&>details]:basis-full">
           <p className="break-words font-medium">{breve}</p>
           {r.dettaglio && <p className="text-xs text-muted-foreground">{r.dettaglio}</p>}
+          {r.ditte && <p className="break-words text-xs font-medium">{r.ditte}</p>}
           {!apri && breve !== nome && <details className="group mt-1 text-xs text-muted-foreground">
             <summary className="inline-flex cursor-pointer list-none items-center gap-1 hover:text-foreground [&::-webkit-details-marker]:hidden">
               <ChevronDown className="size-3.5 group-open:rotate-180" aria-hidden="true" />{t("Descrizione")}
@@ -476,6 +481,8 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
           {r.chiusa && r.stato === "Da quotare" ? <StatoPill tono="grigio">{t("Fase chiusa")}</StatoPill> : <StatoPill tono={toni[r.stato] ?? "grigio"}>{t(r.stato)}</StatoPill>}
+          {r.misurata && !r.interna && <Button size="sm" variant="outline" className="h-8" disabled={salvaInCorso}
+            aria-label={`${r.residua > 0 ? t("Assegna ditta") : t("Modifica")}: ${nome}`} onClick={() => setDaAssegnare([r.ambito.voceId!])}>{r.residua > 0 ? t("Assegna ditta") : t("Modifica")}</Button>}
           {!apri && disponibile && r.residua > 0 && <Button size="sm" variant="ghost" className="h-8" disabled={salvaInCorso} onClick={() => {
             void aggiorna({ tipo: "interno", interno: !r.interna, ambito: r.ambito.id }).catch((e: Error) => toast.error(e.message));
           }}>{r.interna ? t("Rimetti da quotare") : t("Lavoro interno")}</Button>}
@@ -485,6 +492,16 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
     })}
     {apri && righe.length > 4 && <li className="px-3 py-2 text-xs text-muted-foreground">{t("Altre {n} lavorazioni in Subappalto", { n: righe.length - 4 })}</li>}
   </ul>;
+
+  const daRipartire = misurate.data.filter(v => idsMisurati.has(v.id));
+  const finestraAssegna = daAssegnare && <AffidaVociDialog orderId={orderId} companyId={companyId} voci={misurate.data.filter((v) => daAssegnare.includes(v.id))}
+    fasi={datiContratti.data.fasi} titolo={datiContratti.data.codiceCommessa}
+    onChiudi={() => setDaAssegnare(undefined)} onCambio={() => { void affidamenti.refetch(); void datiContratti.refetch(); }}
+    onRichiediOfferte={disponibile && !apri ? (ids) => {
+      const scelte = quotabili.filter((r) => r.ambito.voceId && ids.includes(r.ambito.voceId));
+      if (!scelte.length) { toast.error(t("Queste voci non si possono quotare: la fase è chiusa o la quantità è già coperta.")); return; }
+      setDaAssegnare(undefined); prepara(true, scelte);
+    } : undefined} />;
 
   if (apri) return <section className="space-y-2" aria-label={t("Riepilogo subappalto")}>
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -497,10 +514,12 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
       </div>
       <div className="flex flex-wrap gap-2">
         {richiedi && disponibile && quotabili.length>0 && <Button size="sm" variant="outline" className="h-8" onClick={richiedi}>{t("Chiedi preventivo")}</Button>}
+        {daRipartire.length > 1 && <Button size="sm" variant="outline" className="h-8" disabled={salvaInCorso} onClick={() => setDaAssegnare(daRipartire.map((v) => v.id))}>{t("Assegna lavorazioni")}</Button>}
         <Button size="sm" variant="outline" className="h-8" onClick={apri}>{t("Gestisci subappalto")}</Button>
       </div>
     </div>
     {elenco}
+    {finestraAssegna}
   </section>;
 
   const segnaInviata = async (id: string) => {
@@ -512,20 +531,18 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
   const richiesteDaInviare = registro.richieste.filter((r) => daInviare?.includes(r.id));
   const inBozza = elencoRichieste.filter((r) => !r.inviataIl && !r.offerta && !r.contrattoId);
 
-  const daRipartire = misurate.data.filter(v => idsMisurati.has(v.id));
   return <section className="space-y-3" aria-label={t("Subappalto")}>
     <TestataSezione icona={<Handshake className="size-4" aria-hidden="true" />} titolo={t("Subappalto")} livello="h3"
       sotto={<>{t("Voci del computo nella selezione")} · {daRipartire.length} / {misurate.data.length}{!!coperte.length && <> · {t("Quantità già coperte, escluse dalla nuova richiesta")} · {coperte.length}</>}</>}
       azioni={<>
-        <Button size="sm" variant="outline" className="h-8" disabled={!daRipartire.length || salvaInCorso} onClick={() => setRipartisci(true)}>{t("Ripartisci tra più ditte")}</Button>
+        <Button size="sm" variant="outline" className="h-8" disabled={!daRipartire.length || salvaInCorso} onClick={() => setDaAssegnare(daRipartire.map((v) => v.id))}>{t("Assegna lavorazioni")}</Button>
         {disponibile && <Button size="sm" variant="outline" className="h-8" disabled={!affidabili.length || salvaInCorso} onClick={() => { setManuale(true); prepara(true, affidabili); }}>{t("Inserisci offerta ricevuta")}</Button>}
         {disponibile && <Button size="sm" className="h-8" disabled={!quotabili.length || salvaInCorso} onClick={() => prepara(true, quotabili)}>
           <Plus aria-hidden="true" />{t("Nuova richiesta")}
         </Button>}
       </>} />
         {!!senzaMisura.length && <p role="status" className="text-xs font-medium text-orange-800 dark:text-orange-300">{t("Completa le quantità nel riepilogo prima di chiedere un preventivo")} · {senzaMisura.length}</p>}
-        {ripartisci && <AffidaVociDialog orderId={orderId} companyId={companyId} voci={daRipartire} fasi={datiContratti.data.fasi}
-          onChiudi={() => setRipartisci(false)} onCambio={() => { void affidamenti.refetch(); void datiContratti.refetch(); }} />}
+        {finestraAssegna}
 
     <Tabs value={disponibile ? scheda : scheda === "offerte" ? "lavorazioni" : scheda}
       onValueChange={(valore) => { setUltimaBozza(undefined); setScheda(valore as SchedaSubappalto); }} activationMode="manual">

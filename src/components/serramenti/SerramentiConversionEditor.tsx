@@ -173,7 +173,7 @@ function SerramentiConversionEditorImpl({
                   placeholder={t("Titolo garanzia")}
                   className="h-8 text-xs flex-1 font-semibold"
                 />
-                <Button
+                <Button aria-label={t("Elimina")}
                   size="icon" variant="ghost"
                   onClick={() => removeGaranzia(idx)}
                   className="h-8 w-8 text-rose-600"
@@ -364,7 +364,7 @@ function SerramentiConversionEditorImpl({
                 placeholder={t("URL logo (opzionale)")}
                 className="h-8 text-xs flex-1"
               />
-              <Button
+              <Button aria-label={t("Elimina")}
                 size="icon" variant="ghost"
                 onClick={() => removeCertificazione(idx)}
                 className="h-8 w-8 text-rose-600"
@@ -416,7 +416,7 @@ function SerramentiConversionEditorImpl({
                 placeholder="€"
                 className="h-8 text-xs w-20"
               />
-              <Button
+              <Button aria-label={t("Elimina")}
                 size="icon" variant="ghost"
                 onClick={() => removeBonus(idx)}
                 className="h-8 w-8 text-rose-600"
@@ -454,7 +454,7 @@ function SerramentiConversionEditorImpl({
                   placeholder={t("Domanda (es. E se piove durante la posa?)")}
                   className="h-8 text-xs flex-1 font-semibold"
                 />
-                <Button
+                <Button aria-label={t("Elimina")}
                   size="icon" variant="ghost"
                   onClick={() => removeFaq(idx)}
                   className="h-8 w-8 text-rose-600"

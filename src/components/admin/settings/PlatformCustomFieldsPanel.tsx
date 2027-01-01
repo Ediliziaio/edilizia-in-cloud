@@ -21,7 +21,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
 import {
   BUILTIN_FIELDS,
   FIELD_TYPES,
@@ -466,111 +466,80 @@ export function PlatformCustomFieldsPanel() {
 
       {/* ── Tabella ──────────────────────────────────────────────────── */}
       <Card className="overflow-hidden"><CardContent className="p-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Campo</TableHead>
-              <TableHead>Oggetto</TableHead>
-              <TableHead>Cartella</TableHead>
-              <TableHead>Tipo</TableHead>
-              <TableHead>Variabile email</TableHead>
-              <TableHead className="w-12" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isInitialLoad ? (
-              <TableRow>
-                <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
-                  Caricamento campi…
-                </TableCell>
-              </TableRow>
-            ) : fieldsQuery.isError ? (
-              <TableRow>
-                <TableCell colSpan={6} className="py-10 text-center text-sm">
-                  <div className="flex flex-col items-center gap-2 text-destructive">
-                    <span>Errore caricamento: {formatError(fieldsQuery.error)}</span>
-                    <Button variant="outline" size="sm" onClick={() => fieldsQuery.refetch()}>
-                      Riprova
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : filtered.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
-                  {hasActiveFilters ? (
-                    <div className="space-y-2">
-                      <p>Nessun campo corrisponde ai filtri.</p>
-                      <Button variant="outline" size="sm" onClick={handleClearFilters}>
-                        Pulisci filtri
-                      </Button>
-                    </div>
+        {isInitialLoad ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">Caricamento campi…</p>
+        ) : fieldsQuery.isError ? (
+          <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-destructive">
+            <span>Errore caricamento: {formatError(fieldsQuery.error)}</span>
+            <Button variant="outline" size="sm" onClick={() => fieldsQuery.refetch()}>Riprova</Button>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="space-y-2 py-10 text-center text-sm text-muted-foreground">
+            {hasActiveFilters ? <>
+              <p>Nessun campo corrisponde ai filtri.</p>
+              <Button variant="outline" size="sm" onClick={handleClearFilters}>Pulisci filtri</Button>
+            </> : <p>Nessun campo configurato. Aggiungi il primo campo admin.</p>}
+          </div>
+        ) : (
+          <ElencoTabella
+            nome="Campi personalizzati"
+            righe={filtered}
+            chiave={(field) => field.id}
+            colonne={[
+              { titolo: "Campo", cella: (field) => (
+                <span className="flex items-center gap-2">
+                  {field.isSystem ? (
+                    field.folder === "user" || field.folder === "recipient" ? (
+                      <UserRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    ) : (
+                      <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Campo di sistema" />
+                    )
                   ) : (
-                    <p>Nessun campo configurato. Aggiungi il primo campo admin.</p>
+                    <Variable className="h-3.5 w-3.5 shrink-0 text-primary" aria-label="Campo personalizzato" />
                   )}
-                </TableCell>
-              </TableRow>
-            ) : (
-              filtered.map((field) => {
+                  <span className="font-medium">{field.name}</span>
+                </span>
+              ) },
+              { titolo: "Oggetto", classe: "text-muted-foreground", cella: (field) => field.object },
+              { titolo: "Cartella", classe: "text-muted-foreground", cella: (field) => FOLDER_LABELS[field.folder] ?? fieldObjectLabel(field.folder) },
+              { titolo: "Tipo", classe: "text-muted-foreground", cella: (field) => field.fieldType ?? "text" },
+              { titolo: "Variabile email", telefono: "intera", cella: (field) => {
                 const cleanKey = field.uniqueKey.trim();
                 const isCopied = copiedKey === cleanKey;
                 return (
-                  <TableRow key={field.id} className="group whitespace-nowrap">
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        {field.isSystem ? (
-                          field.folder === "user" || field.folder === "recipient" ? (
-                            <UserRound className="h-3.5 w-3.5 text-muted-foreground" />
-                          ) : (
-                            <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-label="Campo di sistema" />
-                          )
-                        ) : (
-                          <Variable className="h-3.5 w-3.5 text-primary" aria-label="Campo personalizzato" />
-                        )}
-                        <span className="font-medium">{field.name}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{field.object}</TableCell>
-                    <TableCell className="text-muted-foreground">{FOLDER_LABELS[field.folder] ?? fieldObjectLabel(field.folder)}</TableCell>
-                    <TableCell className="text-muted-foreground">{field.fieldType ?? "text"}</TableCell>
-                    <TableCell>
-                      <button
-                        type="button"
-                        onClick={() => copyKey(cleanKey)}
-                        className={cn(
-                          "inline-flex items-center gap-2 rounded px-2 py-1 font-mono text-xs transition-colors",
-                          isCopied ? "bg-orange-50 text-orange-800 dark:bg-orange-950/30 dark:text-orange-300" : "bg-muted hover:bg-muted/70",
-                        )}
-                        aria-label={`Copia variabile ${cleanKey}`}
-                        title={`Copia ${cleanKey} negli appunti`}
-                      >
-                        {field.uniqueKey}
-                        {isCopied
-                          ? <Check className="h-3.5 w-3.5" />
-                          : <Copy className="h-3.5 w-3.5 text-muted-foreground" />}
-                      </button>
-                    </TableCell>
-                    <TableCell>
-                      {!field.isSystem && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-                          onClick={() => setDeleteTarget(field)}
-                          disabled={saveFields.isPending}
-                          aria-label={`Elimina campo ${field.name}`}
-                          title="Elimina campo"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
+                  <button
+                    type="button"
+                    onClick={() => copyKey(cleanKey)}
+                    className={cn(
+                      "inline-flex max-w-full items-center gap-2 rounded px-2 py-1 text-left font-mono text-xs transition-colors max-md:min-h-9",
+                      isCopied ? "bg-orange-50 text-orange-800 dark:bg-orange-950/30 dark:text-orange-300" : "bg-muted hover:bg-muted/70",
+                    )}
+                    aria-label={`Copia variabile ${cleanKey}`}
+                    title={`Copia ${cleanKey} negli appunti`}
+                  >
+                    <span className="min-w-0 break-all">{field.uniqueKey}</span>
+                    {isCopied
+                      ? <Check className="h-3.5 w-3.5 shrink-0" />
+                      : <Copy className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+                  </button>
                 );
-              })
+              } },
+            ]}
+            comandi={(field) => !field.isSystem && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-destructive hover:text-destructive"
+                onClick={() => setDeleteTarget(field)}
+                disabled={saveFields.isPending}
+                aria-label={`Elimina campo ${field.name}`}
+                title="Elimina campo"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
             )}
-          </TableBody>
-        </Table>
+          />
+        )}
       </CardContent></Card>
 
       {/* ── Dialog Aggiungi Campo ────────────────────────────────────── */}

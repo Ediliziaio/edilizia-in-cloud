@@ -1951,7 +1951,7 @@ export function SerramentoRow({
                   <TooltipProvider delayDuration={200}>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <button type="button" className="text-muted-foreground hover:text-orange-600">
+                        <button aria-label={tr("Informazioni")} type="button" className="text-muted-foreground hover:text-orange-600">
                           <HelpCircle className="h-3 w-3" />
                         </button>
                       </TooltipTrigger>

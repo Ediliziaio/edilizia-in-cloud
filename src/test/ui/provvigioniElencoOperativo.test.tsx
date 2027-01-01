@@ -3,9 +3,9 @@ import { cleanup, fireEvent, render, screen, within, waitFor } from "@testing-li
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const state = vi.hoisted(() => ({ updates: [] as Array<Record<string, unknown>>, error: false, recentCreated: false, manyRows: false }));
+const state = vi.hoisted(() => ({ updates: [] as Array<Record<string, unknown>>, error: false, recentCreated: false, manyRows: false, nessunaRiga: false, doppione: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company-1" } }) }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => ({ update: (payload: Record<string, unknown>) => { state.updates.push(payload); return { eq: async () => ({ error: null as null }) }; } }) } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => ({ update: (payload: Record<string, unknown>) => { state.updates.push(payload); return { eq: () => ({ select: async () => ({ data: state.nessunaRiga ? [] : [{ id: "c1" }], error: null as null }) }) }; } }) } }));
 vi.mock("@/hooks/useCommesseGenerali", () => ({ useIncassiUnita: () => ({ data: { incassi: 0, permute: 0 }, isFetching: false }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@tanstack/react-query", async (original) => {
@@ -26,15 +26,18 @@ vi.mock("@tanstack/react-query", async (original) => {
       const sample = legacy[0]; legacy.length = 0;
       for (let i = 0; i < 26; i++) legacy.push({ ...sample, id: `c${i}`, salesperson_id: `s${i}`, salesperson: { ...sample.salesperson, first_name: `Venditore ${i}`, last_name: "Demo" } });
     }
-    return { data: queryKey[0] === "orders-commissions-overview" ? legacy : [], isLoading: false, error: state.error && queryKey[0] === "orders-commissions-overview" ? new Error("offline") : null };
+    const generici = state.doppione ? [{ id: "g1", beneficiary_id: "b1", beneficiary: { id: "b1", display_name: "Mario Rossi", source_type: "salesperson", source_id: "s1" }, compensation_type: "percentage_sold", compensation_value: 3, gross_amount: 300, bonus_amount: 0, deduction_amount: 20, net_amount: 280, status: "payable", created_at: "2020-01-12", order }] : [];
+    return { data: queryKey[0] === "orders-commissions-overview" ? legacy : queryKey[0] === "orders-variable-compensations" ? generici : [], isLoading: false, error: state.error && queryKey[0] === "orders-commissions-overview" ? new Error("offline") : null };
   } };
 });
+const aggiorna = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/orders/financialRefresh", () => ({ refreshFinancialQueries: aggiorna }));
 import { OrderCommissionsOverview } from "@/components/orders/OrderCommissionsOverview";
 function mount(url = "/azienda/ordini?tab=provvigioni") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[url]}><OrderCommissionsOverview /></MemoryRouter></QueryClientProvider>);
 }
-beforeEach(() => { state.updates = []; state.error = false; state.recentCreated = false; state.manyRows = false; localStorage.clear(); });
+beforeEach(() => { state.updates = []; state.error = false; state.recentCreated = false; state.manyRows = false; state.nessunaRiga = false; state.doppione = false; localStorage.clear(); });
 afterEach(cleanup);
 
 describe("Elenco operativo provvigioni", () => {
@@ -73,6 +76,20 @@ describe("Elenco operativo provvigioni", () => {
     fireEvent.change(within(dialog).getByLabelText("Data del pagamento"), { target: { value: "2020-02-20" } });
     fireEvent.click(within(dialog).getByRole("button", { name: /Conferma pagamento/ }));
     await waitFor(() => expect(state.updates).toEqual([{ is_paid: true, paid_date: "2020-02-20" }]));
+    await waitFor(() => expect(aggiorna).toHaveBeenCalled());
+  });
+  it("lo stesso compenso scritto anche a mano si conta e si paga una volta sola", () => {
+    state.doppione = true; mount();
+    expect(screen.getAllByRole("button", { name: "Mario Rossi" })).toHaveLength(1);
+    expect(screen.getByText(/Totale netto 280,00.*Un compenso era già registrato sulla commessa/)).toBeVisible();
+  });
+  it("se il database non tocca nessuna riga non dice che è pagata", async () => {
+    const { toast } = await import("sonner"); vi.mocked(toast.success).mockClear(); vi.mocked(toast.error).mockClear();
+    state.nessunaRiga = true; mount(); fireEvent.click(screen.getByRole("button", { name: "Mario Rossi" }));
+    fireEvent.click(screen.getByRole("button", { name: "Registra pagamento" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Registra pagamento" })).getByRole("button", { name: /Conferma pagamento/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Operazione non riuscita"));
+    expect(toast.success).not.toHaveBeenCalled();
   });
   it("non propone pagamenti per una provvigione stimata", () => {
     mount(); fireEvent.click(screen.getByRole("button", { name: "Anna Verdi" }));

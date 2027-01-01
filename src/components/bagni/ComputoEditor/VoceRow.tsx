@@ -325,7 +325,7 @@ export default function VoceRow({ voce, onChange, onDelete, onDuplicate, showMar
         <div className="flex shrink-0 flex-col items-center justify-start gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 max-md:hidden">
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
+              <Button aria-label={t("Copia")}
                 variant="ghost"
                 size="icon"
                 onClick={onDuplicate}
@@ -338,7 +338,7 @@ export default function VoceRow({ voce, onChange, onDelete, onDuplicate, showMar
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
+              <Button aria-label={t("Elimina")}
                 variant="ghost"
                 size="icon"
                 onClick={onDelete}

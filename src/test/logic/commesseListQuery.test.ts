@@ -182,13 +182,22 @@ describe("Cliente collegato nella ricerca Commesse", () => {
     expect(mock.calls.find(([operazione]) => operazione === "select")?.[1]).toContain(
       `${alias}:profiles!orders_customer_id_fkey()`,
     );
-    expect(mock.calls).toContainEqual(["or", "first_name.ilike.%Rossi%,last_name.ilike.%Rossi%", { referencedTable: alias }]);
+    expect(mock.calls).toContainEqual(["or", "first_name.ilike.%Rossi%,last_name.ilike.%Rossi%,business_name.ilike.%Rossi%", { referencedTable: alias }]);
     const filtroCliente = mock.calls.findIndex(([op, exp]) => op === "or" && String(exp).includes(`${alias}.not.is.null`));
     expect(filtroCliente).toBeGreaterThan(-1);
     expect(filtroCliente).toBeLessThan(mock.calls.findIndex(([op]) => op === "range"));
     expect(mock.calls.filter(([op]) => op === "range")).toHaveLength(1);
     expect(mock.calls).toContainEqual(["eq", "company_id", "company-a"]);
     expect(mock.calls).toContainEqual(["is", "deleted_at", null]);
+  });
+  it("nome e cognome insieme: ogni parola deve comparire, ciascuna col suo cliente", async () => {
+    await readOrdersPage({ ...filters, debouncedSearch: "Mario  Rossi, (srl)" }, 0, 19);
+    const colonne = String(mock.calls.find(([op]) => op === "select")?.[1]);
+    for (const [alias, parola] of [["cliente_ricerca", "Mario"], ["cliente_ricerca_1", "Rossi"], ["cliente_ricerca_2", "srl"]]) {
+      expect(colonne).toContain(`${alias}:profiles!orders_customer_id_fkey()`);
+      expect(mock.calls).toContainEqual(["or", `first_name.ilike.%${parola}%,last_name.ilike.%${parola}%,business_name.ilike.%${parola}%`, { referencedTable: alias }]);
+      expect(mock.calls).toContainEqual(["or", `description.ilike.%${parola}%,order_code.ilike.%${parola}%,client_name.ilike.%${parola}%,${alias}.not.is.null`]);
+    }
   });
 });
 

@@ -1,6 +1,5 @@
+import altezzeDelTelefono from "./scripts/altezzeDelTelefono.mjs";
+
 export default {
-  plugins: {
-    tailwindcss: {},
-    autoprefixer: {},
-  },
+  plugins: [(await import("tailwindcss")).default(), altezzeDelTelefono(), (await import("autoprefixer")).default()],
 };

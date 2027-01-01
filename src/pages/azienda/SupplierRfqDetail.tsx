@@ -916,7 +916,7 @@ export default function SupplierRfqDetail() {
                       </Button>
                     )}
                     {modificabile && (
-                      <Button
+                      <Button aria-label={tTesto("Elimina")}
                         size="sm"
                         variant="ghost"
                         className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"

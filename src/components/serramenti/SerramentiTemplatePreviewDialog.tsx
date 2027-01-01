@@ -348,7 +348,7 @@ export function SerramentiTemplatePreviewDialog({
                 )}
                 <span className="text-xs">{t("Aggiorna")}</span>
               </Button>
-              <Button
+              <Button aria-label={t("Apri in tab")}
                 size="sm"
                 variant="outline"
                 onClick={handleOpenInTab}

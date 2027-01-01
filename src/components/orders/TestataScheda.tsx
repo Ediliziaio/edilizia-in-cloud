@@ -85,11 +85,13 @@ export function TestataConSezioni({ titolo, icona, sezioni, pagina, indietro, in
   const esterno = useContext(PostoComandi);
   const [postoTelefono, setPostoTelefono] = useState<Posto>({ nodo: null });
   // Da telefono dentro una pagina che ha già la sua testata: qui restano solo le sezioni, sotto la barra.
-  if (telefono && esterno && !pagina) return <>{sezioni && <AccantoPagina>{sezioni}</AccantoPagina>}{children}</>;
+  // La stessa `key` in tutti i rami: girando il telefono o aprendo un pieghevole si passa da un ramo all'altro, e senza
+  // la chiave la pagina sotto si rifaceva da capo, perdendo ciò che si stava scrivendo (01/01/2027).
+  if (telefono && esterno && !pagina) return <>{sezioni && <AccantoPagina>{sezioni}</AccantoPagina>}<PostoComandi.Provider key="pagina" value={esterno}>{children}</PostoComandi.Provider></>;
   if (telefono) return <>
     <RigaTelefono titolo={titolo} icona={icona} indietro={indietro} onPosto={setPostoTelefono} />
     {sezioni}
-    <PostoComandi.Provider value={postoTelefono}>{children}</PostoComandi.Provider>
+    <PostoComandi.Provider key="pagina" value={postoTelefono}>{children}</PostoComandi.Provider>
   </>;
   if (pagina) return <>
     <header className="flex flex-wrap items-center gap-x-3 gap-y-2 print:hidden">
@@ -102,7 +104,7 @@ export function TestataConSezioni({ titolo, icona, sezioni, pagina, indietro, in
         </div>
       ) : <div ref={setNodo} className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 empty:hidden" />}
     </header>
-    <PostoComandi.Provider value={posto}>{children}</PostoComandi.Provider>
+    <PostoComandi.Provider key="pagina" value={posto}>{children}</PostoComandi.Provider>
   </>;
   return <>
     {/* `testata-sezioni`: i comandi si accorciano quando la riga è stretta (cornice-azienda.css), così non vanno
@@ -112,7 +114,7 @@ export function TestataConSezioni({ titolo, icona, sezioni, pagina, indietro, in
       {sezioni}
       <div ref={setNodo} className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 empty:hidden max-sm:ml-0 max-sm:w-full max-sm:justify-start" />
     </div></div>
-    <PostoComandi.Provider value={posto}>{children}</PostoComandi.Provider>
+    <PostoComandi.Provider key="pagina" value={posto}>{children}</PostoComandi.Provider>
   </>;
 }
 

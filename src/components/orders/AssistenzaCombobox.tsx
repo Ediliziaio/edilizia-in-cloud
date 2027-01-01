@@ -1,3 +1,4 @@
+import { useDebounce } from "@/hooks/useDebounce";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronsUpDown } from "lucide-react";
@@ -15,8 +16,9 @@ export function AssistenzaCombobox({ value, onChange, impiantoId }: { value: Ass
   const { effectiveCompany } = useAuth();
   const [open, setOpen] = useState(false);
   const [ricerca, setRicerca] = useState("");
+  const cercata = useDebounce(ricerca.trim());
   const lettura = useQuery({
-    queryKey: ["assistenza-documento-scelta", effectiveCompany?.id, impiantoId ?? null, ricerca],
+    queryKey: ["assistenza-documento-scelta", effectiveCompany?.id, impiantoId ?? null, cercata],
     enabled: open && !!effectiveCompany?.id,
     queryFn: async () => {
       let q = supabase.from("tickets").select("id,subject,order_id,impianto_id")
@@ -25,7 +27,7 @@ export function AssistenzaCombobox({ value, onChange, impiantoId }: { value: Ass
       else q = q.is("impianto_id", null);
       // È un filtro singolo, non una clausola .or(): virgole e parentesi fanno
       // parte del titolo e non vanno cancellate. Si proteggono solo i jolly SQL.
-      const testo = ricerca.trim().replace(/\\/g, "\\\\").replace(/[%_]/g, "\\$&");
+      const testo = cercata.replace(/\\/g, "\\\\").replace(/[%_]/g, "\\$&");
       if (testo) q = q.ilike("subject", `%${testo}%`);
       const { data, error } = await q;
       if (error) throw error;

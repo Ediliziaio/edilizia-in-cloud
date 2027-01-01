@@ -400,7 +400,7 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
                           )}
                           {submittingId === report.id ? t("Invio...") : t("Invia")}
                         </Button>
-                        <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); setDeleteId(report.id); }}>
+                        <Button aria-label={t("Elimina")} variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); setDeleteId(report.id); }}>
                           <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>
                       </>
@@ -490,7 +490,7 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-sm">{formatEur(item.amount)}</span>
                       {selectedReport?.status === "draft" && (
-                        <Button variant="ghost" size="icon" onClick={() => handleDeleteItem(item.id)}>
+                        <Button aria-label={t("Elimina")} variant="ghost" size="icon" onClick={() => handleDeleteItem(item.id)}>
                           <Trash2 className="h-3 w-3 text-destructive" />
                         </Button>
                       )}

@@ -224,7 +224,12 @@ export function Archivio({
           <Pannello dati={dati} salva={salva} scarica={scarica} />
         )
       ) : (
-        !errore && <p role="status">Caricamento servizi…</p>
+        !errore && (
+          <div role="status" className="space-y-3">
+            <span className="sr-only">Caricamento servizi…</span>
+            {[0, 1, 2].map((i) => <div key={i} aria-hidden="true" className="h-24 animate-pulse rounded-xl bg-muted" />)}
+          </div>
+        )
       )}
     </>
   );

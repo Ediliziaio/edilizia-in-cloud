@@ -347,7 +347,7 @@ function EditorSession() {
                 }}
                 autoFocus
               />
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingName(false); handleManualSave(); }}>
+              <Button aria-label={t("Salva")} variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingName(false); handleManualSave(); }}>
                 <Check className="h-4 w-4" />
               </Button>
             </div>
@@ -431,7 +431,7 @@ function EditorSession() {
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleInsertLink}>
+            <Button aria-label={t("Inserisci link")} variant="ghost" size="icon" className="h-8 w-8" onClick={handleInsertLink}>
               <Link className="h-4 w-4" />
             </Button>
           </TooltipTrigger>
@@ -439,7 +439,7 @@ function EditorSession() {
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleInsertImage}>
+            <Button aria-label={t("Inserisci immagine")} variant="ghost" size="icon" className="h-8 w-8" onClick={handleInsertImage}>
               <Image className="h-4 w-4" />
             </Button>
           </TooltipTrigger>

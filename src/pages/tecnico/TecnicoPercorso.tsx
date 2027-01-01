@@ -101,7 +101,7 @@ export default function TecnicoPercorso() {
     <div className="min-h-screen bg-slate-900 pb-24">
       {/* Header */}
       <div className="px-4 pt-4 pb-3 flex items-center gap-3 border-b border-slate-800">
-        <button
+        <button aria-label="Indietro"
           onClick={() => navigate("/tecnico")}
           className="w-9 h-9 rounded-lg bg-slate-800 flex items-center justify-center active:bg-slate-700 transition-colors"
         >

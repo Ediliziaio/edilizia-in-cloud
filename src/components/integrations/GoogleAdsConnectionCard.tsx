@@ -429,7 +429,7 @@ export default function GoogleAdsConnectionCard() {
                   <RefreshCw className={`h-4 w-4 mr-2 ${syncing ? "animate-spin" : ""}`} />
                   {t("Sincronizza campagne")}
                 </Button>
-                <Button data-guide-id="integrazioni-ads-scollega" variant="outline" onClick={() => setDisconnectOpen(true)}>
+                <Button aria-label={t("Elimina")} data-guide-id="integrazioni-ads-scollega" variant="outline" onClick={() => setDisconnectOpen(true)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>

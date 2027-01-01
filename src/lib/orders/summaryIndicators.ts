@@ -1,3 +1,4 @@
+import { costiDelLavoro } from "@/lib/marginalita/fasceMargine";
 import type { OrderMarginRow } from "./listScope";
 
 /** Margine ponderato sul venduto netto; i costi mancanti non sono un utile del 100%. */
@@ -8,7 +9,7 @@ export function directMarginSummary(rows: readonly OrderMarginRow[], ids: Readon
     const row = byId.get(id);
     if (!row || row.preventivo_totale == null || row.consuntivo == null
       || !Number.isFinite(row.preventivo_totale) || !Number.isFinite(row.consuntivo)
-      || row.preventivo_totale <= 0 || row.consuntivo <= 0) { missing++; continue; }
+      || row.preventivo_totale <= 0 || costiDelLavoro(row) <= 0) { missing++; continue; }
     revenue += row.preventivo_totale;
     costs += row.consuntivo;
     count++;
@@ -22,7 +23,8 @@ export function directMarginSummary(rows: readonly OrderMarginRow[], ids: Readon
  * cantieri aperti: ricavo intero, costi a metà (Demo 2: 39% contro 3,2% sulle commesse finite).
  * Qui una commessa aperta conta con il costo che avrà a fine lavori: il più alto tra il registrato
  * e il costo previsto delle lavorazioni. Senza un previsto completo resta fuori, e si dice quante.
- * Una commessa finita conta con i costi veri, se ne ha.
+ * Una commessa finita conta con i costi veri, se ne ha. Le provvigioni si aggiungono al previsto, che non le ha dentro;
+ * da sole non bastano a dire che i costi ci sono.
  */
 export function margineCantieriAFine(
   rows: readonly OrderMarginRow[],
@@ -37,14 +39,15 @@ export function margineCantieriAFine(
     const ricavo = Number(row?.preventivo_totale);
     if (!row || !Number.isFinite(ricavo) || ricavo <= 0) continue;
     const registrati = Math.max(0, Number(row.consuntivo) || 0);
+    const lavoro = costiDelLavoro(row);
     let costo: number;
     if (completate.has(id)) {
-      if (registrati <= 0) { finiteSenzaCosti++; continue; }
+      if (lavoro <= 0) { finiteSenzaCosti++; continue; }
       costo = registrati;
     } else {
       const previsto = previsti.get(id);
       if (!previsto || previsto.costo <= 0 || previsto.parziale) { senzaPrevisto++; continue; }
-      costo = Math.max(registrati, previsto.costo);
+      costo = Math.max(lavoro, previsto.costo) + Math.max(0, Number(row.costo_provvigioni) || 0);
       apertePrevisto++;
     }
     revenue += ricavo;

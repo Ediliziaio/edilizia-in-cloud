@@ -249,7 +249,7 @@ function RuleEditorDialog({
                 </Select>
                 <Input value={c.valore} onChange={(e) => updCond(i, { valore: e.target.value })} placeholder={tr("valore")} className="h-9 flex-1" />
                 {condizioni.length > 1 && (
-                  <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive shrink-0"
+                  <Button aria-label={tr("Elimina")} variant="ghost" size="icon" className="h-9 w-9 text-destructive shrink-0"
                     onClick={() => upd({ condizioni: condizioni.filter((_, idx) => idx !== i) })}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -299,7 +299,7 @@ function RuleEditorDialog({
                   <span className="flex-1 text-xs text-muted-foreground px-2">{tr("nessun parametro")}</span>
                 )}
                 {azioni.length > 1 && (
-                  <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive shrink-0"
+                  <Button aria-label={tr("Elimina")} variant="ghost" size="icon" className="h-9 w-9 text-destructive shrink-0"
                     onClick={() => upd({ azioni: azioni.filter((_, idx) => idx !== i) })}>
                     <Trash2 className="h-4 w-4" />
                   </Button>

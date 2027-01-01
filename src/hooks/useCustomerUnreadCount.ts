@@ -39,25 +39,21 @@ export function useCustomerUnreadCount() {
         readMap[rs.ticket_id] = rs.last_read_at;
       }
 
-      // 3. Count messages from others that are newer than last_read_at
-      let totalUnread = 0;
-      for (const ticketId of ticketIds) {
-        const lastRead = readMap[ticketId];
-        let query = supabase
+      // 3. Messaggi degli altri arrivati dopo l'ultima lettura: un conteggio ogni 40 ticket, non uno per ticket.
+      const blocchi: string[][] = [];
+      for (let i = 0; i < ticketIds.length; i += 40) blocchi.push(ticketIds.slice(i, i + 40));
+      const conteggi = await Promise.all(blocchi.map(async (blocco) => {
+        const { count, error } = await supabase
           .from("ticket_messages")
           .select("id", { count: "exact", head: true })
-          .eq("ticket_id", ticketId)
-          .neq("sender_id", user!.id);
-
-        if (lastRead) {
-          query = query.gt("created_at", lastRead);
-        }
-        // If no read status exists, all messages from others are unread
-
-        const { count, error } = await query;
+          .neq("sender_id", user!.id)
+          .or(blocco.map((id) => readMap[id]
+            ? `and(ticket_id.eq.${id},created_at.gt."${readMap[id]}")`
+            : `ticket_id.eq.${id}`).join(","));
         if (error) throw error;
-        totalUnread += count || 0;
-      }
+        return count ?? 0;
+      }));
+      const totalUnread = conteggi.reduce((somma, n) => somma + n, 0);
 
       return totalUnread;
     },

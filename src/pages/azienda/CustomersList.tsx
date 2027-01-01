@@ -1,3 +1,4 @@
+import { useDebounce } from "@/hooks/useDebounce";
 import { ordinaElementiTabella } from "@/lib/tabelle/ordinaElementiTabella";
 import { apriNuovaScheda, gestiRiga } from "@/lib/nuovaScheda";
 import { StatoRiga } from "@/components/shared/ElencoTelefono";
@@ -142,6 +143,8 @@ function CustomersListInner() {
   });
   const searchQuery = filtriUrl.valori.cerca;
   const setSearchQuery = (v: string) => filtriUrl.imposta("cerca", v);
+  // Il campo risponde subito, il database si interroga a dita ferme.
+  const ricercaFerma = useDebounce(searchQuery.trim());
   const filterSalesperson = filtriUrl.valori.venditore;
   const setFilterSalesperson = (v: string) => filtriUrl.imposta("venditore", v);
   const filterOrders = filtriUrl.valori.ordini;
@@ -255,7 +258,7 @@ function CustomersListInner() {
   // ── RPC params ─────────────────────────────────────────
   const rpcParams = useMemo(() => ({
     p_company_id: effectiveCompany?.id ?? "",
-    p_search: searchQuery || null,
+    p_search: ricercaFerma || null,
     p_salesperson_id: filterSalesperson !== "all" && filterSalesperson !== "none" ? filterSalesperson : null,
     p_salesperson_none: filterSalesperson === "none",
     p_has_orders: filterOrders,
@@ -273,7 +276,7 @@ function CustomersListInner() {
   }), [
     effectiveCompany?.id,
     divisione,
-    searchQuery,
+    ricercaFerma,
     filterSalesperson,
     filterOrders,
     sortField,
@@ -290,7 +293,7 @@ function CustomersListInner() {
 
   const { data: paginatedData, isLoading, isError, error: listError } = useQuery({
     queryKey: queryKeys.customersList.list(
-      effectiveCompany?.id, searchQuery, filterSalesperson, filterOrders,
+      effectiveCompany?.id, ricercaFerma, filterSalesperson, filterOrders,
       sortField, sortDir, page, pageSize,
       filterDateFrom, filterDateTo, filterHasPhone, filterHasFC, filterHasSite, filterPortal,
       divisione,
@@ -915,7 +918,7 @@ function CustomersListInner() {
       )}
       azioni={sonoCommittenti && customerPermissions.canViewOrderAmounts && (
         // I numeri dell'appalto: solo per i committenti e per chi vede gli importi (lo chiede la rotta).
-        <Button asChild size="sm" variant="outline" className={BOTTONE_SECONDARIO}>
+        <Button aria-label={t("I numeri")} asChild size="sm" variant="outline" className={BOTTONE_SECONDARIO}>
           <Link to="/azienda/committenti/numeri" aria-label={t("I numeri")}>
             <TrendingUp aria-hidden="true" />
             <span className="hidden sm:inline">{t("I numeri")}</span>

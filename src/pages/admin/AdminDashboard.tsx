@@ -11,7 +11,7 @@ import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { retryAuthorizedRead } from "@/lib/retryAuthorizedRead";
 import { AccessDenied } from "@/components/admin/AccessDenied";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
 import { TabsContent } from "@/components/ui/tabs";
 import { PaginaAzienda, PaginaIncorporata } from "@/components/shared/PaginaAzienda";
 import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
@@ -205,43 +205,28 @@ function OutreachInCorso({ o }: { o: Outreach }) {
   return (
     <section aria-label="Campagne in uscita" className="overflow-hidden rounded-xl border bg-card">
       <h2 className="border-b px-4 py-2.5 text-sm font-semibold">Campagne in uscita</h2>
-      <Table aria-label="Campagne in uscita per canale" className="whitespace-nowrap text-[13px] tabular-nums [&_td]:px-4 [&_td]:py-2 [&_th]:h-9 [&_th]:px-4 [&_th]:text-xs">
-        <TableHeader>
-          <TableRow>
-            <TableHead>Canale</TableHead>
-            <TableHead>In corso</TableHead>
-            <TableHead className="text-right">Invii oggi</TableHead>
-            <TableHead className="text-right">In coda</TableHead>
-            <TableHead>Risposte</TableHead>
-            <TableHead>Totali</TableHead>
-            <TableHead>Collegamenti</TableHead>
-            <TableHead><span className="sr-only">Apri</span></TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {channels.map(({ icon: Icon, ...c }) => (
-            <TableRow key={c.name}>
-              <TableCell>
-                <Link to={c.href} className="inline-flex items-center gap-2 font-semibold hover:underline">
-                  <Icon className={`size-4 ${c.color}`} aria-hidden="true" />{c.name}
-                </Link>
-              </TableCell>
-              <TableCell className="text-muted-foreground">{c.activity}</TableCell>
-              <TableCell className="text-right font-semibold">{number.format(c.sent)}</TableCell>
-              <TableCell className="text-right">{number.format(c.queue)}</TableCell>
-              <TableCell className="font-medium">{c.replies}</TableCell>
-              <TableCell className="text-muted-foreground">{c.detail}</TableCell>
-              <TableCell>
-                {c.total ? `${c.connected}/${c.total} ${c.unit}` : "Da configurare"}
-                {c.warning && <span className="ml-2 font-medium text-orange-700 dark:text-orange-300">{c.warning}</span>}
-              </TableCell>
-              <TableCell className="text-right">
-                <Link to={c.href} aria-label={`Apri ${c.name}`} className="inline-flex rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-primary"><ArrowRight className="size-4" aria-hidden="true" /></Link>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <ElencoTabella
+        nome="Campagne in uscita per canale"
+        righe={channels}
+        chiave={(c) => c.name}
+        colonne={[
+          { titolo: "Canale", cella: ({ icon: Icon, ...c }) => (
+            <Link to={c.href} className="inline-flex items-center gap-2 font-semibold hover:underline">
+              <Icon className={`size-4 ${c.color}`} aria-hidden="true" />{c.name}
+            </Link>
+          ) },
+          { titolo: "In corso", telefono: "destra", classe: "text-muted-foreground", cella: (c) => <span className="text-muted-foreground">{c.activity}</span> },
+          { titolo: "Invii oggi", numero: true, classe: "font-semibold", cella: (c) => number.format(c.sent) },
+          { titolo: "In coda", numero: true, cella: (c) => number.format(c.queue) },
+          { titolo: "Risposte", classe: "font-medium", cella: (c) => c.replies },
+          { titolo: "Totali", classe: "text-muted-foreground", cella: (c) => c.detail },
+          { titolo: "Collegamenti", telefono: "intera", cella: (c) => <>
+            {c.total ? `${c.connected}/${c.total} ${c.unit}` : "Da configurare"}
+            {c.warning && <span className="ml-2 font-medium text-orange-700 dark:text-orange-300">{c.warning}</span>}
+          </> },
+        ]}
+        comandi={(c) => <Link to={c.href} aria-label={`Apri ${c.name}`} className="inline-flex rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-primary"><ArrowRight className="size-4" aria-hidden="true" /></Link>}
+      />
     </section>
   );
 }

@@ -96,7 +96,7 @@ export default function DemoPreviewShowcase() {
                 <Sparkles className="h-12 w-12 text-slate-500" />
                 <DemoWatermark variant="diagonal" />
               </div>
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 <FeatureActionGuard actionLabel={t("Scarica render")}>
                   <Button variant="outline" size="sm" className="flex-1">
                     <Download className="h-3.5 w-3.5 mr-1.5" />

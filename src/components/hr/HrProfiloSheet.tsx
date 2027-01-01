@@ -458,7 +458,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                 )}
               </div>
               {(profilo.telefono || profilo.telefono_privato) && (
-                <Button asChild variant="outline" size="sm" className="shrink-0 max-sm:h-11 max-sm:w-11 max-sm:p-0">
+                <Button aria-label={t("Chiama")} asChild variant="outline" size="sm" className="shrink-0 max-sm:h-11 max-sm:w-11 max-sm:p-0">
                   <a href={`tel:${(profilo.telefono || profilo.telefono_privato)!.replace(/[^\d+]/g, "")}`} aria-label={t("Chiama {nome}", { nome: `${profilo.nome} ${profilo.cognome}` })}><Phone className="h-4 w-4 sm:mr-1.5" aria-hidden="true" /><span className="max-sm:hidden">{t("Chiama")}</span></a>
                 </Button>
               )}
