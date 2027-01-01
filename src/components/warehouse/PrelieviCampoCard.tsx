@@ -91,6 +91,7 @@ export function PrelieviCampoCard() {
       qc.invalidateQueries({ queryKey: ["prelievi-campo-attesa"] });
       qc.invalidateQueries({ queryKey: ["warehouse-stock"] });
       qc.invalidateQueries({ queryKey: ["reso-articoli"] });
+      qc.invalidateQueries({ queryKey: ["resi-campo-confermati"] });
       if (v.tipo === "approva" && companyId) {
         const orderId = prelievi.find(p => p.id === v.id)?.order_id;
         void qc.invalidateQueries({ queryKey: queryKeys.warehouse.movementsRegistry(companyId) });
@@ -136,10 +137,9 @@ export function PrelieviCampoCard() {
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Da confermare")}</p>
             {daConfermare.map((p) => {
               const busy = busyId === p.id && azione.isPending;
-              const daSistemare = p.tipo === "reso" && (p.righe ?? []).some(r => !r.stock_item_id);
-              if (daSistemare) return (
+              if (p.tipo === "reso") return (
                 <div key={p.id} className="rounded-xl border p-3">
-                  <RigaTesta p={{ ...p, righe: p.righe.filter(r => r.stock_item_id) }} operai={operai} commesse={commesse} />
+                  <RigaTesta p={{ ...p, righe: [] }} operai={operai} commesse={commesse} />
                   <ResoDaSistemare companyId={companyId!} righe={p.righe} busy={busy}
                     onRifiuta={() => { setBusyId(p.id); azione.mutate({ id: p.id, tipo: "rifiuta" }); }}
                     onConferma={destinazioni => { setBusyId(p.id); azione.mutate({ id: p.id, tipo: "approva", destinazioni }); }} />
@@ -155,7 +155,7 @@ export function PrelieviCampoCard() {
                     </Button>
                     <Button size="sm" className="flex-1 gap-1.5" disabled={busy}
                             onClick={() => { setBusyId(p.id); azione.mutate({ id: p.id, tipo: "approva" }); }}>
-                      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} {t(p.tipo === "reso" ? "Conferma il rientro" : "Approva")}
+                      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} {t("Approva")}
                     </Button>
                   </div>
                 </div>

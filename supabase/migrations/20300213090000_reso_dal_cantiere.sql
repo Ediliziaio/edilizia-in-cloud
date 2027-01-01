@@ -27,11 +27,14 @@ create or replace function private.campo_reso_residui(p_cantiere uuid)
 returns table(stock_item_id uuid, order_item_id uuid, residuo numeric)
 language sql stable security definer set search_path to '' as $f$
   -- Un avanzo arrivato dal fornitore può finire sullo stesso articolo: non consuma ciò che è uscito dal magazzino.
-  select c.stock_item_id, c.order_item_id, case
+  -- Ciò che è tornato come recupero senza valore resta un costo della commessa, ma non può tornare un'altra volta.
+  select c.stock_item_id, c.order_item_id, greatest(0, (case
       when d.quanto is null or s.stato->>'used' is null
         or exists (select 1 from public.order_items i where i.id = c.order_item_id and i.status = 'installato')
         then coalesce((s.stato->>'remaining')::numeric, 0)
-      else greatest((s.stato->>'issued')::numeric - (s.stato->>'returned')::numeric + d.quanto - (s.stato->>'used')::numeric, 0) end
+      else greatest((s.stato->>'issued')::numeric - (s.stato->>'returned')::numeric + d.quanto - (s.stato->>'used')::numeric, 0) end)
+    - coalesce((select sum(a.quantita) from private.avanzi_recupero a where a.order_id = p_cantiere and a.stock_origine = c.stock_item_id
+        and a.order_item_id is not distinct from c.order_item_id), 0))
   from (select distinct m.stock_item_id, m.order_item_id from public.warehouse_movements m
          where m.order_id = p_cantiere and m.movement_type = 'scarico' and m.stock_item_id is not null
            and coalesce(m.notes, '') not like 'Divisione tra le fasi:%') c
@@ -161,11 +164,12 @@ begin
 end $f$;
 
 -- Il carico vero e proprio, riga per riga, sulle uscite più vecchie.
+-- Restituisce i movimenti fatti, per articolo: servono a cambiare idea dopo.
 create or replace function private.campo_reso_carica(p_azienda uuid, p_cantiere uuid, p_righe jsonb, p_uid uuid)
-returns void language plpgsql security definer set search_path to '' as $f$
+returns jsonb language plpgsql security definer set search_path to '' as $f$
 declare
   v_riga jsonb; v_stock public.warehouse_stock; v_linea record; v_uscita public.warehouse_movements;
-  v_manca numeric; v_linea_manca numeric; v_storici numeric; v_libero numeric; v_preso numeric; v_id uuid;
+  v_manca numeric; v_linea_manca numeric; v_storici numeric; v_libero numeric; v_preso numeric; v_id uuid; v_fatti jsonb := '{}';
 begin
   set local lock_timeout = '3s';
   for v_riga in select value from jsonb_array_elements(p_righe) order by value->>'stock_item_id' loop
@@ -210,6 +214,7 @@ begin
           values (v_id, v_stock.id, v_linea.order_item_id, 'carico', v_preso, 'Reso dal cantiere (app)', p_uid,
             p_azienda, v_stock.warehouse_id, p_cantiere, v_uscita.unit_cost, true, v_uscita.costo_provvisorio);
         insert into public.warehouse_return_allocations(outbound_movement_id, return_movement_id, quantity) values (v_uscita.id, v_id, v_preso);
+        v_fatti := v_fatti || jsonb_build_object(v_stock.id::text, coalesce(v_fatti->(v_stock.id::text), '[]'::jsonb) || to_jsonb(v_id));
         v_linea_manca := v_linea_manca - v_preso;
         v_manca := v_manca - v_preso;
       end loop;
@@ -219,13 +224,14 @@ begin
     end if;
     update public.warehouse_stock set quantity = quantity + (v_riga->>'quantita')::numeric, updated_at = now() where id = v_stock.id;
   end loop;
+  return v_fatti;
 end $f$;
 
 create or replace function private.campo_magazzino_rendi(p_azienda uuid, p_cantiere uuid, p_righe jsonb, p_note text, p_richiesta_id uuid)
 returns jsonb language plpgsql security definer set search_path to '' as $f$
 declare
   v_uid uuid := auth.uid(); v_accesso text := private.campo_reso_accesso(p_azienda);
-  v_stato text; v_righe jsonb; v_numero int; v_magazzini int; v_magazzino uuid; v_da_sistemare boolean;
+  v_stato text; v_righe jsonb; v_fatti jsonb; v_numero int; v_magazzini int; v_magazzino uuid; v_da_sistemare boolean;
 begin
   set local lock_timeout = '3s';
   if v_accesso is null or not exists (select 1 from public.orders o where o.id = p_cantiere and o.company_id = p_azienda
@@ -279,7 +285,11 @@ begin
   insert into public.prelievi_campo(id, company_id, warehouse_id, order_id, operaio_id, righe, note, stato, approvato_da, approvato_at, tipo)
   values (p_richiesta_id, p_azienda, case when v_magazzini = 1 then v_magazzino end, p_cantiere, v_uid, v_righe, nullif(btrim(p_note), ''), v_stato,
           case when v_stato = 'consegnato' then v_uid end, case when v_stato = 'consegnato' then now() end, 'reso');
-  if v_stato = 'consegnato' then perform private.campo_reso_carica(p_azienda, p_cantiere, v_righe, v_uid); end if;
+  if v_stato = 'consegnato' then
+    v_fatti := private.campo_reso_carica(p_azienda, p_cantiere, v_righe, v_uid);
+    update public.prelievi_campo set righe = (select jsonb_agg(r.value || jsonb_build_object('movimenti', v_fatti->(r.value->>'stock_item_id')) order by r.ordinality)
+      from jsonb_array_elements(v_righe) with ordinality r) where id = p_richiesta_id;
+  end if;
   return jsonb_build_object('id', p_richiesta_id, 'stato', v_stato);
 end $f$;
 
@@ -297,24 +307,34 @@ end $f$;
 
 -- Carica gli avanzi che in magazzino non erano mai passati. Per ogni riga (la posizione in «righe», da zero)
 -- p_destinazioni dice dove va: {"stock_item_id"} su un articolo che c'è, {"warehouse_id"} come articolo nuovo,
--- {"escludi": true} se non è arrivata; «quantita» corregge quanto è arrivato, nell'unità dell'articolo scelto.
+-- {"escludi": true} se non è arrivata, {"senza_valore": true} se è un recupero che non vale più niente; «quantita» corregge quanto è arrivato, nell'unità dell'articolo scelto.
 -- Il costo la segue: con una voce coperta da un ordine la commessa si alleggerisce dal movimento; altrimenti si segnano
 -- le righe di bolla da cui viene, dalle consegne più recenti, e la quota della fattura passa dalla commessa al magazzino
 -- (20300213080000), anche se la fattura arriva dopo. In quel caso il movimento NON porta la commessa, che altrimenti
 -- verrebbe alleggerita due volte.
+-- Un recupero senza valore entra a 0 € su un articolo a parte («… (recupero)»): sull'articolo buono prenderebbe il suo
+-- prezzo medio. Il costo resta alla commessa, qualunque fosse la provenienza.
 create or replace function private.campo_reso_carica_arrivi(p_reso public.prelievi_campo, p_destinazioni jsonb)
 returns jsonb language plpgsql security definer set search_path to '' as $f$
 declare
   v_riga jsonb; v_dest jsonb; v_fatte jsonb := '[]'; v_stock public.warehouse_stock; v_arrivo record; v_voce uuid;
   v_nome text; v_unita text; v_stessa boolean; v_dichiarata numeric; v_quanto numeric; v_bolla numeric; v_costo numeric; v_magazzino uuid; v_i int;
-  v_movimento uuid; v_fonti jsonb; v_codice text; x uuid;
+  v_movimento uuid; v_fonti jsonb; v_codice text; x uuid; v_recupero boolean; v_origine uuid; v_linea record; v_manca numeric; v_preso numeric; v_scelta jsonb; v_fatti jsonb;
 begin
   -- Due resi dello stesso cantiere non prendono le stesse righe di bolla.
   perform pg_advisory_xact_lock(hashtextextended('avanzi:' || p_reso.order_id::text, 0));
   select o.order_code into v_codice from public.orders o where o.id = p_reso.order_id;
+  -- Prima la merce buona uscita dal magazzino: torna sul suo articolo.
+  v_fatti := private.campo_reso_carica(p_reso.company_id, p_reso.order_id, coalesce((select jsonb_agg(e.value) from jsonb_array_elements(p_reso.righe) with ordinality e
+    where e.value->>'stock_item_id' is not null and p_destinazioni->((e.ordinality - 1)::text)->'senza_valore' is distinct from 'true'::jsonb), '[]'::jsonb), p_reso.operaio_id);
   for v_riga, v_i in select e.value, e.ordinality - 1 from jsonb_array_elements(p_reso.righe) with ordinality e loop
-    if v_riga->>'stock_item_id' is not null then v_fatte := v_fatte || jsonb_build_array(v_riga); continue; end if;
-    v_dest := p_destinazioni->(v_i::text);
+    v_dest := p_destinazioni->(v_i::text); v_recupero := coalesce(v_dest->'senza_valore' = 'true'::jsonb, false);
+    v_origine := (v_riga->>'stock_item_id')::uuid;
+    if v_origine is not null and not v_recupero then
+      v_fatte := v_fatte || jsonb_build_array((v_riga - 'articolo') || jsonb_build_object('movimenti', v_fatti->(v_origine::text), 'senza_valore', false)); continue;
+    end if;
+    if v_origine is not null then v_dest := jsonb_build_object('stock_item_id', v_origine, 'senza_valore', true); end if;
+    v_scelta := v_dest;
     v_nome := v_riga->>'name'; v_unita := v_riga->>'unita'; v_dichiarata := (v_riga->>'quantita')::numeric;
     if v_dest->'escludi' = 'true'::jsonb then continue; end if;
     if coalesce(v_dest->>'stock_item_id', v_dest->>'warehouse_id') is null then
@@ -345,7 +365,21 @@ begin
     if not private.campo_magazzino_ubicazione(p_reso.company_id, v_magazzino) then
       raise exception 'Non puoi caricare merce in questo magazzino' using errcode = '42501';
     end if;
-    if v_dest->>'stock_item_id' is null then
+    if v_recupero then
+      if v_dest->>'stock_item_id' is not null then v_nome := v_stock.name; v_unita := coalesce(v_stock.unita_misura, v_unita); end if;
+      if v_nome not like '% (recupero)' then v_nome := v_nome || ' (recupero)'; end if;
+      perform pg_advisory_xact_lock(hashtextextended('articolo:' || v_magazzino::text || lower(v_nome), 0));
+      select * into v_stock from public.warehouse_stock s where s.company_id = p_reso.company_id and s.warehouse_id = v_magazzino
+          and lower(btrim(s.name)) = lower(v_nome) and s.tracking_mode is distinct from 'serialized' and coalesce(s.unit_cost, 0) = 0
+          and public.ddt_unita(public.unita_confrontabile(s.unita_misura)) = public.ddt_unita(public.unita_confrontabile(v_unita))
+        order by s.id limit 1 for update;
+      if not found then
+        insert into public.warehouse_stock(id, company_id, warehouse_id, name, description, unita_misura, quantity, unit_cost, prezzo_da_definire)
+          values (gen_random_uuid(), p_reso.company_id, v_magazzino, v_nome, 'Materiale di recupero, senza valore', v_unita, 0, 0, false)
+          returning * into v_stock;
+      end if;
+      v_unita := v_riga->>'unita';
+    elsif v_dest->>'stock_item_id' is null then
       -- Due avanzi con lo stesso nome non fanno due articoli.
       perform pg_advisory_xact_lock(hashtextextended('articolo:' || v_magazzino::text || lower(v_nome), 0));
       select * into v_stock from public.warehouse_stock s where s.company_id = p_reso.company_id and s.warehouse_id = v_magazzino
@@ -375,7 +409,8 @@ begin
         and public.ddt_unita(public.unita_confrontabile(i.unita_misura)) = public.ddt_unita(public.unita_confrontabile(v_stock.unita_misura))) then
       v_voce := null;
     end if;
-    if v_voce is null then
+    if v_recupero then v_voce := null; end if;
+    if v_voce is null and v_origine is null then
       with libere as (
         select r.riga_id, r.prezzo, r.arrivo, r.quanto - coalesce((select sum(a.quantita) from private.avanzi_cantiere a
             where a.ddt_riga_id = r.riga_id and a.order_id = p_reso.order_id), 0) as quanto
@@ -388,25 +423,39 @@ begin
           case when bool_and(s.prezzo > 0) then sum(least(s.quanto, v_bolla - s.prima) * s.prezzo) / sum(least(s.quanto, v_bolla - s.prima)) * v_bolla / v_quanto end
         into v_fonti, v_costo from scalate s where s.prima < v_bolla;
     end if;
+    if v_recupero then v_costo := 0; end if;
     insert into public.warehouse_movements(id, stock_item_id, order_item_id, movement_type, quantity, notes, performed_by,
         company_id, warehouse_id, order_id, unit_cost, rientro_commessa, costo_provvisorio)
       values (v_movimento, v_stock.id, v_voce, 'carico', v_quanto,
-        case when v_voce is not null then 'Avanzo arrivato in cantiere (app)' else 'Avanzo dal cantiere ' || coalesce(v_codice, '') || ' (app)' end, p_reso.operaio_id,
+        case when v_voce is not null then 'Avanzo arrivato in cantiere (app)' when v_recupero then 'Recupero dal cantiere ' || coalesce(v_codice, '') || ' (app)' else 'Avanzo dal cantiere ' || coalesce(v_codice, '') || ' (app)' end, p_reso.operaio_id,
         p_reso.company_id, v_stock.warehouse_id, case when v_voce is not null then p_reso.order_id end, round(v_costo, 4), true, v_costo is null);
     if v_costo > 0 then update public.warehouse_stock set prezzo_da_definire = false where id = v_stock.id and quantity = 0; end if;
-    insert into private.avanzi_cantiere(company_id, order_id, movimento_id, ddt_riga_id, quantita, quantita_magazzino)
-      select p_reso.company_id, p_reso.order_id, v_movimento, (f->>'riga')::uuid, (f->>'quantita')::numeric, (f->>'quantita')::numeric * v_quanto / v_bolla
+    insert into private.avanzi_cantiere(company_id, order_id, movimento_id, ddt_riga_id, quantita, quantita_magazzino, senza_valore)
+      select p_reso.company_id, p_reso.order_id, v_movimento, (f->>'riga')::uuid, (f->>'quantita')::numeric, (f->>'quantita')::numeric * v_quanto / v_bolla, v_recupero
         from jsonb_array_elements(coalesce(v_fonti, '[]'::jsonb)) f;
+    if v_recupero and v_origine is null then
+      insert into private.avanzi_recupero(company_id, order_id, movimento_id, stock_recupero, quantita) values (p_reso.company_id, p_reso.order_id, v_movimento, v_stock.id, v_quanto);
+    elsif v_recupero then
+      v_manca := v_quanto;
+      for v_linea in select z.order_item_id, z.residuo from private.campo_reso_residui(p_reso.order_id) z where z.stock_item_id = v_origine and z.residuo > 0 order by z.order_item_id nulls first loop
+        exit when v_manca <= 0;
+        v_preso := least(v_manca, v_linea.residuo); v_manca := v_manca - v_preso;
+        insert into private.avanzi_recupero(company_id, order_id, movimento_id, stock_recupero, stock_origine, order_item_id, quantita)
+          values (p_reso.company_id, p_reso.order_id, v_movimento, v_stock.id, v_origine, v_linea.order_item_id, v_preso);
+      end loop;
+      if v_manca > 0 then raise exception 'Di % puoi riportare al massimo %', v_riga->>'name', v_quanto - v_manca using errcode = '22023'; end if;
+    end if;
     update public.warehouse_stock set quantity = quantity + v_quanto, updated_at = now() where id = v_stock.id;
     -- «quantita» resta nell'unità della bolla: è ciò che si scala da quanto era arrivato.
-    v_fatte := v_fatte || jsonb_build_array(v_riga || jsonb_build_object('stock_item_id', v_stock.id, 'warehouse_id', v_stock.warehouse_id,
-      'quantita', case when v_stessa then v_quanto else v_dichiarata end, 'caricato', v_quanto, 'articolo', v_stock.name, 'movimento_id', v_movimento));
+    v_fatte := v_fatte || jsonb_build_array(v_riga || jsonb_build_object('stock_item_id', coalesce(v_origine, v_stock.id), 'warehouse_id', v_stock.warehouse_id,
+      'quantita', case when v_stessa then v_quanto else v_dichiarata end, 'caricato', v_quanto, 'articolo', v_stock.name, 'movimenti', jsonb_build_array(v_movimento),
+      'senza_valore', v_recupero, 'scelta', v_scelta - 'senza_valore'));
   end loop;
   if jsonb_array_length(v_fatte) = 0 then
     raise exception 'Non è arrivato niente: rifiuta il reso' using errcode = '22023';
   end if;
   for x in select distinct private.avanzi_fattura_della_riga(a.ddt_riga_id) from private.avanzi_cantiere a
-      join jsonb_array_elements(v_fatte) e on e->>'movimento_id' = a.movimento_id::text order by 1 loop
+      join jsonb_array_elements(v_fatte) e on e->'movimenti' ? a.movimento_id::text order by 1 loop
     if x is not null then perform private.avanzi_allinea(x); end if;
   end loop;
   return v_fatte;
@@ -430,8 +479,6 @@ begin
   if not found or v_prelievo.stato <> 'richiesto' then raise exception 'Prelievo non trovato o già gestito'; end if;
 
   if p_approva and v_prelievo.tipo = 'reso' then
-    perform private.campo_reso_carica(v_azienda, v_prelievo.order_id,
-      jsonb_path_query_array(v_prelievo.righe, '$[*] ? (@.stock_item_id != null)'), v_prelievo.operaio_id);
     v_prelievo.righe := private.campo_reso_carica_arrivi(v_prelievo, p_destinazioni);
   elsif p_approva then
     perform public._prelievo_campo_scarica(v_azienda, v_prelievo.warehouse_id, v_prelievo.order_id,
@@ -449,7 +496,7 @@ begin
       from (select r.prezzo_unitario as prezzo, private.avanzi_fattura_della_riga(r.id) as fattura,
           exists (select 1 from private.avanzi_riparti q where q.fattura_id = private.avanzi_fattura_della_riga(r.id)) as contata
         from private.avanzi_cantiere a join public.ddt_righe r on r.id = a.ddt_riga_id
-        where p_approva and a.movimento_id::text in (select e->>'movimento_id' from jsonb_array_elements(v_prelievo.righe) e)) s
+        where p_approva and not a.senza_valore and exists (select 1 from jsonb_array_elements(v_prelievo.righe) e where e->'movimenti' ? a.movimento_id::text)) s
     having count(*) > 0), '{}'::jsonb);
 end $f$;
 
@@ -462,6 +509,54 @@ create or replace function public.reso_campo_conferma(p_prelievo_id uuid, p_dest
 returns jsonb language sql set search_path to '' as $f$
   select private.campo_magazzino_decidi(p_prelievo_id, true, null, coalesce(p_destinazioni, '{}'::jsonb))
 $f$;
+
+-- Cambiare idea su un rientro già confermato: si disfa il suo carico e lo si rifà dall'altra parte. Non si può più
+-- quando una parte è già uscita o il mese è chiuso.
+create or replace function private.campo_reso_cambia_valore(p_prelievo_id uuid, p_indice int, p_senza_valore boolean)
+returns void language plpgsql security definer set search_path to '' as $f$
+declare
+  v_azienda uuid := public.get_my_company_id(); v_uid uuid := auth.uid(); v_reso public.prelievi_campo; v_riga jsonb;
+  m public.warehouse_movements; v_stock public.warehouse_stock; v_medio numeric; v_giorno date;
+begin
+  set local lock_timeout = '3s';
+  if v_uid is null or v_azienda is null or public.utente_bloccato() or public.utente_sola_lettura(v_azienda)
+     or not public.has_permission_for_company(v_uid, 'can_edit_warehouse', v_azienda) then
+    raise exception 'Gestione dei resi non autorizzata' using errcode = '42501';
+  end if;
+  select * into v_reso from public.prelievi_campo where id = p_prelievo_id and company_id = v_azienda and tipo = 'reso' and stato = 'consegnato' for update;
+  v_riga := v_reso.righe->p_indice;
+  if v_riga is null or p_indice < 0 or p_senza_valore is null or coalesce(jsonb_array_length(nullif(v_riga->'movimenti', 'null'::jsonb)), 0) = 0 then
+    raise exception 'Rientro non trovato' using errcode = '22023';
+  end if;
+  if coalesce((v_riga->>'senza_valore')::boolean, false) = p_senza_valore then return; end if;
+  for m in select * from public.warehouse_movements w where w.company_id = v_azienda and v_riga->'movimenti' ? w.id::text order by w.stock_item_id, w.id loop
+    if not private.campo_magazzino_ubicazione(v_azienda, m.warehouse_id) then
+      raise exception 'Non puoi gestire questo magazzino' using errcode = '42501';
+    end if;
+    v_giorno := (m.created_at at time zone 'Europe/Rome')::date;
+    if exists (select 1 from public.contabilita_esercizi e where e.company_id = v_azienda and e.anno = extract(year from v_giorno)::integer
+          and (e.chiuso_il is not null or v_giorno <= e.stampato_fino_al))
+      or exists (select 1 from public.fiscalita_periodi p where p.company_id = v_azienda and p.mese = date_trunc('month', v_giorno)::date and p.stato = 'chiuso') then
+      raise exception 'Il mese di questo rientro è chiuso: non si può più cambiare' using errcode = '22023';
+    end if;
+    select * into v_stock from public.warehouse_stock where id = m.stock_item_id for update;
+    if v_stock.quantity - coalesce(v_stock.quantity_reserved, 0) < m.quantity then
+      raise exception 'Una parte di «%» è già uscita o prenotata: non si può più cambiare', v_stock.name using errcode = '22023';
+    end if;
+    -- Il prezzo medio torna quello che era senza questo carico.
+    v_medio := case when coalesce(m.costo_provvisorio, false) or coalesce(m.unit_cost, 0) <= 0 or v_stock.quantity <= m.quantity then v_stock.unit_cost
+      else round((v_stock.quantity * v_stock.unit_cost - m.quantity * m.unit_cost) / (v_stock.quantity - m.quantity), 4) end;
+    delete from public.warehouse_return_allocations where return_movement_id = m.id;
+    delete from public.warehouse_movements where id = m.id;
+    update public.warehouse_stock set quantity = quantity - m.quantity, unit_cost = case when v_medio > 0 then v_medio else unit_cost end, updated_at = now() where id = v_stock.id;
+  end loop;
+  if v_riga->>'origine' is not null then v_riga := v_riga || '{"stock_item_id": null}'::jsonb; end if;
+  v_reso.righe := jsonb_build_array(v_riga);
+  v_riga := private.campo_reso_carica_arrivi(v_reso, jsonb_build_object('0', coalesce(nullif(v_riga->'scelta', 'null'::jsonb), '{}'::jsonb) || jsonb_build_object('senza_valore', p_senza_valore)))->0;
+  update public.prelievi_campo set righe = jsonb_set(righe, array[p_indice::text], v_riga) where id = p_prelievo_id;
+end $f$;
+create or replace function public.reso_campo_cambia_valore(p_prelievo_id uuid, p_indice integer, p_senza_valore boolean)
+returns void language sql set search_path to '' as $f$ select private.campo_reso_cambia_valore(p_prelievo_id, p_indice, p_senza_valore) $f$;
 
 -- La bolla si chiede per ciò che esce, non per ciò che torna.
 create or replace function private.campo_magazzino_ddt(p_prelievo_id uuid)
@@ -485,3 +580,5 @@ grant execute on function private.campo_magazzino_da_rendere(uuid, uuid), privat
   public.campo_magazzino_da_rendere(uuid, uuid), public.campo_magazzino_rendi(uuid, uuid, jsonb, text, uuid) to authenticated, service_role;
 revoke all on function private.campo_magazzino_decidi(uuid, boolean, text, jsonb), public.reso_campo_conferma(uuid, jsonb) from public, anon;
 grant execute on function private.campo_magazzino_decidi(uuid, boolean, text, jsonb), public.reso_campo_conferma(uuid, jsonb) to authenticated, service_role;
+revoke all on function private.campo_reso_cambia_valore(uuid, int, boolean), public.reso_campo_cambia_valore(uuid, integer, boolean) from public, anon;
+grant execute on function private.campo_reso_cambia_valore(uuid, int, boolean), public.reso_campo_cambia_valore(uuid, integer, boolean) to authenticated, service_role;

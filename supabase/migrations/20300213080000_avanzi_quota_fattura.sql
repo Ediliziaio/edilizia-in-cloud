@@ -10,6 +10,8 @@
 --   · Finché la fattura non c'è, la commessa non ha quel costo e non si toglie niente: mai un costo negativo.
 --   · Il magazzino riprende lo stesso prezzo: ciò che esce dalla commessa è ciò che entra in giacenza.
 --   · Mai più di quanto la fattura pesa su quella commessa.
+--   · Un avanzo «senza valore» (sacco aperto, spezzone, pezzo su misura) entra a 0 € su un articolo di recupero a parte,
+--     e il suo costo resta sulla commessa.
 --   · Chi, dopo, divide la fattura a mano ha l'ultima parola: quei rientri non la toccano più.
 
 set local lock_timeout = '3s';
@@ -24,6 +26,7 @@ create table if not exists private.avanzi_cantiere (
   quantita numeric not null check (quantita > 0),           -- nell'unità della bolla
   quantita_magazzino numeric not null check (quantita_magazzino > 0), -- nell'unità dell'articolo
   manuale boolean not null default false,
+  senza_valore boolean not null default false,
   created_at timestamptz not null default now()
 );
 create index if not exists avanzi_cantiere_riga on private.avanzi_cantiere(ddt_riga_id);
@@ -31,6 +34,24 @@ create index if not exists avanzi_cantiere_movimento on private.avanzi_cantiere(
 create index if not exists avanzi_cantiere_ordine on private.avanzi_cantiere(order_id);
 create index if not exists avanzi_cantiere_azienda on private.avanzi_cantiere(company_id);
 comment on table private.avanzi_cantiere is 'Da quali righe di bolla viene la merce rientrata dal cantiere. manuale = la fattura è stata poi divisa a mano: non si ricalcola.';
+
+-- Gli avanzi entrati a 0 €: l'articolo di recupero e, se la merce era uscita dal magazzino, da quale articolo e voce.
+create table if not exists private.avanzi_recupero (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  order_id uuid not null references public.orders(id) on delete cascade,
+  movimento_id uuid not null references public.warehouse_movements(id) on delete cascade,
+  stock_recupero uuid not null references public.warehouse_stock(id) on delete cascade,
+  stock_origine uuid references public.warehouse_stock(id) on delete cascade,
+  order_item_id uuid references public.order_items(id) on delete set null,
+  quantita numeric not null check (quantita > 0)
+);
+create index if not exists avanzi_recupero_ordine on private.avanzi_recupero(order_id, stock_origine);
+create index if not exists avanzi_recupero_movimento on private.avanzi_recupero(movimento_id);
+create index if not exists avanzi_recupero_articolo on private.avanzi_recupero(stock_recupero);
+create index if not exists avanzi_recupero_origine on private.avanzi_recupero(stock_origine);
+create index if not exists avanzi_recupero_voce on private.avanzi_recupero(order_item_id);
+create index if not exists avanzi_recupero_azienda on private.avanzi_recupero(company_id);
 
 -- «base» = la divisione senza i rientri; «applicata» = quella scritta sul costo. Se sul costo ce n'è un'altra, l'ha scelta una persona.
 create table if not exists private.avanzi_riparti (
@@ -43,7 +64,8 @@ create table if not exists private.avanzi_riparti (
 create index if not exists avanzi_riparti_fattura on private.avanzi_riparti(fattura_id);
 alter table private.avanzi_cantiere enable row level security;
 alter table private.avanzi_riparti enable row level security;
-revoke all on private.avanzi_cantiere, private.avanzi_riparti from public, anon, authenticated;
+alter table private.avanzi_recupero enable row level security;
+revoke all on private.avanzi_recupero, private.avanzi_cantiere, private.avanzi_riparti from public, anon, authenticated;
 
 create or replace function private.avanzi_riparto_attuale(c public.company_costs)
 returns jsonb language sql immutable set search_path to '' as $f$
@@ -75,7 +97,7 @@ begin
     select a.order_id, round(sum(a.quantita * r.prezzo_unitario), 2) as valore
       from public.fattura_ddt l
       join public.ddt_righe r on r.ddt_ricezione_id = l.ddt_ricezione_id and r.prezzo_unitario > 0
-      join private.avanzi_cantiere a on a.ddt_riga_id = r.id and not a.manuale
+      join private.avanzi_cantiere a on a.ddt_riga_id = r.id and not a.manuale and not a.senza_valore
      where l.fattura_ricevuta_id = p_fattura and private.avanzi_fattura_della_riga(r.id) = p_fattura
      group by a.order_id) z;
   if v_resi is null then return p_base; end if;
@@ -126,7 +148,7 @@ begin
   select * into st from private.avanzi_riparti where cost_id = v_costo;
   if st.cost_id is null and not exists (
     select 1 from public.fattura_ddt l join public.ddt_righe r on r.ddt_ricezione_id = l.ddt_ricezione_id
-      join private.avanzi_cantiere a on a.ddt_riga_id = r.id and not a.manuale where l.fattura_ricevuta_id = p_fattura) then return v_esito; end if;
+      join private.avanzi_cantiere a on a.ddt_riga_id = r.id and not a.manuale and not a.senza_valore where l.fattura_ricevuta_id = p_fattura) then return v_esito; end if;
 
   select * into c from public.company_costs where id = v_costo for update;
   -- Un costo che passa da un ordine, da una squadra esterna, da una fase o da più fatture si conta altrove.
@@ -166,7 +188,7 @@ returns void language plpgsql security definer set search_path to '' as $f$
 declare m public.warehouse_movements%rowtype; v_costo numeric; v_giorno date;
 begin
   select case when bool_and(r.prezzo_unitario > 0) then round(sum(a.quantita * r.prezzo_unitario) / sum(a.quantita_magazzino), 4) end
-    into v_costo from private.avanzi_cantiere a join public.ddt_righe r on r.id = a.ddt_riga_id where a.movimento_id = p_movimento;
+    into v_costo from private.avanzi_cantiere a join public.ddt_righe r on r.id = a.ddt_riga_id where a.movimento_id = p_movimento and not a.senza_valore;
   if v_costo is null then return; end if;
   select * into m from public.warehouse_movements where id = p_movimento;
   -- Stesso ordine di blocco degli altri carichi: prima l'articolo, poi il movimento.
@@ -269,10 +291,14 @@ begin
     ('public.ddt_prezzo_stock(uuid,uuid)', array[
       'if m.consegna_ddt is not null then ha_carico_ddt:=true; end if;',
       'if m.consegna_ddt is not null or exists(select 1 from private.avanzi_cantiere av where av.movimento_id=m.id) then ha_carico_ddt:=true; end if;']),
+    -- Un pezzo di recupero vale davvero 0 €: quando esce il suo costo non è «da definire».
+    ('public.warehouse_movement_snapshot_unit_cost()', array[
+      'and (v_da_definire or coalesce(new.unit_cost, 0) = 0) then',
+      'and (v_da_definire or (coalesce(new.unit_cost, 0) = 0 and not exists (select 1 from private.avanzi_recupero a where a.stock_recupero = new.stock_item_id))) then']),
     -- La merce in attesa di fattura non comprende quella già tornata in magazzino, e una fattura divisa è «qui».
     ('public.commessa_merce_da_fatturare(uuid)', array[
       'coalesce(sum(coalesce(r.importo, r.quantita * r.prezzo_unitario)) filter (where not c.ha_fattura), 0)::numeric',
-      'greatest(coalesce(sum(coalesce(r.importo, r.quantita * r.prezzo_unitario) - coalesce((select sum(a.quantita) from private.avanzi_cantiere a where a.ddt_riga_id = r.id), 0) * coalesce(r.prezzo_unitario, 0)) filter (where not c.ha_fattura), 0), 0)::numeric',
+      'greatest(coalesce(sum(coalesce(r.importo, r.quantita * r.prezzo_unitario) - coalesce((select sum(a.quantita) from private.avanzi_cantiere a where a.ddt_riga_id = r.id and not a.senza_valore), 0) * coalesce(r.prezzo_unitario, 0)) filter (where not c.ha_fattura), 0), 0)::numeric',
       'and cc.order_id = p_order_id)', 'and (cc.order_id = p_order_id or cc.allocations @> jsonb_build_array(jsonb_build_object(''order_id'', p_order_id))
                         or exists (select 1 from private.avanzi_riparti ar where ar.cost_id = cc.id)))'])
   ) x(firma, cambi) loop

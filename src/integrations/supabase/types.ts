@@ -171365,6 +171365,10 @@ export type Database = {
         }
         Returns: Json
       }
+      reso_campo_cambia_valore: {
+        Args: { p_indice: number; p_prelievo_id: string; p_senza_valore: boolean }
+        Returns: undefined
+      }
       reso_campo_conferma: {
         Args: { p_destinazioni: Json; p_prelievo_id: string }
         Returns: Json
