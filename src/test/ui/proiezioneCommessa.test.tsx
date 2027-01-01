@@ -29,6 +29,20 @@ it("avverte subito, simula, azzera e non modifica il conto",()=>{
 it("senza permesso di cassa non espone scadenze né simulazione degli incassi",()=>{
   render(<ProiezioneCommessa {...props} cassa={false}/>);
   fireEvent.click(screen.getByRole("button",{name:/Simulazione/}));
+  expect(screen.queryByRole("tab",{name:"Cassa"})).toBeNull();
   expect(screen.queryByLabelText(/Ritardo incassi/)).toBeNull();
   expect(screen.queryByText(/90 giorni/)).toBeNull();
+});
+it("conserva le prove tra schede e azzera solo quella attiva",()=>{
+  render(<ProiezioneCommessa {...props}/>);
+  fireEvent.click(screen.getByRole("button",{name:/Simulazione/}));
+  const apri = (name:string) => fireEvent.mouseDown(screen.getByRole("tab",{name}),{button:0,ctrlKey:false});
+  fireEvent.change(screen.getByLabelText(/Ricavi/),{target:{value:"12000"}});
+  apri("Cassa");
+  fireEvent.change(screen.getByLabelText(/Ritardo incassi/),{target:{value:"31"}});
+  apri("Margine");
+  expect(screen.getByLabelText(/Ricavi/)).toHaveValue("12000");
+  fireEvent.click(screen.getByRole("button",{name:"Azzera"}));
+  apri("Cassa");
+  expect(screen.getByLabelText(/Ritardo incassi/)).toHaveValue("31");
 });
