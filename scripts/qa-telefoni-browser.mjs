@@ -187,7 +187,9 @@ async function esegui() {
         await pagina.setViewportSize({ width: 390, height: 844 });
         await pagina.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
         await pagina.waitForTimeout(400);
-        const doppio = await pagina.evaluate(misura, 390);
+        let doppio = await pagina.evaluate(misura, 390);
+        // La regola del testo grande arriva da un osservatore: il difetto deve esserci anche dopo, come per le larghezze.
+        if (doppio.largo > 1 || doppio.fuori.length) { await pagina.waitForTimeout(800); doppio = await pagina.evaluate(misura, 390); }
         if (doppio.largo > 1) difetti.push(`testo al 200%: la pagina scorre di lato di ${doppio.largo}px → ${doppio.colpevole}`);
         if (doppio.fuori.length) difetti.push(`testo al 200%: fuori dallo schermo → ${doppio.fuori.join(" · ")}`);
         if (process.argv.includes("--foto")) await pagina.screenshot({ path: path.join(uscita, `${ruolo}${via.replace(/[^\w]+/g, "_").slice(0, 90)}-doppio.jpg`), type: "jpeg", quality: 50 });
