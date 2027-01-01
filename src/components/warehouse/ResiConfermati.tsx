@@ -34,7 +34,7 @@ export function ResiConfermati() {
       return (data ?? []) as unknown as Reso[];
     },
   });
-  const ordini = [...new Set(resi.flatMap(r => r.order_id ?? []))];
+  const ordini = [...new Set(resi.map(r => r.order_id).filter((id): id is string => !!id))];
   const { data: commesse = {} } = useQuery({
     queryKey: ["resi-campo-commesse", ordini],
     enabled: aperto && ordini.length > 0,
