@@ -92,7 +92,8 @@ function misura() {
   // Chi sta in un riquadro che scorre si raggiunge col dito; chi è tagliato da un contenitore è una decorazione.
   const raggiungibile = (e) => { const r = e.getBoundingClientRect(); for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a); if (/auto|scroll/.test(s.overflowX) && a.scrollWidth > a.clientWidth + 1) return true; if (/hidden|clip/.test(s.overflowX) && a.getBoundingClientRect().right < r.left + 3) return true; } return false; };
   const comandi = [...document.querySelectorAll("button,a[href],input:not([type=hidden]),select,textarea,[role=tab],[role=combobox]")].filter(vede);
-  const fuori = comandi.filter((e) => { const r = e.getBoundingClientRect(); return r.right > W + 2 && r.left < W + 400 && !raggiungibile(e); }).map(dove);
+  // Il centro oltre il bordo: la linguetta di Silvio sporge apposta e si tocca lo stesso.
+  const fuori = comandi.filter((e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2 > W && r.left < W + 400 && !raggiungibile(e); }).map(dove);
   const largo = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - W;
   let colpevole = "";
   if (largo > 1) { const e = [...document.querySelectorAll("body *")].filter((x) => vede(x) && x.getBoundingClientRect().right > W + 1 && !raggiungibile(x)).sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right)[0]; colpevole = e ? dove(e) : "?"; }
