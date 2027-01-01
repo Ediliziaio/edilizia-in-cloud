@@ -744,10 +744,10 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
                 <ul className="divide-y">{[...r.revisioni].reverse().map((v) => {
                   const suo = riepilogoOfferta(r.righe, v.offerta.prezzi);
                   return <li key={v.il}><details>
-                    <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-x-3 px-3 py-2">
-                      <span className="min-w-0 break-words">{t("Offerta del {data}", { data: dataIt(v.offerta.data) })}{v.offerta.riferimento && ` · ${v.offerta.riferimento}`}
+                    <summary className="flex min-h-11 cursor-pointer items-center gap-x-2 px-3 py-2">
+                      <span className="min-w-0 flex-1 break-words">{t("Offerta del {data}", { data: dataIt(v.offerta.data) })}{v.offerta.riferimento && ` · ${v.offerta.riferimento}`}
                         <span className="block text-xs text-muted-foreground">{v.chi ? t("Sostituita il {data} da {nome}", { data: dataIt(v.il), nome: v.chi }) : t("Sostituita il {data}", { data: dataIt(v.il) })}</span></span>
-                      <span className="text-right font-medium tabular-nums">{formatCurrency(suo.totale)}
+                      <span className="shrink-0 text-right font-medium tabular-nums">{formatCurrency(suo.totale)}
                         {suo.parziale && <span className="block text-xs font-normal text-muted-foreground">{t("{n} di {totale} voci quotate", { n: suo.quotate, totale: r.righe.length })}</span>}</span>
                     </summary>
                     <ul className="space-y-1 border-t bg-muted/25 px-3 py-2 text-xs">{r.righe.filter((x) => v.offerta.prezzi[x.id] != null || r.offerta?.prezzi[x.id] != null).map((x) =>

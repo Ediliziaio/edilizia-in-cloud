@@ -292,7 +292,7 @@ export function AffidaVociDialog({ orderId, companyId, voci, fasi, onChiudi, onC
         // Con l'elenco delle ditte aperto, Esc chiude l'elenco: la finestra lo sente per prima e chiuderebbe tutto.
         onEscapeKeyDown={(e) => { if ((e.target as HTMLElement | null)?.getAttribute?.("role") === "combobox") e.preventDefault(); }}>
         <DialogHeader>
-          <DialogTitle>{dittaFissa ? t("Nuove voci per {ditta}", { ditta: dittaFissa.nome }) : `${t("Assegna lavorazioni")}${titolo ? ` · ${titolo}` : ""}`}</DialogTitle>
+          <DialogTitle className="pr-8">{dittaFissa ? t("Nuove voci per {ditta}", { ditta: dittaFissa.nome }) : `${t("Assegna lavorazioni")}${titolo ? ` · ${titolo}` : ""}`}</DialogTitle>
           <DialogDescription>{t("Scegli la ditta, spunta le voci e conferma. Quantità e prezzi si cambiano riga per riga.")}</DialogDescription>
         </DialogHeader>
 
@@ -504,7 +504,7 @@ function Cifra({ nome, valore, nota, forte, rosso, className = "" }: { nome: str
   return (
     <div className={`min-w-0 ${className}`}>
       <dt className="text-xs text-muted-foreground">{nome}</dt>
-      <dd className={`break-words tabular-nums ${forte ? "font-semibold" : "font-medium"} ${rosso ? "text-destructive" : ""}`}>{valore}{nota && <span className="text-xs font-normal text-muted-foreground max-sm:ml-1 sm:block">{nota}</span>}</dd>
+      <dd className={`break-words tabular-nums ${forte ? "font-semibold" : "font-medium"} ${rosso ? "text-destructive" : ""}`}>{valore}{nota && <>{" "}<span className="whitespace-nowrap text-xs font-normal text-muted-foreground max-sm:inline-block sm:block">{nota}</span></>}</dd>
     </div>
   );
 }
