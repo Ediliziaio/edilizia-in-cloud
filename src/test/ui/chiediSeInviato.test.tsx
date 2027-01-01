@@ -19,12 +19,12 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" },
 vi.mock("@/lib/attivita/workspace", () => ({ taskToday: () => "2027-01-06" })); // mercoledì
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    rpc: async () => ({ error: null }),
+    rpc: async () => ({ error: null as null }),
     from: (tabella: string) => {
       const q: Record<string, unknown> = {};
       for (const m of ["select", "eq", "order", "limit"]) q[m] = () => q;
-      q.range = async () => ({ data: finto.fase ? [{ documento_id: "p1", fase: finto.fase }] : [], error: null });
-      q.maybeSingle = async () => ({ data: { contact_id: "c1", opportunity_id: "o1" }, error: null });
+      q.range = async () => ({ data: finto.fase ? [{ documento_id: "p1", fase: finto.fase }] : [], error: null as null });
+      q.maybeSingle = async () => ({ data: { contact_id: "c1", opportunity_id: "o1" }, error: null as null });
       let errore: unknown = null;
       q.insert = (riga: Record<string, unknown>) => {
         if (tabella === "tasks") { errore = finto.erroreAttivita; finto.attivita.push(riga); }
