@@ -245,7 +245,7 @@ export function AdVideoUploader({ companyId, onUploaded }: Props) {
                 className="aspect-video w-full"
                 preload="metadata"
               />
-              <button
+              <button aria-label={t("Rimuovi")}
                 type="button"
                 onClick={reset}
                 disabled={isUploading}

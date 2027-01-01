@@ -461,7 +461,7 @@ function EditorSession({initialName, initialVersion, initialBlocks}: {initialNam
                 onKeyDown={(e) => { if (e.key === "Enter") { setEditingName(false); handleManualSave(); } }}
                 autoFocus
               />
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingName(false); handleManualSave(); }}>
+              <Button aria-label={t("Salva")} variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingName(false); handleManualSave(); }}>
                 <Check className="h-4 w-4" />
               </Button>
             </div>

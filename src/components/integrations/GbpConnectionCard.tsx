@@ -419,7 +419,7 @@ export default function GbpConnectionCard() {
                   <RefreshCw className={`h-4 w-4 mr-2 ${syncing ? "animate-spin" : ""}`} />
                   {t("Sincronizza ora")}
                 </Button>
-                <Button data-guide-id="integrazioni-gbp-scollega" variant="outline" onClick={() => setDisconnectOpen(true)}>
+                <Button aria-label={t("Elimina")} data-guide-id="integrazioni-gbp-scollega" variant="outline" onClick={() => setDisconnectOpen(true)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>

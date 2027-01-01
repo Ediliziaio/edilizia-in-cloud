@@ -456,7 +456,7 @@ export function ContactListsView({ onApplyDynamic }: { onApplyDynamic?: (filters
                   </div>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                      <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100">
+                      <Button aria-label={t("Altre azioni")} variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100">
                         <MoreHorizontal className="h-4 w-4" />
                       </Button>
                     </DropdownMenuTrigger>

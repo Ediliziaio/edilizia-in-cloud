@@ -102,7 +102,7 @@ function DraggableMember({ member, team, onRemove, isOverlay }: {
       </div>
       {!isOverlay && (
         <div className="flex gap-1">
-          <Button variant="ghost" size="icon" className="h-9 w-9 md:h-6 md:w-6 text-destructive"
+          <Button aria-label="Elimina" variant="ghost" size="icon" className="h-9 w-9 md:h-6 md:w-6 text-destructive"
             onClick={() => onRemove(member.id)}>
             <Trash2 className="h-3 w-3" />
           </Button>

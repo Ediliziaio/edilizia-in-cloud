@@ -461,7 +461,7 @@ export default function QuoteApprovals() {
                 </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7">
+                    <Button aria-label={t("Altre azioni")} variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7">
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>

@@ -179,7 +179,7 @@ export function SmsHistory() {
               <div className="flex items-center justify-between px-4 py-3 border-t text-sm text-muted-foreground">
                 <span>{t("Pagina {page} di {totalPages}", { page, totalPages })}</span>
                 <div className="flex gap-2">
-                  <Button
+                  <Button aria-label={t("Pagina precedente")}
                     variant="outline"
                     size="sm"
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
@@ -187,7 +187,7 @@ export function SmsHistory() {
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
-                  <Button
+                  <Button aria-label={t("Pagina successiva")}
                     variant="outline"
                     size="sm"
                     onClick={() => setPage((p) => p + 1)}

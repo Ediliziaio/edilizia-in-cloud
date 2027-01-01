@@ -1568,7 +1568,7 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
                     {tr("Uw attuale (W/m²K)")}
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <button type="button" className="text-muted-foreground hover:text-orange-600">
+                        <button aria-label={tr("Informazioni")} type="button" className="text-muted-foreground hover:text-orange-600">
                           <HelpCircle className="h-3 w-3" />
                         </button>
                       </TooltipTrigger>
@@ -1590,7 +1590,7 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
                     {tr("Uw nuovo (W/m²K)")}
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <button type="button" className="text-muted-foreground hover:text-orange-600">
+                        <button aria-label={tr("Informazioni")} type="button" className="text-muted-foreground hover:text-orange-600">
                           <HelpCircle className="h-3 w-3" />
                         </button>
                       </TooltipTrigger>

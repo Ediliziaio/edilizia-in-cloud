@@ -733,7 +733,7 @@ export function CustomerComposeBar({
             }
           }}
         />
-        <Button
+        <Button aria-label={t("Salva")}
           size="sm"
           className="h-9 px-3 shrink-0"
           onClick={() => noteText.trim() && saveNote.mutate(noteText.trim())}

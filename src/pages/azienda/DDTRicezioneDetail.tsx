@@ -1023,7 +1023,7 @@ function ContenutoDDTRicezioneDetail() {
                         </p>
                         <p className="text-[10px] text-muted-foreground">{t("unità")}</p>
                       </div>
-                      <Button
+                      <Button aria-label={t("Elimina")}
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7 shrink-0 text-destructive hover:text-destructive"
@@ -1256,7 +1256,7 @@ function ContenutoDDTRicezioneDetail() {
                   </Button>
                 ) : (
                   <div className="flex gap-1">
-                    <Button
+                    <Button aria-label={t("Annulla")}
                       size="sm"
                       variant="ghost"
                       onClick={() => {
@@ -1518,7 +1518,7 @@ function ContenutoDDTRicezioneDetail() {
                   </Button>
                 ) : (
                   <div className="flex gap-1">
-                    <Button
+                    <Button aria-label={t("Annulla")}
                       size="sm"
                       variant="ghost"
                       onClick={() => setIsEditingQC(false)}

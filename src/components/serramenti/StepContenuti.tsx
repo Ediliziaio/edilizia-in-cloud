@@ -352,7 +352,7 @@ function StringItemsPicker({
                 placeholder={placeholder}
                 className="h-9 text-xs flex-1"
               />
-              <Button
+              <Button aria-label={t("Elimina")}
                 size="icon" variant="ghost"
                 onClick={() => removeCustom(realIdx)}
                 className="h-9 w-9 shrink-0"

@@ -513,7 +513,7 @@ function AIQuotePanelSession({
                             <SelectItem value="mm">mm</SelectItem>
                           </SelectContent>
                         </Select>
-                        <Button
+                        <Button aria-label={tr("Rimuovi")}
                           variant="ghost"
                           size="icon"
                           onClick={() => setMisure(misure.filter((_, j) => j !== i))}
@@ -635,7 +635,7 @@ function AIQuotePanelSession({
                       {fotoPreviewUrls.map((url, i) => (
                         <div key={i} className="relative group rounded-md overflow-hidden border bg-muted">
                           <img loading="lazy" src={url} alt={tr("Foto {n}", { n: i + 1 })} className="w-full aspect-square object-cover" />
-                          <button
+                          <button aria-label={tr("Rimuovi")}
                             type="button"
                             onClick={() => {
                               URL.revokeObjectURL(fotoPreviewUrls[i]);
@@ -649,7 +649,7 @@ function AIQuotePanelSession({
                         </div>
                       ))}
                       {fotoFiles.length < MAX_FOTO_COUNT && (
-                        <button
+                        <button aria-label={tr("Aggiungi")}
                           type="button"
                           onClick={() => fotoInputRef.current?.click()}
                           className={casellaCaricamento("flex aspect-square items-center justify-center")}

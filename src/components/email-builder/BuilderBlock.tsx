@@ -135,7 +135,7 @@ export function BuilderBlock({ block, isSelected, onSelect, onDuplicate, onDelet
                     onClick={(e) => { e.stopPropagation(); onSelectChildBlock?.(child); }}
                   >
                     <div className={`absolute -top-2 right-0 z-10 transition-opacity ${selectedChildBlockId === child.id ? "opacity-100" : "opacity-0 group-hover/child:opacity-100"}`}>
-                      <Button
+                      <Button aria-label={t("Elimina")}
                         variant="ghost"
                         size="icon"
                         className="h-5 w-5 bg-background border shadow-sm text-destructive hover:text-destructive"
@@ -196,19 +196,19 @@ export function BuilderBlock({ block, isSelected, onSelect, onDuplicate, onDelet
           <GripVertical className="h-3.5 w-3.5 text-muted-foreground" />
         </div>
         {!isFirst && (
-          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); onMoveUp(); }}>
+          <Button aria-label={t("Sposta su")} variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); onMoveUp(); }}>
             <ChevronUp className="h-3.5 w-3.5" />
           </Button>
         )}
         {!isLast && (
-          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); onMoveDown(); }}>
+          <Button aria-label={t("Sposta giù")} variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); onMoveDown(); }}>
             <ChevronDown className="h-3.5 w-3.5" />
           </Button>
         )}
-        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); onDuplicate(); }}>
+        <Button aria-label={t("Copia")} variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); onDuplicate(); }}>
           <Copy className="h-3.5 w-3.5" />
         </Button>
-        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:text-destructive" onClick={(e) => { e.stopPropagation(); onDelete(); }}>
+        <Button aria-label={t("Elimina")} variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:text-destructive" onClick={(e) => { e.stopPropagation(); onDelete(); }}>
           <Trash2 className="h-3.5 w-3.5" />
         </Button>
       </div>

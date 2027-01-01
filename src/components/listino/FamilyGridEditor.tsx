@@ -1023,7 +1023,7 @@ export function FamilyGridEditor({
                   }
                 }}
               />
-              <Button type="button" size="sm" variant="outline" onClick={addX}>
+              <Button aria-label={t("Aggiungi")} type="button" size="sm" variant="outline" onClick={addX}>
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
             </div>
@@ -1061,7 +1061,7 @@ export function FamilyGridEditor({
                   }
                 }}
               />
-              <Button type="button" size="sm" variant="outline" onClick={addY}>
+              <Button aria-label={t("Aggiungi")} type="button" size="sm" variant="outline" onClick={addY}>
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
             </div>

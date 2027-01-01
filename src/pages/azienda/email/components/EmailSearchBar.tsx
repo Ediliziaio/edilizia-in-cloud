@@ -112,7 +112,7 @@ export function EmailSearchBar({ initialValue = "", onSearch }: EmailSearchBarPr
           className="h-9 rounded-xl border-blue-100 bg-blue-50/40 pl-8 pr-8 sm:pr-16 text-sm focus-visible:ring-blue-200"
         />
         {value && (
-          <button
+          <button aria-label={t("Cancella ricerca")}
             type="button"
             onClick={() => setValue("")}
               className="absolute right-2 sm:right-9 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"

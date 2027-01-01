@@ -323,14 +323,14 @@ export default function TecnicoRapportino() {
                       <p className="text-slate-400 text-sm">{mat.unita}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <button
+                      <button aria-label="Diminuisci"
                         onClick={() => updateMaterialeQta(i, -1)}
                         className="w-10 h-10 bg-slate-700 rounded-lg flex items-center justify-center text-white active:bg-slate-600"
                       >
                         <Minus className="h-4 w-4" />
                       </button>
                       <span className="text-white font-bold text-lg w-8 text-center">{mat.quantita}</span>
-                      <button
+                      <button aria-label="Aumenta"
                         onClick={() => updateMaterialeQta(i, 1)}
                         className="w-10 h-10 bg-slate-700 rounded-lg flex items-center justify-center text-white active:bg-slate-600"
                       >

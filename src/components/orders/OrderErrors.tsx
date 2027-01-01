@@ -700,7 +700,7 @@ export function OrderErrors({ orderId }: OrderErrorsProps) {
                     </span>
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-7 w-7">
+                        <Button aria-label={tr("Elimina")} variant="ghost" size="icon" className="h-7 w-7">
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </AlertDialogTrigger>

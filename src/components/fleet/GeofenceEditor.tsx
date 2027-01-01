@@ -138,7 +138,7 @@ export function GeofenceEditor({ companyId }: GeofenceEditorProps) {
               <Badge variant="outline" className="text-xs shrink-0">
                 r {g.radius_mt}m
               </Badge>
-              <Button
+              <Button aria-label={t("Elimina")}
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 text-destructive hover:text-destructive"

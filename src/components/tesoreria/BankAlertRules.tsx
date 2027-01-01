@@ -205,7 +205,7 @@ export default function BankAlertRules({ companyId }: Props) {
                   </div>
                   <div className="flex items-center gap-2">
                     <Switch checked={rule.is_active} disabled={pendingActionId === rule.id} onCheckedChange={() => handleToggle(rule.id, rule.is_active)} />
-                    <Button variant="ghost" size="icon" disabled={pendingActionId === rule.id} onClick={() => setDeleteId(rule.id)}>
+                    <Button aria-label={t("Elimina")} variant="ghost" size="icon" disabled={pendingActionId === rule.id} onClick={() => setDeleteId(rule.id)}>
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>

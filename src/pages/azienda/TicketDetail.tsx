@@ -503,7 +503,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
   if (ticketError) {
     return (
       <div className="space-y-6">
-        <Button variant="ghost" size="icon" className="hidden md:inline-flex" onClick={tornaAllaLista}>
+        <Button aria-label={tr("Indietro")} variant="ghost" size="icon" className="hidden md:inline-flex" onClick={tornaAllaLista}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <Alert variant="destructive">

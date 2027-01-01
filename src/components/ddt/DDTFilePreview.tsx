@@ -418,7 +418,7 @@ export function DDTMainFilePreview({
                 </Button>
               )}
               {onDelete && (
-                <Button
+                <Button aria-label={t("Elimina")}
                   type="button"
                   variant="ghost"
                   size="sm"

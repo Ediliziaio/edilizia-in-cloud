@@ -1130,7 +1130,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
             <DialogTitle className="flex items-center justify-between">
               <span>{tr("Anteprima email")}</span>
               <div className="flex gap-1">
-                <Button
+                <Button aria-label="Computer"
                   variant={previewDevice === "desktop" ? "scelta" : "outline"}
                   size="icon"
                   className="h-8 w-8"
@@ -1138,7 +1138,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                 >
                   <Monitor className="h-4 w-4" />
                 </Button>
-                <Button
+                <Button aria-label={tr("Telefono")}
                   variant={previewDevice === "mobile" ? "scelta" : "outline"}
                   size="icon"
                   className="h-8 w-8"

@@ -249,7 +249,7 @@ export default function CreateMultiCompanyUserDialog({ open, onOpenChange }: Pro
                       placeholder="Min. 8 caratteri"
                       className="pr-10"
                     />
-                    <Button
+                    <Button aria-label="Mostra password"
                       type="button"
                       variant="ghost"
                       size="icon"

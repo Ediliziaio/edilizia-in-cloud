@@ -3734,7 +3734,7 @@ export function CreativeStudioTab({ companyId }: { companyId?: string }) {
                   {t("✦ Sincronizzato")}
                 </span>
               </div>
-              <button
+              <button aria-label={t("Chiudi")}
                 type="button"
                 onClick={() => setIsBriefOpen(false)}
                 className="rounded-lg p-1.5 text-slate-400 transition hover:bg-orange-100 hover:text-orange-600">
@@ -3890,7 +3890,7 @@ export function CreativeStudioTab({ companyId }: { companyId?: string }) {
                       <span className="text-xs font-semibold text-slate-500">{t("Variante {i}", { i: i + 1 })}</span>
                       <div className="flex items-center gap-1">
                         <span className={cn("text-[10px] tabular-nums", c.length > 150 ? "text-orange-600" : "text-slate-400")}>{t("{n} car.", { n: c.length })}</span>
-                        <Button variant="ghost" size="sm" className="h-6 w-6 p-0"
+                        <Button aria-label={t("Copia")} variant="ghost" size="sm" className="h-6 w-6 p-0"
                           onClick={() => { void navigator.clipboard?.writeText(c); toast.success(t("Copy copiato")); }}>
                           <Copy className="h-3 w-3" />
                         </Button>
@@ -4112,7 +4112,7 @@ export function CreativeStudioTab({ companyId }: { companyId?: string }) {
                       onClick={() => window.open(lastGeneratedImage.public_url, "_blank")}>
                       {t("Apri")}
                     </Button>
-                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0"
+                    <Button aria-label={t("Rimuovi")} variant="ghost" size="sm" className="h-7 w-7 p-0"
                       onClick={() => setLastGeneratedImage(null)}>
                       <X className="h-3.5 w-3.5" />
                     </Button>
@@ -4279,7 +4279,7 @@ export function CreativeStudioTab({ companyId }: { companyId?: string }) {
                   <p className="text-[10px] font-semibold uppercase text-orange-500 max-md:text-[11px]">{t("CTA finale")}</p>
                   <p className="text-sm font-semibold text-orange-900">{generatedScript.cta_final}</p>
                 </div>
-                <Button variant="ghost" size="sm" className="ml-auto h-6 px-2 text-xs"
+                <Button aria-label={t("Copia")} variant="ghost" size="sm" className="ml-auto h-6 px-2 text-xs"
                   onClick={() => { void navigator.clipboard?.writeText(generatedScript.cta_final); toast.success(t("CTA copiata")); }}>
                   <Copy className="h-3 w-3" />
                 </Button>
@@ -4444,7 +4444,7 @@ export function CreativeStudioTab({ companyId }: { companyId?: string }) {
                         <TooltipProvider>
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <button type="button"
+                              <button aria-label={t("Apri")} type="button"
                                 onClick={() => m.public_url && window.open(m.public_url, "_blank")}
                                 className="rounded-md bg-white/90 p-1 shadow-sm hover:bg-white">
                                 <ArrowRightCircle className="h-3.5 w-3.5 text-slate-700" />
@@ -4454,7 +4454,7 @@ export function CreativeStudioTab({ companyId }: { companyId?: string }) {
                           </Tooltip>
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <button type="button"
+                              <button aria-label={t("Elimina")} type="button"
                                 onClick={() => void deleteMedia(m.id)}
                                 className="rounded-md bg-white/90 p-1 shadow-sm hover:bg-red-50">
                                 <Trash2 className="h-3.5 w-3.5 text-red-500" />
