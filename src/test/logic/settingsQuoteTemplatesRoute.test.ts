@@ -7,7 +7,7 @@ import {
 
 describe("settings quote templates route params", () => {
   it("apre Identità anche da un URL con un vecchio modulo e ripulisce solo i parametri del modulo", () => {
-    const params = new URLSearchParams("tab=identita&modulo=serramenti&modello=finestre&section=cover&foo=1");
+    const params = new URLSearchParams("tab=identita&modulo=serramenti&area=serramenti&edizione=precedente&modello=finestre&section=cover&foo=1");
     expect(resolveQuoteTemplatesTopTab("identita", "serramenti")).toBe("identita");
     expect(normalizeQuoteTemplatesParams(params)?.toString()).toBe("tab=identita&foo=1");
     expect(buildQuoteTemplatesTabParams(params, "identita").toString()).toBe("tab=identita&foo=1");
