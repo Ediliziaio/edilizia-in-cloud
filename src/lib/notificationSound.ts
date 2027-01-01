@@ -1,6 +1,21 @@
 let audioCtx: AudioContext | null = null;
 
+/** Il suono si sceglie per dispositivo: in ufficio dà fastidio, sul telefono magari serve. */
+const CHIAVE_SUONO = "eic-avvisi-suono";
+
+export function suonoAvvisiAcceso(): boolean {
+  try { return localStorage.getItem(CHIAVE_SUONO) !== "no"; } catch { return true; }
+}
+
+export function impostaSuonoAvvisi(acceso: boolean) {
+  try {
+    if (acceso) localStorage.removeItem(CHIAVE_SUONO);
+    else localStorage.setItem(CHIAVE_SUONO, "no");
+  } catch { /* memoria del browser chiusa: resta acceso */ }
+}
+
 export function playNotificationSound() {
+  if (!suonoAvvisiAcceso()) return;
   try {
     if (!audioCtx) {
       audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();

@@ -91,7 +91,6 @@ export function PrelieviCampoCard() {
       qc.invalidateQueries({ queryKey: ["prelievi-campo-attesa"] });
       qc.invalidateQueries({ queryKey: ["warehouse-stock"] });
       qc.invalidateQueries({ queryKey: ["reso-articoli"] });
-      qc.invalidateQueries({ queryKey: ["resi-campo-confermati"] });
       if (v.tipo === "approva" && companyId) {
         const orderId = prelievi.find(p => p.id === v.id)?.order_id;
         void qc.invalidateQueries({ queryKey: queryKeys.warehouse.movementsRegistry(companyId) });

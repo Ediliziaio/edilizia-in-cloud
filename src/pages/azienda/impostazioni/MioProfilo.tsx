@@ -944,7 +944,7 @@ export default function MioProfilo({ schedeInTestata }: { /** Le schede le diseg
             sta già in cima alla pagina (CampoImpostazioni): qui non si ripete. */}
         {schedaNotifiche && (
           <TabsContent value="notifiche" className="mt-0">
-            <AvvisiPerEvento conDispositivo={!nelCampo} />
+            <AvvisiPerEvento conDispositivo={!nelCampo} nelCampo={nelCampo} />
           </TabsContent>
         )}
         <TabsContent value="lingua" className="mt-0">

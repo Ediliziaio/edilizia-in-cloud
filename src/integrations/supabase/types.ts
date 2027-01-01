@@ -141009,6 +141009,7 @@ export type Database = {
           appointment_rescheduled_email: boolean
           appointment_rescheduled_in_app: boolean
           appointment_rescheduled_sms: boolean
+          avvisi_gruppi: Json
           commesse_generali_email: boolean
           commesse_generali_in_app: boolean
           company_id: string
@@ -141081,6 +141082,7 @@ export type Database = {
           appointment_rescheduled_email?: boolean
           appointment_rescheduled_in_app?: boolean
           appointment_rescheduled_sms?: boolean
+          avvisi_gruppi?: Json
           commesse_generali_email?: boolean
           commesse_generali_in_app?: boolean
           company_id: string
@@ -141153,6 +141155,7 @@ export type Database = {
           appointment_rescheduled_email?: boolean
           appointment_rescheduled_in_app?: boolean
           appointment_rescheduled_sms?: boolean
+          avvisi_gruppi?: Json
           commesse_generali_email?: boolean
           commesse_generali_in_app?: boolean
           company_id?: string
