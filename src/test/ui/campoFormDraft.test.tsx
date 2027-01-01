@@ -4,6 +4,18 @@ import { useFormDraft } from "@/hooks/campo/useFormDraft";
 beforeEach(() => { localStorage.clear(); vi.useFakeTimers(); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
 describe("Bozze del campo", () => {
+  it("una scheda arretrata non sovrascrive né elimina la bozza più recente", () => {
+    const nuova = renderHook(() => useFormDraft("rap", { ore: 0 }));
+    const vecchia = renderHook(() => useFormDraft("rap", { ore: 0 }));
+    act(() => { nuova.result.current.updateDraft({ ore: 8 }); vi.advanceTimersByTime(600); });
+    act(() => { vecchia.result.current.updateDraft({ ore: 4 }); vi.advanceTimersByTime(600); });
+    expect(JSON.parse(localStorage.getItem("campo-draft:rap")!).data.ore).toBe(8);
+    expect(vecchia.result.current.saveError).toContain("altra scheda");
+    expect(vecchia.result.current.draft.ore).toBe(4);
+    act(() => { vecchia.result.current.clearDraft(); });
+    vecchia.unmount();
+    expect(JSON.parse(localStorage.getItem("campo-draft:rap")!).data.ore).toBe(8);
+  });
   it("non crea una bozza vuota al primo render", () => {
     const h = renderHook(() => useFormDraft("a", { testo: "" }));
     act(() => vi.advanceTimersByTime(1000)); h.unmount(); expect(localStorage.length).toBe(0);

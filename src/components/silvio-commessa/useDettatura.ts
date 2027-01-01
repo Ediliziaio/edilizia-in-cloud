@@ -12,6 +12,8 @@ export interface Dettatura {
   errore: string | null;
   tocca: () => void;
   disponibile: boolean;
+  /** L'audio del microfono mentre registra: lo legge l'isola animata. */
+  flusso: () => MediaStream | undefined;
 }
 
 export function useDettatura(
@@ -147,5 +149,7 @@ export function useDettatura(
     else if (!occupato.current) void avvia();
   }, [ferma, avvia]);
 
-  return { avviando, registra, trascrive, secondi, errore, tocca, disponibile };
+  const flusso = useCallback(() => registratore.current?.stream, []);
+
+  return { avviando, registra, trascrive, secondi, errore, tocca, disponibile, flusso };
 }

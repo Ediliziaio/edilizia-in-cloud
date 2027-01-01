@@ -173,6 +173,7 @@ function CampoMerceEditor() {
   const aggiornaRiga = (i: number, patch: Partial<RigaAcquisto>) => setRighe(r => r.map((x, k) => (k === i ? { ...x, ...patch } : x)));
 
   const invia = async () => {
+    if (!bozza.isCurrent()) return;
     if (!ripresaDecisa) { toast.error(t("Riprendi o scarta prima la bozza salvata.")); return; }
     if (invioInCorso.current || fotoInCorso.current || nuovaFoto) return;
     if (!user?.id || !companyId) { toast.error(t("Sessione scaduta: accedi di nuovo.")); return; }
@@ -220,7 +221,7 @@ function CampoMerceEditor() {
         <p className="text-sm text-muted-foreground">{t("Hai ritirato o comprato della merce? Fotografa il documento: ci pensa l’ufficio a registrarlo.")}</p>
       </div>
 
-      {!ripresaDecisa && <div role="status" className="space-y-2 rounded-xl border bg-muted/40 p-3 text-sm"><p>{t("Hai un ritiro non ancora inviato salvato su questo telefono.")}</p><button type="button" className="min-h-11 text-primary underline" onClick={riprendiBozza}>{t("Riprendi il ritiro")}</button>{" "}<button type="button" className="min-h-11 text-primary underline" onClick={() => { bozza.clearDraft(); setRipresaDecisa(true); }}>{t("Scarta la bozza")}</button></div>}
+      {!ripresaDecisa && <div role="status" className="space-y-2 rounded-xl border bg-muted/40 p-3 text-sm"><p>{t("Hai un ritiro non ancora inviato salvato su questo telefono.")}</p><button type="button" className="min-h-11 text-primary underline" onClick={riprendiBozza}>{t("Riprendi il ritiro")}</button>{" "}<button type="button" className="min-h-11 text-primary underline" onClick={() => { if (bozza.clearDraft()) setRipresaDecisa(true); }}>{t("Scarta la bozza")}</button></div>}
       {bozza.saveError && <p role="alert" className="text-sm text-destructive">{bozza.saveError}</p>}
       {ripresaDecisa && bozza.lastSaved && <p role="status" className="text-xs text-muted-foreground">{t("Bozza salvata sul telefono, non inviata. Le foto non caricate vanno scattate di nuovo.")}</p>}
 
@@ -413,7 +414,7 @@ function CampoMerceEditor() {
         <textarea id="merce-note" rows={2} className="w-full resize-none rounded-xl border bg-background px-3 py-2 text-base" value={note} onChange={e => setNote(e.target.value)} />
       </section>
 
-      <button type="button" disabled={registra.isPending || invioAttivo || fase === "leggo" || !!nuovaFoto} onClick={() => void invia()}
+      <button type="button" disabled={bozza.conflict || registra.isPending || invioAttivo || fase === "leggo" || !!nuovaFoto} onClick={() => void invia()}
         className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-base font-bold text-white disabled:opacity-60">
         {registra.isPending ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : null}
         {t("Invia all’ufficio")}

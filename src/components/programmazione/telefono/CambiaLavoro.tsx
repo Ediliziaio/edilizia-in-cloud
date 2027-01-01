@@ -1,10 +1,11 @@
 /** Correggere un lavoro già in giornata: una cosa sola (chi, quando o i mezzi), con le stesse schermate del percorso. */
+import { titoloLavoro } from "./titoloLavoro";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { aggiorna, orarioSbagliato, type Giornata, type Intervento, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno } from "@/lib/programmazione/giornata";
 import { cambiaPersone, impegniContemporanei, type Orario } from "@/lib/programmazione/telefono";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import type { CosaCambiare } from "./GiornataTelefono";
+import type { CosaCambiare } from "./usePaginaLavoro";
 import { PULSANTE_FONDO, Schermata } from "./Schermata";
 import { SceltaChi } from "./SceltaChi";
 import { SceltaMezzi } from "./SceltaMezzi";
@@ -30,7 +31,7 @@ export function CambiaLavoro({ i, cosa, giornata, persone, squadre, mezzi, onSal
   };
   return <Schermata titolo={cosa === "chi" ? t("Chi ci va?") : cosa === "quando" ? t("A che ora?") : t("Quali mezzi?")} onIndietro={onChiudi}
     fondo={<Button type="button" className={PULSANTE_FONDO} disabled={!!errore || ferme.length > 0} onClick={salva}>{t("Salva")}</Button>}>
-    <p className="mb-4 text-[15px] font-semibold">{i.titolo}{cosa === "chi" && orario.inizio && <span className="font-normal tabular-nums text-muted-foreground"> · {orario.inizio}{orario.fine && `–${orario.fine}`}</span>}</p>
+    <p className="mb-4 text-[15px] font-semibold">{titoloLavoro(i.titolo, i.codice)}{cosa === "chi" && orario.inizio && <span className="font-normal tabular-nums text-muted-foreground"> · {orario.inizio}{orario.fine && `–${orario.fine}`}</span>}</p>
     {cosa === "chi" && <SceltaChi modifica persone={persone} squadre={squadre} giornate={[giornata]} lavoro={nuovo} scelte={chi.persone} sposta={chi.sposta} onCambia={(p, s) => setChi({ persone: p, sposta: s })} onOrario={setOrario} />}
     {cosa === "quando" && <SceltaOrario valore={orario} onCambia={setOrario} />}
     {cosa === "mezzi" && <SceltaMezzi mezzi={mezzi} giornate={[giornata]} lavoro={i} scelti={scelti} onCambia={setScelti} />}

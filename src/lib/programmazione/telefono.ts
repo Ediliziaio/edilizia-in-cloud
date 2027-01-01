@@ -107,6 +107,17 @@ export function lavoroScelto(s: Pick<SceltaLavoro, "lavoro" | "inizio" | "fine" 
 }
 
 /**
+ * La nota di prima e quella nuova restano tutte e due: chi programma due volte lo stesso cantiere aggiunge, non sostituisce.
+ * Se si è partiti proprio da quella scheda la nota era già a schermo, e vale com'è stata lasciata.
+ */
+export function unisciNote(prima: Pick<Intervento, "id" | "note">, nuovo: Pick<Intervento, "id" | "note">): string | null {
+  const a = prima.note?.trim() || null, b = nuovo.note?.trim() || null;
+  if (prima.id === nuovo.id) return b;
+  if (!a || !b) return a ?? b;
+  return a.split("\n").some((r) => r.trim() === b) || a === b ? a : `${a}\n${b}`;
+}
+
+/**
  * Mette il lavoro nella giornata. Se c'è già si aggiorna quello, tenendo chi c'era, note, lavorazione e squadre esterne.
  * Chi è in `sposta` esce dai lavori alla stessa ora; gli altri suoi lavori restano.
  */
@@ -115,7 +126,7 @@ export function mettiLavoro(g: Giornata, nuovo: Intervento, sposta: readonly str
   const porta = new Set(sposta.filter((id) => nuovo.persone.includes(id)));
   const unisci = (a: string[] = [], b: string[] = []) => [...new Set([...a, ...b])];
   const messo: Intervento = mio
-    ? { ...mio, inizio: nuovo.inizio, fine: nuovo.fine, momento: nuovo.momento ?? null, persone: unisci(mio.persone, nuovo.persone), mezzi: unisci(mio.mezzi, nuovo.mezzi), capoId: mio.capoId ?? nuovo.capoId, note: mio.note ?? nuovo.note }
+    ? { ...mio, inizio: nuovo.inizio, fine: nuovo.fine, momento: nuovo.momento ?? null, persone: unisci(mio.persone, nuovo.persone), mezzi: unisci(mio.mezzi, nuovo.mezzi), capoId: mio.capoId ?? nuovo.capoId, note: unisciNote(mio, nuovo) }
     : { ...nuovo, id: nuovoId() };
   const altri = g.interventi.filter((i) => i.id !== mio?.id).map((i) => {
     if (!i.persone.some((p) => porta.has(p)) || !siSovrappongonoDiSicuro(i, nuovo)) return i;

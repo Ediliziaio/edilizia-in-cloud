@@ -241,6 +241,7 @@ export function ControlloPubblicazione(p: {
             Pubblica
           </Button>
           <Button
+            className="max-sm:!basis-full"
             disabled={bloccata || !p.g.interventi.length}
             onClick={() => p.conferma(true)}
           >

@@ -19,7 +19,7 @@ vi.mock("@/lib/campo/sync-queue", async originale => {
     getRicevute: async () => dati.ricevute, getBozzeTecniche: async (): Promise<BozzaTecnica[]> => [], on: () => () => {} } };
 });
 
-afterEach(() => localStorage.clear());
+afterEach(() => { localStorage.clear(); sessionStorage.clear(); });
 
 it("mostra gli invii della persona e il cantiere corretto, insieme a bozze e ricevute", async () => {
   const voce = (patch: Partial<SyncItem>): SyncItem => ({ type: "documento_ddt", id: "bolla", status: "pending",
@@ -39,4 +39,35 @@ it("mostra gli invii della persona e il cantiere corretto, insieme a bozze e ric
   changeFormControl(screen.getByRole("combobox", { name: "Filtra per cantiere" }), { target: { value: "b" } });
   expect(screen.getByRole("link", { name: "Bolla · bolla-12.jpg Via Milano" })).toBeInTheDocument();
   expect(screen.queryByText("Controlla la quantità")).not.toBeInTheDocument();
+});
+
+it("distingue due giornate dello stesso cantiere con ore, foto e motivo dell'errore", async () => {
+  dati.ricevute = [];
+  dati.voci = ["2026-12-30", "2026-12-31"].map((giorno, i) => ({
+    type: "rapportino", id: giorno, createdAt: i, updatedAt: i, retryCount: 0,
+    status: i ? "pending" : "failed", lastError: i ? undefined : "Allegato non disponibile",
+    payload: { company_id: "azienda", user_id: "operaio", order_id: "a", giorno,
+      campi: { ore_lavorate: i ? 7.5 : 6, foto_urls: i ? ["a", "b"] : [] } },
+  }));
+  render(<MemoryRouter><CampoInvii /></MemoryRouter>);
+  expect(await screen.findByRole("link", { name: /31 dic.*7h 30.*2 foto/ })).toHaveAttribute("href", "/campo/lavoro/a/rapportino?data=2026-12-31");
+  expect(screen.getByRole("link", { name: /30 dic.*6h.*Allegato non disponibile/ })).toHaveAttribute("href", "/campo/lavoro/a/rapportino?data=2026-12-30");
+});
+
+it("il collegamento generale ignora il filtro della scheda senza cancellarlo", async () => {
+  dati.ricevute = [];
+  dati.voci = ["a","b"].map((order_id) => ({
+    type: "rapportino", id: order_id, status: "pending", createdAt: 1, updatedAt: 1, retryCount: 0,
+    payload: { company_id: "azienda", user_id: "operaio", order_id, giorno: "2026-12-31" },
+  }));
+  const key = "campo:invii:filtro:azienda:operaio:campo";
+  sessionStorage.setItem(key, "b");
+  const inbox = render(<MemoryRouter initialEntries={["/campo/invii?vista=tutti"]}><CampoInvii /></MemoryRouter>);
+  expect(await screen.findByRole("link", {name:/Via Roma/})).toBeInTheDocument();
+  expect(screen.getByRole("link", {name:/Via Milano/})).toBeInTheDocument();
+  expect(sessionStorage.getItem(key)).toBe("b");
+  inbox.unmount();
+  render(<MemoryRouter initialEntries={["/campo/invii"]}><CampoInvii /></MemoryRouter>);
+  expect(await screen.findByRole("link", {name:/Via Milano/})).toBeInTheDocument();
+  expect(screen.queryByRole("link", {name:/Via Roma/})).not.toBeInTheDocument();
 });

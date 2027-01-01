@@ -1,6 +1,7 @@
 /** Programmare dal telefono: chi è libero, e come il lavoro entra nella giornata senza perdere quello che c'era. */
 import { describe, expect, it } from "vitest";
 import type { Giornata, Intervento, PersonaGiorno } from "@/lib/programmazione/giornata";
+import { commessaDaRiga } from "@/hooks/useProgrammazioneGiornata";
 import { assenzeDalServer, cambiaPersone, disponibilita, fasciaLibera, leggiScelta, mettiLavoro, orariPronti, SCELTA_VUOTA, scriviScelta } from "@/lib/programmazione/telefono";
 
 const l = (x: Partial<Intervento>): Intervento => ({ id: "x", tipo: "commessa", orderId: "o1", codice: null, titolo: "Rossi", indirizzo: null, faseId: null, inizio: "08:00", fine: "12:00", persone: [], capoId: null, mezzi: [], note: null, ...x });
@@ -51,5 +52,16 @@ describe("programmare dal telefono", () => {
     expect(leggiScelta("az2:u1")).toBeNull();
     scriviScelta("az1:u1", null);
     expect(leggiScelta("az1:u1")).toBeNull();
+  });
+});
+
+describe("riprogrammare lo stesso cantiere non perde niente (31/12/2026)", () => {
+  const nota = (prima: string | null, dopo: string | null, id = "nuovo") => mettiLavoro(g("2026-12-28", l({ id: "c", persone: ["ion"], note: prima })), l({ id, persone: ["luca"], note: dopo })).giornata.interventi[0].note;
+  it("la nota nuova si aggiunge a quella che c'era", () => { expect(nota("chiavi dal portiere", "portare la scala")).toBe("chiavi dal portiere\nportare la scala"); });
+  it("la stessa nota non si ripete, e una vuota non cancella", () => { expect(nota("chiavi", "chiavi")).toBe("chiavi"); expect(nota("chiavi", null)).toBe("chiavi"); expect(nota(null, "scala")).toBe("scala"); });
+  it("partendo da quella scheda vale la nota corretta a schermo", () => { expect(nota("chiavi", "scala", "c")).toBe("scala"); expect(nota("chiavi", null, "c")).toBeNull(); });
+  it("l'ora d'inizio della commessa arriva senza secondi", () => {
+    const c = commessaDaRiga({ id: "o1", order_code: "C-1", client_name: "Rossi", work_start_time: "07:30:00" } as Parameters<typeof commessaDaRiga>[0]);
+    expect(c.inizio).toBe("07:30"); expect(orariPronti(c.inizio)[1]).toMatchObject({ inizio: "07:30", fine: "12:00" });
   });
 });

@@ -1,7 +1,7 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { usePreparationBalances } from "@/hooks/warehouse/usePreparationBalances";
 import { fabbisognoMateriale } from "@/lib/magazzino/riepiloghiMagazzino";
-import { useState, useRef, useCallback, useMemo, useEffect } from "react";
+import { useState, useRef, useCallback, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -65,7 +65,11 @@ function WarehouseListView({
   const t = useT();
   const { effectiveCompany } = useAuth();
   const balances = usePreparationBalances(effectiveCompany?.id, orderGroups.map(g => g.orderId));
-  const [expandedOrders, setExpandedOrders] = useState<Set<string>>(new Set());
+  // null indica la prima apertura. Un insieme vuoto è una scelta esplicita di chiusura.
+  const [sceltaAperture, setExpandedOrders] = useState<Set<string> | null>(null);
+  const expandedOrders = useMemo(() => sceltaAperture ?? new Set(
+    groupBy === "supplier" ? [] : orderGroups.slice(0, 6).map(group => group.orderId)
+  ), [sceltaAperture, groupBy, orderGroups]);
   const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const parentRef = useRef<HTMLDivElement>(null);
@@ -87,18 +91,13 @@ function WarehouseListView({
 
   const formatDate = (dateStr: string) => format(new Date(dateStr), "dd MMM", { locale: dateFnsCampo() });
 
-  useEffect(() => {
-    if (isSupplierGroup || orderGroups.length === 0 || expandedOrders.size > 0) return;
-    setExpandedOrders(new Set(orderGroups.slice(0, 6).map((group) => group.orderId)));
-  }, [expandedOrders.size, isSupplierGroup, orderGroups]);
-
   const toggleOrder = useCallback((orderId: string) => {
     setExpandedOrders(prev => {
-      const next = new Set(prev);
+      const next = new Set(prev ?? expandedOrders);
       if (next.has(orderId)) next.delete(orderId); else next.add(orderId);
       return next;
     });
-  }, []);
+  }, [expandedOrders]);
 
   const toggleItemSelection = useCallback((itemId: string) => {
     setSelectedItems(prev => {
@@ -146,8 +145,16 @@ function WarehouseListView({
 
   return (
     <div className="space-y-2">
-      {/* Una riga sola: il testo intero resta nel tooltip. */}
-      <p className="truncate text-[11px] text-muted-foreground" title={t("Le fasi operative sono separate dalle quantità. “Da coprire” è il residuo senza prenotazione: verifica il libero nel deposito e gli ordini in arrivo prima di acquistare.")}>{t("Le fasi operative sono separate dalle quantità. “Da coprire” è il residuo senza prenotazione: verifica il libero nel deposito e gli ordini in arrivo prima di acquistare.")}</p>
+      {isMobile ? (
+        <details className="text-sm text-muted-foreground">
+          <summary className="min-h-11 cursor-pointer py-3 font-medium">
+            {t("Come leggere le quantità")}
+          </summary>
+          <p className="pb-2">{t("Le fasi operative sono separate dalle quantità. “Da coprire” è il residuo senza prenotazione: verifica il libero nel deposito e gli ordini in arrivo prima di acquistare.")}</p>
+        </details>
+      ) : (
+        <p className="truncate text-[11px] text-muted-foreground" title={t("Le fasi operative sono separate dalle quantità. “Da coprire” è il residuo senza prenotazione: verifica il libero nel deposito e gli ordini in arrivo prima di acquistare.")}>{t("Le fasi operative sono separate dalle quantità. “Da coprire” è il residuo senza prenotazione: verifica il libero nel deposito e gli ordini in arrivo prima di acquistare.")}</p>
+      )}
       {balances.isError && <p role="alert" className="text-sm text-orange-800">{t("Quantità di commessa non verificabili.")} <Button variant="outline" size="sm" onClick={() => void balances.refetch()}>{t("Riprova quantità")}</Button></p>}
       {/* Batch actions bar */}
       {!readOnly && selectedItems.size > 0 && (
@@ -200,6 +207,9 @@ function WarehouseListView({
                       : indicators.ready >= totalActiveItems
                         ? t("Pronto per uscita")
                         : t("Da controllare");
+            const titoloGruppo = isSupplierGroup
+              ? group.orderCode
+              : [group.orderCode || t("Ordine"), group.customerName].filter(Boolean).join(" · ");
             const isExpanded = expandedOrders.has(group.orderId);
             const urgent = group.items.some(isItemUrgent);
             const critical = group.items.some(isItemCritical);
@@ -241,10 +251,8 @@ function WarehouseListView({
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-sm font-semibold">
-                            {isSupplierGroup
-                              ? group.orderCode
-                              : [group.orderCode || t("Ordine"), group.customerName].filter(Boolean).join(" · ")}
+                          <span className="text-sm font-semibold max-sm:break-words sm:truncate">
+                            {titoloGruppo}
                           </span>
                           {!isSupplierGroup && (
                             <Badge
@@ -286,7 +294,7 @@ function WarehouseListView({
                           <Badge variant="outline" className="bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300 text-xs max-sm:hidden">{t("{toOrder} in fase da ordinare", { toOrder: String(indicators.toOrder ?? "") })}</Badge>
                         )}
                         {totalActiveItems > 0 && (
-                          <span className="text-xs tabular-nums text-muted-foreground max-sm:text-[11px]">
+                          <span className="text-xs tabular-nums text-muted-foreground max-sm:text-sm">
                             {t("{pronti}/{totale} pronti", { pronti: indicators.ready, totale: totalActiveItems })}
                           </span>
                         )}
@@ -324,7 +332,18 @@ function WarehouseListView({
                           </Link>
                         </Button>
                       )}
-                      <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", isExpanded && "rotate-180")} />
+                      <button
+                        type="button"
+                        className="flex size-11 shrink-0 items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:ring-ring md:size-7"
+                        aria-expanded={isExpanded}
+                        aria-label={t("Articoli di {nome}", { nome: titoloGruppo || t("Fornitore") })}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          toggleOrder(group.orderId);
+                        }}
+                      >
+                        <ChevronDown aria-hidden="true" className={cn("size-4 text-muted-foreground transition-transform", isExpanded && "rotate-180")} />
+                      </button>
                     </div>
                   </div>
 
@@ -352,12 +371,12 @@ function WarehouseListView({
                       ))}
 
                       {/* Group actions: da 640px stanno in testata (26/11/2026), qui solo da telefono. */}
-                      <div className="flex items-center justify-between pt-1 sm:hidden">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 sm:hidden">
                         {!readOnly && isSupplierGroup ? (
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="text-xs"
+                            className="min-h-11 text-sm"
                             onClick={() => onBatchStatusChange(
                               group.items.filter(i => i.status === "da_ordinare").map(i => i.id),
                               "ordinato"
@@ -370,7 +389,7 @@ function WarehouseListView({
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-7 text-xs"
+                            className="min-h-11 text-sm"
                             onClick={() => onMarkAllInstalled(group.items)}
                             disabled={isUpdating}
                           >
@@ -380,8 +399,8 @@ function WarehouseListView({
                           <span className="text-xs text-muted-foreground">{t("Vista consulente in sola lettura")}</span>
                         )}
                         {!isSupplierGroup && (
-                          <Button variant="ghost" size="sm" asChild className="sm:hidden">
-                            <Link to={`/azienda/ordini/${group.orderId}`} className="text-xs">
+                          <Button variant="ghost" size="sm" asChild className="min-h-11 sm:hidden">
+                            <Link to={`/azienda/ordini/${group.orderId}`} className="text-sm">
                               <ExternalLink className="h-3 w-3" />
                               {t("Vai alla commessa")}
                             </Link>

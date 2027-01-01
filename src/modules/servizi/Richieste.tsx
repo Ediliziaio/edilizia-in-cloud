@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { StatoVisura, servizioTest, provaDisponibile } from "./Visura";
 import { useState } from "react";
 import {
@@ -176,14 +177,15 @@ export function Richieste(props: Props) {
       <div className="flex flex-wrap gap-2">
         <Input
           type="search"
-          className="min-w-48 flex-1"
-          placeholder="Cerca per codice, servizio o referente"
+          className="min-w-0 basis-full lg:min-w-48 lg:flex-1 max-lg:!min-h-11"
+          aria-label="Cerca per codice, servizio o referente"
+          placeholder="Codice, servizio o referente"
           value={q}
           onChange={(e) => cerca(e.target.value)}
         />
         {admin && (
           <select
-            className={campo + " !w-auto max-w-full"}
+            className={cn(campo, "w-auto max-w-full h-11 lg:h-10")}
             aria-label="Filtra azienda"
             value={azienda}
             onChange={(e) => scegli(e.target.value)}
@@ -197,7 +199,7 @@ export function Richieste(props: Props) {
           </select>
         )}
         <select
-          className={campo + " !w-auto"}
+          className={cn(campo, "w-auto h-11 lg:h-10")}
           value={stato}
           aria-label="Filtra stato"
           onChange={(e) => filtra(e.target.value)}
@@ -208,7 +210,7 @@ export function Richieste(props: Props) {
           ))}
         </select>
         {admin && (
-          <Button variant="outline" onClick={() => vista(!kanban)}>
+          <Button className="max-lg:!min-h-11" variant="outline" onClick={() => vista(!kanban)}>
             {kanban ? (
               <>
                 <List />
