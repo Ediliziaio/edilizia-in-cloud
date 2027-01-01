@@ -3,6 +3,8 @@ import { fireEvent, cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { Dashboard } from "@/pages/azienda/marketing/AnalisiPreventivi";
 import {
+  chiaveMotivo,
+  conPerditeUfficio,
   leggiPagine,
   mediana,
   filtroRighe,
@@ -86,6 +88,20 @@ describe("Preventivi · report e simulazioni", () => {
     ]);
     expect(stats).toMatchObject({ total: 100, closed: 2, conversion: 50, forecast: 35, countForecast: 1 });
     expect(riepilogo([]).conversion).toBeNull();
+  });
+  it("uno scaduto non è una perdita: resta fuori dalla conversione e si conta a parte", () => {
+    const stats = riepilogo([make(1), make(2, { status: "rifiutata" }), make(3, { status: "scaduta" }), make(4, { status: "scaduto" })]);
+    expect(stats).toMatchObject({ closed: 2, conversion: 50, scaduti: 2 });
+  });
+  it("il perso segnato dall'ufficio vale anche se il documento è rimasto «inviata»", () => {
+    const perso = (id: string) => ({ id, source: "modulo:bagni:" + id, numero: "B-" + id, totale: 50, created_at: "2026-03-03T00:00:00Z" });
+    const { rows, senzaDocumento } = conPerditeUfficio(
+      [make(1, { id: "q1", source: "modulo:bagni:p1", status: "inviata" }), make(2, { id: "q2", status: "rifiutata" }), make(3, { id: "q3", status: "rifiutata", refused_motivo: "tempi" }), make(4, { id: "q4", source: "modulo:bagni:p4", status: "convertita" })],
+      [perso("p1"), perso("p4"), perso("p9")],
+      new Map([["p1", { motivo: "prezzo" }], ["q2", { motivo: "Misure sbagliate" }], ["q3", { motivo: "prezzo" }], ["p9", { motivo: "timing" }]]),
+    );
+    expect(rows.map((r) => [r.status, chiaveMotivo(r)])).toEqual([["rifiutata", "prezzo"], ["rifiutata", "Misure sbagliate"], ["rifiutata", "timing"], ["convertita", ""]]);
+    expect(senzaDocumento.map((r) => [r.id, chiaveMotivo(r), r.total])).toEqual([["p9", "timing", 50]]);
   });
   it("simula in centesimi e non divide per zero", () => {
     expect(simulaSconto(20000, 14000, 10)).toMatchObject({ netto: 18000, utile: 4000 });
