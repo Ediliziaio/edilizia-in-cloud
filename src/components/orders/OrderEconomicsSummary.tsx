@@ -202,7 +202,10 @@ export function OrderEconomicsSummary({
     }),
     [storico, actual.margin, actual.revenue, avanzamentoPct, currentStatusId, fulfillmentStatus, structure.data, workEndDate, workStartDate],
   );
-  const budgetIncompleto = previsto.isError || previsto.senzaFaseIncompleto || previsto.lavorazioniSenzaPrevisto > 0 || !previsto.costo;
+  const manodoperaIncompleta = previsto.senzaBudgetPersonale == null
+    ? baseQuality.issues.some(issue => issue.code === "labor_without_budget")
+    : previsto.senzaBudgetPersonale > 0;
+  const budgetIncompleto = manodoperaIncompleta || previsto.isError || previsto.senzaFaseIncompleto || previsto.lavorazioniSenzaPrevisto > 0 || !previsto.costo;
   // Previsione a fine lavori: gli ODA aperti già dentro il consuntivo e i
   // subappalti a contratto non ancora maturati, tenuti fuori dal maturato.
   const impegniOda = useImpegniAcquisti(orderId, !!permessi.canViewCosts, letturaConto?.ambitoEconomico, letturaConto?.foto?.acquisti);
@@ -401,7 +404,7 @@ export function OrderEconomicsSummary({
       key: "labor-budget",
       label: t("Costi previsti della manodopera definiti"),
       taskLabel: "Completa i costi previsti della manodopera",
-      done: !quality.issues.some(issue => issue.code === "labor_without_budget"),
+      done: !manodoperaIncompleta,
       priority: "alta",
       fixTo: `/azienda/ordini/${orderId}?tab=costi&vista_costi=manodopera`,
     },
@@ -423,7 +426,7 @@ export function OrderEconomicsSummary({
       priority: "alta",
       fixTo: "/azienda/personale?tab=richieste",
     },
-  ], [actual.costs, actual.purchases, actual.warehouseMaterials, actual.pendingMileageReimbursementsCount, actual.revenue, materialiPianificati, quality.issues, orderId, vehicleCosts, workStartDate, t]);
+  ], [actual.costs, actual.purchases, actual.warehouseMaterials, actual.pendingMileageReimbursementsCount, actual.revenue, materialiPianificati, manodoperaIncompleta, orderId, vehicleCosts, workStartDate, t]);
   const controlWorkflow = useOrderControlTasks(orderId, controlChecks);
   const completedControlChecks = controlWorkflow.controls.filter((check) => check.resolved).length;
 

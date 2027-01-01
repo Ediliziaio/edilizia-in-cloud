@@ -4,6 +4,7 @@ import { calculateNetFromGross } from "../vatUtils";
 
 type Amount = number | string | null | undefined;
 export interface LaborLedgerRow {
+  phase_id?: string | null; fase?: { name: string } | null;
   id: string; employee_id: string; hours_worked: Amount; total_cost: Amount;
   cost_preventivo: Amount; hourly_rate: Amount; planned_hours?: Amount; planned_hourly_rate?: Amount;
   employee: LaborEmployee | null;

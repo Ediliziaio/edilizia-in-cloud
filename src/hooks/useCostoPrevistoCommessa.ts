@@ -17,7 +17,7 @@ import { economiaFasi } from "@/lib/orders/economiaFasi";
  */
 export function useCostoPrevistoCommessa(orderId: string, abilitato: boolean) {
   // Qui servono solo i numeri: gli elenchi di operai e squadre li chiede la scheda Lavorazioni, dove si scelgono.
-  const { phases, materials, allAssignments, isLoading, isError } = useOrderWorkPhases(abilitato ? orderId : undefined, false, false, false);
+  const { phases, materials, allAssignments, isLoading, isError, materialiInCaricamento, erroreMateriali } = useOrderWorkPhases(abilitato ? orderId : undefined, false, false, false);
   const voci = useVociPrevisteFasi(orderId, abilitato);
   const perm = usePermissions();
   const leggi = abilitato && tariffePersonaleVisibili(perm) && perm.canViewEmployees;
@@ -63,6 +63,14 @@ export function useCostoPrevistoCommessa(orderId: string, abilitato: boolean) {
     ditte: economia.totaleFasi.previsto.ditte + economia.senzaFase.previsto.ditte,
   }), [economia]);
   return {
+    // La somma aggregata ignora i NULL quando almeno un operaio ha il budget.
+    // Contare le righe solo con accesso al dettaglio, escludendo i piani già valorizzati.
+    senzaBudgetPersonale: leggi ? allAssignments.filter(a => {
+      if (a.source !== "employee" || a.cost_preventivo > 0) return false;
+      const fase = a.phase_id && lavoro.pianiManodopera?.get(a.phase_id);
+      const ore = fase && !fase.incompleto && a.employee_id ? fase.orePerPersona.get(a.employee_id) : null;
+      return !ore || ore < (a.planned_hours ?? 0);
+    }).length : undefined,
     fonti: { phases, materials, allAssignments, vociPreviste: voci.data },
     previsto,
     costo: economia.totaleFasi.costoPrevisto + economia.senzaFase.costoPrevisto,
@@ -70,7 +78,7 @@ export function useCostoPrevistoCommessa(orderId: string, abilitato: boolean) {
     lavorazioni: phases.length,
     lavorazioniSenzaPrevisto,
     perLavorazione,
-    isLoading: isLoading || voci.isLoading || piano.carica || (conPiani && sotto.isLoading),
-    isError: isError || voci.isError || !!piano.errore || (conPiani && sotto.isError),
+    isLoading: isLoading || materialiInCaricamento || voci.isLoading || piano.carica || (conPiani && sotto.isLoading),
+    isError: isError || erroreMateriali || voci.isError || !!piano.errore || (conPiani && sotto.isError),
   };
 }
