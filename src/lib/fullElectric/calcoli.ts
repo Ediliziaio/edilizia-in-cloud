@@ -57,6 +57,7 @@ export interface FullElectricRisultato {
     /** Quota dei consumi coperta dal tetto, in percento. */
     coperturaPct: number;
   };
+  limiteStagionale: boolean;
   /** L'anno tipico, mese per mese (kWh). */
   mesi: { mese: string; produzione: number; consumo: number }[];
   bollette: {
@@ -102,15 +103,27 @@ export function calcolaFullElectric(e: FullElectricEconomia): FullElectricRisult
   const produzione = positivo(e.domani.produzioneKwh);
   const consumo = positivo(e.domani.consumoKwh);
   const autoconsumoPct = Math.min(100, positivo(e.domani.autoconsumoPct));
-  const autoconsumo = tondo(Math.min(produzione * (autoconsumoPct / 100), consumo));
+  // Arrotonda sui progressivi per non perdere centesimi di kWh su dodici mesi.
+  function distribuisci(totale: number, pesi: readonly number[]) {
+    let cumulato = 0, assegnato = 0;
+    return pesi.map(peso => {
+      cumulato += peso;
+      const progressivo = tondo(totale * cumulato / 100);
+      const quota = tondo(progressivo - assegnato);
+      assegnato = progressivo;
+      return quota;
+    });
+  }
+  const prodotta = distribuisci(produzione, PRODUZIONE_MENSILE);
+  const consumata = distribuisci(consumo, CONSUMO_MENSILE);
+  const mesi = MESI.map((mese, i) => ({ mese, produzione: prodotta[i], consumo: consumata[i] }));
+  // Un accumulo giornaliero non sposta le eccedenze estive nei mesi invernali.
+  const massimoMensile = tondo(mesi.reduce((kwh, m) => kwh + Math.min(m.produzione, m.consumo), 0));
+  const richiesto = tondo(Math.min(produzione * (autoconsumoPct / 100), consumo));
+  const autoconsumo = Math.min(richiesto, massimoMensile);
   const dallaRete = tondo(consumo - autoconsumo);
   const immessa = tondo(produzione - autoconsumo);
   const coperturaPct = consumo > 0 ? Math.round((autoconsumo / consumo) * 100) : 0;
-  const mesi = MESI.map((mese, i) => ({
-    mese,
-    produzione: tondo((produzione * PRODUZIONE_MENSILE[i]) / 100),
-    consumo: tondo((consumo * CONSUMO_MENSILE[i]) / 100),
-  }));
 
   // Le bollette: oggi gas e luce, domani solo la luce presa dalla rete, meno quello che si vende.
   const oggi = { gas: positivo(e.oggi.spesaGas), luce: positivo(e.oggi.spesaLuce), totale: 0 };
@@ -128,7 +141,7 @@ export function calcolaFullElectric(e: FullElectricEconomia): FullElectricRisult
   const detrazione = pct > 0
     ? (() => {
         const scritta = e.incentivi.importoDetraibile;
-        const base = tondo(Math.min(scritta != null && scritta > 0 ? scritta : prezzo, prezzo, FULL_ELECTRIC.massimaleDetrazione));
+        const base = tondo(Math.min(scritta == null ? prezzo : positivo(scritta), prezzo, FULL_ELECTRIC.massimaleDetrazione));
         const totale = tondo(Math.min(base * (pct / 100), prezzo - contributoCt));
         return { pct, base, totale, perAnno: tondo(totale / FULL_ELECTRIC.anniDetrazione) };
       })()
@@ -143,7 +156,12 @@ export function calcolaFullElectric(e: FullElectricEconomia): FullElectricRisult
   let risparmiTotali = 0;
   for (let anno = 1; anno <= anni; anno++) {
     const risparmio = tondo(risparmioAnnuo * crescita ** (anno - 1));
-    const incentivi = tondo((anno <= FULL_ELECTRIC.anniDetrazione ? detrazione?.perAnno ?? 0 : 0) + (!scontoInFattura && anno === 1 ? contributoCt : 0));
+    // L'ultima quota assorbe gli arrotondamenti delle precedenti.
+    const quota = !detrazione || anno > FULL_ELECTRIC.anniDetrazione ? 0
+      : anno === FULL_ELECTRIC.anniDetrazione
+        ? tondo(detrazione.totale - detrazione.perAnno * (anno - 1))
+        : detrazione.perAnno;
+    const incentivi = tondo(quota + (!scontoInFattura && anno === 1 ? contributoCt : 0));
     const flusso = tondo(risparmio + incentivi);
     cumulato = tondo(cumulato + flusso);
     risparmiTotali = tondo(risparmiTotali + risparmio);
@@ -161,6 +179,7 @@ export function calcolaFullElectric(e: FullElectricEconomia): FullElectricRisult
     imponibile,
     iva: tondo(prezzo - imponibile),
     energia: { produzione, consumo, autoconsumo, dallaRete, immessa, coperturaPct },
+    limiteStagionale: richiesto > massimoMensile,
     mesi,
     bollette: { oggi, domani },
     risparmioAnnuo,

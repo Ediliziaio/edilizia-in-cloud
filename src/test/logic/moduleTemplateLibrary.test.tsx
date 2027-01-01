@@ -348,7 +348,42 @@ it("filtra per preferiti e mostra la scheda senza modificare il modello",async()
  fireEvent.click(screen.getAllByRole("button",{name:/^Preferito ·/})[0]);
  fireEvent.click(screen.getByRole("button",{name:"Preferiti"}));
  expect(screen.getAllByRole("article")).toHaveLength(1);
- fireEvent.click(screen.getByRole("button",{name:"Anteprima rapida"}));
+ fireEvent.click(screen.getByRole("button",{name:"Scheda intervento"}));
  expect(await screen.findByRole("dialog")).toBeTruthy();
  expect(state.remoteWrite).not.toHaveBeenCalled();
+});
+
+describe("Modelli condivisi e ricerca per lavoro", () => {
+  it.each([
+    ["rifacimento bagno", "Ristrutturazione completa del bagno"],
+    ["sostituzione vasca con doccia", "Da vasca a doccia"],
+    ["cambio infissi", "Finestre e portefinestre"],
+    ["rifare tetto", "Rifacimento completo del tetto"],
+    ["infissi", "Finestre e portefinestre"],
+  ])("porta in testa il modello per %s", (query, titolo) => {
+    mount();
+    changeFormControl(screen.getByLabelText("Cerca un modulo"), { target: { value: query } });
+    expect(screen.getAllByRole("heading", { level: 3 })[0]).toHaveTextContent(titolo);
+    expect(screen.queryByText("Palancolate provvisorie")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["ristrutturazione", "trasporti", "Ristrutturazioni"],
+    ["ristrutturazione", "facciate", "Ristrutturazioni"],
+    ["pavimenti", "giardini", "Pavimenti e rivestimenti"],
+  ])("non apre il modello condiviso da un vecchio link di %s/%s senza scelta", (modulo, area, nome) => {
+    mount(`&modulo=${modulo}&area=${area}&modello=generale`);
+    expect(screen.queryByText("Editor online originale")).not.toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent("condiviso tra più settori");
+    fireEvent.click(screen.getByRole("button", { name: "Apri il modello condiviso di " + nome }));
+    expect(screen.getByText("Editor online originale")).toBeInTheDocument();
+    expect(state.remoteWrite).not.toHaveBeenCalled();
+  });
+
+  it("offre la visibilità anche in Facciate e conserva il settore", () => {
+    mount("&modulo=cappotto");
+    const pannello = screen.getByText("Modello dell'area e visibilità").closest("details")!;
+    fireEvent.click(within(pannello).getByRole("switch"));
+    expect(state.remoteWrite).toHaveBeenCalledWith(expect.objectContaining({ id: "facciate" }), false);
+  });
 });

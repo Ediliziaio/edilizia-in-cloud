@@ -133,3 +133,29 @@ describe("Numerazione unica con allegati tecnici", () => {
     expect(rinumeraPagineFv(result)).toBe(result);
   });
 });
+
+describe("Confronto rapido senza passaggi aggiuntivi", () => {
+  it("usa il profilo selezionato anche senza lettura delle bollette", () => {
+    const stima = (profilo_consumo: "giorno" | "sera") =>
+      proposteImpiantoFv({ ...dati(), analisi_consumi: null, profilo_consumo }, listino, [], disponiModuliAutomaticamente(piano(), 5))!.proposte[1].flussi;
+    expect(stima("giorno").autoconsumo).toBeGreaterThan(stima("sera").autoconsumo);
+  });
+  it("considera anche la batteria conveniente oltre la prima pagina di listino", () => {
+    const accumuli = Array.from({ length: 10 }, (_, i) => ({ id: "b" + i, capacita_kwh: 8, prezzo_vendita: 5000 - i * 100 }));
+    const r = proposteImpiantoFv(dati(), { ...listino, accumuli }, [])!;
+    expect(r.batterieConfrontate).toBe(10);
+    expect(r.proposte[2].configurazione.accumulo_id).toBe("b9");
+  });
+  it("senza posa non promette il recupero del sovrapprezzo", () => {
+    const r = proposteImpiantoFv({ ...dati(), manodopera_righe: [] }, listino, [])!;
+    expect(r.proposte[2].incrementoAccumulo).toBeUndefined();
+  });
+});
+
+it("dimensiona anche con potenza completata nell’offerta e senza modificare il catalogo", () => {
+  const pannelli = [{id:"p", prezzo_vendita:200}];
+  const r = proposteImpiantoFv({...dati(), dettagli_componenti:{p:{watt:450}}}, {...listino,pannelli}, [])!;
+  const c = r.proposte[1].configurazione;
+  expect(c.potenza_kwp).toBeCloseTo(c.numero_pannelli_scelti*.45);
+  expect(pannelli[0]).not.toHaveProperty("potenza_w");
+});

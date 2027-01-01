@@ -8,6 +8,7 @@
  *  - Detrazione fiscale (50% prima casa / 36% altre abitazioni, da incentivi.ts)
  *  - Extra richiudibili, chiusi di serie: calcolo risparmio energetico e recupero economico 10 anni
  */
+import { calcolaMargine } from "@/lib/serramenti/margine";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -358,24 +359,6 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
   // mostriamo percentuali fuorvianti (es. 100% quando manca il costo).
   const marginCalc = useMemo(() => {
     if (!canViewImpresa) return null;
-    let costoTotale = 0;
-    let righeConVendita = 0;
-    let righeConCosto = 0;
-    let righeSenzaCosto = 0;
-
-    const conta = (venditaRiga: number, costoRiga: number | null) => {
-      // Col prezzo scritto a mano le voci possono essere a 0 € ma avere un costo:
-      // il margine è prezzo scritto meno i costi di tutte le voci.
-      if (venditaRiga <= 0 && !totaleCalc.prezzo_manuale) return;
-      righeConVendita += 1;
-      if (costoRiga != null && costoRiga > 0) {
-        costoTotale += costoRiga;
-        righeConCosto += 1;
-      } else {
-        righeSenzaCosto += 1;
-      }
-    };
-
     // Le righe del listino non salvano un costo: si calcola dal listino, con
     // le misure, le varianti e la posa della riga (prima solo la cella della
     // griglia, al lordo degli sconti fornitore: un prodotto a pezzo o al m²
@@ -413,41 +396,14 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
       return costo.prodotto != null ? costo.prodotto + costo.posa : null;
     };
 
-    detail.serramenti.forEach((s) => {
-      conta(
-        Number(s.prezzo_totale ?? (s.prezzo_unitario ?? 0) * (s.quantita ?? 1)),
-        costoDalListino(s),
-      );
-    });
-    detail.accessori.forEach((a) => {
-      conta(
-        Number(a.prezzo_totale ?? (a.prezzo_unitario ?? 0) * (a.quantita ?? 1)),
-        costoDalListino(a),
-      );
-    });
-    (detail.servizi ?? []).forEach((m) => {
-      conta(
-        Number(m.prezzo_totale_vendita ?? (m.prezzo_unitario_vendita ?? 0) * (m.quantita ?? 1)),
-        m.prezzo_totale_costo ?? Number(m.prezzo_unitario_costo ?? 0) * (m.quantita ?? 1),
-      );
-    });
-    const vendita = totaleCalc.imponibile_netto;
-    const margine = vendita - costoTotale;
-    const costiCompleti = righeConVendita > 0 && righeSenzaCosto === 0 && costoTotale > 0;
-    const marginePct = costiCompleti && vendita > 0 ? (margine / vendita) * 100 : null;
-    const margineMinPct = discountEval.margineMinPct;
-    const sottoTarget = marginePct != null && marginePct < margineMinPct;
     return {
-      costoTotale,
-      vendita,
-      margine,
-      marginePct,
-      margineMinPct,
-      sottoTarget,
-      costiCompleti,
-      righeConVendita,
-      righeConCosto,
-      righeSenzaCosto,
+      ...calcolaMargine({
+        detail: { serramenti: detail.serramenti, accessori: detail.accessori, servizi: detail.servizi },
+        prezzoManuale: totaleCalc.prezzo_manuale,
+        venditaNetta: totaleCalc.imponibile_netto,
+        costoPosizione: costoDalListino,
+        margineMinPct: discountEval.margineMinPct,
+      }),
       // Finché listino o celle non sono arrivati i costi sono parziali: la UI
       // lo tratta come il caricamento delle celle di prima.
       isFetchingGridCosts: isFetchingGridCosts || famiglieInCaricamento,

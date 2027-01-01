@@ -7,7 +7,7 @@ import { ombreCalcolate } from "@/lib/fotovoltaico/soleDisegno";
 import { RotazionePosa } from "./tetto/RotazionePosa";
 import { posaRapidaMappa, angoloBordo, provaRotazione } from "./tetto/geometriaRotazione";
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Download, Grid2X2, Hand, Home, LayoutGrid, MousePointer2, PencilRuler, Plus, Redo2, RotateCw, Trash2, Undo2 } from "lucide-react";
 import {
   aggiornaOstacoloConPosa, areaPoligono, arrotondaMetro, creaDisegnoTetto, disponiModuliAutomaticamente, disponiModuliOttimizzati, ingombroModulo,
@@ -61,6 +61,7 @@ export function FvDisegnoPreventivo({ value, onChange, modulo, potenzaModuloW, q
   const [selezionato, setSelezionato] = useState<string | null>(null);
   const [faldaScelta, setFaldaAttiva] = useState("");
   const faldaAttiva = value?.falde.some(f=>f.id===faldaScelta) ? faldaScelta : "";
+  const [orientamentoScelto, fissaOrientamento] = useState(!!value?.pannelli.length && value.pannelli.every(m => m.orizzontale === value.pannelli[0].orizzontale));
   const [orient, setOrient] = useState(value?.pannelli[0]?.orizzontale ?? false);
   const [richiesti, setRichiesti] = useState(value?.pannelli.length || Math.max(1, quantitaIniziale));
   const [rotazioneNuovi, setRotazioneNuovi] = useState(Math.round((value?.pannelli[0]?.rotazione ?? 0)*10)%3600/10);
@@ -88,6 +89,9 @@ export function FvDisegnoPreventivo({ value, onChange, modulo, potenzaModuloW, q
   const [anteprimaAngolo,vediAngolo] = useState<{base:DisegnoCommercialeFv; id:string; piano:DisegnoCommercialeFv}|null>(null);
   const [alternative,confronta] = useState<{base:DisegnoCommercialeFv; opzioni:{nome:string;piano:DisegnoCommercialeFv}[]}|null>(null);
   const piano = bozza ?? value;
+  const vistaPosa = anteprimaAngolo && anteprimaAngolo.base === piano && anteprimaAngolo.id === selezionato &&
+    !vistaTetto && !vistaExtra && tool === "seleziona" ? anteprimaAngolo.piano : piano;
+  const bad = useMemo(() => new Set(vistaPosa ? pannelliDaRivedere(vistaPosa) : []), [vistaPosa]);
   const salva = (next: DisegnoCommercialeFv, mantieniGruppo = false) => {
     if (!mantieniGruppo) setGruppo(null);
     if (!modificabile) return;
@@ -253,8 +257,7 @@ export function FvDisegnoPreventivo({ value, onChange, modulo, potenzaModuloW, q
     salva({ ...piano, pannelli: piano.pannelli.map(v => v.id === p.id ? p : v) }); setNota("");
   };
   const elimina = () => { salva({ ...piano, pannelli: piano.pannelli.filter(p => p.id !== selezionato), ostacoli: piano.ostacoli.filter(o => o.id !== selezionato) }); setSelezionato(null); setNota(tr("Elemento rimosso dalla disposizione.")); };
-  const anteprima = anteprimaAngolo?.base===piano && anteprimaAngolo.id===selezionato && !vistaTetto && !vistaExtra && tool==="seleziona" ? anteprimaAngolo.piano : piano;
-  const bad = new Set(pannelliDaRivedere(anteprima));
+  const anteprima = vistaPosa ?? piano;
   const scegliPasso = (s:Tool) => {
     setVistaTetto(false); setVistaExtra(null); setSelezionato(null); vediAngolo(null); confronta(null);
     setTool(s); setNota("");
@@ -268,6 +271,7 @@ export function FvDisegnoPreventivo({ value, onChange, modulo, potenzaModuloW, q
   const ombraPannello = sezione === "ombre" && !bozza && haOmbreDisegnate(piano)
     ? new Map(ombreCalcolate(piano, lat)?.perPannello.map(p => [p.id, p.perdita])) : null;
   const nord = versoNelDisegno(piano, 0);
+  const datiOmbra = sezione === "ombre" ? riepilogoProposta?.(piano) : undefined;
   const inPianta = !vistaTetto && !vistaAggiuntiva;
   return <section className={"fv-roof-editor" + (vistaExtra==="alto" ? " fv-top-down" : "") + (vistaTetto ? " fv-roof-render-mode" : "") + (vistaExtra && ["scelta-posa","capannone","rilievo","area-posa","confronto","unita","maps3d"].includes(vistaExtra) ? " fv-roof-wide" : "")} aria-label={tr("Disegno commerciale del tetto")}>
     <header className="fv-roof-heading"><div><h3>{tr("Disposizione dei pannelli")}</h3><p>{tr("Seleziona un pannello per spostarlo o ruotarlo. Conferma la disposizione per usarla nel preventivo.")}</p></div>
@@ -292,13 +296,15 @@ export function FvDisegnoPreventivo({ value, onChange, modulo, potenzaModuloW, q
       </div>
       {sezione === "tetto" && <DatiTetto piano={piano} modificabile={modificabile} latitudine={lat} salva={p => salva(p)}/>}
       {sezione === "ombre" && <OmbreTetto piano={piano} modificabile={modificabile} latitudine={lat} salva={p => salva(p)}
-        perditaUsata={riepilogoProposta?.(piano).ombra} scrittaAMano={riepilogoProposta?.(piano).ombraManuale} aggiungiOstacolo={() => { scegliTool("ostacolo"); }}/>}
+        perditaUsata={datiOmbra?.ombra} scrittaAMano={datiOmbra?.ombraManuale} aggiungiOstacolo={() => { scegliTool("ostacolo"); }}/>}
       <div className="fv-roof-control-section" hidden={sezione !== "moduli"}><h4><span>{tr("Disposizione")}</span></h4>
         <label className="fv-roof-label">{tr("Falde da riempire")}<UniformSelect aria-label={tr("Falde da riempire")} disabled={!modificabile} value={faldaAttiva} onChange={e => scegliFalda(e.target.value)}><option value="">{tr("Tutte le falde")}</option>{piano.falde.map(f => <option key={f.id} value={f.id}>{f.nome} · {piano.pannelli.filter(m => m.faldaId === f.id).length}</option>)}</UniformSelect></label>
-        <div className="fv-roof-orient">{[[false, "Verticale"], [true, "Orizzontale"]].map(([key, label]) => <button type="button" key={String(label)} disabled={!modificabile} aria-pressed={orient === key} onClick={() => setOrient(key as boolean)}>{key ? <LayoutGrid size={15} /> : <Grid2X2 size={15} />}{tr(String(label))}</button>)}</div>
+        <div className="fv-roof-orient">
+          <button type="button" disabled={!modificabile} aria-pressed={!orientamentoScelto} onClick={() => fissaOrientamento(false)}>{tr("Auto")}</button>
+          {[[false, "Verticale"], [true, "Orizzontale"]].map(([key, label]) => <button type="button" key={String(label)} disabled={!modificabile} aria-pressed={orientamentoScelto && orient === key} onClick={() => { fissaOrientamento(true); setOrient(key as boolean); }}>{key ? <LayoutGrid size={15} /> : <Grid2X2 size={15} />}{tr(String(label))}</button>)}</div>
         <label className="fv-roof-label">{faldaAttiva ? tr("In falda") : tr("Moduli")}<input aria-label={tr("Moduli da disporre")} type="number" min={0} max={limiteModuliDisegno(piano)} step={1} disabled={!modificabile} value={richiesti} onChange={e => setRichiesti(Number(e.target.value))} /></label>
         <button type="button" className="fv-roof-primary" disabled={!modificabile || !Number.isSafeInteger(richiesti) || richiesti < 0 || richiesti > limiteModuliDisegno(piano)} onClick={() => {
-          const next = disponiModuliAutomaticamente(piano, richiesti, orient, faldaAttiva || undefined, rotazioneNuovi);
+          const next = disponiModuliOttimizzati(piano, richiesti, orientamentoScelto ? orient : "auto", faldaAttiva || undefined, rotazioneNuovi);
           const posati = next.pannelli.filter(p => !faldaAttiva || p.faldaId === faldaAttiva).length;
           if (richiesti > 0 && !posati) {
             setNota("Nessun pannello entra con questi parametri. Posa precedente mantenuta.");
@@ -338,7 +344,13 @@ export function FvDisegnoPreventivo({ value, onChange, modulo, potenzaModuloW, q
         }}>{tr("Allinea al bordo")}</button>}
         <button type="button" disabled={!modificabile || !Number.isSafeInteger(richiesti) || richiesti < 0 || richiesti > limiteModuliDisegno(piano)} onClick={() => {
           const verticale = disponiModuliOttimizzati(piano, richiesti, false, faldaAttiva || undefined, rotazioneNuovi), orizzontale = disponiModuliOttimizzati(piano, richiesti, true, faldaAttiva || undefined, rotazioneNuovi);
-          const migliore = orizzontale.pannelli.length > verticale.pannelli.length ? orizzontale : verticale;
+          const uniforme = orizzontale.pannelli.length > verticale.pannelli.length ? orizzontale : verticale;
+          const automatica = disponiModuliOttimizzati(piano, richiesti, "auto", faldaAttiva || undefined, rotazioneNuovi);
+          const migliore = automatica.pannelli.length > uniforme.pannelli.length ? automatica : uniforme;
+          if (richiesti && !migliore.pannelli.some(m => !faldaAttiva || m.faldaId === faldaAttiva)) {
+            setNota(tr("Nessun pannello entra con questi parametri. Posa precedente mantenuta."));
+            return;
+          }
           salva(migliore); setSelezionato(null);
           const conta = (p: DisegnoCommercialeFv) => p.pannelli.filter(m => !faldaAttiva || m.faldaId === faldaAttiva).length;
           setNota(faldaAttiva

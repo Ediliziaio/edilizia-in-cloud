@@ -1,5 +1,12 @@
 // Generato con node scripts/build-mcp-fv.mjs. Modificare le sorgenti del wizard.
 
+// supabase/functions/_shared/fvSerieOraria.ts
+var N = 8760;
+var mesi = Uint8Array.from({ length: N }, (_, i) => new Date(Date.UTC(2023, 0, 1, i)).getUTCMonth());
+
+// supabase/functions/_shared/fvSimulazioneEnergetica.ts
+var mesiOre = Uint8Array.from({ length: 8760 }, (_, i) => new Date(Date.UTC(2023, 0, 1, i)).getUTCMonth());
+
 // supabase/functions/_shared/fvMappa.ts
 var rad = Math.PI / 180;
 

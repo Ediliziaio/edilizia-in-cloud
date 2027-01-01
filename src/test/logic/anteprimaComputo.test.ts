@@ -178,3 +178,12 @@ describe("anteprimaComputo — la testata", () => {
     expect(a.codice).toBeNull();
   });
 });
+
+it("senza vista impresa omette anche i costi delle singole righe e mantiene i prezzi", () => {
+  const anteprima = costruisci(VOCI, PROGETTO, { ...OPZIONI, conImpresa: false });
+  expect(anteprima.impresa).toBeNull();
+  const righe = anteprima.gruppi.flatMap(g => g.righe);
+  expect(righe.length).toBeGreaterThan(0);
+  expect(righe.every(r => r.costo === null)).toBe(true);
+  expect(anteprima.totaleDocumento).toBe(costruisci().totaleDocumento);
+});

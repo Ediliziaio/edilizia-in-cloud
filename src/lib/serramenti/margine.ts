@@ -10,9 +10,6 @@
  * Se un costo manca non si dà una percentuale: «100%» con un costo mancante
  * sarebbe falso.
  *
- * NB: lo step Economia ha ancora la sua copia inline di questo conto
- * (`marginCalc` in StepEconomia.tsx); quando la sessione che lo sta toccando ha
- * finito va sostituita con `calcolaMargine`, perché le due regole non divergano.
  */
 import type { SrProgettoDetail } from "@/types/serramenti";
 

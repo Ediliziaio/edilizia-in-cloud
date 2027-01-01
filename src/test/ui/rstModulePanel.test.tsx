@@ -41,3 +41,13 @@ describe("Uscita dal modulo locale", () => {
     expect(screen.getByTestId("location").textContent).toContain("modello=completa&edizione=precedente");
   });
 });
+
+it.each([
+  ["cappotto", "Facciate e isolamento"],
+  ["pergola-bioclimatica", "Pergole e tende"],
+  ["tinteggiatura-interna", "Pareti e soffitti"],
+] as const)("indica il settore dell’intervento %s", (id, settore) => {
+  render(<MemoryRouter><RstModuleTemplatePanel moduleId={id} /></MemoryRouter>);
+  expect(screen.getByText(settore)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "← " + settore })).toBeInTheDocument();
+});

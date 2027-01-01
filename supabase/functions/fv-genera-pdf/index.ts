@@ -1,3 +1,4 @@
+import { potenzaBatterieFv } from "../_shared/fvSimulazioneEnergetica.ts";
 import {voceExtraKitFv, conDescrizioniFv, descrizioneClienteFv} from "../_shared/fvListino.ts";
 // 10/11/2026: ripubblicata per _shared/quoteTemplateComposer, contrattoStandard e punteggiatura (niente doppio punto).
 // 10/11/2026: il piè di Impresa Vulcano con le righe dell'esempio del titolare (fvHtmlTemplate). Rimpicciolito lo stesso giorno. Questo commento fa ripubblicare la funzione.
@@ -192,7 +193,7 @@ Deno.serve(async (req: Request) => {
         .maybeSingle(),
       supabaseAdmin
         .from("fv_componenti_progetto")
-        .select("articolo_id, unita_misura, ordinamento, categoria, descrizione, marca, modello, quantita, potenza_unitaria_w, capacita_kwh, garanzia_anni, prezzo_unitario_vendita")
+        .select("articolo_id, unita_misura, ordinamento, categoria, descrizione, marca, modello, quantita, potenza_unitaria_w, potenza_unitaria_kw, capacita_kwh, garanzia_anni, prezzo_unitario_vendita")
         .eq("progetto_id", p.progetto_id)
         .order("ordinamento"),
       supabaseAdmin
@@ -594,6 +595,7 @@ Deno.serve(async (req: Request) => {
     if(prog.analisi_consumi!=null&&!analisiConsumi)return errorResponse("Verifica le ipotesi energetiche prima di generare il PDF.",400,corsHeaders);
     const spesaBolletta=analisiConsumi?riepilogoBollette(analisiConsumi):null;
     const ingressiFlussi = {
+      potenzaAccumuloKw: potenzaBatterieFv(componentRows),
       analisi_consumi: analisiConsumi,
       layout_overlay: prog.layout_overlay,
       potenza_kwp: Number(prog.potenza_kwp) || 0,

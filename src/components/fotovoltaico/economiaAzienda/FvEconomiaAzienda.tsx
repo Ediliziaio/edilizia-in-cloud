@@ -24,11 +24,12 @@ type Props = {
     imponibile: number | null;
     readOnly?: boolean;
     produzioneAnnua?: number;
+    potenzaAccumuloKw?: number;
 };
-export function FvEconomiaAzienda({ data, update, imponibile, readOnly = false, produzioneAnnua }: Props) {
+export function FvEconomiaAzienda({ data, update, imponibile, readOnly = false, produzioneAnnua, potenzaAccumuloKw }: Props) {
   const tr = useT();
     const archivio = useArchivioNoleggio(), { data: finanziamenti = [] } = useTabelleFinanziamentoAttive(), [finId, setFinId] = useState(""), { data: righeFin = [] } = useTabellaFinanziamentoRighe(finId || null), [nota, setNota] = useState(""), [vistaMesi, setVistaMesi] = useState(false), [vista, setVista] = useState("risultato");
-    const iniziali = useMemo(() => ({...parametriEconomiaIniziali(data.consumo_annuo_kwh ?? 0, data.costo_kwh_attuale ?? .25),modo:data.finanziamento_modalita==="leasing"?"leasing" as const:data.finanziamento_modalita==="noleggio"?"noleggio" as const:data.finanziamento_modalita==="rate"?"rate" as const:"cash" as const}), [data.consumo_annuo_kwh, data.costo_kwh_attuale,data.finanziamento_modalita]), p = economiaDaConsumiFv(data.economia_azienda?.parametri ?? iniziali,data,produzioneAnnua ?? stimaProduzioneFv(data));
+    const iniziali = useMemo(() => ({...parametriEconomiaIniziali(data.consumo_annuo_kwh ?? 0, data.costo_kwh_attuale ?? .25),modo:data.finanziamento_modalita==="leasing"?"leasing" as const:data.finanziamento_modalita==="noleggio"?"noleggio" as const:data.finanziamento_modalita==="rate"?"rate" as const:"cash" as const}), [data.consumo_annuo_kwh, data.costo_kwh_attuale,data.finanziamento_modalita]), p = economiaDaConsumiFv(data.economia_azienda?.parametri ?? iniziali,data,produzioneAnnua ?? stimaProduzioneFv(data),potenzaAccumuloKw);
     const set = (patch: Partial<ParametriEconomiaAzienda>) => { if (readOnly)
         return; update("economia_azienda", { parametri: { ...p, ...patch }, snapshot: data.economia_azienda?.snapshot ?? null }); };
     const input: InputEconomiaAzienda = { companyId: archivio.companyId ?? "", clienteRiferimento:riferimentoClienteEconomia(data),imponibile: Math.round((imponibile ?? 0) * 100) / 100, iva: data.iva_aliquota, produzioneAnnua: Math.round((produzioneAnnua ?? stimaProduzioneFv(data)) * 100) / 100, parametri: p };

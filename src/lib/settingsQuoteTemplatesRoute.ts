@@ -37,7 +37,7 @@ export function normalizeQuoteTemplatesParams(params: URLSearchParams): URLSearc
   const next = new URLSearchParams(params);
   let changed = false;
   if (next.get("tab") === "identita" || next.get("tab") === "varianti" || next.get("tab") === "computo") {
-    for (const key of ["modulo", "modello", "section"]) { if (next.has(key)) { next.delete(key); changed = true; } }
+    for (const key of ["modulo", "area", "modello", "section", "edizione"]) { if (next.has(key)) { next.delete(key); changed = true; } }
     return changed ? next : null;
   }
   const modulo = next.get("modulo");
@@ -62,14 +62,8 @@ export function buildQuoteTemplatesTabParams(
   const next = new URLSearchParams(params);
   next.set("tab", tab);
 
-  if (tab !== "moduli-vendita") {
-    next.delete("modello");
-    next.delete("modulo");
-    next.delete("section");
-  } else if (!isSalesModuleSlug(next.get("modulo"))) {
-    next.delete("modello");
-    next.delete("modulo");
-    next.delete("section");
+  if (tab !== "moduli-vendita" || !isSalesModuleSlug(next.get("modulo"))) {
+    for (const key of ["modulo", "area", "modello", "section", "edizione"]) next.delete(key);
   }
 
   return next;
@@ -81,7 +75,9 @@ export function buildQuoteTemplatesModuleParams(
 ): URLSearchParams {
   const next = new URLSearchParams(params);
   next.set("tab", "moduli-vendita");
-  if (next.get("modulo") !== modulo) {
+  if (!isSalesModuleSlug(modulo) || next.get("modulo") !== modulo) {
+    next.delete("area");
+    next.delete("edizione");
     next.delete("modello");
     next.delete("section");
   }
