@@ -167,7 +167,9 @@ const paroleAPezzi = (testo: string) => normalizza(testo).split(" ").map(radice)
 /** Ogni quante guide la preparazione si lascia interrompere. */
 const OGNI = 25;
 
-function* preparaPezzi(guide: GuidaIndicizzata[]) {
+function* preparaPezzi(guide: GuidaIndicizzata[]): Generator<undefined, (domanda: string) => {
+  simile: Float64Array; ritrovata: (g: GuidaIndicizzata) => boolean;
+}> {
   const quante: Map<string, number>[] = [];
   for (const g of guide) {
     if (quante.length % OGNI === 0) yield;
