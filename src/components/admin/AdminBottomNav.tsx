@@ -2,17 +2,15 @@
  * Bottom navigation mobile per l'area SuperAdmin.
  *
  * v3 (2026-07-18): allineata 1:1 all'estetica dell'app azienda
- * (MobileBottomNav) su richiesta utente — "stessi effetto, stessa struttura,
- * con Silvio in mezzo":
+ * (MobileBottomNav) su richiesta utente:
  *   - Pillola flottante "liquid glass" iOS 26 (absolute, NON fixed: fixed è
  *     inaffidabile su Safari iOS in questo layout → il main scorre dietro il
  *     vetro; AdminLayout mobile è ora relative + main pb-28).
- *   - Slot centrale AI (Silvio) come punch button tondo arancione, sollevato.
  *   - Bolla "liquida" condivisa (motion layoutId) che scivola tra le voci.
  *   - Hide-on-scroll stile Instagram: la pillola si comprime scrollando giù.
  *   - Feedback aptico al tap (solo nativo).
  *
- * 5 slot fissi: Oggi | Aziende | ⚫ AI | Assistenza | App.
+ * 4 voci fisse: Oggi | Aziende | Assistenza | App.
  * Visibile solo su mobile (montata solo nel ramo isMobile di AdminLayout).
  */
 import { useEffect, useState } from "react";
@@ -32,7 +30,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAdminSidebarBadges } from "@/hooks/useAdminSidebarBadges";
-import { SilvioVivo } from "@/components/silvio/SilvioVivo";
 
 /** Feedback aptico leggero al cambio tab (solo app nativa, fire-and-forget). */
 function tabHaptic() {
@@ -113,21 +110,8 @@ export function AdminBottomNav() {
     return 0;
   };
 
-  // Layout fisso 5 slot: Home | Aziende | ⚫ AI | Assistenza | App.
-  // AI (Silvio) è il "cuore pulsante" → 1 tap dalla bottom nav, qualunque pagina.
-  const navSlots: Array<{ type: "link"; item: NavItem } | { type: "ai" }> = soloCrm
-    ? [
-        { type: "link", item: OPPORTUNITA },
-        { type: "link", item: CONTATTI },
-        { type: "link", item: CALENDARIO },
-      ]
-    : [
-        { type: "link", item: HOME },
-        { type: "link", item: AZIENDE },
-        { type: "ai" },
-        { type: "link", item: ASSISTENZA },
-        { type: "link", item: APP },
-      ];
+  // Niente AI qui (scelta del titolare, 01/01/2027): si apre da «App», sezione Piattaforma.
+  const voci = soloCrm ? [OPPORTUNITA, CONTATTI, CALENDARIO] : [HOME, AZIENDE, ASSISTENZA, APP];
 
   return (
     <nav
@@ -146,30 +130,7 @@ export function AdminBottomNav() {
         "pointer-events-auto flex h-16 origin-bottom items-stretch rounded-[28px] border border-border/40 bg-background/70 shadow-lg shadow-black/10 backdrop-blur-xl backdrop-saturate-150 transition-[opacity,transform] duration-300 ease-out",
         navHidden && "scale-[0.8] opacity-60 translate-y-1.5",
       )}>
-        {navSlots.map((slot) => {
-          if (slot.type === "ai") {
-            // Punch button → Hub AI (Silvio), identico allo slot Silvio azienda.
-            return (
-              <Link
-                key="ai"
-                to="/admin/ai"
-                onClick={tabHaptic}
-                className="flex-1 flex flex-col items-center justify-end gap-1 relative min-w-0 pb-1"
-                aria-label="Apri AI (Silvio)"
-              >
-                <div className="-mt-4 h-12 w-12 rounded-full bg-gradient-to-br from-orange-500 to-eic-amber shadow-lg shadow-orange-300/50 ring-4 ring-background active:scale-95 transition-transform">
-                  <span className="block h-12 w-12 overflow-hidden rounded-full pt-0.5">
-                    <SilvioVivo altezza={64} benvenuto="occhiolino" className="-ml-0.5" />
-                  </span>
-                </div>
-                <span className="text-[10px] leading-none font-semibold text-orange-600">
-                  AI
-                </span>
-              </Link>
-            );
-          }
-
-          const { item } = slot;
+        {voci.map((item) => {
           const active = isActive(item);
           const Icon = item.icon;
           const badgeCount = getBadgeCount(item);
