@@ -793,7 +793,7 @@ function NumberRow({
             </span>
           ) : <span className="block truncate" title={nome}>{nome}</span>}
         </TableCell>
-        <Dato nome="Telefono" className="tabular-nums">{number.numero || "—"}</Dato>
+        <Dato nome="Telefono" className="tabular-nums max-sm:col-span-2">{number.numero || "—"}</Dato>
         <Dato nome="Stato" className={stato.classe} title={number.stato === "banned" ? "WhatsApp ha bloccato questo numero: non usarlo per le campagne." : undefined}>{stato.nome}</Dato>
         <Dato nome="Inviati oggi" className="text-right tabular-nums">{sentToday} su {effCap}</Dato>
         <Dato nome="Tetto a regime" className={cn("text-right tabular-nums", warming && "max-md:col-span-2")} title={warming ? `Numero nuovo: oggi può mandarne ${effCap}. Il limite sale da solo ogni giorno fino a ${number.daily_cap}, così WhatsApp non lo blocca.` : undefined}>

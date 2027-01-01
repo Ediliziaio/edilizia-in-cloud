@@ -336,7 +336,7 @@ export default function CampoCalendario() {
   const firstDayOfWeek = (getDay(monthStart) + 6) % 7; // Monday = 0
 
   return (
-    <div className="mx-auto flex h-full max-w-7xl flex-col gap-3 md:gap-4">
+    <div className="mx-auto flex max-w-7xl md:h-full flex-col gap-3 md:gap-4">
       {cantieriError && (
         <div role="alert" className="rounded-xl border border-destructive/30 bg-background p-4 text-sm">
           <p>{t("I cantieri non sono aggiornati. Non usare questo elenco come conferma della giornata.")}</p>

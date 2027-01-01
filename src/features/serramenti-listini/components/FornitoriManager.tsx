@@ -198,7 +198,7 @@ export function FornitoriManager() {
     <div className="flex flex-col gap-6">
       {/* ─── Fornitori ────────────────────────────────────────────── */}
       <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+        <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 max-sm:flex-col max-sm:gap-3">
           <div>
             <CardTitle>Fornitori infissi</CardTitle>
             <CardDescription>
@@ -438,7 +438,7 @@ function LineeCard({
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+      <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 max-sm:flex-col max-sm:gap-3">
         <div>
           <CardTitle>
             Linee prodotto

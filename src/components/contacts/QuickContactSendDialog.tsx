@@ -420,11 +420,11 @@ function QuickContactEditor({
             <DialogDescription className="sr-only">{tr("Scrivi e invia un messaggio al contatto.")}</DialogDescription>
             {azioniExtra && <div className="flex shrink-0 items-center gap-1.5">{azioniExtra}</div>}
             <TabsList className={`h-auto max-w-full shrink-0 ${isPlatformContext || nativeLocalAvailable ? "max-sm:grid max-sm:w-full max-sm:grid-cols-2" : ""} sm:h-8`}>
-              <TabsTrigger value="sms" disabled={!hasPhone} title={hasPhone ? "SMS" : tr("Telefono mancante")} className="h-6 gap-1 px-2 text-xs"><Smartphone className="h-3.5 w-3.5" /> SMS</TabsTrigger>
-              <TabsTrigger value="whatsapp" disabled={!hasPhone} title={hasPhone ? "WhatsApp" : tr("Telefono mancante")} className="h-6 gap-1 px-2 text-xs"><MessageSquare className="h-3.5 w-3.5" /> WhatsApp</TabsTrigger>
-              <TabsTrigger value="email" disabled={!hasEmail} title={hasEmail ? "Email" : tr("Email mancante")} className="h-6 gap-1 px-2 text-xs"><Mail className="h-3.5 w-3.5" /> Email</TabsTrigger>
+              <TabsTrigger value="sms" disabled={!hasPhone} title={hasPhone ? "SMS" : tr("Telefono mancante")} className="h-6 gap-1 px-2 text-xs max-md:h-8"><Smartphone className="h-3.5 w-3.5" /> SMS</TabsTrigger>
+              <TabsTrigger value="whatsapp" disabled={!hasPhone} title={hasPhone ? "WhatsApp" : tr("Telefono mancante")} className="h-6 gap-1 px-2 text-xs max-md:h-8"><MessageSquare className="h-3.5 w-3.5" /> WhatsApp</TabsTrigger>
+              <TabsTrigger value="email" disabled={!hasEmail} title={hasEmail ? "Email" : tr("Email mancante")} className="h-6 gap-1 px-2 text-xs max-md:h-8"><Mail className="h-3.5 w-3.5" /> Email</TabsTrigger>
               {(isPlatformContext || nativeLocalAvailable) && (
-                <TabsTrigger value="whatsapp_locale" disabled={isPlatformContext && !hasPhone} className="h-6 gap-1 px-2 text-xs"><MessageSquare className="h-3.5 w-3.5" /> WhatsApp QR Code</TabsTrigger>
+                <TabsTrigger value="whatsapp_locale" disabled={isPlatformContext && !hasPhone} className="h-6 gap-1 px-2 text-xs max-md:h-8"><MessageSquare className="h-3.5 w-3.5" /> WhatsApp QR Code</TabsTrigger>
               )}
             </TabsList>
           </DialogHeader>
