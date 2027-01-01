@@ -184,7 +184,7 @@ function PartnerProfileEditor({ referrer, userId }: { referrer: Omit<Tables<"ref
   const contractBadgeVariant = contractStatus === "approved" ? "default" : contractStatus === "rejected" ? "destructive" : "secondary";
 
   return (
-    <div className="space-y-6 p-6 max-w-2xl mx-auto">
+    <div className="space-y-5 p-3 sm:p-6 max-w-2xl mx-auto">
       <PartnerPageHeading title="Profilo partner" description="Controlla i recapiti, le coordinate di pagamento e lo stato del contratto." actions={<PartnerPageLink to="/partner/payout">Apri pagamenti</PartnerPageLink>} />
 
       {/* Personal info */}

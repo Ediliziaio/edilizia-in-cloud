@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
@@ -150,16 +150,15 @@ function PartnerSidebar() {
 
 export function PartnerLayout() {
   const t = useT();
-  const [redirecting, setRedirecting] = useState(false);
+
 
   useEffect(() => {
     if (!shouldRedirectToReferralSubdomain()) return;
-    setRedirecting(true);
     const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     navigateToSubdomain(currentPath, "referral");
   }, []);
 
-  if (redirecting || shouldRedirectToReferralSubdomain()) {
+  if (shouldRedirectToReferralSubdomain()) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3 text-center">
@@ -174,7 +173,7 @@ export function PartnerLayout() {
     <SidebarProvider>
       <div className="flex min-h-screen w-full">
         <PartnerSidebar />
-        <main className="flex-1 overflow-auto">
+        <main className="min-w-0 flex-1 overflow-auto bg-muted/30 motion-reduce:[&_*]:!transition-none">
           {/* Ritorno a admin dopo "Accedi come utente" su un partner. */}
           <QuickLoginReturnBanner />
           <div className="flex h-14 items-center border-b px-4 lg:hidden">
