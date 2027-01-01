@@ -509,8 +509,8 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
   // stessi che fa invia-sdi prima di trasmettere.
   const contestoPa = useContestoControlliPa(state.id ? { id: state.id, ordine_id: state.ordine_id ?? null, anagrafica_id: state.anagrafica_id ?? null, ufficio_pa_id: state.ufficio_pa_id ?? null } : undefined);
   const validationErrors = useMemo(
-    () => controllaDocumento(state, contestoPa),
-    [state, contestoPa]
+    () => controllaDocumento({ ...state, _regimeFiscale: aziendaAnagrafica?.regime_fiscale }, contestoPa),
+    [state, contestoPa, aziendaAnagrafica?.regime_fiscale]
   );
   const criticalErrorCount = validationErrors.filter((e) => e.severity === "error").length;
   // Mentre si compila le mancanze sono «da completare», in grigio; diventano rosse solo
@@ -718,7 +718,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
               )}
 
               <div className="grid grid-cols-1 lg:grid-cols-[1fr_200px] gap-4">
-                <div id="ed-righe" className="min-w-0"><EditorRigheSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
+                <div id="ed-righe" className="min-w-0"><EditorRigheSection regimeFiscale={aziendaAnagrafica?.regime_fiscale} state={state} dispatch={dispatch} disabled={!modificabile} /></div>
                 <div id="ed-totali"><EditorTotaliSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
               </div>
               {noteEAllegati}
@@ -799,7 +799,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
                 <EditorOrdineSection state={state} dispatch={dispatch} disabled={!modificabile} />
               )}
 
-              <div id="ed-righe" data-silvio-passo="fattura-righe" className="min-w-0"><EditorRigheSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
+              <div id="ed-righe" data-silvio-passo="fattura-righe" className="min-w-0"><EditorRigheSection regimeFiscale={aziendaAnagrafica?.regime_fiscale} state={state} dispatch={dispatch} disabled={!modificabile} /></div>
               <div id="ed-pagamento" data-silvio-passo="fattura-pagamento" className="min-w-0"><EditorPagamentoSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
             </div>
 

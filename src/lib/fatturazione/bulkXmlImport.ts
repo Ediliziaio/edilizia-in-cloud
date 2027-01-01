@@ -89,13 +89,13 @@ export function motivoScarto(tipo: TipoFileFattura, nome: string): string {
 }
 
 /**
- * Un XML di fattura elettronica ha SEMPRE FatturaElettronica come radice.
+ * Un XML di fattura elettronica ha radice FatturaElettronica o FatturaElettronicaSemplificata.
  * Il controllo e' volutamente grossolano: serve solo a scartare subito i file
  * palesemente sbagliati (un preventivo, un tracciato bancario) prima di
  * spedirli al server, non a validare il tracciato — quello lo fa il parser.
  */
 export function sembraFatturaElettronica(contenuto: string): boolean {
-  return /<(?:[A-Za-z0-9_-]+:)?FatturaElettronica[\s>]/.test(contenuto);
+  return /<(?:[A-Za-z0-9_-]+:)?FatturaElettronica(?:Semplificata)?[\s>]/.test(contenuto);
 }
 
 type Letto = { xml: XmlDaImportare } | { scarto: FileScartato } | { servizio: true };

@@ -5,7 +5,7 @@
  *
  * Per ognuno: i conti li fa il motore vero (calcolaTotaliDocumento), poi si
  * guarda che cosa legge il cliente nel PDF e che cosa riceve l'Agenzia nell'XML.
- * Ogni XML passa dallo schema ufficiale FatturaPA 1.2.2.
+ * Ogni XML passa dallo schema ufficiale FatturaPA 1.2.4.
  */
 import { describe, expect, it, vi } from "vitest";
 import { generateXML } from "../../../supabase/functions/_shared/generateXML";
@@ -226,4 +226,18 @@ describe("Regime forfettario (RF19)", () => {
     expect(valoriXml(xml, "ImportoBollo")).toEqual(["2.00"]);
     expect(doc.totale_documento).toBe(1002);
   });
+});
+
+it("RF21 distingue il Terzo settore dalle diciture RF19 in PDF e XML", () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date("2027-01-11T12:00:00Z"));
+    const aps = { ...azienda, regime_fiscale: "RF21" };
+    const doc = documento({ numero: "1/27", data_emissione: "2027-01-11" },
+      [riga("Servizio", 1, 50, "0", { natura_iva: "N2_2" })], {});
+    for (const testo of [generateXML(doc, aps, "00008"), testoSenzaTag(documentoHtml(doc, aps))]) {
+      expect(testo).toContain("86 del Codice del Terzo settore");
+      expect(testo).not.toMatch(/190\/2014|117\/2026|235, comma 4/);
+    }
+  } finally { vi.useRealTimers(); }
 });

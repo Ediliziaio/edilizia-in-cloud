@@ -12,10 +12,10 @@ import type { ProfiloFattura } from "./clausoleFattura";
  * fattura si cambia, e l'XML segue la fattura (non «ogni PA»).
  */
 export function splitPredefinito(
-  azienda: { split_payment_pa?: boolean | null } | null | undefined,
+  azienda: { regime_fiscale?: string | null; split_payment_pa?: boolean | null } | null | undefined,
   cliente: { split_payment?: boolean | null } | null | undefined,
 ): boolean {
-  if (azienda?.split_payment_pa === false) return false;
+  if (azienda?.regime_fiscale === "RF21" || azienda?.split_payment_pa === false) return false;
   return cliente?.split_payment !== false;
 }
 

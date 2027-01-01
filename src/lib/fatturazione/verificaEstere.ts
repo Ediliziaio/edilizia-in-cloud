@@ -116,7 +116,7 @@ export function leggi(nome:string, hash:string, testo:string):Riga {
     r.importo=euro(campo(/\bTotale\s+([\d.,’']+)\s*CHF/).replace(/[’']/g,""));
     r.pagato=euro(campo(/\bPagato\s+([\d.,’']+)\s*CHF/).replace(/[’']/g,""));
   }
-  else if(/\bRF19\b/.test(s)) r.stato="Verificare Paese";
+  else if(/\b(?:RF19|RF21)\b/.test(s)) r.stato="Verificare Paese";
   return r;
 }
 

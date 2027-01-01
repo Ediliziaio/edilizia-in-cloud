@@ -14,13 +14,14 @@ export const REGIMI_FISCALI = {
   RF10: 'Intrattenimenti, giochi',
   RF11: 'Agenzie viaggi',
   RF12: 'Agriturismo (art.5, c.2, L. 413/91)',
-  RF13: 'Vendite a domicilio (art.25-bis, c.6, DPR 600/73)',
+  RF13: 'Vendite a domicilio (art. 39, c. 6, D.Lgs. 33/2025)',
   RF14: 'Rivendita beni usati, oggetti arte/antiquariato',
   RF15: 'Agenzie vendite all\'asta',
   RF16: 'IVA per cassa P.A.',
   RF17: 'IVA per cassa soggetti con volume affari < 2ML',
   RF18: 'Altro',
-  RF19: 'Regime forfettario',
+  RF19: 'Regime forfettario (artt. 232–243, D.Lgs. 117/2026)',
+  RF21: 'Regime forfetario APS e ODV su opzione (art. 86, D.Lgs. 117/2017) dall’11/01/2027',
 } as const;
 
 export const METODI_PAGAMENTO_SDI = {

@@ -1,4 +1,4 @@
-import { notaForfettario } from "../../../shared/fiscale/riferimentiNormativiIva";
+import { notaRegimePdf } from "../../../supabase/functions/_shared/regimeSdi";
 import { righeTrasportoDdt } from "../../../shared/ddtTrasportoStampa";
 import { eAddebitoSulCliente, mostraCoordinateBeneficiario, pianoStampa } from "@/lib/fatturazione/addebitoCliente";
 import type { EditorState } from "@/pages/azienda/fatturazione/editor/useEditorState";
@@ -65,6 +65,7 @@ export function PreviewFattura({ documento, azienda, logoAziendale, marchio, sca
   const riepilogo: Dati[] = doc.riepilogo_iva ?? [];
   const snap: Dati = doc.cliente_snapshot ?? {};
   const az: Dati = azienda ?? {};
+  const notaRegime = notaRegimePdf(doc, az.regime_fiscale);
   const scadenze: Dati[] = Array.isArray(doc.scadenze_pagamento) ? doc.scadenze_pagamento : [];
   const piano = pianoStampa(doc.metodo_pagamento_codice, scadenze);
   const beneficiario = (piano.usaBase || doc.origine === "importata") && mostraCoordinateBeneficiario(doc.metodo_pagamento_codice, doc.origine);
@@ -295,9 +296,9 @@ export function PreviewFattura({ documento, azienda, logoAziendale, marchio, sca
           </div>
         )}
 
-        {!isDdt && az.regime_fiscale === "RF19" && (
+        {notaRegime && (
           <div className="fd-forfettario">
-            {notaForfettario(doc.data_emissione ?? "")}
+            {notaRegime}
           </div>
         )}
 

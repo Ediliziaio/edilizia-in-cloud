@@ -1,3 +1,4 @@
+import { rf21Disponibile } from "../../../../supabase/functions/_shared/regimeSdi";
 import { casellaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { oggiInItalia } from "../../../../shared/silvio-commessa/date";
@@ -545,7 +546,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                   <SelectTrigger data-guide-id="fatt-regime" id="fisc-regime"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {Object.entries(REGIMI_FISCALI).map(([k, v]) => (
-                      <SelectItem key={k} value={k}>{k} — {v}</SelectItem>
+                      <SelectItem key={k} value={k} disabled={k === "RF21" && !rf21Disponibile()}>{k} — {v}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>

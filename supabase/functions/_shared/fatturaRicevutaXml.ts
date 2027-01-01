@@ -1,3 +1,4 @@
+import { leggiImportiFsm10 } from "./fatturapaReader.ts";
 /**
  * Lettura di una fattura RICEVUTA (passiva) per la tabella fatture_ricevute.
  *
@@ -19,6 +20,7 @@ import type { DocumentoXml, ElementoXml, LettoreXml } from "./fatturapaReader.ts
 import { tipoRigaFattura } from "./tipoRigaFattura.ts";
 
 export interface FatturaRicevutaLetta {
+  cedente_regime_fiscale?: string;
   cedente_piva: string;
   cedente_cf: string;
   cedente_ragione_sociale: string;
@@ -207,11 +209,23 @@ export function leggiFatturaRicevuta(xml: string, parser: LettoreXml, indiceCorp
       esigibilita: testo(r, "EsigibilitaIVA") || "I",
     });
   }
+  if (testo(header, "FormatoTrasmissione") === "FSM10") {
+    const semplici = leggiImportiFsm10(body);
+    if (!semplici || righe.length || riepilogo.length) return null;
+    for (const { descrizione, ...r } of semplici) {
+      imponibile += r.imponibile;
+      imposta += r.imposta;
+      riepilogo.push(r);
+      righe.push({ numero_linea: righe.length + 1, descrizione, quantita: 1, quantita_assente: true,
+        prezzo_unitario: r.imponibile, imponibile: r.imponibile, aliquota_iva: r.aliquota, natura_iva: r.natura });
+    }
+  }
   // Senza riepilogo (file malformato) resta la somma delle righe.
   const imponibileTotale = due(riepilogo.length > 0 ? imponibile : sommaRighe);
   const ivaTotale = due(imposta);
 
   return {
+    cedente_regime_fiscale: testo(ced, "RegimeFiscale") || undefined,
     cedente_piva: testo(idCed, "IdCodice"),
     cedente_cf: testo(ced, "CodiceFiscale"),
     cedente_ragione_sociale: ragioneSociale || "Fornitore sconosciuto",
@@ -245,11 +259,11 @@ export function leggiFatturaRicevuta(xml: string, parser: LettoreXml, indiceCorp
 function fattureCollegate(body: ElementoXml): RiferimentoFattura[] {
   const visti = new Set<string>();
   const out: RiferimentoFattura[] = [];
-  for (const r of Array.from(body.getElementsByTagName("DatiFattureCollegate"))) {
-    const numero = testo(r, "IdDocumento");
+  for (const r of ["DatiFattureCollegate", "DatiFatturaRettificata"].flatMap(tag => Array.from(body.getElementsByTagName(tag)))) {
+    const numero = testo(r, "IdDocumento") || testo(r, "NumeroFR");
     if (!numero || visti.has(numero)) continue;
     visti.add(numero);
-    const data = testo(r, "Data");
+    const data = testo(r, "Data") || testo(r, "DataFR");
     out.push({ numero, data: /^\d{4}-\d{2}-\d{2}$/.test(data) ? data : null });
   }
   return out;
@@ -299,6 +313,7 @@ export function lettaDiRiserva(
   const totale = totaleDichiarato(campo("ImportoTotaleDocumento", generali)) ?? due(imponibile + imposta);
 
   return {
+    cedente_regime_fiscale: campo("RegimeFiscale", ced) || undefined,
     cedente_piva: campo("IdCodice", idIva),
     cedente_cf: campo("CodiceFiscale", blocco("DatiAnagrafici", ced)),
     cedente_ragione_sociale: ragione || "Fornitore da identificare",

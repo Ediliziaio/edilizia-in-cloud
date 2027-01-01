@@ -205,8 +205,8 @@ function daBase64(b: Uint8Array): Uint8Array | null {
   }
 }
 
-const APERTURA_FATTURA = /<\?xml|<([A-Za-z_][\w.-]*:)?FatturaElettronica[\s>]/;
-const CHIUSURA_FATTURA = /<\/([A-Za-z_][\w.-]*:)?FatturaElettronica\s*>/g;
+const APERTURA_FATTURA = /<\?xml|<([A-Za-z_][\w.-]*:)?FatturaElettronica(?:Semplificata)?[\s>]/;
+const CHIUSURA_FATTURA = /<\/([A-Za-z_][\w.-]*:)?FatturaElettronica(?:Semplificata)?\s*>/g;
 
 /**
  * Ultima spiaggia per una busta che non si riesce a leggere come ASN.1: la
@@ -268,7 +268,7 @@ export function fileOriginale(dati: Uint8Array): Uint8Array {
 
 /** Ha la forma di una fattura elettronica (intestazione e corpo)? */
 export function sembraFatturaPA(xml: string): boolean {
-  return /<([A-Za-z_][\w.-]*:)?FatturaElettronica[\s>]/.test(xml) &&
+  return /<([A-Za-z_][\w.-]*:)?FatturaElettronica(?:Semplificata)?[\s>]/.test(xml) &&
     xml.includes("FatturaElettronicaHeader") &&
     xml.includes("FatturaElettronicaBody");
 }

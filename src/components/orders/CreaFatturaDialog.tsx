@@ -1,3 +1,4 @@
+import { venditaNazionaleRf21 } from "../../../supabase/functions/_shared/regimeSdi";
 import { CompilaCampiNelTesto } from "@/components/condizioni/DatiDelContratto";
 import { articoliOltreContratto } from "@/lib/orders/scontoContratto";
 import { vendutoDellaFase } from "@/lib/orders/leggiFasiPerSal";
@@ -767,6 +768,8 @@ export function CreaFatturaDialog({
     return !scelta(id).esclusa && (!t || (t.prezzo === undefined && t.quantita === undefined && t.aliquota === undefined));
   }) ? quoteRata.rounding : 0;
 
+  // Conserva i prezzi e le aliquote contrattuali. Completa la Natura solo a IVA zero.
+  const rf21Nazionale = venditaNazionaleRf21({ tipo: "fattura", cliente_snapshot: matchedAnagrafica }, aziendaFiscale?.regime_fiscale);
   const righeBase = useMemo(() => {
     const daFasi = () => {
       const righe: RigaDocumento[] = [];
@@ -807,9 +810,11 @@ export function CreaFatturaDialog({
           ...(t.prezzo !== undefined && { prezzo_unitario: parseImporto(t.prezzo) }),
           ...(t.aliquota?.trim() && { aliquota_iva: String(Math.max(0, parseImporto(t.aliquota))) }),
         };
-      });
+      })
+      .map((r): RigaDocumento => rf21Nazionale && !r.natura_iva && Number(r.aliquota_iva) === 0
+        ? { ...r, natura_iva: "N2_2" } : r);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, quoteRata, lordoImporto, importo.descrizione, aliquotaImporto, includedItemRighe, freeLines, defaultVat, fasiVendute, voci, scelteRighe, salAttivo, salList, fatturato, testiRighe]);
+  }, [rf21Nazionale, mode, quoteRata, lordoImporto, importo.descrizione, aliquotaImporto, includedItemRighe, freeLines, defaultVat, fasiVendute, voci, scelteRighe, salAttivo, salList, fatturato, testiRighe]);
 
   // ── Tipo di fattura e clausole ──────────────────────────────
   const condizioniAzienda = useCondizioniDocumento("fattura");
