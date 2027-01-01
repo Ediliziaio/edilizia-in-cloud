@@ -350,6 +350,16 @@ export function AdminSupportChatList() {
 
       <div className={styles.barra} data-open={!!selected}>
         <BarraElenco label="Filtra i ticket" classeFiltri={FILTRI_A_CAPO} destra={<>
+          <TendinaBarra etichetta="Apri chat aziendale" valore="" className="max-sm:min-w-0 max-sm:flex-1 lg:max-w-48" onCambia={(id) => {
+            const company = companies?.find(c => c.id === id && isDemoCompanyId(c.id) === demo);
+            if (company) setSelected(conversations.find(c => c.companyId === company.id) ?? {
+              companyId: company.id, companyName: company.name, lastMessage: "", ticketPreview: supportMessagePreview(""),
+              lastMessageDate: null, unansweredByAdmin: false, status: "open", priority: "normal", resolvedAt: null, agingHours: 0,
+            });
+          }}>
+            <option value="">Apri chat con…</option>
+            {companies?.filter(c => isDemoCompanyId(c.id) === demo).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </TendinaBarra>
           <VisteElenco<string> label="Densità elenco" valore={compact ? "1" : "2"} onCambia={(id) => setCompact(id === "1")} viste={[{ id: "1", nome: "1 riga" }, { id: "2", nome: "2 righe" }]} />
           <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" aria-pressed={demo}
             onClick={() => { setSelected(null); setDemo(!demo); resetFilters(); setQueue("active"); }}>{demo ? "Torna ai clienti" : "Demo"}</Button>
@@ -381,16 +391,6 @@ export function AdminSupportChatList() {
               <Button type="button" size="sm" variant="ghost" className="mt-3 px-1" onClick={resetFilters} disabled={!hasFilters}>Azzera filtri</Button>
             </PopoverContent>
           </Popover>
-          <TendinaBarra etichetta="Apri chat aziendale" valore="" className="lg:max-w-48" onCambia={(id) => {
-            const company = companies?.find(c => c.id === id && isDemoCompanyId(c.id) === demo);
-            if (company) setSelected(conversations.find(c => c.companyId === company.id) ?? {
-              companyId: company.id, companyName: company.name, lastMessage: "", ticketPreview: supportMessagePreview(""),
-              lastMessageDate: null, unansweredByAdmin: false, status: "open", priority: "normal", resolvedAt: null, agingHours: 0,
-            });
-          }}>
-            <option value="">Apri chat con…</option>
-            {companies?.filter(c => isDemoCompanyId(c.id) === demo).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </TendinaBarra>
         </BarraElenco>
       </div>
 

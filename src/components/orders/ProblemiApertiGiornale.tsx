@@ -49,7 +49,7 @@ export function ProblemiApertiGiornale({ orderId, companyId }: { orderId: string
             <span className="min-w-0 break-words">{p.testo}</span>
             <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
               {giorni <= 0 ? t("da oggi") : t(giorni === 1 ? "da 1 giorno" : "da {n} giorni", { n: giorni })}
-              <Link to={`/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=giornale&pagina=${p.giornale?.id}`} className="text-primary underline-offset-2 hover:underline">{t("Apri la pagina")}</Link>
+              <Link to={`/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=diario&sezione=giornale&pagina=${p.giornale?.id}`} className="text-primary underline-offset-2 hover:underline">{t("Apri la pagina")}</Link>
             </span>
           </li>
           );

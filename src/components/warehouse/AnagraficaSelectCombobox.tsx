@@ -9,6 +9,7 @@
  *
  * Ricerca server-side debounced su ragione sociale / nome / cognome / P.IVA.
  */
+import { filtriRicercaParole } from "@/lib/ricerca/ricercaContatti";
 import { useState, useEffect, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Search, Loader2, User } from "lucide-react";
@@ -74,7 +75,7 @@ export function AnagraficaSelectCombobox({ companyId, value, onChange, disabled,
     return () => clearTimeout(t);
   }, [search]);
 
-  const { data: rows = [], isLoading } = useQuery<AnagraficaOption[]>({
+  const { data: rows = [], isLoading, isError } = useQuery<AnagraficaOption[]>({
     queryKey: ["uscita-anagrafiche", companyId, debouncedSearch],
     enabled: !!companyId && open,
     staleTime: 60_000,
@@ -84,12 +85,7 @@ export function AnagraficaSelectCombobox({ companyId, value, onChange, disabled,
         .from("anagrafiche_native")
         .select(SELECT_COLS)
         .eq("company_id", companyId);
-      if (debouncedSearch) {
-        const s = `%${debouncedSearch}%`;
-        q = q.or(
-          `ragione_sociale.ilike.${s},nome.ilike.${s},cognome.ilike.${s},partita_iva.ilike.${s}`,
-        );
-      }
+      for (const filtro of filtriRicercaParole(debouncedSearch, ["ragione_sociale", "nome", "cognome", "partita_iva"])) q = q.or(filtro);
       q = q.order("ragione_sociale", { ascending: true, nullsFirst: false }).limit(50);
       const { data, error } = await q;
       if (error) throw error;
@@ -171,6 +167,8 @@ export function AnagraficaSelectCombobox({ companyId, value, onChange, disabled,
                 <Loader2 className="h-3 w-3 animate-spin mr-2" />
                 {tr("Caricamento clienti…")}
               </div>
+            ) : isError ? (
+              <p role="alert" className="py-6 text-center text-sm text-destructive">{tr("Ricerca non riuscita")}</p>
             ) : rows.length === 0 ? (
               <CommandEmpty className="py-6 text-center text-sm text-muted-foreground">
                 {debouncedSearch ? tr("Nessun cliente per \"{debouncedSearch}\"", { debouncedSearch: String(debouncedSearch ?? "") }) : tr("Nessun cliente trovato")}

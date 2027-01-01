@@ -248,7 +248,7 @@ export function ConvertiClienteServizioDialog({
                   </Select>
                   <Input className="h-8 w-20" type="number" step="0.01" placeholder="%" value={l.percentuale || ""}
                     onChange={(e) => setCommLines((p) => p.map((x, j) => j === i ? { ...x, percentuale: Number(e.target.value) } : x))} />
-                  <Button type="button" variant="ghost" size="icon" className="h-8 w-8"
+                  <Button aria-label={t("Elimina")} type="button" variant="ghost" size="icon" className="h-8 w-8"
                     onClick={() => setCommLines((p) => p.filter((_, j) => j !== i))}>
                     <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
                   </Button>

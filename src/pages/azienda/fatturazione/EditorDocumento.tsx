@@ -1,3 +1,4 @@
+import { haPaginaPrima } from "@/lib/ui/indietro";
 import {OriginaleEstero} from "@/components/fatturazione/OriginaleEstero";
 import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 import { useTitoloScheda } from "@/lib/titoloScheda";
@@ -215,7 +216,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
 
     if (fromDdtParam && (ddtErrore || !ddtData)) {
       toast.error(t("DDT non letto: la fattura non è stata creata"));
-      navigate(-1);
+      if (haPaginaPrima()) navigate(-1); else navigate("/azienda/documenti", { replace: true });
       return;
     }
     // Build prefilled data from order if available
@@ -258,7 +259,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
             description: (err as Error).message,
           });
           createdRef.current = false;
-          navigate(-1);
+          if (haPaginaPrima()) navigate(-1); else navigate("/azienda/documenti", { replace: true });
         },
       },
     );

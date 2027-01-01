@@ -206,12 +206,12 @@ All colors MUST be HSL.
     --secondary-foreground: 0 0% 100%;
 
     --muted: 216 20% 96%;
-    --muted-foreground: 215 16% 47%;
+    --muted-foreground: 215 17% 42%;
 
     --accent: 214 50% 96%;
     --accent-foreground: 214 52% 25%;
 
-    --destructive: 0 84% 60%;
+    --destructive: 0 76% 48%;
     --destructive-foreground: 0 0% 100%;
 
     --success: 142 76% 36%;
@@ -606,6 +606,9 @@ html.capacitor [role="button"] {
   border-radius: 0.5rem;
   overflow: hidden;
 }
+/* Sul telefono scorre la tabella, non la pagina; codici e indirizzi lunghi vanno a capo. */
+@media (max-width: 767px) { .legal-prose table { display: block; overflow-x: auto; } }
+.legal-prose :is(p, li, a, code, h2, h3, h4) { overflow-wrap: anywhere; }
 .legal-prose th, .legal-prose td {
   padding: 0.65rem 0.75rem;
   border-bottom: 1px solid #e5e7eb;
@@ -1122,6 +1125,28 @@ html .react-flow .react-flow__edges svg {
   from { stroke-dashoffset: var(--anello-pieno); }
 }
 
+/* Mentre si scrive con la tastiera aperta la barra in basso si toglie (lib/mobile/tastieraAperta.ts). */
+html[data-tastiera] [data-barra-basso] { display: none; }
+
+/* Di suo un fieldset non scende sotto la scritta più lunga che contiene, e spinge i campi fuori dallo schermo. */
+fieldset { min-width: 0; }
+
+/* Caratteri ingranditi dal browser (lib/mobile/testoGrande.ts): le scritte dei pulsanti vanno a capo. */
+html[data-testo-grande] [data-ui="button"] { max-width: 100%; height: auto; min-height: 2.25rem; flex-shrink: 1; white-space: normal; overflow-wrap: anywhere; }
+html[data-testo-grande] .testata-telefono [data-ui="button"] { height: var(--tel-tocco); min-height: 0; }
+html[data-testo-grande] :is(h1, h2, h3, h4, p, li, dd, label, article, td, a, summary, button):not(.truncate) { overflow-wrap: anywhere; }
+html[data-testo-grande] :is(h1, h2, h3, h4) { hyphens: auto; }
+/* Sul telefono le griglie a colonne e le file di comandi del sito non possono restare più larghe dello schermo. */
+@media (max-width: 767px) {
+  html[data-testo-grande] #root :is(section, main, header, footer) :is(div, ul, ol, article, fieldset, button, a):not(.truncate) { min-width: 0; }
+}
+
+/* Schermi sotto i 360 px (pieghevoli chiusi, testo ingrandito): una parola lunga in un titolo allargava la
+   colonna, e con lei tutta la pagina. Qui va a capo invece di spingere. */
+@media (max-width: 359px) {
+  :where(h1, h2, h3, h4, p, dt, dd, blockquote) { overflow-wrap: anywhere; }
+}
+
 /* Sito pubblico, solo su telefono: una griglia di schede diventa una fila da scorrere
    col dito (si vede spuntare la scheda dopo), invece di una colonna lunga dieci schermate.
    Da 640px in su la classe non fa nulla e resta la griglia. `--scorri-pad` è il margine
@@ -1185,6 +1210,17 @@ html .react-flow .react-flow__edges svg {
   [role="dialog"] :is(.max-sm\:text-\[9px\], .max-sm\:text-\[10px\], .max-md\:text-\[9px\], .max-md\:text-\[10px\]) {
     font-size: 11px;
   }
+}
+
+/* Schermi senza mouse: i comandi che compaiono al passaggio del puntatore (elimina allegato,
+   sposta pagina, modifica voce…) col dito non si vedevano mai. Si mostrano sempre; le icone
+   solo decorative e le barre che si aprono in un altro modo (pointer-events-none) restano
+   nascoste. Due regole separate: un browser senza :has() scarterebbe anche la prima. */
+@media (hover: none) {
+  :is(button, a, [role="button"]).opacity-0[class*="group-hover"][class*=":opacity-100"]:not(.pointer-events-none) { opacity: 1; }
+}
+@media (hover: none) {
+  .opacity-0[class*="group-hover"][class*=":opacity-100"]:not(.pointer-events-none):has(button, a[href]) { opacity: 1; }
 }
 
 /* Telefono: la finestra è una pagina intera (dialog.tsx, FOGLIO_MOBILE) e i suoi bottoni

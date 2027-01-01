@@ -1222,6 +1222,8 @@ export default function SilvioAIPage() {
 
       {/* Sidebar conversazioni (drawer su mobile, colonna che anima la width su desktop) */}
       <aside
+        // Chiuso sta fuori dallo schermo: senza `inert` tastiera e lettori di schermo ci entravano lo stesso.
+        {...(sidebarOpen ? {} : ({ inert: "" } as object))}
         className={cn(
           // Mobile z-50: a z-40 la barra in basso dell'app (stesso livello, più
           // avanti nella pagina) copriva le ultime conversazioni.

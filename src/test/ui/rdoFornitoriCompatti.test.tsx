@@ -65,6 +65,9 @@ beforeEach(() => {
   m.updateSupplier.mockReset();
 });
 afterEach(cleanup);
+// La scadenza dell'offerta finta è il 31/12/2026: senza fermare il calendario, dal giorno dopo la riga dice «Da sollecitare».
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-10T10:00:00Z") }); });
+afterEach(() => { vi.useRealTimers(); });
 const apri = () => render(<MemoryRouter><SupplierRfqDetail /></MemoryRouter>);
 
 it("ogni fornitore è una riga: nome, stato, totale, consegna e «Scegli questo»; i dettagli chiusi", () => {

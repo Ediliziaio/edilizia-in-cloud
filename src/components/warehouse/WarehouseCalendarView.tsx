@@ -120,10 +120,10 @@ export default function WarehouseCalendarView({ items }: WarehouseCalendarViewPr
             <Button variant="outline" size="sm" onClick={goToToday}>
               {t("Oggi")}
             </Button>
-            <Button variant="outline" size="icon" onClick={goToPrevMonth}>
+            <Button aria-label={t("Mese precedente")} variant="outline" size="icon" onClick={goToPrevMonth}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <Button variant="outline" size="icon" onClick={goToNextMonth}>
+            <Button aria-label={t("Mese successivo")} variant="outline" size="icon" onClick={goToNextMonth}>
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>

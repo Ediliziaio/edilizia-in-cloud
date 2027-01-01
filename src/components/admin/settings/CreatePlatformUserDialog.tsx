@@ -355,7 +355,7 @@ export default function CreatePlatformUserDialog({ open, onOpenChange }: Props) 
                 <span className="text-sm text-muted-foreground shrink-0">Password</span>
                 <div className="flex items-center gap-2 min-w-0">
                   <code className="text-sm font-mono bg-background px-2 py-1 rounded border truncate">{temporaryPassword}</code>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={copyPassword}>
+                  <Button aria-label="Copia" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={copyPassword}>
                     {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
                   </Button>
                 </div>
@@ -515,7 +515,7 @@ export default function CreatePlatformUserDialog({ open, onOpenChange }: Props) 
                         placeholder="Min. 8 caratteri"
                         className="h-9 pr-9"
                       />
-                      <Button
+                      <Button aria-label="Mostra password"
                         type="button"
                         variant="ghost"
                         size="icon"

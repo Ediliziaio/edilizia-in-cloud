@@ -92,7 +92,7 @@ export function MezzoMontaggiSection({ mezzoId, companyId, unita, totale, puoMod
               </div>
               {puoModificare && (
                 <div className="flex shrink-0 items-center gap-1">
-                  <Button size="sm" variant="outline" onClick={() => setRientro(r)} className="gap-1">
+                  <Button aria-label={tr("Rientro")} size="sm" variant="outline" onClick={() => setRientro(r)} className="gap-1">
                     <ArrowDownToLine className="h-4 w-4" /><span className="max-sm:hidden">{tr("Rientro")}</span>
                   </Button>
                   <Button size="icon" variant="ghost" className="h-9 w-9 text-muted-foreground hover:text-destructive" onClick={() => setDaEliminare(r)} aria-label={tr("Elimina il montaggio (era uno sbaglio)")}>

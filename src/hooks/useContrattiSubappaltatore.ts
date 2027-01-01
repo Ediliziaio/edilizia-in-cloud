@@ -1,3 +1,4 @@
+import { GIRO_CON_CANALE_MS } from "@/hooks/useSubappaltoRealtime";
 import { useQuery } from "@tanstack/react-query";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,7 +14,7 @@ export function useContrattiSubappaltatore(subId: string | undefined) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: [...chiaviContratti.elenco(subId), companyId],
-    refetchInterval: 10000,
+    refetchInterval: GIRO_CON_CANALE_MS,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("contratti_subappalto" as never)

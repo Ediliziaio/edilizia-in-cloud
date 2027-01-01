@@ -883,7 +883,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
             </Select>}
             <Button variant="outline" className={cn(BOTTONE_SECONDARIO, "shrink-0 max-sm:h-9 xl:hidden")} onClick={() => setFiltersOpen(true)} aria-label={activeFilterCount ? t(activeFilterCount === 1 ? "Filtri giacenze ({n} attivo)" : "Filtri giacenze ({n} attivi)", { n: activeFilterCount }) : t("Filtri giacenze")}><Filter className="h-4 w-4" />{t("Filtri")}{activeFilterCount > 0 && <Badge variant="secondary" className="px-1.5">{activeFilterCount}</Badge>}</Button>
             {/* Il conteggio sta nella barra (26/11/2026): prima aveva una riga tutta sua. */}
-            <p className="whitespace-nowrap text-xs text-muted-foreground tabular-nums" aria-live="polite">{isLoading ? t("Caricamento articoli…") : isError ? t("Elenco non disponibile") : filtered.length === 1 ? t("{n} articolo", { n: 1 }) : t("{n} articoli", { n: filtered.length })}</p>
+            <p className={cn("whitespace-nowrap text-xs text-muted-foreground tabular-nums", isLoading && "max-sm:sr-only")} aria-live="polite">{isLoading ? t("Caricamento articoli…") : isError ? t("Elenco non disponibile") : filtered.length === 1 ? t("{n} articolo", { n: 1 }) : t("{n} articoli", { n: filtered.length })}</p>
           {aZeroNascosti > 0 ? (
             <Button size="sm" variant="ghost" className="h-8 px-2 text-xs text-muted-foreground underline underline-offset-4" onClick={() => cambiaMostraAZero(true)}>{t("Mostra anche {aZeroNascosti} a zero", { aZeroNascosti: String(aZeroNascosti ?? "") })}</Button>
           ) : mostraAZero && !searchQuery && metricFilter === "all" && lottoFilter === "all" && conAZero ? (
@@ -963,7 +963,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
         <div className="min-w-0 space-y-3">
         {/* Table */}
         {isLoading || (metricFilter === "incoming_7d" && arriviLoading) ? (
-          <div className="text-center py-8 text-muted-foreground">{t("Caricamento...")}</div>
+          <div className="min-h-[60vh] text-center py-8 text-muted-foreground">{t("Caricamento...")}</div>
         ) : isError ? (
           <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>{t("Impossibile caricare le giacenze")}</AlertTitle><AlertDescription>{t("I dati non sono disponibili.")} <Button variant="outline" size="sm" onClick={() => void refetch()}>{t("Riprova giacenze")}</Button></AlertDescription></Alert>
         ) : metricFilter === "incoming_7d" && arriviError ? null : filtered.length === 0 && aZeroNascosti > 0 ? (
@@ -1524,7 +1524,7 @@ const StockItemMobileCard = memo(function StockItemMobileCard({
   const disponibile = Number(item.quantity_available ?? item.quantity);
   const valore = valoreGiacenza(item);
   const dettagli = [
-    impegnato > 0 ? t("{n} disponibili", { n: formattaQuantitaMovimento(disponibile) }) : null,
+    t("{n} disponibili", { n: formattaQuantitaMovimento(disponibile) }),
     impegnato > 0 ? t("{n} impegnati", { n: formattaQuantitaMovimento(impegnato) }) : null,
     isLow ? t("sotto il minimo ({n})", { n: formattaQuantitaMovimento(Number(item.min_stock_level)) }) : null,
     item.tracking_mode === "serialized" ? t("con seriali") : null,
@@ -1540,10 +1540,10 @@ const StockItemMobileCard = memo(function StockItemMobileCard({
           className="relative shrink-0 before:absolute before:-inset-3.5 before:content-['']"
         />
       )}
-      <button type="button" className="min-w-0 flex-1 text-left" onClick={onHistory} aria-label={t("Dettaglio {name}", { name: String(item.name ?? "") })}>
+      <button type="button" className="min-h-11 min-w-0 flex-1 rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring" onClick={onHistory} aria-label={t("Dettaglio {name}", { name: String(item.name ?? "") })}>
         <span className="line-clamp-2 text-sm font-medium leading-snug">{item.name}</span>
         {(dettagli || inArrivo) && (
-          <span className={cn("block truncate text-xs", isLow ? "text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>
+          <span className={cn("mt-1 block break-words text-xs leading-relaxed tabular-nums", isLow ? "text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>
             {dettagli}{dettagli && inArrivo ? " · " : ""}{inArrivo ? t("{valore} in arrivo", { valore: formattaQuantitaMovimento(Number(inArrivo.quantita)) }) : ""}
           </span>
         )}

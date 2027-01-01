@@ -149,6 +149,17 @@ describe("Navigazione unica della commessa", () => {
     expect(resolveCantiereView("?vista_cantiere=diario", "section-sopralluoghi")).toBe("sopralluoghi");
     expect(resolveOrderDetailDestination("?tab=panoramica", "#section-assistenza")).toEqual({tab: "cantiere", section: "section-assistenza"});
   });
+  it("apre il giornale dentro Rapportini e lascia la pagina quando si cambia sezione", () => {
+    const vecchio = "?tab=cantiere&vista_cantiere=giornale&pagina=g1";
+    expect(resolveCantiereView(vecchio)).toBe("diario");
+    expect(resolveSezioneDiario(vecchio)).toBe("giornale");
+    const { search } = orderDetailLocation("", { tab: "cantiere", cantiereView: "diario", sezioneDiario: "giornale" });
+    expect(search).toBe("?tab=cantiere&vista_cantiere=diario&sezione=giornale");
+    expect(resolveSezioneDiario(search)).toBe("giornale");
+    expect(resolveSezioneDiario(search, "section-rapportini")).toBe("rapportini");
+    expect(resolveSezioneDiario(vecchio, "section-foto")).toBe("rapportini");
+    expect(orderDetailLocation(vecchio, { tab: "cantiere", cantiereView: "diario" }).search).toBe("?tab=cantiere&vista_cantiere=diario");
+  });
   it("i Rendiconti non sono una scheda: stanno dentro Rapportini, e i vecchi link ci arrivano", () => {
     expect(CANTIERE_VIEWS.map(v => v.value)).not.toContain("rendiconti");
     expect(resolveCantiereView("?vista_cantiere=rendiconti")).toBe("diario");

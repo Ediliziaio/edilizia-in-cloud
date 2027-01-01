@@ -10,6 +10,7 @@
  *
  * Layout snello: tabella scorribile con colonne essenziali + badge status.
  */
+import { useDebounce } from "@/hooks/useDebounce";
 import { useState, useMemo } from "react";
 import { usePermissions } from "@/hooks/usePermissions";
 import {
@@ -93,6 +94,7 @@ function StockUnitsDrilldownSheetSession({
 }: StockUnitsDrilldownSheetProps) {
   const t = useT();
   const [search, setSearch] = useState("");
+  const cercata = useDebounce(search.trim());
   const [statusFilter, setStatusFilter] = useState<StockUnitStatus | "all">("all");
   const [lottoFilter, setLottoFilter] = useState<string>(lottoId ?? "all");
   const [exportOpen, setExportOpen] = useState(false);
@@ -106,13 +108,13 @@ function StockUnitsDrilldownSheetSession({
       stockItemId,
       lottoId: lottoFilter !== "all" ? lottoFilter : undefined,
       status: statusFilter,
-      search,
+      search: cercata,
       limit: 500,
       // Fetch SOLO quando il Sheet è aperto. Senza, la query partiva al mount
       // di /azienda/magazzino anche con Sheet chiuso → 500 row scaricati per nulla.
       enabled: open,
     }),
-    [stockItemId, lottoFilter, statusFilter, search, open],
+    [stockItemId, lottoFilter, statusFilter, cercata, open],
   );
 
   const { data: units = [], isLoading, isError, refetch } = useStockUnitsList(filters);

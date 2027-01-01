@@ -206,7 +206,7 @@ export default function CapitoloSection({
             <Tooltip>
               <TooltipTrigger asChild>
                 <AlertDialogTrigger asChild>
-                  <Button
+                  <Button aria-label={t("Elimina")}
                     variant="ghost"
                     size="icon"
                     className="mr-1 h-8 w-8 shrink-0 text-muted-foreground hover:bg-rose-50 hover:text-rose-600"

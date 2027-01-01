@@ -108,7 +108,7 @@ export function useOrderDetailNavigation(ready: boolean) {
     location.hash,
   );
   const activeCantiereView = resolveCantiereView(location.search, section);
-  const sezioneDiario = resolveSezioneDiario(location.search);
+  const sezioneDiario = resolveSezioneDiario(location.search, section);
   const activeEconomiaView = resolveEconomiaView(location.search, section);
   const activeMaterialiView = resolveMaterialiView(location.search, section);
   const activeCostiView = resolveCostiView(location.search, section);

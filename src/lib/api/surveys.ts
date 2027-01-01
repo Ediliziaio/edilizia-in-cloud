@@ -1,3 +1,4 @@
+import { filtriRicercaContatti, filtriRicercaParole } from "@/lib/ricerca/ricercaContatti";
 import { stageCommercialUpload } from "@/lib/commercial/storage";
 /**
  * src/lib/api/surveys.ts — API client modulo Sopralluoghi
@@ -381,10 +382,11 @@ export async function listCrmContacts(companyId: string, search?: string, limit 
     .from("marketing_contacts")
     .select("id, first_name, last_name, phone, email, address, city")
     .eq("company_id", companyId)
+    // Un contatto nel cestino non si collega a un sopralluogo nuovo.
+    .is("deleted_at", null)
     .order("last_name", { ascending: true })
     .limit(limit);
-  const s = (search ?? "").trim();
-  if (s) q = q.or(`first_name.ilike.%${s}%,last_name.ilike.%${s}%,phone.ilike.%${s}%,email.ilike.%${s}%`);
+  for (const filtro of filtriRicercaContatti(search ?? "")) q = q.or(filtro);
   const { data, error } = await q;
   if (error) {
     console.error("[surveys] listCrmContacts failed", error);
@@ -400,10 +402,10 @@ export async function listCrmOpportunities(companyId: string, search?: string, l
     .from("marketing_opportunities")
     .select("id, name, value, contact_id")
     .eq("company_id", companyId)
+    .is("deleted_at", null)
     .order("name", { ascending: true })
     .limit(limit);
-  const s = (search ?? "").trim();
-  if (s) q = q.ilike("name", `%${s}%`);
+  for (const filtro of filtriRicercaParole(search ?? "", ["name"])) q = q.or(filtro);
   const { data, error } = await q;
   if (error) {
     console.error("[surveys] listCrmOpportunities failed", error);

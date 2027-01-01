@@ -156,7 +156,7 @@ export default function CruscottoDashboardPage() {
         </SelectContent>
       </Select>
 
-      <Button
+      <Button aria-label={t("Aggiorna")}
         variant="outline"
         size="sm"
         className="h-8"

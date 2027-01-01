@@ -112,13 +112,13 @@ export function HrMansioniCatalogDialog({ open, onOpenChange, companyId }: Props
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addResp(); } }}
                     placeholder={t("Aggiungi una responsabilità e premi Invio")}
                   />
-                  <Button type="button" variant="outline" onClick={addResp}><Plus className="h-4 w-4" /></Button>
+                  <Button aria-label={t("Aggiungi")} type="button" variant="outline" onClick={addResp}><Plus className="h-4 w-4" /></Button>
                 </div>
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {(editing.responsabilita ?? []).map((r, i) => (
                     <Badge key={i} variant="secondary" className="gap-1">
                       {r}
-                      <button type="button" onClick={() => removeResp(i)}><X className="h-3 w-3" /></button>
+                      <button aria-label={t("Rimuovi")} type="button" onClick={() => removeResp(i)}><X className="h-3 w-3" /></button>
                     </Badge>
                   ))}
                   {(editing.responsabilita ?? []).length === 0 && (
@@ -148,7 +148,7 @@ export function HrMansioniCatalogDialog({ open, onOpenChange, companyId }: Props
                         value={k.periodo} onChange={(e) => patchKpi(i, { periodo: e.target.value as KpiPeriodo })}>
                         {PERIODI.map((p) => <option key={p} value={p}>{t(p)}</option>)}
                       </UniformSelect>
-                      <button type="button" className="col-span-1 text-destructive flex justify-center" onClick={() => removeKpi(i)}>
+                      <button aria-label={t("Elimina")} type="button" className="col-span-1 text-destructive flex justify-center" onClick={() => removeKpi(i)}>
                         <Trash2 className="h-4 w-4" />
                       </button>
                       <UniformSelect className="col-span-4 h-9 rounded-md border border-input bg-background px-2 text-sm"

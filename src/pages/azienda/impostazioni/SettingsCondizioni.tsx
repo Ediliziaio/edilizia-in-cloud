@@ -293,7 +293,7 @@ export default function SettingsCondizioni() {
                                 <h3 className="text-sm font-medium" title={t(DOVE_SI_USA[ambito])}>{t(NOMI_AMBITI[ambito])}</h3>
                                 <p className="text-xs text-muted-foreground max-sm:hidden">{t(DOVE_SI_USA[ambito])}</p>
                               </div>
-                              <div className="flex shrink-0 items-center gap-1.5">
+                              <div className="flex shrink-0 items-center gap-1.5 max-sm:max-w-full max-sm:flex-wrap">
                                 <StatoTipo ambito={ambito} haModello={!!predefinito} />
                                 {puoCreare && (
                                   <Button variant="ghost" size="sm" className="h-7 px-2 text-xs max-md:h-9" aria-label={t("Nuovo modello: {nome}", { nome: t(NOMI_AMBITI[ambito]) })} onClick={() => nuovo(ambito)}>

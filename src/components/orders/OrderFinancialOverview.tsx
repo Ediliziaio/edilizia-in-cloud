@@ -1,3 +1,4 @@
+import { CostoPreventivoOrigine } from "./CostoPreventivoOrigine";
 import { useProvaCommessa } from "@/hooks/useProvaCommessa";
 import { ProiezioneCommessa, type ContestoProiezione } from "./ProiezioneCommessa";
 import { ImportiClienteCommessa } from "./ImportiClienteCommessa";
@@ -63,6 +64,8 @@ interface Props {
   onOpenOrders?: () => void;
   onOpenCosts?: () => void;
   onOpenSal?: () => void;
+  origineBudget?: { azienda: string; preventivo: string; ambito: string };
+  onOpenLabor?: () => void;
   onOpenBudget?: () => void;
   orderId: string;
   totalAmount: number;
@@ -180,7 +183,12 @@ function Numeri(props: Props & {
     : loading
       ? t("Caricamento costi…")
       : quality.status === "ready" ? t("Sui costi registrati") : quality.issues[0]?.label ?? quality.label;
-  const budgetCompleto = previstoReady && !!numeri.previsto && !previsto.senzaFaseIncompleto && previsto.lavorazioniSenzaPrevisto === 0;
+  const n = previsto.senzaBudgetPersonale;
+  const manodopera = n == null
+    ? quality.issues.find(i => i.code === "labor_without_budget")?.label
+    : n > 0 ? t(n === 1 ? "1 assegnazione di manodopera senza costo previsto" : "{n} assegnazioni di manodopera senza costo previsto", { n }) : null;
+  const verificaFasi = props.controlli?.esito?.controlli.find(c => c.codice === "lavorazioni_senza_previsto");
+  const budgetCompleto = !manodopera && !verificaFasi && previstoReady && !!numeri.previsto && !previsto.senzaFaseIncompleto && previsto.lavorazioniSenzaPrevisto === 0;
   const fine = budgetCompleto && realeReady ? numeri.aFinire : null;
   // «Costi registrati» parla solo di costi registrati: gli ordini aperti si leggono in testata, con la loro cifra.
   // Prima il cerchio li contava e la stessa cifra diceva 70% qui e 64% nelle altre schede (23/12/2026).
@@ -224,7 +232,8 @@ function Numeri(props: Props & {
       : previsto.senzaFaseIncompleto ? t("Voci senza fase da completare")
       : numeri.previsto.lavorazioniSenzaPrevisto > 0
         ? t("Budget incompleto · {n} di {totale} lavorazioni da verificare", { n: numeri.previsto.lavorazioniSenzaPrevisto, totale: previsto.lavorazioni })
-        : t("Dalle lavorazioni e dalle provvigioni");
+        : manodopera ? t("Manodopera senza costo previsto")
+        : verificaFasi ? t("Lavorazioni da verificare") : t("Dalle lavorazioni e dalle provvigioni");
   const margineIgnoto = !budgetCompleto || !costiReady || ricavo <= 0;
   const toneMargine = (m: number, parziale: boolean) => (m < 0 ? "text-red-700 dark:text-red-300" : parziale ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300");
 
@@ -243,7 +252,9 @@ function Numeri(props: Props & {
   // numeri si legge che è da calcolare. Il trattino resta solo finché si carica o se la lettura fallisce.
   const daCalcolare: Vuoto = { testo: t("Da calcolare") };
   const senzaImporto: Vuoto | undefined = ricavo <= 0 ? { testo: t("Importo da definire"), daFare: !!props.onSetAmount } : undefined;
-  const senzaBudget: Vuoto | undefined = previstoReady && !budgetCompleto ? { testo: props.puoCompletare ? t("Completa il budget") : t("Da completare"), daFare: props.puoCompletare } : undefined;
+  const parziale = previstoReady && costiReady && canViewCosts && !budgetCompleto && numeri.previsto
+    ? t("{importo} · Parziale", { importo: formatCurrency(numeri.previsto.costo) }) : null;
+  const senzaBudget: Vuoto | undefined = previstoReady && !budgetCompleto && !parziale ? { testo: props.puoCompletare ? t("Completa il budget") : t("Da completare"), daFare: props.puoCompletare } : undefined;
   const senzaMargine = previstoReady && costiReady && (!numeri.previsto || margineIgnoto) ? daCalcolare : undefined;
   const senzaSal: Vuoto | undefined = props.salConfermato == null && props.salAssenti ? { testo: t("Nessun SAL") } : undefined;
   const senzaMargineSal = costiReady && distinzioneDisponibile && !(confronto && margineSalVisibile) ? daCalcolare : undefined;
@@ -272,6 +283,9 @@ function Numeri(props: Props & {
         <Button type="button" size="sm" variant="ghost" className="h-9 text-xs" onClick={() => void props.letturaConto?.aggiorna()}><RefreshCw aria-hidden="true" />{t("Aggiorna")}</Button>
       </div>
   );
+  const altreAnomalie = quality.issues.filter(i => i.code !== "labor_without_budget");
+  const verificaBudget = previstoReady && costiReady && !budgetCompleto;
+  const dettaglioFasi = verificaFasi || previsto.lavorazioniSenzaPrevisto > 0 || previsto.senzaFaseIncompleto || !numeri.previsto;
   const dettagli = andamento && verifiche && (
     <section aria-label={t("Importi")} className="border-t text-xs">
       {props.proiezione && props.letturaConto?.foto && realeReady && registrati != null ?
@@ -280,7 +294,37 @@ function Numeri(props: Props & {
           avanzamento={props.chiusa ? 100 : props.avanzamentoPct ?? null} ricavo={actual.revenue} registrati={registrati}
           budget={budgetCompleto ? numeri.previsto?.costo ?? null : null}
           saldo={saldo} consumi={!!props.leggiConsumi} parziale={!!daVerificare || quality.status !== "ready"} /> : <div className="space-y-2 pt-2">{maturato}{azioni}</div>}
-      {(daVerificare || quality.status !== "ready") && <p role="status" className="mt-1 text-amber-800 dark:text-amber-300">{t("Dati parziali")} · {quality.issues[0]?.label ?? t("Verifica SAL e costi")}</p>}
+      {verificaBudget && <details className="mt-1 rounded-lg border border-amber-200 bg-amber-50/60 px-3 text-xs dark:border-amber-800 dark:bg-amber-950/20">
+        <summary className="cursor-pointer py-3 font-semibold text-amber-900 dark:text-amber-200">
+          {t("Budget da completare")} · {t("Verifica dati")}
+        </summary>
+        <div className="space-y-2 pb-2">
+          {previsto.previsto && <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+            {([["Materiali", previsto.previsto.materiali], ["Manodopera", previsto.previsto.manodopera], ["Ditte", previsto.previsto.ditte], ["Provvigioni", actual.commissions]] as const)
+              .map(([nome, valore]) => valore > 0 && <span key={nome}>{t(nome)} <strong>{formatCurrency(valore)}</strong></span>)}
+          </div>}
+          {props.origineBudget && <CostoPreventivoOrigine {...props.origineBudget} lavori={previsto.costo} />}
+          {dettaglioFasi && <div className="border-t pt-2">
+            <strong>{verificaFasi ? t(verificaFasi.frase, verificaFasi.parametri) : previstoHint}</strong>
+            {verificaFasi && <p>{t(verificaFasi.spiegazione)}</p>}
+            <ul className="mt-1 list-disc ps-4">
+              {previsto.perLavorazione?.filter(f => verificaFasi?.ids.includes(f.id) || f.costoPrevisto <= 0 || f.costoIncompleto)
+                .map(f => <li key={f.id}>{f.nome}</li>)}
+            </ul>
+            {props.onOpenBudget && <button type="button" className="min-h-10 font-semibold text-primary underline" onClick={props.onOpenBudget}>
+              {props.puoCompletare ? t("Completa lavorazioni") : t("Vedi lavorazioni")}
+            </button>}
+          </div>}
+          {manodopera && <div className="flex flex-wrap items-center justify-between gap-x-3 border-t">
+            <strong>{manodopera}</strong>
+            {props.onOpenLabor && <button type="button" className="min-h-10 font-semibold text-primary underline" onClick={props.onOpenLabor}>
+              {props.puoCompletare ? t("Completa manodopera") : t("Vedi manodopera")}
+            </button>}
+          </div>}
+        </div>
+      </details>}
+      {(altreAnomalie.length > 0 || daVerificare || (!verificaBudget && quality.status !== "ready")) &&
+        <p role="status" className="mt-1 text-amber-800 dark:text-amber-300">{t("Dati parziali")} · {altreAnomalie[0]?.label ?? t("Verifica SAL e costi")}</p>}
       {!!props.letturaConto?.foto?.acquisti.rientri && <p className="mt-1 text-xs text-muted-foreground">
         {t("Rientro in magazzino")} · −{formatCurrency(props.letturaConto.foto.acquisti.rientri)} · {t("Senza IVA")}
       </p>}
@@ -291,16 +335,9 @@ function Numeri(props: Props & {
         <summary className="cursor-pointer py-3">{t("Materiali")} · {t("Stima")} · {t("Consumo")} / {t("Da fatturare")} / {t("Residuo")}</summary>
         {consumi && <ConsumiAcquisti orderId={props.orderId} ordini={impegni.data.dettaglio} />}
       </details>}
-      {verifiche.esito?.controlli.map(c => <details key={c.codice} className="mt-1 border-t text-xs">
+      {verifiche.esito?.controlli.filter(c => !verificaBudget || c.codice !== "lavorazioni_senza_previsto").map(c => <details key={c.codice} className="mt-1 border-t text-xs">
         <summary className="cursor-pointer py-3">{t(c.frase, c.parametri)} · {c.importo == null ? t("Da verificare") : (c.importoStimato ? "≈ " : "") + formatCurrency(c.importo)}</summary>
         <p>{t(c.spiegazione)}</p>
-        {c.codice === "lavorazioni_senza_previsto" && !previsto.isLoading && !previsto.isError && (
-          <ul className="mt-1 list-disc space-y-1 ps-4">
-            {previsto.perLavorazione.filter(f => c.ids.includes(f.id)).map(f => (
-              <li key={f.id}>{f.nome}</li>
-            ))}
-          </ul>
-        )}
         <button type="button" className="min-h-10 underline" onClick={props.onOpenStatement ?? props.onOpenEconomics}>{t("Conto economico")}</button>
       </details>)}
     </section>
@@ -329,7 +366,7 @@ function Numeri(props: Props & {
             <Cella icona={FileText} aside={imposta(importi.contratto?.iva)} label={contrattoLordo ? t("Contratto con IVA") : t("Contratto")} value={formatCurrency(contrattoLordo ? contrattoConIva : ricavo)} vuoto={senzaImporto} hint={senzaImporto ? (props.onSetAmount ? t("Inserisci il totale concordato per il contratto.") : "") : `${contrattoLordo ? t("Imponibile {importo}", { importo: formatCurrency(ricavo) }) : contrattoConIva == null ? t("Importo da verificare") : t("IVA inclusa {importo}", { importo: formatCurrency(contrattoConIva) })} · ${etichettaIva}${Math.abs(actual.approvedVariations) > 0.005 ? ` · ${t("lavori extra {segno}{importo}", { segno: actual.approvedVariations > 0 ? "+" : "−", importo: formatCurrency(Math.abs(actual.approvedVariations)) })}` : ""}`} onClick={senzaImporto && props.onSetAmount ? props.onSetAmount : props.onOpenPayments} />
           )}
           {canViewMargins && <>
-            <Cella icona={Calculator} label={t("Costo previsto")} secondario vuoto={senzaBudget} value={budgetCompleto && numeri.previsto ? formatCurrency(numeri.previsto.costo) : "—"} hint={conQuota(costoSulContratto, previstoHint)}
+            <Cella icona={Calculator} label={t("Costo previsto")} secondario vuoto={senzaBudget} tone={parziale ? "text-amber-800 dark:text-amber-300" : undefined} value={parziale ?? (budgetCompleto && numeri.previsto ? formatCurrency(numeri.previsto.costo) : "—")} hint={conQuota(costoSulContratto, previstoHint)}
               cerchio={canViewAmounts ? { nome: `${t("Costo previsto")} · ${delContratto}`, valore: costoSulContratto, colore: (costoSulContratto ?? 0) > 100 ? "rosso" : "blu" } : undefined} quotaRidotta={null} onClick={props.onOpenBudget ?? props.onOpenEconomics} />
             <Cella
               icona={TrendingUp}

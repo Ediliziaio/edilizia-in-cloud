@@ -11,6 +11,7 @@
  * fattura a fine mese tutte le consegne): ognuno prende la sua quota
  * dell'imponibile, e quello che avanza resta un costo generale.
  */
+import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -77,17 +78,15 @@ function SceltaOrdiniFattura({
   const { data: ordini = [], isLoading } = useQuery({
     queryKey: ["oda-candidati-fattura", companyId],
     enabled: open && !!companyId,
-    queryFn: async () => {
-      const { data, error } = await (supabase as any)
+    // Tutti gli ordini emessi, a pagine: il suggerimento per fornitore e importo deve poterli confrontare tutti.
+    queryFn: () => loadCatalogPages<OdaCandidato>((da, a) => (supabase as any)
         .from("purchase_orders")
         .select("id, oda_number, status, issue_date, subtotal, total, supplier:suppliers(name, vat_number, fiscal_code)")
         .eq("company_id", companyId)
         .in("status", [...ODA_STATI_EMESSI])
         .order("issue_date", { ascending: false })
-        .limit(100);
-      if (error) throw error;
-      return (data ?? []) as OdaCandidato[];
-    },
+        .order("id")
+        .range(da, a), 1000),
     staleTime: 30_000,
   });
 

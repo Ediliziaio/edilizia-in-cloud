@@ -1,12 +1,17 @@
 /**
  * Un elenco del superadmin: tabella vera da tablet in su (una riga per voce, un dato per colonna, se non ci sta si
- * trascina di lato e i comandi restano in vista), righe compatte da telefono. Le colonne si scrivono una volta sola per tutt'e due.
+ * trascina di lato e i comandi restano in vista), righe compatte da telefono. Le colonne si scrivono una volta sola per tutt'e due,
+ * e si disegna solo la forma che si vede.
  */
 import { Fragment, useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { ApriRiga } from "./Pezzi";
+
+/** Oltre queste righe il telefono disegna solo quelle vicine allo schermo: i campi di sistema sono più di novecento. */
+const RIGHE_TANTE = 100;
 
 export interface ColonnaElenco<T> {
   titolo: string;
@@ -44,6 +49,8 @@ export function ElencoTabella<T>({ nome, colonne, righe, chiave, comandi, dettag
   gruppo?: (riga: NoInfer<T>) => { nome: string; totale?: ReactNode };
 }) {
   const [aperta, setAperta] = useState<string | null>(null);
+  const telefono = useIsMobile();
+  const tante = righe.length > RIGHE_TANTE;
   const eAperta = (id: string) => aperte ? aperte.has(id) : aperta === id;
   const apri = (id: string) => onApri ? onApri(id) : setAperta(aperta === id ? null : id);
   const viste = colonne.filter((c): c is ColonnaElenco<T> => !!c);
@@ -54,7 +61,7 @@ export function ElencoTabella<T>({ nome, colonne, righe, chiave, comandi, dettag
 
   return (
     <>
-      <ul aria-label={nome} className="divide-y md:hidden">
+      {telefono && <ul aria-label={nome} className="divide-y">
         {righe.map((riga, i) => {
           const id = chiave(riga);
           const extra = dettaglio?.(riga);
@@ -62,7 +69,7 @@ export function ElencoTabella<T>({ nome, colonne, righe, chiave, comandi, dettag
           return (
             <Fragment key={id}>
             {nuovo && <li className="flex items-baseline justify-between gap-2 bg-muted/50 px-3 py-1.5 text-xs font-semibold"><span className="min-w-0 truncate">{nuovo.nome}</span><span className="shrink-0 tabular-nums">{nuovo.totale}</span></li>}
-            <li data-riga={id} onClick={tocco(riga)} className={cn("space-y-1.5 px-3 py-2.5 text-xs", onRiga && "cursor-pointer", scelta === id && "bg-orange-50/60 dark:bg-white/5", classeRiga?.(riga))}>
+            <li data-riga={id} onClick={tocco(riga)} className={cn("space-y-1.5 px-3 py-2.5 text-xs", tante && "[contain-intrinsic-size:auto_5.5rem] [content-visibility:auto]", onRiga && "cursor-pointer", scelta === id && "bg-orange-50/60 dark:bg-white/5", classeRiga?.(riga))}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1 break-words text-sm font-medium">{prima.cella(riga)}</div>
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -82,8 +89,8 @@ export function ElencoTabella<T>({ nome, colonne, righe, chiave, comandi, dettag
             </Fragment>
           );
         })}
-      </ul>
-      <Table wrapperClassName="hidden md:block" aria-label={nome}>
+      </ul>}
+      {!telefono && <Table aria-label={nome}>
         <TableHeader>
           <TableRow className="whitespace-nowrap">
             {dettaglio && <TableHead className="w-10"><span className="sr-only">Dettagli</span></TableHead>}
@@ -122,7 +129,7 @@ export function ElencoTabella<T>({ nome, colonne, righe, chiave, comandi, dettag
             );
           })}
         </TableBody>
-      </Table>
+      </Table>}
     </>
   );
 }

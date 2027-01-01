@@ -440,7 +440,7 @@ function TaskFormCampo({
     <div className="fixed inset-0 z-[60] bg-background flex flex-col">
       {/* Header */}
       <div className="flex items-center gap-3 px-4 h-14 border-b shrink-0">
-        <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-muted">
+        <button aria-label={t("Chiudi")} onClick={onClose} className="p-1.5 rounded-lg hover:bg-muted">
           <X className="w-5 h-5" />
         </button>
         <h2 className="text-base font-semibold flex-1">

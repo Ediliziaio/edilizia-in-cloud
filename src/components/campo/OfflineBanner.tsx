@@ -128,8 +128,9 @@ export default function OfflineBanner(): JSX.Element | null {
       onClick={() => void retry()}>{t("Riprova invio")}</button>}
   </div>;
 
-  // Online + syncing: banner verde
-  if (isSyncing || queueCount > 0) {
+  // C'è qualcosa da inviare: banner verde. Il controllo che si fa a ogni apertura, con la coda vuota, non si dice:
+  // il banner compariva per un istante e la pagina saltava giù e su.
+  if (queueCount > 0) {
     return (
       <div
         role="status"

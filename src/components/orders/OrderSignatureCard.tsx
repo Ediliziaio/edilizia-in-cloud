@@ -106,7 +106,7 @@ export function OrderSignatureCard({ orderId, customerEmail, customerName }: Ord
           <PenTool className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
           <span className="truncate">{t("Firma Digitale")}</span>
         </CardTitle>
-        <Button size="sm" onClick={() => { setEmail(emailVera(customerEmail) ?? ""); setName(customerName || ""); setDialogOpen(true); }} className="shrink-0">
+        <Button aria-label={t("Richiedi firma")} size="sm" onClick={() => { setEmail(emailVera(customerEmail) ?? ""); setName(customerName || ""); setDialogOpen(true); }} className="shrink-0">
           <Send className="h-4 w-4" />
           <span className="hidden sm:inline ml-1">{t("Richiedi firma")}</span>
         </Button>

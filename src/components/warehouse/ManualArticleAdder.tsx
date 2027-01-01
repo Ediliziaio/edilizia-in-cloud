@@ -644,7 +644,7 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
                           placeholder={tr("Codice univoco del pezzo + Invio (oppure scansiona)")}
                           className="h-7 text-xs font-mono"
                         />
-                        <Button
+                        <Button aria-label={tr("Aggiungi")}
                           type="button"
                           size="sm"
                           variant="outline"

@@ -61,7 +61,7 @@ export function PathPreviewPanel({ activity, onActivityChange, result, trackOpen
           <Route className="h-4 w-4 text-orange-500" />
           <span className="text-sm font-semibold">Anteprima percorso</span>
         </div>
-        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={onClose}><X className="h-4 w-4" /></Button>
+        <Button aria-label="Chiudi" size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={onClose}><X className="h-4 w-4" /></Button>
       </div>
 
       <div className="flex-1 space-y-3 overflow-y-auto p-3">

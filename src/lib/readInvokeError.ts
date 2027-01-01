@@ -3,6 +3,13 @@
 // non-2xx status code", il motivo (cap raggiunto, numero non su WhatsApp...) sta
 // nel body della risposta.
 
+// Quando la risposta non dice il motivo, la frase inglese di supabase-js non spiega niente a chi legge.
+function senzaMotivo(error: unknown): string {
+  const messaggio = (error as Error)?.message;
+  if (!messaggio) return "Errore imprevisto";
+  return /non-2xx status code/i.test(messaggio) ? "il servizio non ha risposto" : messaggio;
+}
+
 export async function readInvokeError(error: unknown): Promise<string> {
   try {
     const ctx = (error as { context?: Response }).context;
@@ -11,7 +18,7 @@ export async function readInvokeError(error: unknown): Promise<string> {
       if (body?.error) return body.error;
     }
   } catch { /* ignore */ }
-  return (error as Error)?.message ?? "Errore imprevisto";
+  return senzaMotivo(error);
 }
 
 // Come readInvokeError, ma aggiunge il motivo tecnico («details») quando la
@@ -25,5 +32,5 @@ export async function readInvokeErrorConDettagli(error: unknown): Promise<string
       if (body?.error) return body.details ? `${body.error} — ${body.details}` : body.error;
     }
   } catch { /* ignore */ }
-  return (error as Error)?.message ?? "Errore imprevisto";
+  return senzaMotivo(error);
 }

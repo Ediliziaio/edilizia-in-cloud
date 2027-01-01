@@ -328,7 +328,7 @@ function VariantRow({
       <TooltipProvider delayDuration={300}>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button
+            <Button aria-label={t("Elimina")}
               type="button"
               variant="ghost"
               size="icon"

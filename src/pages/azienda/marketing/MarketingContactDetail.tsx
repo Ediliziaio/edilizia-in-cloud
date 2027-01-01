@@ -1046,7 +1046,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 {canEditContacts && (
                 <Popover open={tagPopoverOpen} onOpenChange={setTagPopoverOpen}>
                   <PopoverTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-5 w-5">
+                    <Button aria-label={tr("Aggiungi")} variant="ghost" size="icon" className="h-5 w-5">
                       <Plus className="h-3 w-3" />
                     </Button>
                   </PopoverTrigger>
@@ -1599,7 +1599,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                   }}
                   className="border bg-background shadow-none text-sm leading-relaxed py-2 flex-1"
                 />
-                <Button
+                <Button aria-label={tr("Invia")}
                   size="icon"
                   className="h-9 w-9 shrink-0 self-end"
                   disabled={!messageText.trim() || sendMessage.isPending}
@@ -2190,7 +2190,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 </Button>
               )}
             </div>
-            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setRightTab(null)}>
+            <Button aria-label={tr("Chiudi")} variant="ghost" size="icon" className="h-6 w-6" onClick={() => setRightTab(null)}>
               <X className="h-3.5 w-3.5" />
             </Button>
           </div>

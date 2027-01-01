@@ -84,15 +84,11 @@ describe("Admin QoL improvements — round 1", () => {
       expect(bottomNavSource).toContain('href: "/admin/cs?tab=assistenza"');
     });
 
-    // 2026-08: l'AI non e' piu' una voce dell'elenco ma il pulsante centrale
-    // in rilievo, come nella bottom nav azienda (commit "Superadmin mobile:
-    // bottom nav azienda-style (AI al centro)"). Piu' in evidenza di prima,
-    // non rimossa: il test segue lo slot dedicato invece del vecchio NavItem.
-    it("ha l'AI come pulsante centrale in rilievo", () => {
-      expect(bottomNavSource).toContain('slot.type === "ai"');
-      expect(bottomNavSource).toContain('to="/admin/ai"');
-      // L'etichetta resta visibile sotto l'icona.
-      expect(bottomNavSource).toMatch(/>\s*AI\s*<\/span>/);
+    // 01/01/2027: niente AI al centro della barra, per scelta del titolare. Si apre dal menu «App».
+    it("non ha l'AI nella barra, ma resta nel menu App", () => {
+      expect(bottomNavSource).not.toContain("/admin/ai");
+      expect(bottomNavSource).not.toContain("SilvioVivo");
+      expect(readFileSync("src/config/adminNav.ts", "utf8")).toContain('url: "/admin/ai"');
     });
 
     it("supporta matchPrefixes per active state su URL con query string", () => {

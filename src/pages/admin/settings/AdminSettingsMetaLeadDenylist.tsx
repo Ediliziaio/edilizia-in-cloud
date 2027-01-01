@@ -8,9 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -20,7 +18,6 @@ import { Plus, Trash2, Filter, Loader2 } from "lucide-react";
 import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
 import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
-import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 
@@ -171,40 +168,29 @@ export default function AdminSettingsMetaLeadDenylist() {
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
           ) : rows.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Pattern</TableHead>
-                  <TableHead>Etichetta</TableHead>
-                  <TableHead>Attivo</TableHead>
-                  <TableHead>Aggiunto il</TableHead>
-                  <TableHead><span className="sr-only">Rimuovi</span></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((item) => (
-                  <TableRow key={item.id} className={cn("whitespace-nowrap", !item.is_active && "text-muted-foreground")}>
-                    <TableCell className="font-mono text-xs">{item.pattern}</TableCell>
-                    <TableCell className="max-w-80 truncate text-muted-foreground" title={item.label ?? undefined}>{item.label || "—"}</TableCell>
-                    <TableCell>
-                      <Switch
-                        checked={item.is_active}
-                        onCheckedChange={(v) => toggleMutation.mutate({ id: item.id, is_active: v })}
-                        aria-label={item.is_active ? `Disattiva ${item.pattern}` : `Attiva ${item.pattern}`}
-                      />
-                    </TableCell>
-                    <TableCell className="tabular-nums text-muted-foreground">
-                      {format(new Date(item.created_at), "dd/MM/yyyy HH:mm", { locale: it })}
-                    </TableCell>
-                    <TableCell className="py-1 text-right">
-                      <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Rimuovi ${item.pattern}`} onClick={() => setDeleteTarget(item)}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <ElencoTabella
+              nome="Parole che scartano un contatto"
+              righe={rows}
+              chiave={(item) => item.id}
+              classeRiga={(item) => !item.is_active && "text-muted-foreground"}
+              colonne={[
+                { titolo: "Pattern", cella: (item) => <span className="font-mono text-xs">{item.pattern}</span> },
+                { titolo: "Etichetta", telefono: "intera", classe: "max-w-80 truncate text-muted-foreground", suggerimento: (item) => item.label, cella: (item) => item.label || "—" },
+                { titolo: "Attivo", telefono: "destra", cella: (item) => (
+                  <Switch
+                    checked={item.is_active}
+                    onCheckedChange={(v) => toggleMutation.mutate({ id: item.id, is_active: v })}
+                    aria-label={item.is_active ? `Disattiva ${item.pattern}` : `Attiva ${item.pattern}`}
+                  />
+                ) },
+                { titolo: "Aggiunto il", classe: "tabular-nums text-muted-foreground", cella: (item) => format(new Date(item.created_at), "dd/MM/yyyy HH:mm", { locale: it }) },
+              ]}
+              comandi={(item) => (
+                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Rimuovi ${item.pattern}`} onClick={() => setDeleteTarget(item)}>
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              )}
+            />
           ) : (
             <StatoVuoto icona={Filter} titolo="Nessun pattern" testo="Con la lista vuota l'import applica comunque i pattern di reclutamento di default (fallback nel codice dell'edge)." />
           )}

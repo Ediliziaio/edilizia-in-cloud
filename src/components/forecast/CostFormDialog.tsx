@@ -534,7 +534,7 @@ export function CostFormDialog({
                         placeholder="%"
                       />
                       <span className="text-xs text-muted-foreground">%</span>
-                      <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => removeAlloc(i)}>
+                      <Button aria-label={t("Elimina")} type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => removeAlloc(i)}>
                         <Trash2 className="h-3 w-3 text-destructive" />
                       </Button>
                     </div>

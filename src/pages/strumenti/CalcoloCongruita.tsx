@@ -145,7 +145,7 @@ export default function CalcoloCongruita() {
 
           <fieldset className="sm:col-span-2">
             <legend className="text-sm font-medium text-gray-800">Tipo di lavori</legend>
-            <div className="mt-2 flex gap-2">
+            <div className="mt-2 flex flex-wrap gap-2">
               {[
                 { v: false, l: "Privati" },
                 { v: true, l: "Pubblici" },

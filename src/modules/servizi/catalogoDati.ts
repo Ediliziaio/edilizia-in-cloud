@@ -46,7 +46,6 @@ export const servizi = [
       "Visura camerale ordinaria",
       "Visura camerale storica",
       "Visura catastale",
-      "Estratto di mappa",
       "Elaborato planimetrico",
       "Bilancio aziendale",
       "Ispezione ipotecaria",

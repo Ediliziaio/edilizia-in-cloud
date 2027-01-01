@@ -73,13 +73,13 @@ export function PercorsoTecnico({
         </div>
 
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={prevDay}>
+          <Button aria-label={t("Giorno precedente")} variant="ghost" size="icon" className="h-7 w-7" onClick={prevDay}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <span className="text-xs min-w-[80px] text-center">
             {format(selectedDate, "d MMM yyyy", { locale: dateFnsCampo() })}
           </span>
-          <Button
+          <Button aria-label={t("Giorno successivo")}
             variant="ghost"
             size="icon"
             className="h-7 w-7"

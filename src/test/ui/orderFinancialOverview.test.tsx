@@ -5,7 +5,7 @@ import { OrderFinancialOverview } from "@/components/orders/OrderFinancialOvervi
 const state = vi.hoisted(() => ({
   controlli: [] as { codice: string; ids: string[]; frase: string; spiegazione: string }[],
   pending: false, error: false, costs: 400, margin: 600, pct: 60, commissions: 0, revenue: 1000, variazioni: 0, hook: vi.fn(),
-  previsto: { costo: 300, lavorazioni: 3, lavorazioniSenzaPrevisto: 0, isLoading: false, isError: false, perLavorazione: [] as { id: string; nome: string }[] },
+  previsto: { senzaBudgetPersonale: undefined as number | undefined, costo: 300, lavorazioni: 3, lavorazioniSenzaPrevisto: 0, isLoading: false, isError: false, perLavorazione: [] as { id: string; nome: string }[] },
   daPagare: 150,
   impegno: 0,
 }));
@@ -495,4 +495,36 @@ it("elenca solo le lavorazioni indicate dal controllo sul previsto", () => {
   fireEvent.click(screen.getByText("Completa le lavorazioni").closest("details")!.querySelector("summary")!);
   expect(screen.getByText("Posa serramenti")).toBeVisible();
   expect(screen.queryByText("Demolizioni")).toBeNull();
+});
+
+it("un solo avviso chiuso, con le due destinazioni e il costo parziale senza margine", () => {
+  state.previsto = { ...state.previsto, costo: 4912, senzaBudgetPersonale: 4, lavorazioniSenzaPrevisto: 3 };
+  const props = mount({ andamento: true, canViewCosts: true, puoCompletare: true, onOpenLabor: vi.fn(), onOpenBudget: vi.fn(),
+    letturaConto: { stato: "pronto", aggiorna: vi.fn(async () => {}) } });
+  expect(cella("Costo previsto")).toHaveTextContent("4.912,00 € · Parziale");
+  expect(cella("Margine previsto")).toHaveTextContent("Da calcolare");
+  const avviso = screen.getByText(/Budget da completare/);
+  expect(avviso.closest("details")).not.toHaveAttribute("open");
+  fireEvent.click(avviso);
+  expect(screen.getByText(/4 assegnazioni di manodopera/)).toBeVisible();
+  fireEvent.click(screen.getByText("Completa manodopera"));
+  fireEvent.click(screen.getByText("Completa lavorazioni"));
+  expect(props.onOpenLabor).toHaveBeenCalledOnce();
+  expect(props.onOpenBudget).toHaveBeenCalledOnce();
+});
+
+it("anche una sola assegnazione scoperta rende il previsto parziale, senza invitare chi può solo leggere", () => {
+  state.previsto.senzaBudgetPersonale = 1;
+  mount({ andamento: true, canViewCosts: true, onOpenLabor: vi.fn(),
+    letturaConto: { stato: "pronto", aggiorna: vi.fn(async () => {}) } });
+  expect(cella("Margine previsto")).toHaveTextContent("Da calcolare");
+  fireEvent.click(screen.getByText(/Budget da completare/));
+  expect(screen.getByText("Vedi manodopera")).toBeVisible();
+  expect(screen.queryByText("Completa manodopera")).toBeNull();
+});
+
+it("quando il budget è completo l'avviso scompare", () => {
+  state.previsto.senzaBudgetPersonale = 0;
+  mount({ andamento: true, canViewCosts: true, letturaConto: { stato: "pronto", aggiorna: vi.fn(async () => {}) } });
+  expect(screen.queryByText(/Budget da completare/)).toBeNull();
 });
