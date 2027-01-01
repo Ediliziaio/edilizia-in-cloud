@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Card, CardContent } from "@/components/ui/card";
+import { Clock3, ChevronRight } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 
 type BillingMode = "fabbrica_paga" | "reseller_paga";
-type StatusFilter = "all" | "active" | "suspended" | "trial";
+type StatusFilter = "due" | "expired" | "all" | "active" | "suspended" | "trial";
 type BillingFilter = "all" | "comped" | "paid";
 
 interface Rivenditore {
@@ -58,6 +58,7 @@ export default function ProduttoreDashboard() {
   const qc = useQueryClient();
   const { data: plans = [] } = useResellerPlans();
   const [plan, setPlanFilter] = useState("");
+  const [filtriAperti, setFiltriAperti] = useState(false);
   const [ordine, setOrdine] = useState("recenti");
   const [change, setChange] = useState<{ r: Rivenditore; nuovo: ResellerPlan | boolean } | null>(null);
   const [open, setOpen] = useState(false);
@@ -172,6 +173,15 @@ export default function ProduttoreDashboard() {
   const prove = rivenditori.filter(inProva);
   const [oggi] = useState(Date.now);
   const giorni = (r: Rivenditore) => r.trial_ends_at ? Math.ceil((Date.parse(r.trial_ends_at) - oggi) / 86400000) : null;
+  const scadenza = (r: Rivenditore) => {
+    const restano = giorni(r);
+    if (!inProva(r) || restano === null) return null;
+    if (restano <= 0) return "expired";
+    if (restano <= 7) return "due";
+    return null;
+  };
+  const urgenti = prove.filter(r => scadenza(r) === "due").length;
+  const scadute = prove.filter(r => scadenza(r) === "expired").length;
   const nuovi = rivenditori.filter(r => Date.parse(r.created_at) >= oggi - 30 * 86400000).length;
   const prima = rivenditori.filter(r => Date.parse(r.created_at) >= oggi - 60 * 86400000 && Date.parse(r.created_at) < oggi - 30 * 86400000).length;
   const dopo = change ? costo(change.r, typeof change.nuovo === "boolean" ? change.r.plan_price : change.nuovo.price_monthly,
@@ -180,6 +190,7 @@ export default function ProduttoreDashboard() {
 
   const ql = q.trim().toLowerCase();
   const filtered = rivenditori.filter((r) => {
+    if ((statusFilter === "due" || statusFilter === "expired") && scadenza(r) !== statusFilter) return false;
     if (plan && r.subscription_plan_id !== plan) return false;
     if (statusFilter === "trial" && !inProva(r)) return false;
     if (ql && !r.name.toLowerCase().includes(ql)) return false;
@@ -198,11 +209,19 @@ export default function ProduttoreDashboard() {
     (setPlan.isPending && setPlan.variables?.id === id) ||
     (setStatus.isPending && setStatus.variables?.id === id);
 
+  const nFiltri = [plan, statusFilter !== "all", billingFilter !== "all", ordine !== "recenti"].filter(Boolean).length;
   const resetFilters = () => { setQ(""); setPlanFilter(""); setOrdine("recenti"); setStatusFilter("all"); setBillingFilter("all"); };
+
+  function mostra(stato: StatusFilter, pagamento: BillingFilter = "all") {
+    resetFilters();
+    setStatusFilter(stato);
+    setBillingFilter(pagamento);
+    if (["trial", "due", "expired"].includes(stato)) setOrdine("scadenza");
+  }
 
   return (
     <div className="mx-auto max-w-6xl p-3 sm:p-6">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-slate-950 p-5 text-white sm:p-7">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-blue-900 p-5 text-white sm:p-7">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
             <Users className="h-6 w-6" /> I tuoi rivenditori
@@ -217,17 +236,33 @@ export default function ProduttoreDashboard() {
       </div>
 
       {/* KPI */}
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard icon={<Building2 className="h-5 w-5" />} value={rivenditori.length} label="Rivenditori" tone="default" loading={isLoading} />
-        <StatCard icon={<CheckCircle2 className="h-5 w-5" />} value={attivi} label="Attivi" tone="emerald" loading={isLoading} />
-        <StatCard icon={<Factory className="h-5 w-5" />} value={comped} label="Paghi tu" sub={`~${formatEuro(youPayMonthly)}/mese`} tone="amber" loading={isLoading} />
-        <StatCard icon={<CreditCard className="h-5 w-5" />} value={paganti} label="Pagano loro" tone="blue" loading={isLoading} />
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        <StatCard icon={<Building2 className="h-5 w-5" />} value={rivenditori.length} label="Rivenditori" tone="default" loading={isLoading}
+          selected={!ql && !plan && statusFilter === "all" && billingFilter === "all"} onClick={() => mostra("all", "all")} />
+        <StatCard icon={<CheckCircle2 className="h-5 w-5" />} value={attivi} label="Attivi" tone="emerald" loading={isLoading}
+          selected={!ql && !plan && statusFilter === "active" && billingFilter === "all"} onClick={() => mostra("active", "all")} />
+        <StatCard icon={<Factory className="h-5 w-5" />} value={comped} label="Paghi tu" sub={`~${formatEuro(youPayMonthly)}/mese`} tone="amber" loading={isLoading}
+          selected={!ql && !plan && statusFilter === "all" && billingFilter === "comped"} onClick={() => mostra("all", "comped")} />
+        <StatCard icon={<CreditCard className="h-5 w-5" />} value={paganti} label="Pagano loro" tone="blue" loading={isLoading}
+          selected={!ql && !plan && statusFilter === "all" && billingFilter === "paid"} onClick={() => mostra("all", "paid")} />
       </div>
 
-      {prove.length > 0 && <button className="mb-4 w-full rounded-xl border bg-card p-3 text-left text-sm font-medium hover:bg-muted"
-        onClick={() => {resetFilters(); setStatusFilter("trial"); setOrdine("scadenza");}}>
-        In prova · {prove.length} — {prove.filter(r => (giorni(r) ?? Infinity) <= 7 && (giorni(r) ?? 0) > 0).length} in scadenza entro 7 giorni. Vedi prove →
-      </button>}
+      {prove.length > 0 && (
+        <section aria-label="Scadenze delle prove" className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-3 text-sm">
+          <div className="mr-auto flex items-center gap-2 font-semibold">
+            <Clock3 className="size-4 text-primary" /> In prova · {prove.length}
+          </div>
+          {urgenti > 0 && <Button variant="outline" aria-pressed={statusFilter === "due"} onClick={() => mostra("due")}
+            className="border-amber-300 bg-amber-50 text-amber-900 aria-pressed:ring-2 aria-pressed:ring-amber-500">
+            Entro 7 giorni · {urgenti}
+          </Button>}
+          {scadute > 0 && <Button variant="outline" aria-pressed={statusFilter === "expired"} onClick={() => mostra("expired")}
+            className="border-rose-200 bg-rose-50 text-rose-900 aria-pressed:ring-2 aria-pressed:ring-rose-500">
+            Scadute · {scadute}
+          </Button>}
+          <Button variant="ghost" className="text-primary" onClick={() => mostra("trial")}>Vedi prove <ChevronRight className="ml-1 size-4" /></Button>
+        </section>
+      )}
 
       {/* Elenco */}
       {isLoading ? (
@@ -258,49 +293,61 @@ export default function ProduttoreDashboard() {
         </div>
       ) : (
         <>
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <select className="h-10 max-w-full rounded-lg border bg-card px-2 text-sm" aria-label="Filtra per piano" value={plan} onChange={e => setPlanFilter(e.target.value)}>
-              <option value="">Tutti i piani</option>
-              {plans.map(p => <option key={p.id} value={p.id}>{p.name} ({rivenditori.filter(r => r.subscription_plan_id === p.id).length})</option>)}
-            </select>
-            <select className="h-10 rounded-lg border bg-card px-2 text-sm" aria-label="Ordina rivenditori" value={ordine} onChange={e => setOrdine(e.target.value)}>
-              <option value="recenti">Più recenti</option><option value="nome">Nome A–Z</option><option value="costo">Costo più alto</option><option value="scadenza">Fine prova</option>
-            </select>
-            <Button variant="ghost" onClick={() => {
-              try { localStorage.setItem(chiaveVista, JSON.stringify({plan, ordine, statusFilter, billingFilter})); toast.success("Vista salvata su questo dispositivo"); }
-              catch { toast.error("Salvataggio non disponibile"); }
-            }}>Salva vista</Button>
-            <Button variant="ghost" onClick={() => {
-              try {
-                const v = JSON.parse(localStorage.getItem(chiaveVista) || "null");
-                if (!v) return toast.info("Salva prima una vista su questo dispositivo");
-                setQ(""); setPlanFilter(v.plan); setOrdine(v.ordine); setStatusFilter(v.statusFilter); setBillingFilter(v.billingFilter);
-              } catch { toast.error("Vista non disponibile"); }
-            }}>Richiama vista</Button>
-            <Button variant="ghost" onClick={resetFilters}>Azzera</Button>
-            <ReportRete titolo="Rete rivenditori" sintesi={`${filtered.length} di ${rivenditori.length} rivenditori · Costo mensile stimato a tuo carico ${formatEuro(totale(filtered))} · Nuovi nella rete negli ultimi 30 giorni: ${nuovi} (precedenti: ${prima})`}
-              righe={filtered.map(r => ({ Rivenditore: r.name, Stato: companyStatusLabelIt(r.status), Piano: r.plan_name || "—", Creato: giornoRoma(r.created_at),
-                "Fine prova": inProva(r) && r.trial_ends_at ? giornoRoma(r.trial_ends_at) : "—", Paga: r.billing_comped ? "Produttore" : "Rivenditore", "Costo tuo €/mese": costo(r).toFixed(2) }))} />
-          </div>
-          <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-center">
-            <div className="relative sm:flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cerca rivenditore" placeholder="Cerca rivenditore…" className="pl-9" />
+          <div className="mb-3 rounded-2xl border bg-card p-3 shadow-sm">
+            <div className="flex flex-wrap items-center gap-1 sm:gap-2">
+              <div className="relative w-full sm:flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cerca rivenditore" placeholder="Cerca rivenditore…" className="pl-9" />
+              </div>
+              <Button variant="outline" className="px-2 lg:hidden" aria-controls="filtri-rete" aria-expanded={filtriAperti}
+                onClick={() => setFiltriAperti(v => !v)}>
+                Filtri{nFiltri > 0 ? " · " + nFiltri : ""}
+              </Button>
+              <Button variant="ghost" className="px-2" onClick={resetFilters}>Azzera</Button>
+              <ReportRete titolo="Rete rivenditori" sintesi={`${filtered.length} di ${rivenditori.length} rivenditori · Costo mensile stimato a tuo carico ${formatEuro(totale(filtered))} · Nuovi nella rete negli ultimi 30 giorni: ${nuovi} (precedenti: ${prima})`}
+                righe={filtered.map(r => ({ Rivenditore: r.name, Stato: companyStatusLabelIt(r.status), Piano: r.plan_name || "—", Creato: giornoRoma(r.created_at),
+                  "Fine prova": inProva(r) && r.trial_ends_at ? giornoRoma(r.trial_ends_at) : "—", Paga: r.billing_comped ? "Produttore" : "Rivenditore", "Costo tuo €/mese": costo(r).toFixed(2) }))} />
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <FilterChips<StatusFilter>
-                value={statusFilter}
-                onChange={setStatusFilter}
-                options={[{ v: "all", label: "Tutti" }, { v: "active", label: "Attivi" }, { v: "suspended", label: "Sospesi" }, { v: "trial", label: "In prova" }]}
-              />
-              <FilterChips<BillingFilter>
-                value={billingFilter}
-                onChange={setBillingFilter}
-                options={[{ v: "all", label: "Tutti" }, { v: "comped", label: "Paghi tu", Icon: Factory }, { v: "paid", label: "Pagano loro", Icon: CreditCard }]}
-              />
+            <div id="filtri-rete" className={cn("mt-3 space-y-3 border-t pt-3 lg:block", !filtriAperti && "hidden")}>
+              <div className="flex flex-wrap items-center gap-2">
+                <select className="h-10 max-w-full rounded-lg border bg-card px-2 text-sm" aria-label="Filtra per piano" value={plan} onChange={e => setPlanFilter(e.target.value)}>
+                  <option value="">Tutti i piani</option>
+                  {plans.map(p => <option key={p.id} value={p.id}>{p.name} ({rivenditori.filter(r => r.subscription_plan_id === p.id).length})</option>)}
+                </select>
+                <select className="h-10 max-w-full rounded-lg border bg-card px-2 text-sm" aria-label="Ordina rivenditori" value={ordine} onChange={e => setOrdine(e.target.value)}>
+                  <option value="recenti">Più recenti</option><option value="nome">Nome A–Z</option><option value="costo">Costo più alto</option><option value="scadenza">Fine prova</option>
+                </select>
+                <Button variant="ghost" onClick={() => {
+                  try { localStorage.setItem(chiaveVista, JSON.stringify({plan, ordine, statusFilter, billingFilter})); toast.success("Vista salvata su questo dispositivo"); }
+                  catch { toast.error("Salvataggio non disponibile"); }
+                }}>Salva vista</Button>
+                <Button variant="ghost" onClick={() => {
+                  try {
+                    const v = JSON.parse(localStorage.getItem(chiaveVista) || "null");
+                    if (!v) return toast.info("Salva prima una vista su questo dispositivo");
+                    setQ(""); setPlanFilter(v.plan); setOrdine(v.ordine); setStatusFilter(v.statusFilter); setBillingFilter(v.billingFilter);
+                  } catch { toast.error("Vista non disponibile"); }
+                }}>Richiama vista</Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <FilterChips<StatusFilter>
+                  value={statusFilter}
+                  onChange={setStatusFilter}
+                  options={[{ v: "all", label: "Tutti" }, { v: "active", label: "Attivi" }, { v: "suspended", label: "Sospesi" }, { v: "trial", label: "In prova" }]}
+                />
+                <FilterChips<BillingFilter>
+                  value={billingFilter}
+                  onChange={setBillingFilter}
+                  options={[{ v: "all", label: "Tutti" }, { v: "comped", label: "Paghi tu", Icon: Factory }, { v: "paid", label: "Pagano loro", Icon: CreditCard }]}
+                />
+              </div>
             </div>
           </div>
-
+          {(statusFilter === "due" || statusFilter === "expired") && (
+            <Button className="mb-3" variant="secondary" onClick={() => setStatusFilter("trial")}>
+              {statusFilter === "due" ? "Scadenza entro 7 giorni" : "Prove scadute"} · Rimuovi ×
+            </Button>
+          )}
           {filtered.length === 0 ? (
             <div className="rounded-xl border border-dashed p-10 text-center">
               <Search className="mx-auto mb-3 h-8 w-8 text-muted-foreground opacity-40" />
@@ -309,12 +356,12 @@ export default function ProduttoreDashboard() {
             </div>
           ) : (
             <>
-              <div className="mb-2 text-xs text-muted-foreground">
+              <div aria-live="polite" className="mb-3 text-sm text-muted-foreground">
                 {filtered.length} di {rivenditori.length} rivenditori · A tuo carico {formatEuro(totale(filtered))}/mese stimati
               </div>
               <ul className="space-y-2">
                 {filtered.map((r) => (
-                  <li key={r.id} className="rounded-xl border bg-card p-4">
+                  <li key={r.id} className="rounded-2xl border bg-card p-3 transition-shadow hover:shadow-md focus-within:ring-2 focus-within:ring-primary sm:p-4">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
@@ -383,8 +430,9 @@ export default function ProduttoreDashboard() {
                       </DropdownMenu>
                     </div>
 
-                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                      {inProva(r) && r.trial_ends_at && <Badge variant="outline">{giornoRoma(r.trial_ends_at)} · {(giorni(r) ?? 0) > 0 ? giorni(r) + " gg residui" : "Scaduta"}</Badge>}
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5 sm:pl-[52px]">
+                      {inProva(r) && r.trial_ends_at && <Badge variant="outline" className={cn(scadenza(r) === "expired" && "bg-rose-50 text-rose-900", scadenza(r) === "due" && "bg-amber-50 text-amber-900")}>
+                        {new Date(r.trial_ends_at).toLocaleDateString("it-IT", {timeZone:"Europe/Rome"})} · {(giorni(r) ?? 0) > 0 ? giorni(r) + " gg residui" : "Scaduta"}</Badge>}
                       <Badge variant={r.status === "active" ? "default" : r.status === "suspended" ? "destructive" : "secondary"}>
                         {companyStatusLabelIt(r.status)}
                       </Badge>
@@ -400,7 +448,7 @@ export default function ProduttoreDashboard() {
                         </Badge>
                       ) : (
                         <Badge variant="outline" className="gap-1 border-blue-200 text-blue-700">
-                          <CreditCard className="h-3.5 w-3.5" /> Paga lui
+                          <CreditCard className="h-3.5 w-3.5" /> Paga il rivenditore
                         </Badge>
                       )}
                     </div>
@@ -500,7 +548,7 @@ function FilterChips<T extends string>({
 }
 
 function StatCard({
-  icon, value, label, sub, tone, loading,
+  icon, value, label, sub, tone, loading, selected, onClick,
 }: {
   icon: React.ReactNode;
   value: number;
@@ -508,6 +556,8 @@ function StatCard({
   sub?: string;
   tone: "default" | "emerald" | "amber" | "blue";
   loading?: boolean;
+  selected: boolean;
+  onClick: () => void;
 }) {
   const toneCls =
     tone === "emerald" ? "bg-emerald-100 text-emerald-700"
@@ -515,15 +565,14 @@ function StatCard({
         : tone === "blue" ? "bg-blue-100 text-blue-700"
           : "bg-muted";
   return (
-    <Card>
-      <CardContent className="flex flex-col items-start gap-2 p-3 sm:flex-row sm:items-center sm:p-4">
-        <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", toneCls)}>{icon}</div>
-        <div className="min-w-0">
-          {loading ? <Skeleton className="h-7 w-10" /> : <div className="text-2xl font-bold leading-none">{value}</div>}
-          <div className="mt-1 text-xs text-muted-foreground">{label}</div>
-          {sub && !loading && <div className="break-words text-xs leading-tight text-muted-foreground">{sub}</div>}
-        </div>
-      </CardContent>
-    </Card>
+    <button type="button" onClick={onClick} disabled={loading} aria-pressed={selected}
+      className="flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border bg-card p-3 text-left shadow-sm transition-colors hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary aria-pressed:border-primary aria-pressed:bg-primary/5 sm:p-4">
+      <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", toneCls)}>{icon}</span>
+      <span className="min-w-0">
+        <span className="block text-xs font-medium text-muted-foreground">{label}</span>
+        {loading ? <Skeleton className="h-7 w-10" /> : <span className="block text-2xl font-bold tabular-nums">{value}</span>}
+      </span>
+      {sub && !loading && <span className="basis-full break-words text-xs font-medium text-muted-foreground">{sub}</span>}
+    </button>
   );
 }
