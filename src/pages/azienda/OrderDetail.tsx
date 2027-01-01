@@ -155,7 +155,7 @@ import { useOrderDetailNavigation } from "@/hooks/useOrderDetailNavigation";
 import { CantiereViewNav, VISTE_SOLO_SCHERMO_GRANDE } from "@/components/orders/CantiereViewNav";
 import { OrderWorkspaceNav } from "@/components/orders/OrderWorkspaceNav";
 import { OrderDisclosure } from "@/components/orders/OrderDisclosure";
-import { mostraSalAlCliente, CANTIERE_VIEWS, ECONOMIA_VIEWS, MATERIALI_VIEWS, COSTI_VIEWS, isOrderDetailTab, type CantiereView, type OrderDetailSection } from "@/lib/orders/detailNavigation";
+import { mostraSalAlCliente, CANTIERE_VIEWS, ECONOMIA_VIEWS, MATERIALI_VIEWS, COSTI_VIEWS, isOrderDetailTab, type OrderDetailSection } from "@/lib/orders/detailNavigation";
 import { mostraRendicontoAlCommittente } from "@/lib/orders/modalitaLavoro";
 import { ModalitaLavoroCard } from "@/components/orders/ModalitaLavoroCard";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
@@ -709,7 +709,7 @@ function OrderDetailInner() {
   // sostituiva tutta la commessa con l'avviso e chiudeva il pop-up in cui si stava lavorando.
   const varianteNonLetta = variations.isError && !variations.data;
   // The page stays on its loading/error shell until variants are resolved too.
-  const { activeTab, activeCantiereView, sezioneDiario, activeEconomiaView, activeMaterialiView, activeCostiView, navigateTo } = useOrderDetailNavigation(
+  const { activeTab, activeCantiereView, sezioneDiario: sezioneRichiesta, activeEconomiaView, activeMaterialiView, activeCostiView, navigateTo } = useOrderDetailNavigation(
     !!order?.id && !orderLoading && !(variationsEnabled && (variations.isPending || varianteNonLetta)),
   );
   const schedaServe = (tab: string) => activeTab === tab || inArrivo.has(tab);
@@ -724,8 +724,8 @@ function OrderDetailInner() {
   // sta ancora leggendo la vista resta: i dati li protegge comunque il database.
   const accessoCantieriAvanzati = useFeatureAccess("cantieri_avanzati");
   const vedeGiornale = permissions.canViewGiornaleLavori && (accessoCantieriAvanzati.isLoading || accessoCantieriAvanzati.isEnabled || accessoCantieriAvanzati.isPreview);
-  const visteNascoste = useMemo<ReadonlySet<CantiereView>>(() => new Set(vedeGiornale ? [] : ["giornale" as const]), [vedeGiornale]);
-  const vistaCantiere = (isMobile && VISTE_SOLO_SCHERMO_GRANDE.has(activeCantiereView)) || visteNascoste.has(activeCantiereView) ? "lavorazioni" : activeCantiereView;
+  const sezioneDiario = sezioneRichiesta === "giornale" && !vedeGiornale ? "rapportini" : sezioneRichiesta;
+  const vistaCantiere = (isMobile && VISTE_SOLO_SCHERMO_GRANDE.has(activeCantiereView)) ? "lavorazioni" : activeCantiereView;
   // Senza «Venduto e importi» il contratto arriva vuoto: sommarci le sole varianti approvate dava un totale inventato
   // (rata scaduta in Panoramica, contratto nelle varianti e in «Crea fattura»).
   const agreedAmount = permissions.canViewOrderAmounts ? agreedContractValue(order?.total_amount ?? 0, variations.data ?? []) : 0;
@@ -1691,8 +1691,9 @@ function OrderDetailInner() {
       && !incassiUnita.isLoading && !incassiUnita.isError && (!aMisura || creditiMisura) ? saldoResiduoGross : null;
   // One data/permission boundary, placed in the active Cantiere layout only.
   // Framework contracts keep their intervention workspace, without losing figures.
-  /** «Rapportini / Rendiconti al committente»: sta dentro il riquadro, accanto ai numeri. */
+  /** Il selettore delle sezioni sta dentro il riquadro, accanto ai numeri. */
   const sezioniDiario = id ? <SezioniDiario orderId={id} value={sezioneDiario} nRapportini={conteggiViste?.rapportini}
+    vedeGiornale={vedeGiornale} nGiornale={conteggiViste?.giornale}
     onChange={(v) => navigateTo({ tab: "cantiere", cantiereView: "diario", sezioneDiario: v })} /> : null;
   const figureResponsabilita = companyId && id ? <div id="section-figure-responsabilita" className="scroll-mt-24"><ErrorBoundary><IncarichiCantiere key={`${companyId}:${id}`} companyId={companyId} orderId={id} compact /></ErrorBoundary></div> : null;
   const saldoDate =
@@ -2525,8 +2526,7 @@ function OrderDetailInner() {
               <CantiereViewNav
                 value={vistaCantiere}
                 onChange={cantiereView => navigateTo({ tab: "cantiere", cantiereView })}
-                counts={{ lavorazioni: conteggiViste?.lavorazioni, diario: conteggiViste?.rapportini, giornale: conteggiViste?.giornale }}
-                nascoste={visteNascoste}
+                counts={{ lavorazioni: conteggiViste?.lavorazioni, diario: conteggiViste?.rapportini }}
               />
             </div>
             <OrderViewTransition viewKey={vistaCantiere} descrizione={t(CANTIERE_VIEWS.find(v => v.value === vistaCantiere)?.description ?? "")}>
@@ -2578,7 +2578,9 @@ function OrderDetailInner() {
               <ErrorBoundary><CantiereLogistica key={id} orderId={id!} showSiteEquipment={false} /></ErrorBoundary>
               <ErrorBoundary><PianoMezziCantiere key={id} orderId={id!} conViaggi /></ErrorBoundary>
             </div>}
-            {vistaCantiere === "giornale" && <div id="section-giornale" className="scroll-mt-24"><GiornaleLavoriContenuto key={id} orderIdFisso={id!} /></div>}
+            {vistaCantiere === "diario" && sezioneDiario === "giornale" && <div id="section-giornale" className="scroll-mt-24 space-y-3">
+              <ErrorBoundary><GiornaleLavoriContenuto key={id} orderIdFisso={id!} sezioni={sezioniDiario} /></ErrorBoundary>
+            </div>}
             {vistaCantiere === "diario" && sezioneDiario === "rendiconti" && <div id="section-rendiconti" className="scroll-mt-24 space-y-3">
               <ErrorBoundary><RendicontiGiornalieri key={id} orderId={id!} sezioni={sezioniDiario} apriId={rendicontoDaAprire} onApriConsumato={() => setRendicontoDaAprire(null)} /></ErrorBoundary>
             </div>}
