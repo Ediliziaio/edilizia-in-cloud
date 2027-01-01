@@ -225,7 +225,7 @@ async function importaUna(acc: Accesso, cfg: Config, id: string, giaLetta?: unkn
     sdi_id: idSdi ?? id,
     messaggio: `Fattura ricevuta da ${letta.cedente_ragione_sociale} - ${letta.numero_fattura} (openapi)`,
   });
-  if (salvata.id) await avvisaFatturaRicevuta(supabase, cfg.company_id, salvata.id, letta);
+  if (salvata.id) await avvisaFatturaRicevuta(supabase, cfg.company_id, salvata.id, letta, 1 + salvata.altre);
   return lottoIncompleto ?? { esito: "nuova", id: salvata.id };
 }
 

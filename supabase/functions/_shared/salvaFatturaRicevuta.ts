@@ -266,41 +266,26 @@ export async function salvaFatturaRicevuta(supabase: Client, f: FatturaDaSalvare
   return { id: inserita?.id ?? null, doppione: false, percorso };
 }
 
-/** Avviso in app agli amministratori dell'azienda: è arrivata una fattura. */
+/**
+ * Avviso in app agli amministratori dell'azienda: è arrivata una fattura (`quante` se il file ne portava di più).
+ * Uno solo per persona, che si aggiorna finché non lo legge: lo fa `avviso_fatture_ricevute` nel database.
+ */
 export async function avvisaFatturaRicevuta(
   supabase: Client,
   companyId: string,
   id: string,
   l: FatturaRicevutaLetta,
+  quante = 1,
 ): Promise<void> {
   try {
-    // Gli amministratori dell'azienda: profilo dell'azienda + ruolo company_admin.
-    // user_roles non ha company_id: la versione di prima (ripresa da ricevi-sdi)
-    // filtrava su una colonna che non esiste, falliva e l'avviso non partiva mai.
-    const { data: profili } = await supabase
-      .from("profiles")
-      .select("id")
-      .eq("company_id", companyId)
-      .is("deleted_at", null);
-    const ids = ((profili ?? []) as Array<{ id: string }>).map((p) => p.id);
-    if (ids.length === 0) return;
-    const { data: ruoli } = await supabase
-      .from("user_roles")
-      .select("user_id")
-      .in("user_id", ids)
-      .eq("role", "company_admin");
-    const destinatari = [...new Set(((ruoli ?? []) as Array<{ user_id: string }>).map((r) => r.user_id))];
-    if (destinatari.length === 0) return;
-    await supabase.from("notifications").insert(destinatari.map((userId) => ({
-      company_id: companyId,
-      user_id: userId,
-      type: "fattura_ricevuta",
-      title: "Nuova fattura passiva ricevuta",
-      body: `Fattura ${l.numero_fattura} da ${l.cedente_ragione_sociale} — €${l.totale_documento.toFixed(2)}`,
-      entity_type: "fattura_ricevuta",
-      entity_id: id,
-      action_url: "/azienda/documenti/fatture-ricevute",
-    })));
+    const importo = l.totale_documento.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" } as Intl.NumberFormatOptions);
+    const { error } = await supabase.rpc("avviso_fatture_ricevute", {
+      p_company: companyId,
+      p_fattura: id,
+      p_testo: `Fattura ${l.numero_fattura} da ${l.cedente_ragione_sociale} — ${importo} €`,
+      p_quante: quante,
+    });
+    if (error) throw new Error(error.message);
   } catch (e) {
     // L'avviso non è la fattura: se non parte, la fattura resta registrata.
     console.warn("[avvisaFatturaRicevuta]", e);
