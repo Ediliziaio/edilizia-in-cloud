@@ -36,7 +36,7 @@ import { useDatiAffidaContratto } from "@/hooks/useDatiAffidaContratto";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { contoTabella, destinoContratto, elencoUnito, prezzoDalVenduto, rigaContrattoACorpo, righeContratto, type RigaTabella } from "@/lib/subappaltatori/affidaEContratto";
+import { contoTabella, destinoContratto, elencoUnito, prezzoDalVenduto, rigaContrattoACorpo, righeContratto, stessoElenco, type RigaTabella } from "@/lib/subappaltatori/affidaEContratto";
 import { useAffidamentiCommessa } from "@/hooks/useAffidamentiCommessa";
 import { chiaveVociPreviste, useVociPrevisteFasi } from "@/hooks/useVociPrevisteFasi";
 import { refreshWorkQueries } from "@/lib/orders/refreshWorkQueries";
@@ -152,6 +152,9 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
   const [scelteManuali, setScelte] = useState<Set<string> | null>(null);
   const operazione = useRef(false);
   const identitaRichiesta = useRef<{ firma: string; id: string } | null>(null);
+  // Cosa si stava scrivendo quando la risposta si è persa: riprovando si guarda prima se era già arrivato.
+  const idNuovoContratto = useRef<{ ditta: string; id: string; schedaId: string | null } | null>(null);
+  const tentativo = useRef<{ dati: string; contrattoId: string; schedaId: string; nuovo: boolean; elenco: unknown } | null>(null);
   const [faseAttiva, setFaseAttiva] = useState("");
   const [dalPrevisto, setDalPrevisto] = useState(computoOrigine?.periodo.dal ?? (partenza?.ambiti.length === 1 && partenza.ambiti[0].al ? partenza.ambiti[0].dal ?? "" : ""));
   const [alPrevisto, setAlPrevisto] = useState(computoOrigine?.periodo.al ?? (partenza?.ambiti.length === 1 && partenza.ambiti[0].dal ? partenza.ambiti[0].al ?? "" : ""));
@@ -413,8 +416,28 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
     return righePrezzo.length;
   };
 
+  /** La scrittura precedente è arrivata? Se non si riesce a saperlo ci si ferma: riprovare alla cieca farebbe un doppione. */
+  const giaSalvato = async () => {
+    const t = tentativo.current;
+    if (!t) return false;
+    const { data, error } = await db.from("contratti_subappalto").select("elenco_lavori").eq("id", t.contrattoId).eq("company_id", companyId).maybeSingle();
+    if (error) throw new Error(tr("Non so ancora se il contratto è stato salvato. Controlla la connessione e riprova: non si crea un doppione."));
+    return !!data && (t.nuovo || stessoElenco(data.elenco_lavori, t.elenco));
+  };
+  const salvato = (inFirma: boolean, imparati = 0) => {
+    const t = tentativo.current!;
+    tentativo.current = null;
+    return { contrattoId: t.contrattoId, schedaId: t.schedaId, inFirma, nuovo: t.nuovo, imparati };
+  };
+
   const crea = useMutation({
     mutationFn: async (inFirma: boolean) => {
+      const datiTentativo = JSON.stringify([ditta, attivita, righe, extraElenco, sicurezza, dalPrevisto, alPrevisto]);
+      if (await giaSalvato()) {
+        if (tentativo.current!.dati === datiTentativo) return salvato(inFirma);
+        void qc.invalidateQueries({ queryKey: ["affida-contratto-commessa", companyId, orderId] });
+        throw new Error(tr("Il contratto della ditta è cambiato. Aggiorna il computo prima di confermare."));
+      }
       if (!ditta) throw new Error(tr("Scegli la ditta."));
       if (!periodoValido) throw new Error(tr("Controlla le date previste."));
       if (!righe.length && !extraElenco.length) throw new Error(tr("Scegli una voce o aggiungi un lavoro a corpo."));
@@ -499,15 +522,23 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
           .update({ elenco_lavori: unito.elenco, importo_contrattuale: unito.importo,
             ...(periodoEsplicito ? { data_inizio: dalPrevisto, data_fine_prevista: alPrevisto } : {}) })
           .eq("id", destino.id).eq("stato", "bozza").is("firmato_il", null).eq("importo_contrattuale", ora.importo_contrattuale);
+        tentativo.current = { dati: datiTentativo, contrattoId: destino.id, schedaId: contrattoAttuale!.subappaltatore_id, nuovo: false, elenco: unito.elenco };
         const { data: toccati, error } = await (ora.elenco_lavori == null
           ? aggiornamento.is("elenco_lavori", null)
           : aggiornamento.eq("elenco_lavori", JSON.stringify(ora.elenco_lavori))).select("id");
-        if (error) throw error;
+        if (error) {
+          if (await giaSalvato()) return salvato(inFirma, imparati);
+          throw error;
+        }
+        tentativo.current = null;
         if (!toccati?.length) throw new Error(tr("Il contratto è cambiato nel frattempo: ricarica la pagina e riprova. Le voci restano affidate alla ditta in bozza."));
         return { contrattoId: destino.id, schedaId: contrattoAttuale!.subappaltatore_id, inFirma, nuovo: false, imparati };
       }
       const proprie = schedeSicurezzaDitta(ditta, schede, orderId);
-      let schedaId = dittaFissa?.schedaId ?? proprie[0]?.id ?? null;
+      // L'id lo decide questa finestra: due invii dello stesso contratto (e la sua scheda) restano uno solo.
+      if (idNuovoContratto.current?.ditta !== ditta) idNuovoContratto.current = { ditta, id: crypto.randomUUID(), schedaId: null };
+      const nuovoContratto = idNuovoContratto.current!;
+      let schedaId = dittaFissa?.schedaId ?? proprie[0]?.id ?? nuovoContratto.schedaId;
       let schedaCreata: string | null = null;
       if (!schedaId) {
         const { data: campo, error } = await db.from("subappaltatori").select("ragione_sociale, piva, indirizzo, email, telefono, responsabile").eq("id", ditta).maybeSingle();
@@ -517,7 +548,7 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
           indirizzo: campo?.indirizzo ?? null, email: campo?.email ?? null, telefono: campo?.telefono ?? null, responsabile: campo?.responsabile ?? null,
         }).select("id").single();
         if (errS) throw errS;
-        schedaId = schedaCreata = nuova.id as string;
+        schedaId = schedaCreata = nuovoContratto.schedaId = nuova.id as string;
       }
       const [{ data: ord, error: errO }, { data: esistenti, error: errN }] = await Promise.all([
         db.from("orders").select("order_code").eq("id", orderId).maybeSingle(),
@@ -527,8 +558,9 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
       const usati = ((esistenti ?? []) as Array<{ numero_contratto: string | null }>).map((c) => Number(/\/S(\d+)$/.exec(c.numero_contratto ?? "")?.[1] ?? 0));
       const faseIds = [...new Set(elenco.flatMap((voce) => voce.fase_id ? [voce.fase_id] : []))];
       const periodo = dalPrevisto && alPrevisto ? { dal: dalPrevisto, al: alPrevisto } : periodoFasi(fasi, faseIds);
+      tentativo.current = { dati: datiTentativo, contrattoId: nuovoContratto.id, schedaId: schedaId!, nuovo: true, elenco };
       const { data: creato, error: errC } = await db.from("contratti_subappalto").insert({
-        company_id: companyId, order_id: orderId, subappaltatore_id: schedaId,
+        id: nuovoContratto.id, company_id: companyId, order_id: orderId, subappaltatore_id: schedaId,
         numero_contratto: ord?.order_code ? `${ord.order_code}/S${String(Math.max(0, ...usati) + 1).padStart(2, "0")}` : null,
         descrizione_lavori: [...new Set(elenco.map((voce) => voce.fase))].join(", "),
         importo_contrattuale: elencoUnito([], elenco).importo, elenco_lavori: elenco,
@@ -536,9 +568,14 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
         stato: "bozza", ritenuta_garanzia_pct: 5, durata_garanzia_mesi: 12, oneri_sicurezza: sicurezza, data_stipula: oggi(),
       }).select("id").single();
       if (errC) {
-        if (schedaCreata) await db.from("subappaltatori_sicurezza").delete().eq("id", schedaCreata).eq("company_id", companyId);
+        if (await giaSalvato()) return salvato(inFirma, imparati);
+        if (schedaCreata) {
+          nuovoContratto.schedaId = null;
+          await db.from("subappaltatori_sicurezza").delete().eq("id", schedaCreata).eq("company_id", companyId);
+        }
         throw new Error(`${errC.message} ${tr("Le voci restano affidate alla ditta in bozza: le trovi in «Chi fa cosa».")}`);
       }
+      tentativo.current = null;
       return { contrattoId: creato.id as string, schedaId: schedaId!, inFirma, nuovo: true, imparati };
     },
     onSuccess: (r) => {

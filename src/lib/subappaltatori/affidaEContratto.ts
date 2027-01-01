@@ -101,6 +101,14 @@ export function elencoUnito(esistente: unknown, nuove: RigaElencoLavori[]): { el
   return { elenco, importo: totaleElencoLavori(elenco) };
 }
 
+/** Stesso elenco lavori, anche se il database ha riordinato i campi (jsonb) e tolto quelli vuoti. */
+export function stessoElenco(a: unknown, b: unknown): boolean {
+  const ordinato = (v: unknown): unknown => Array.isArray(v) ? v.map((x) => ordinato(x) ?? null)
+    : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([x], [y]) => (x < y ? -1 : 1)).map(([k, x]) => [k, ordinato(x)]))
+    : v;
+  return JSON.stringify(ordinato(a)) === JSON.stringify(ordinato(b));
+}
+
 /** Il prezzo della ditta dal nostro venduto meno una percentuale (es. venduto 18 €/mq − 30% = 12,60). */
 export function prezzoDalVenduto(v: VoceConVenduto, scontoPct: number): number | null {
   const q = Number(v.quantita);
