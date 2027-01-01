@@ -5,6 +5,7 @@
  * Step 2: Cliente + Commessa (opzionali); si salta se chi apre la pagina li ha già passati
  * Step 3: Indirizzo + data + tecnico assegnato
  */
+import { useDebounce } from "@/hooks/useDebounce";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useState, useMemo, useRef } from "react";
@@ -412,15 +413,16 @@ export function SurveyCreateForm({
   );
 
   // Contatti e opportunità del CRM (per la modalità «Contatto/Opportunità»).
+  const crmCercato = useDebounce(crmSearch.trim());
   const { data: crmContacts = [] } = useQuery({
-    queryKey: ["survey-crm-contacts", companyId, crmSearch],
+    queryKey: ["survey-crm-contacts", companyId, crmCercato],
     enabled: !!companyId && linkMode === "prospect",
-    queryFn: () => listCrmContacts(companyId!, crmSearch, 50),
+    queryFn: () => listCrmContacts(companyId!, crmCercato, 50),
   });
   const { data: crmOpps = [] } = useQuery({
-    queryKey: ["survey-crm-opps", companyId, crmSearch],
+    queryKey: ["survey-crm-opps", companyId, crmCercato],
     enabled: !!companyId && linkMode === "prospect",
-    queryFn: () => listCrmOpportunities(companyId!, crmSearch, 50),
+    queryFn: () => listCrmOpportunities(companyId!, crmCercato, 50),
   });
 
   // Cambio modalità: azzera i collegamenti dell'altra modalità (un cliente NON

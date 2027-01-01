@@ -1,7 +1,7 @@
 import { useIsMobile } from "@/hooks/use-mobile";
 import { TestataScheda } from "@/components/orders/TestataScheda";
 import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
-import { useSubappaltoRealtime } from "@/hooks/useSubappaltoRealtime";
+import { GIRO_CON_CANALE_MS, GIRO_SENZA_CANALE_MS, useSubappaltoRealtime } from "@/hooks/useSubappaltoRealtime";
 import { ScadenzeFascicoloDitta } from "@/components/subappaltatori/ScadenzeFascicoloDitta";
 import { ProposteSalDitta } from "@/components/subappaltatori/ProposteSalDitta";
 import { RichiesteUfficio } from "@/components/subappaltatori/ScambiDitta";
@@ -154,7 +154,7 @@ export default function SubappaltatoreDetail() {
   // ── Fetch subappaltatore ─────────────────────────────────────────────────
   const { data: sub, isLoading: loadingSub, error: erroreSub, refetch: ricaricaSub } = useQuery({
     queryKey: ['subappaltatore', id, companyId],
-    refetchInterval: 10000,
+    refetchInterval: GIRO_CON_CANALE_MS,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('subappaltatori_sicurezza')
@@ -208,7 +208,7 @@ export default function SubappaltatoreDetail() {
   // ── Fetch SAL ────────────────────────────────────────────────────────────
   const { data: salList = [], isLoading: salCaricamento, isError: salErrore, refetch: ricaricaSal } = useQuery({
     queryKey: ['sal-sub', contratto?.id, companyId],
-    refetchInterval: 10000,
+    refetchInterval: GIRO_CON_CANALE_MS,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('sal_subappaltatori')
@@ -225,7 +225,7 @@ export default function SubappaltatoreDetail() {
   // ── Fetch ritenute ───────────────────────────────────────────────────────
   const { data: ritenute = [], isLoading: ritenuteLoading, isError: ritenuteError, refetch: ricaricaRitenute } = useQuery({
     queryKey: ['ritenute-sub', contratto?.id, companyId],
-    refetchInterval: 10000,
+    refetchInterval: GIRO_CON_CANALE_MS,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('ritenute_garanzia')
@@ -242,7 +242,7 @@ export default function SubappaltatoreDetail() {
   // ── Fetch documenti ──────────────────────────────────────────────────────
   const { data: documenti = [], isLoading: attesaDoc, isError: erroreDoc, refetch: rileggiDoc } = useQuery({
     queryKey: ['documenti-sub', id],
-    refetchInterval: 10000,
+    refetchInterval: GIRO_SENZA_CANALE_MS,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('documenti_subappaltatore')
@@ -269,7 +269,7 @@ export default function SubappaltatoreDetail() {
   };
   const { data: documentiCompliance = [], isLoading: attesaApp, isError: erroreApp, refetch: rileggiApp } = useQuery({
     queryKey: ['sub-doc-compliance', sub?.campo_subappaltatore_id],
-    refetchInterval: 10000,
+    refetchInterval: GIRO_SENZA_CANALE_MS,
     enabled: !!sub?.campo_subappaltatore_id,
     queryFn: async () => {
       const { data, error } = await (supabase as any)

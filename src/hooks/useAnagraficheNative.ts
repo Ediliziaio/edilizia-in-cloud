@@ -1,3 +1,5 @@
+import { filtriRicercaParole } from "@/lib/ricerca/ricercaContatti";
+import { useDebounce } from "@/hooks/useDebounce";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -5,11 +7,13 @@ import { queryKeys } from "@/lib/queryKeys";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 
 export function useAnagraficheNative(
-  search?: string,
+  testo?: string,
   includeInactive = false,
   complete = false,
 ) {
   const companyId = useEffectiveCompanyId();
+  // Con `complete` ogni lettera rileggeva l'elenco intero, 250 righe alla volta.
+  const search = useDebounce(testo?.trim() || undefined);
 
   return useQuery({
     queryKey: [
@@ -34,22 +38,9 @@ export function useAnagraficheNative(
           query = query.eq("attivo", true);
         }
 
-        // Virgole, parentesi e apici romperebbero il filtro .or(); un privato si cerca anche per nome o cognome.
-        const termine = (search ?? "").replace(/[,()"'\\%*]/g, " ").trim();
-        if (termine) {
-          query = query.or(
-            [
-              "ragione_sociale",
-              "nome",
-              "cognome",
-              "partita_iva",
-              "codice_fiscale",
-              "email",
-            ]
-              .map((c) => `${c}.ilike.%${termine}%`)
-              .join(","),
-          );
-        }
+        // Ogni parola in uno dei campi: un privato si cerca anche per nome e cognome insieme.
+        const campi = ["ragione_sociale", "nome", "cognome", "partita_iva", "codice_fiscale", "email"];
+        for (const filtro of filtriRicercaParole(search ?? "", campi)) query = query.or(filtro);
 
         return query;
       };

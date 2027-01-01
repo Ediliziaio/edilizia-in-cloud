@@ -1,3 +1,4 @@
+import { useDebounce } from "@/hooks/useDebounce";
 import { useState } from "react";
 import { Plus, Search, Bot, Globe, Phone, MessageSquare, Users, Megaphone, Loader2, AlertTriangle, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -51,6 +52,7 @@ export function AgentiTab() {
   const [filtroTipo, setFiltroTipo] = useState("tutti");
   const [filtroStato, setFiltroStato] = useState("tutti");
   const [cerca, setCerca] = useState("");
+  const cercata = useDebounce(cerca.trim());
   const [showCreate, setShowCreate] = useState(false);
   const [tipoPreselezionato, setTipoPreselezionato] = useState<TipoAgente | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export function AgentiTab() {
   const { data: agenti = [], isLoading, isError, error, refetch, isFetching } = useUnifiedAgents({
     tipo: filtroTipo,
     stato: filtroStato,
-    cerca,
+    cerca: cercata,
   });
   const deleteAgent = useDeleteUnifiedAgent();
   const updateStatus = useUpdateUnifiedAgentStatus();

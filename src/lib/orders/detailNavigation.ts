@@ -11,8 +11,7 @@ export const CANTIERE_VIEWS = [
   { value: "ufficio", label: "Attività", description: "Tutte le attività della commessa: contratto, ordini, pratiche, fatture e il resto, con chi le fa e quando scadono." },
   { value: "squadra", label: "Ore e persone", description: "Chi ha lavorato, quante ore, se tornano con le timbrature. L’ufficio inserisce le ore qui." },
   // «Diario» si chiama Rapportini (31/10/2026): è lì che si leggono, si approvano e si scrivono.
-  { value: "diario", label: "Rapportini", description: "Il diario del cantiere (chi c'era, ore, mezzi, avanzamento) e i rendiconti al committente, giorno per giorno, con i prezzi." },
-  { value: "giornale", label: "Giornale lavori", description: "Il giornale di questa commessa, una pagina per ogni giorno, da preparare, firmare e condividere." },
+  { value: "diario", label: "Rapportini", description: "Rapportini di cantiere, rendiconti al committente e giornale lavori." },
   { value: "collaudo", label: "Consegna e assistenza", description: "Collaudi, verbali, riserve e interventi di assistenza." },
   { value: "sicurezza", label: "Sicurezza", description: "POS, PSC, notifica, PiMUS, DURC: cosa serve in questo cantiere e cosa manca." },
 ] as const;
@@ -93,16 +92,20 @@ const CANTIERE_SECTIONS: Partial<Record<string, CantiereView>> = {
 export function resolveCantiereView(search: string, section?: string): CantiereView {
   if (section && Object.hasOwn(CANTIERE_SECTIONS, section)) return CANTIERE_SECTIONS[section]!;
   const view = new URLSearchParams(search).get("vista_cantiere");
-  // «Rendiconti» non è più una scheda (27/11/2026): i vecchi link arrivano nei Rapportini, sezione Rendiconti.
-  if (view === "rendiconti") return "diario";
+  // I vecchi link alle due viste aprono la sezione corrispondente in Rapportini.
+  if (view === "rendiconti" || view === "giornale") return "diario";
   return CANTIERE_VIEWS.find(item => item.value === view)?.value ?? "lavorazioni";
 }
 
-/** Dentro «Rapportini»: il diario interno o i rendiconti al committente (parametro `sezione`). */
-export type SezioneDiario = "rapportini" | "rendiconti";
-export function resolveSezioneDiario(search: string): SezioneDiario {
+/** Dentro «Rapportini»: le sezioni della commessa (parametro `sezione`). */
+export type SezioneDiario = "rapportini" | "rendiconti" | "giornale";
+export function resolveSezioneDiario(search: string, section?: string): SezioneDiario {
+  if (section === "section-rapportini" || section === "section-diario" || section === "section-foto") return "rapportini";
   const p = new URLSearchParams(search);
-  return p.get("sezione") === "rendiconti" || p.get("vista_cantiere") === "rendiconti" ? "rendiconti" : "rapportini";
+  const vista = p.get("vista_cantiere");
+  if (vista === "giornale" || vista === "rendiconti") return vista;
+  const sezione = p.get("sezione");
+  return sezione === "rendiconti" || sezione === "giornale" ? sezione : "rapportini";
 }
 
 export const ORDER_DETAIL_TABS = [
@@ -167,7 +170,7 @@ export interface OrderDetailDestination {
   tab: OrderDetailTab;
   section?: OrderDetailSection;
   cantiereView?: CantiereView;
-  /** Con la vista «diario»: quale delle due sezioni mostrare. */
+  /** Con la vista «diario»: quale sezione mostrare. */
   sezioneDiario?: SezioneDiario;
   economiaView?: EconomiaView;
   materialiView?: MaterialiView;
@@ -235,9 +238,10 @@ export function orderDetailLocation(
   );
   if (destination.cantiereView) {
     params.set("vista_cantiere", destination.cantiereView);
-    // Cambiando vista la sezione non resta appesa; il vecchio alias «rendiconti» si ripulisce.
-    if (destination.cantiereView === "diario" && destination.sezioneDiario === "rendiconti") params.set("sezione", "rendiconti");
-    else params.delete("sezione");
+    if (resolveSezioneDiario(search) === "giornale") params.delete("pagina");
+    if (destination.cantiereView === "diario" && destination.sezioneDiario && destination.sezioneDiario !== "rapportini") {
+      params.set("sezione", destination.sezioneDiario);
+    } else params.delete("sezione");
   }
   if (destination.economiaView) params.set("vista_economia", destination.economiaView === "documenti" ? "pagamenti" : destination.economiaView);
   if (destination.materialiView) params.set("vista_materiali", destination.materialiView);
