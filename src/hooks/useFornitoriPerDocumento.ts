@@ -1,3 +1,5 @@
+import { filtriRicercaParole } from "@/lib/ricerca/ricercaContatti";
+import { useDebounce } from "@/hooks/useDebounce";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -32,7 +34,8 @@ export function snapshotDaFornitore(f: FornitoreDocumento): ClienteSnapshot {
 }
 
 /** I fornitori fra cui scegliere nei documenti in cui l'altra parte è chi ci ha venduto (TD16-TD19). */
-export function useFornitoriPerDocumento(cerca: string, attivo: boolean) {
+export function useFornitoriPerDocumento(testo: string, attivo: boolean) {
+  const cerca = useDebounce(testo.trim());
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: ["fornitori-documento", companyId, cerca],
@@ -44,8 +47,7 @@ export function useFornitoriPerDocumento(cerca: string, attivo: boolean) {
         .or("is_active.is.null,is_active.eq.true")
         .order("name")
         .order("id");
-      const termine = cerca.replace(/[,()"'\\%*]/g, " ").trim();
-      if (termine) query = query.or(["name", "vat_number", "fiscal_code"].map((c) => `${c}.ilike.%${termine}%`).join(","));
+      for (const filtro of filtriRicercaParole(cerca, ["name", "vat_number", "fiscal_code"])) query = query.or(filtro);
       const { data, error } = await query.limit(100);
       if (error) throw error;
       return (data ?? []) as unknown as FornitoreDocumento[];

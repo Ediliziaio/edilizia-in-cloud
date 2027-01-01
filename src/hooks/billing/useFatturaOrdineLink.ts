@@ -1,3 +1,5 @@
+import { ricercaCommesse } from "@/lib/orders/ricercaCommesse";
+import { useDebounce } from "@/hooks/useDebounce";
 import { documentoConIncassi, type FatturaCommessa } from "@/lib/orders/fattureCommessa";
 import { useQuery, useMutation, useQueryClient, type RefetchOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -290,25 +292,24 @@ export function useUnlinkFatturaOrdine() {
 
 // ─── Search orders for linking ────────────────────────────────
 
-export function useSearchOrders(companyId: string | null, search: string) {
+export function useSearchOrders(companyId: string | null, testo: string) {
+  // Il ritardo sta qui: i tre campi dell'editor fattura interrogavano il database a ogni lettera.
+  const search = useDebounce(testo.trim());
   return useQuery({
     queryKey: ["orders-search-for-link", companyId, search],
     queryFn: async () => {
-      let query = supabase
+      const ricerca = ricercaCommesse(search, ["order_code", "description", "client_name"]);
+      const query = supabase
         .from("orders")
-        .select("id, order_code, description, total_amount, customer:profiles!orders_customer_id_fkey(id, first_name, last_name)")
+        .select("id, order_code, description, total_amount, customer:profiles!orders_customer_id_fkey(id, first_name, last_name)" + ricerca.colonne)
         .eq("company_id", companyId!)
         .neq("order_type", "interna")
         .order("created_at", { ascending: false })
         .limit(20);
 
-      if (search) {
-        query = query.or(`order_code.ilike.%${search}%,description.ilike.%${search}%`);
-      }
-
-      const { data, error } = await query;
+      const { data, error } = await ricerca.applica(query);
       if (error) throw error;
-      return (data ?? []) as OrderJoined[];
+      return (data ?? []) as unknown as OrderJoined[];
     },
     enabled: !!companyId,
   });

@@ -4,6 +4,7 @@
  * @date 2026-04-07
  */
 
+import { filtriRicercaParole } from "@/lib/ricerca/ricercaContatti";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useSmsMarketingAccess } from "@/hooks/useSmsMarketingAccess";
@@ -64,11 +65,7 @@ export function useSmsMessages({
       if (filtri.dateTo) {
         query = query.lte("created_at", filtri.dateTo);
       }
-      if (filtri.search) {
-        query = query.or(
-          `to_number.ilike.%${filtri.search}%,from_number.ilike.%${filtri.search}%,body.ilike.%${filtri.search}%`
-        );
-      }
+      for (const filtro of filtriRicercaParole(filtri.search ?? "", ["to_number", "from_number", "body"])) query = query.or(filtro);
 
       const { data, error, count } = await query;
       if (error) throw error;

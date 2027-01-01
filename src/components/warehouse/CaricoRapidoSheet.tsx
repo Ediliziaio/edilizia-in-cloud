@@ -1,3 +1,5 @@
+import { ricercaCommesse } from "@/lib/orders/ricercaCommesse";
+import { useDebounce } from "@/hooks/useDebounce";
 import type { PromoteNoMatchResult } from "@/hooks/warehouse/useBatchScannerEntries";
 import { movementLayout, movementHeader, movementTitle, movementIcon } from "./movementLayout";
 /**
@@ -168,16 +170,21 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     enabled: !!companyId,
     staleTime: 10 * 60 * 1000,
   });
+  // Si cerca sul server fra tutte le commesse: prima solo fra le ultime 80.
+  const [orderSearch, setOrderSearch] = useState("");
+  const commessaCercata = useDebounce(orderSearch.trim());
   const { data: relatedOrders = [], isLoading: relatedOrdersLoading } = useQuery<RelatedOrderOption[]>({
-    queryKey: ["warehouse-arrival-related-orders", companyId],
+    queryKey: ["warehouse-arrival-related-orders", companyId, commessaCercata],
+    placeholderData: (prima) => prima,
     queryFn: async () => {
       if (!companyId) return [];
-      const { data, error } = await supabase
+      const ricerca = ricercaCommesse(commessaCercata, ["order_code", "description", "tipo_lavoro"]);
+      const { data, error } = await ricerca.applica(supabase
         .from("orders")
-        .select("id, order_code, description, tipo_lavoro, customer:customer_id(first_name, last_name)")
+        .select("id, order_code, description, tipo_lavoro, customer:customer_id(first_name, last_name)" + ricerca.colonne)
         .eq("company_id", companyId)
         .order("created_at", { ascending: false })
-        .limit(80);
+        .limit(80));
       if (error) throw error;
       type RawOrder = {
         id: string;
@@ -215,8 +222,9 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
   const [selectedWarehouseId, setWarehouseId] = useState<string | undefined>(initialWarehouseId ?? undefined);
   const warehouseId = selectedWarehouseId
     ?? (warehouses.find((w) => w.is_default) ?? warehouses[0])?.id;
-  const [relatedOrderIds, setRelatedOrderIds] = useState<string[]>([]);
-  const [orderSearch, setOrderSearch] = useState("");
+  // Le commesse scelte intere, non solo l'id: cambiando ricerca escono dall'elenco ma restano collegate.
+  const [selectedRelatedOrders, setSelectedRelatedOrders] = useState<RelatedOrderOption[]>([]);
+  const relatedOrderIds = useMemo(() => selectedRelatedOrders.map((order) => order.id), [selectedRelatedOrders]);
   const [ddtFile, setDdtFile] = useState<File | null>(null);
   // Analisi AI del DDT: legge foto/PDF, estrae righe prodotto e pre-compila il carico.
   const [ddtAiLoading, setDdtAiLoading] = useState(false);
@@ -333,17 +341,6 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
   const canProceedToScan = canWrite && !warehousesError && warehouses.some((warehouse) => warehouse.id === warehouseId);
   const canContinueReceipt = canProceedToScan && (receiveMode !== "ddt" || !!ddtFile);
   const continueLabel = receiveMode === "ddt" ? t("Carica bolla e registra prodotti") : t("Inizia scansione");
-  const selectedRelatedOrders = useMemo(
-    () => relatedOrders.filter((order) => relatedOrderIds.includes(order.id)),
-    [relatedOrderIds, relatedOrders],
-  );
-  const filteredRelatedOrders = useMemo(() => {
-    const q = orderSearch.trim().toLowerCase();
-    if (!q) return relatedOrders;
-    return relatedOrders.filter((order) =>
-      `${order.order_code} ${order.customer_name ?? ""} ${order.description ?? ""}`.toLowerCase().includes(q),
-    );
-  }, [orderSearch, relatedOrders]);
   const scannerContextLabel = useMemo(() => {
     const parts = [
       supplierObj ? `Fornitore: ${supplierObj.name}` : null,
@@ -357,11 +354,11 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     ];
     return parts.filter(Boolean).join(" · ");
   }, [conBolla, numeroBolla, ddtFile, selectedRelatedOrders.length, supplierObj, warehouseObj]);
-  const toggleRelatedOrder = (orderId: string) => {
-    setRelatedOrderIds((current) =>
-      current.includes(orderId)
-        ? current.filter((id) => id !== orderId)
-        : [...current, orderId],
+  const toggleRelatedOrder = (order: RelatedOrderOption) => {
+    setSelectedRelatedOrders((current) =>
+      current.some(({ id }) => id === order.id)
+        ? current.filter(({ id }) => id !== order.id)
+        : [...current, order],
     );
   };
 
@@ -683,8 +680,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     // sugli upload (prima era il collo di bottiglia con foto pesanti).
     const linkedOrdersNote =
       relatedOrderIds.length > 0
-        ? `Ordini collegati alla bolla: ${relatedOrders
-            .filter((order) => relatedOrderIds.includes(order.id))
+        ? `Ordini collegati alla bolla: ${selectedRelatedOrders
             .map((order) => `${order.order_code}${order.customer_name ? ` ${order.customer_name}` : ""}`)
             .join(", ")}`
         : "";
@@ -1289,7 +1285,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                       <button
                         type="button"
                         className="text-[11px] text-primary hover:underline"
-                        onClick={() => setRelatedOrderIds([])}
+                        onClick={() => setSelectedRelatedOrders([])}
                       >
                         {t("Azzera")}
                       </button>
@@ -1314,12 +1310,12 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                     <Loader2 className="mr-2 h-3 w-3 animate-spin" />
                     {t("Caricamento ordini...")}
                   </div>
-                ) : filteredRelatedOrders.length === 0 ? (
+                ) : relatedOrders.length === 0 ? (
                   <p className="px-2 py-3 text-xs text-muted-foreground">
                     {orderSearch ? t("Nessun ordine trovato con questa ricerca.") : t("Nessun ordine disponibile.")}
                   </p>
                 ) : (
-                  filteredRelatedOrders.map((order) => {
+                  relatedOrders.map((order) => {
                     const selected = relatedOrderIds.includes(order.id);
 
                     return (
@@ -1333,7 +1329,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                       >
                         <Checkbox
                           checked={selected}
-                          onCheckedChange={() => toggleRelatedOrder(order.id)}
+                          onCheckedChange={() => toggleRelatedOrder(order)}
                           className="mt-0.5 !h-4 !w-4 !min-h-4 !min-w-4 rounded border-muted-foreground/50 data-[state=checked]:border-primary"
                         />
                         <span className="min-w-0 flex-1 leading-tight">

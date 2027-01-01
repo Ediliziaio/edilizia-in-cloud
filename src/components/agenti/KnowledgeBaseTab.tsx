@@ -1,3 +1,4 @@
+import { useDebounce } from "@/hooks/useDebounce";
 import { areaCaricamento } from "@/components/shared/caricamento/areaCaricamento";
 import { FogliCaricamento } from "@/components/shared/caricamento/FogliCaricamento";
 import { FileScelto } from "@/components/shared/caricamento/FileCaricamento";
@@ -62,6 +63,7 @@ export function KnowledgeBaseTab() {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   const [cerca, setCerca] = useState("");
+  const cercata = useDebounce(cerca.trim());
   const [filtroSync, setFiltroSync] = useState("tutti");
   const [showAdd, setShowAdd] = useState(false);
   const [addType, setAddType] = useState<DocType>("url");
@@ -89,7 +91,7 @@ export function KnowledgeBaseTab() {
   });
 
   const { data: docs = [], isPending, isFetching, isError, refetch } = useQuery({
-    queryKey: ["kb-docs-v2", companyId, filtroSync, cerca],
+    queryKey: ["kb-docs-v2", companyId, filtroSync, cercata],
     enabled: !!companyId,
     queryFn: async () => {
       let q = supabase
@@ -99,7 +101,7 @@ export function KnowledgeBaseTab() {
         .order("creato_il", { ascending: false });
 
       if (filtroSync !== "tutti") q = q.eq("sync_status", filtroSync);
-      if (cerca) q = q.ilike("titolo", `%${cerca}%`);
+      if (cercata) q = q.ilike("titolo", `%${cercata}%`);
 
       const { data, error } = await q;
       if (error) throw error;
@@ -107,7 +109,7 @@ export function KnowledgeBaseTab() {
     },
   });
 
-  const inLettura = isPending || isFetching;
+  const inLettura = isPending || isFetching || cerca.trim() !== cercata;
 
   const addDoc = useMutation({
     mutationFn: async () => {

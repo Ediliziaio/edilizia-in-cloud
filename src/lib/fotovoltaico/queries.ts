@@ -1,3 +1,4 @@
+import { useDebounce } from "@/hooks/useDebounce";
 import {conDescrizioniFv, descrizioneClienteFv} from "../../../supabase/functions/_shared/fvListino";
 import {prezziListinoFv} from "./prezziListino";
 import { invalidaElencoPreventiviFv } from "./elencoPreventivi";
@@ -442,7 +443,8 @@ export interface ListinoOpzioneFv {
   /** Prezzo base d'acquisto (per il margine dei "Prodotti extra" wizard). */
   prezzo_acquisto: number | null;
 }
-export function useListinoPerFv(search?: string) {
+export function useListinoPerFv(testo?: string) {
+  const search = useDebounce(testo);
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: ["fv", "listino-per-fv", companyId ?? "no-company", search?.trim() ?? ""] as const,

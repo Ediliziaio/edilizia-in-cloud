@@ -1,3 +1,5 @@
+import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
+import { CommessaCombobox } from "@/components/orders/CommessaCombobox";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -32,14 +34,6 @@ interface Props {
 }
 
 interface SupplierOption { id: string; name: string }
-// orders.customer_id → profiles (FK orders_customer_id_fkey): profiles non ha
-// `company_name`, il nome cliente si compone da first_name + last_name.
-interface OrderOption { id: string; order_code: string | null; customer?: { first_name: string | null; last_name: string | null } | null }
-function orderCustName(o: OrderOption | null | undefined): string {
-  const c = o?.customer;
-  if (!c) return "";
-  return `${c.first_name ?? ""} ${c.last_name ?? ""}`.trim();
-}
 
 export default function NewScadenzaDialog(props: Props) {
   const { effectiveCompany } = useAuth();
@@ -64,45 +58,21 @@ function ModuloScadenza({ open, onOpenChange, onConfirm, isPending }: Props) {
   // Combobox state UI only — i dati sono fetched via React Query (no piu'
   // setState-on-unmount race + auto cleanup quando dialog si chiude).
   const [supplierOpen, setSupplierOpen] = useState(false);
-  const [orderOpen, setOrderOpen] = useState(false);
 
-  // Suppliers: lookup table semi-statica → cache 10min, fetch solo a dialog
-  // aperto. Prima un'effect mutavo setState anche dopo unmount (no cleanup)
-  // e potevo overflow di righe (no .limit()).
+  // Tutti i fornitori, a pagine: con un tetto a 500 quelli in fondo all'alfabeto non si trovavano
+  // (tre aziende lo superavano, 01/01/2027). Si leggono solo quando servono.
   const { data: suppliers = [], isError: erroreFornitori } = useQuery<SupplierOption[]>({
     queryKey: ["scadenza-suppliers", companyId],
-    enabled: open && !!companyId,
+    enabled: open && !!companyId && tipo === "pagamento_fornitore",
     staleTime: 10 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("suppliers")
-        .select("id, name")
-        .eq("company_id", companyId!)
-        .order("name")
-        .limit(500);
-      if (error) throw error;
-      return (data ?? []) as SupplierOption[];
-    },
-  });
-
-  // Orders: gli ultimi 50 sono già un buon default per combobox; user può
-  // sempre cercare via search input del Command. Cache 2min (dati piu' volatili).
-  const { data: orders = [], isError: erroreOrdini } = useQuery<OrderOption[]>({
-    queryKey: ["scadenza-orders", companyId],
-    enabled: open && !!companyId,
-    staleTime: 2 * 60 * 1000,
-    gcTime: 10 * 60 * 1000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("orders")
-        .select("id, order_code, customer:profiles!orders_customer_id_fkey(first_name, last_name)")
-        .eq("company_id", companyId!)
-        .order("created_at", { ascending: false })
-        .limit(50);
-      if (error) throw error;
-      return (data as unknown as OrderOption[]) ?? [];
-    },
+    queryFn: () => loadCatalogPages<SupplierOption>((da, a) => supabase
+      .from("suppliers")
+      .select("id, name")
+      .eq("company_id", companyId!)
+      .order("name")
+      .order("id")
+      .range(da, a), 1000),
   });
 
   const importoValido = /^(?:\d+|\d*\.\d{1,2})$/.test(amount)
@@ -114,7 +84,6 @@ function ModuloScadenza({ open, onOpenChange, onConfirm, isPending }: Props) {
   const showOrder = tipo === "incasso_cliente";
 
   const selectedSupplier = suppliers.find((s) => s.id === supplierId);
-  const selectedOrder = orders.find((o) => o.id === orderId);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -168,39 +137,16 @@ function ModuloScadenza({ open, onOpenChange, onConfirm, isPending }: Props) {
             </div>
           )}
 
-          {((showSupplier && erroreFornitori) || (showOrder && erroreOrdini)) && (
+          {showSupplier && erroreFornitori && (
             <p role="alert">{t("Elenco non disponibile. Riprova prima di collegare la scadenza.")}</p>
           )}
 
           {/* Order combobox */}
           {showOrder && (
             <div className="space-y-2">
-              <Label htmlFor="nuova-scadenza-ordine">{t("Collega a ordine")}<span className="max-sm:hidden"> {t("(opzionale)")}</span></Label>
-              <Popover open={orderOpen} onOpenChange={setOrderOpen}>
-                <PopoverTrigger asChild>
-                  <Button id="nuova-scadenza-ordine" variant="outline" role="combobox" className="w-full justify-between font-normal">
-                    {selectedOrder ? `${selectedOrder.order_code || "—"}${orderCustName(selectedOrder) ? " - " + orderCustName(selectedOrder) : ""}` : t("Seleziona ordine...")}
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-full p-0" align="start">
-                  <Command>
-                    <CommandInput placeholder={t("Cerca ordine...")} />
-                    <CommandList>
-                      <CommandEmpty>{t("Nessun ordine trovato.")}</CommandEmpty>
-                      <CommandGroup>
-                        {orders.map((o) => (
-                          <CommandItem key={o.id} value={`${o.order_code || ""} ${orderCustName(o)}`} onSelect={() => { setOrderId(o.id); setOrderOpen(false); }}>
-                            <Check className={cn("mr-2 h-4 w-4", orderId === o.id ? "opacity-100" : "opacity-0")} />
-                            <span className="font-mono text-xs mr-2">{o.order_code}</span>
-                            {orderCustName(o)}
-                          </CommandItem>
-                        ))}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
+              <span className="text-sm font-medium leading-none">{t("Collega a ordine")}<span className="max-sm:hidden"> {t("(opzionale)")}</span></span>
+              {/* Cerca sul server fra tutte le commesse: prima si sceglieva solo fra le ultime 50. */}
+              <CommessaCombobox ariaLabel={t("Collega a ordine")} value={orderId || null} onChange={(id) => setOrderId(id ?? "")} nessunaLabel={t("Seleziona ordine...")} />
             </div>
           )}
 

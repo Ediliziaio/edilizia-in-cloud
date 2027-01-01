@@ -1,3 +1,4 @@
+import { useDebounce } from "@/hooks/useDebounce";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,15 +24,16 @@ export function NuovaRichiestaStudio({ studioId, aziende, aziendaIniziale, comme
   const [motivo, setMotivo] = useState("");
   const [errore, setErrore] = useState("");
   const [cerca, setCerca] = useState("");
+  const cercata = useDebounce(cerca.trim());
   const azienda = aziende.find(riga => riga.company_id === aziendaId);
   const invia = useSubmitChangeRequest();
   const ordini = useQuery({
-    queryKey: ["accountant", "commesse-richiesta", aziendaId, cerca],
+    queryKey: ["accountant", "commesse-richiesta", aziendaId, cercata],
     enabled: !!azienda && ordineId !== "libera",
     queryFn: async () => {
       let query = supabase.from("orders").select("id,order_code,description")
         .eq("company_id", aziendaId).is("deleted_at", null);
-      if (cerca.trim()) query = query.ilike("order_code", `%${cerca.trim()}%`);
+      if (cercata) query = query.ilike("order_code", `%${cercata}%`);
       const { data, error } = await query.order("created_at", { ascending: false }).limit(50);
       if (error) throw new Error(error.message);
       return data ?? [];
