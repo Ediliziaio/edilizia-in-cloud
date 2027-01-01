@@ -1,6 +1,6 @@
 import { conCostiDalleRighe } from "@/lib/preventivi/costiDaRighe";
 import { preventivoDelModulo } from "@/lib/moduli/quoteBridge";
-import { euroTot } from "@/lib/preventivi/hubAnalisi";
+import { chiaveMotivo, conPerditeUfficio, euroTot, nomeMotivo } from "@/lib/preventivi/hubAnalisi";
 import { useState, useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
@@ -19,7 +19,9 @@ import { SilvioPreventivi } from "@/components/marketing/preventivi/SilvioPreven
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useViewPreference } from "@/hooks/useViewPreference";
-import { mapClassicoStato, type UnifiedStato } from "@/lib/preventivi/statoUnificato";
+import { leggiMotiviPerdita, CHIAVE_MODULO } from "@/lib/preventivi/motivoPerdita";
+import type { PreventivoTipo } from "@/components/marketing/preventivi/UnifiedPreventiviList";
+import { eScaduto, mapClassicoStato, type UnifiedStato } from "@/lib/preventivi/statoUnificato";
 import { cn } from "@/lib/utils";
 import {
   leggiPagine,
@@ -57,7 +59,7 @@ const GRUPPI: Record<string, string> = {
   tipo: "Tipo lavoro",
   venditore: "Commerciale",
   modello: "Modello",
-  motivo: "Motivo rifiuto",
+  motivo: "Motivo della perdita",
 };
 const STATI: Record<UnifiedStato, [string, string]> = {
   bozza: ["Bozza", "bg-slate-400"],
@@ -66,10 +68,12 @@ const STATI: Record<UnifiedStato, [string, string]> = {
   perso: ["Perso", "bg-orange-400"],
   altro: ["Altro", "bg-slate-300"],
 };
+const SCADUTO: [string, string] = ["Scaduto", "bg-sky-400"];
 const nomeMese = (chiave: string, month: "short" | "long") =>
   new Date(chiave + "-15T12:00:00Z").toLocaleDateString("it-IT", { month });
 const hrefPreventivo = (r: RigaAnalisi) =>
   preventivoDelModulo(r.source)?.href ??
+  (r.source?.startsWith("modulo:fv:") ? "/azienda/marketing/fotovoltaico/" + r.source.slice(10) : null) ??
   (r.source?.startsWith("modulo:computo:")
     ? "/azienda/marketing/preventivi/computo?bozza=" + encodeURIComponent(r.source.slice(15))
     : "/azienda/marketing/preventivi/" + r.id);
@@ -101,7 +105,7 @@ function Report({ company, user }: { company: string; user?: string }) {
     queryFn: async () => {
       const today = new Date(),
         start = mesiPrima(today, months);
-      const [rows, people, models] = await Promise.all([
+      const [rows, people, models, persi, motivi] = await Promise.all([
         leggiPagine<RigaAnalisi>((from, to) =>
           supabase
             .from("quotes")
@@ -122,12 +126,39 @@ function Report({ company, user }: { company: string; user?: string }) {
           .eq("company_id", company)
           .order("last_name"),
         supabase.from("quote_templates").select("id,name").eq("company_id", company),
+        leggiPagine<{ id: string | null; tipo: string | null; numero: string | null; totale: number | null; created_at: string | null }>((from, to) =>
+          supabase
+            .from("v_preventivi_unificati")
+            .select("id,tipo,numero,totale,created_at")
+            .eq("company_id", company)
+            .eq("stato_unificato", "perso")
+            .neq("tipo", "classico")
+            .neq("stato_raw", "scaduto")
+            .gte("created_at", mesiPrima(today, months * 2))
+            .lt("created_at", today.toISOString())
+            .order("created_at", { ascending: false })
+            .order("id")
+            .range(from, to),
+        ),
+        leggiMotiviPerdita(company),
       ]);
       if (people.error) throw people.error;
       // La pagina la apre solo chi vede costi o margini. Il costo che manca in testata si somma dalle righe.
       const completi = await conCostiDalleRighe(supabase, company, rows);
+      const perdite = conPerditeUfficio(
+        completi,
+        persi.map((p) => ({
+          id: p.id!,
+          source: "modulo:" + CHIAVE_MODULO[p.tipo as PreventivoTipo] + ":" + p.id,
+          numero: p.numero ?? "—",
+          totale: p.totale == null ? null : Number(p.totale),
+          created_at: p.created_at!,
+        })),
+        motivi,
+      );
       return {
-        rows: completi.map((r) =>
+        persiSenzaDocumento: perdite.senzaDocumento,
+        rows: perdite.rows.map((r) =>
           canViewMargins ? r : { ...r, margine_totale_percentuale: null, commission_amount_snapshot: null },
         ),
         people: people.data ?? [],
@@ -212,6 +243,7 @@ function Report({ company, user }: { company: string; user?: string }) {
           showCosts={canViewCosts}
           showMargins={canViewMargins}
           rows={filtroRighe(data.rows, sp, approval)}
+          persiSenzaDocumento={filtroRighe(data.persiSenzaDocumento, sp, approval)}
           start={data.start}
           end={data.today.toISOString()}
           people={
@@ -303,6 +335,8 @@ type Props = {
   showCosts: boolean;
   showMargins: boolean;
   rows: RigaAnalisi[];
+  /** Persi dei preventivatori mai mandati in firma: contano solo nei motivi. */
+  persiSenzaDocumento?: RigaAnalisi[];
   start: string;
   end: string;
   people: Map<string, string>;
@@ -318,6 +352,7 @@ export function Dashboard({
   showCosts,
   showMargins,
   rows,
+  persiSenzaDocumento = [],
   start,
   end,
   people,
@@ -367,14 +402,14 @@ export function Dashboard({
   const assigned = current.filter((r) => r.salesperson_id),
     unassigned = current.filter((r) => !r.salesperson_id);
   const byGroup = raggruppa(
-    group === "venditore" ? assigned : group === "motivo" ? current.filter(perse) : current,
+    group === "venditore" ? assigned : group === "motivo" ? [...current.filter(perse), ...persiSenzaDocumento.filter((r) => Date.parse(r.created_at) >= Date.parse(start))] : current,
     (r) =>
       group === "venditore"
         ? r.salesperson_id!
         : group === "modello"
           ? r.template_id || ""
           : group === "motivo"
-            ? r.refused_motivo || r.refused_reason || ""
+            ? chiaveMotivo(r)
             : tipo(r),
   );
   const motivo = group === "motivo";
@@ -387,7 +422,7 @@ export function Dashboard({
         ? people.get(key) || t("Commerciale") + " " + key.slice(0, 6)
         : group === "modello"
           ? models.get(key) || t("Modello") + " " + key.slice(0, 6)
-          : human(key);
+          : motivo && nomeMotivo(key) ? t(nomeMotivo(key)!) : human(key);
 
   const sent = current.filter((r) => r.sent_at),
     seen = current.filter((r) => r.viewed_at),
@@ -479,7 +514,7 @@ export function Dashboard({
         metric(
           "Preventivi",
           String(current.length),
-          current.length - stats.closed + " " + t("Aperti").toLowerCase(),
+          [current.length - stats.closed - stats.scaduti + " " + t("Aperti").toLowerCase(), stats.scaduti && stats.scaduti + " " + t("Scaduti").toLowerCase()].filter(Boolean).join(" · "),
           current,
           [current.length, previous.length, false],
         ),
@@ -493,7 +528,7 @@ export function Dashboard({
         metric(
           "Conversione",
           pct(stats.conversion),
-          won.length + "/" + stats.closed + " " + t("Chiusi").toLowerCase(),
+          won.length + "/" + stats.closed + " " + t("Chiusi").toLowerCase() + (stats.scaduti ? " · " + t("senza contare gli scaduti") : ""),
           current.filter((r) => vinte(r) || perse(r)),
           [stats.conversion, prev.conversion, true],
         ),
@@ -557,7 +592,8 @@ export function Dashboard({
                   [
                     ["Vinti", "bg-teal-600", letto.won.length],
                     ["Persi", "bg-orange-400", lettoPersi],
-                    ["Aperti", "bg-slate-300", lettoN - letto.closed],
+                    ["Scaduti", "bg-sky-400", letto.scaduti],
+                    ["Aperti", "bg-slate-300", lettoN - letto.closed - letto.scaduti],
                   ] as const
                 ).map(([nome, colore, n]) => (
                   <span key={nome} className="flex items-center gap-1 tabular-nums">
@@ -589,6 +625,7 @@ export function Dashboard({
                           t("Preventivi") + " " + n,
                           t("Vinti") + " " + (g?.won.length ?? 0),
                           t("Persi") + " " + persi,
+                          t("Scaduti") + " " + (g?.scaduti ?? 0),
                           eur(g?.total ?? 0),
                         ].join(" · ")
                       }
@@ -612,7 +649,8 @@ export function Dashboard({
                           >
                             {(
                               [
-                                ["bg-slate-300", n - g.closed],
+                                ["bg-slate-300", n - g.closed - g.scaduti],
+                                ["bg-sky-400", g.scaduti],
                                 ["bg-orange-400", persi],
                                 ["bg-teal-600", g.won.length],
                               ] as const
@@ -846,7 +884,7 @@ export function Dashboard({
                 </thead>
                 <tbody>
                   {focus.items.slice(0, limit).map((r) => {
-                    const [stato, colore] = STATI[mapClassicoStato(r.status)];
+                    const [stato, colore] = eScaduto(r.status) ? SCADUTO : STATI[mapClassicoStato(r.status)];
                     const approvazione = APPROVAZIONI[r.approval_status ?? "not_required"];
                     const etichetta = (
                       <span className="inline-flex items-center gap-1.5 whitespace-nowrap">

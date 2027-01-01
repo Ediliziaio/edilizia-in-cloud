@@ -47,7 +47,7 @@ interface Filters {
 async function conNumeriDalleCommesse(companyId: string, risposta: { sedi: SedeAnalyticsData[]; totali: SediAnalyticsTotali }, filtri: Filters) {
   if (!risposta?.sedi?.length) return risposta
   const [commesse, ordini] = await Promise.all([
-    leggiEconomiaAzienda<CommessaPerSede>(companyId, { interne: false, colonne: 'id, preventivo_totale, consuntivo, movimenti_magazzino_senza_costo, margine, created_at' }),
+    leggiEconomiaAzienda<CommessaPerSede>(companyId, { interne: false, colonne: 'id, preventivo_totale, consuntivo, costo_provvigioni, movimenti_magazzino_senza_costo, margine, created_at' }),
     leggiTutteLeRighe<{ id: string; sede_id: string | null }>((da, a) =>
       supabase.from('orders').select('id, sede_id').eq('company_id', companyId).order('id').range(da, a)),
   ])

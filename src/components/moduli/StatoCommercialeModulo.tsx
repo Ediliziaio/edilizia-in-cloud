@@ -13,6 +13,8 @@ import { getModuleQuote, type ModuleQuoteRow } from "@/lib/moduli/quoteBridge";
 import { supabase } from "@/integrations/supabase/client";
 import { importoDiverso } from "@/lib/preventivi/computoAggiornato";
 import { statoDocumentoModulo } from "@/lib/preventivi/faseCommerciale";
+import type { Perdita } from "@/lib/preventivi/motivoPerdita";
+import { MotivoPersoDialog, MotivoPersoTesto } from "@/components/marketing/preventivi/MotivoPerso";
 import { conFirmaDigitale } from "@/lib/preventivi/contrattoFirmato";
 import { salvaSpostamentoPreventivo } from "@/lib/preventivi/salvaSpostamentoPipeline";
 import { pianoRiaperturaComputo, pianoSpostamentoPreventivo } from "@/lib/preventivi/spostamentoPipeline";
@@ -57,8 +59,8 @@ export function StatoCommercialeModulo({ companyId, modulo, progettoId, statoPro
   const fasiSalvate = useFasiCommerciali(companyId, progettoId);
   const salvaFase = useSalvaFaseCommerciale({ companyId, id: progettoId, ...(computo ? { computo } : { modulo }) });
   const esito = useMutation({
-    mutationFn: async ({ riga, destinazione }: { riga: UnifiedRow; destinazione: UnifiedStato }) => {
-      if (!computo) return salvaSpostamentoPreventivo(companyId, riga, destinazione);
+    mutationFn: async ({ riga, destinazione, perdita }: { riga: UnifiedRow; destinazione: UnifiedStato; perdita?: Perdita }) => {
+      if (!computo) return salvaSpostamentoPreventivo(companyId, riga, destinazione, undefined, perdita);
       if (destinazione === "in_corso") return salvaSpostamentoPreventivo(companyId, riga, destinazione, pianoRiaperturaComputo(documento.data ?? null));
       // Un vinto non si riscrive più: prima il documento prende voci e importi di adesso.
       let daPreparare = !documento.data || (destinazione === "vinto" && documento.data.status === "bozza");
@@ -70,16 +72,19 @@ export function StatoCommercialeModulo({ companyId, modulo, progettoId, statoPro
       }
       const id = daPreparare ? await prepara?.() : documento.data!.id;
       if (!id) throw new Error("Spostamento non disponibile");
-      return salvaSpostamentoPreventivo(companyId, { ...riga, id }, destinazione);
+      return salvaSpostamentoPreventivo(companyId, { ...riga, id }, destinazione, undefined, perdita);
     },
-    onSuccess: async (_, { destinazione }) => {
-      toast.success(destinazione === "vinto" ? t("Preventivo segnato come vinto") : destinazione === "perso" ? t("Preventivo segnato come perso") : t("Preventivo riaperto"));
+    onSuccess: async (motivoSalvato, { destinazione }) => {
+      setPerdendo(false);
+      if (!motivoSalvato) toast.warning(t("Segnato come perso, ma il motivo non si è salvato."));
+      else toast.success(destinazione === "vinto" ? t("Preventivo segnato come vinto") : destinazione === "perso" ? t("Preventivo segnato come perso") : t("Preventivo riaperto"));
       onCambiato?.();
       await client.invalidateQueries({ predicate: (q) => ["module-quote", "preventivi-fasi"].includes(String(q.queryKey[0])) || String(q.queryKey[0]).startsWith("unified-prev") });
     },
     onError: (e) => toast.error(t("Stato non cambiato"), { description: e instanceof Error ? t(e.message) : undefined }),
   });
 
+  const [perdendo, setPerdendo] = useState(false);
   const [carta, setCarta] = useState<ModuleQuoteRow | null>(null);
   const apriCarta = useMutation({
     mutationFn: async () => {
@@ -124,9 +129,7 @@ export function StatoCommercialeModulo({ companyId, modulo, progettoId, statoPro
   const chiedi = async (destinazione: UnifiedStato) => {
     const ok = await conferma(destinazione === "vinto"
       ? { title: t("Segnare il preventivo come vinto?"), description: t("Vale anche senza firma nel sistema. Il contratto firmato si può caricare dopo, se c'è: non è obbligatorio."), confirmLabel: t("Segna come vinto") }
-      : destinazione === "perso"
-        ? { title: t("Segnare il preventivo come perso?"), description: t("Si può riaprire in qualsiasi momento."), confirmLabel: t("Segna come perso"), variant: "destructive" }
-        : { title: t("Riaprire il preventivo?"), description: computo ? t("Torna in bozza: per farlo firmare online va rimandato al cliente.") : t("Torna «In corso»: lo potrai segnare di nuovo come vinto o perso."), confirmLabel: t("Riapri") });
+      : { title: t("Riaprire il preventivo?"), description: computo ? t("Torna in bozza: per farlo firmare online va rimandato al cliente.") : t("Torna «In corso»: lo potrai segnare di nuovo come vinto o perso."), confirmLabel: t("Riapri") });
     if (ok) esito.mutate({ riga, destinazione });
   };
   const mosse = computo && prepara && !quote?.signed_at && (aperto || stato === "vinto")
@@ -136,9 +139,11 @@ export function StatoCommercialeModulo({ companyId, modulo, progettoId, statoPro
       fase={fasiSalvate.data?.get(progettoId)} occupato={occupato} caricamento={documento.isLoading}
       onFase={(f) => salvaFase.mutate(f)}
       onVinto={vinci ? () => void chiedi("vinto") : undefined}
-      onPerso={perdi ? () => void chiedi("perso") : undefined}
+      onPerso={perdi ? () => setPerdendo(true) : undefined}
       onRiapri={riapri ? () => void chiedi("in_corso") : undefined}
+      motivo={stato === "perso" && <MotivoPersoTesto companyId={companyId} documentoId={riga.id} />}
       nota={aperto || riapri ? undefined : stato === "vinto" ? t("Il preventivo è firmato o è già diventato una commessa: non si riapre da qui.") : computo ? t("Il cliente l'ha rifiutato: per una nuova offerta duplica il preventivo.") : t("Per riaprirlo usa il passo PDF.")} />
+    {perdendo && <MotivoPersoDialog occupato={esito.isPending} onAnnulla={() => setPerdendo(false)} onConferma={(perdita) => esito.mutate({ riga, destinazione: "perso", perdita })} />}
     {carta && <Suspense fallback={null}><FirmatoSuCartaDialog open onOpenChange={(o) => { if (!o) setCarta(null); }}
       quote={{ id: carta.id, company_id: companyId, client_name: cliente ?? null, quote_number: carta.quote_number }}
       onFirmato={() => { void client.invalidateQueries({ predicate: (q) => String(q.queryKey[0]) === "module-quote" || String(q.queryKey[0]).startsWith("unified-prev") }); }} /></Suspense>}

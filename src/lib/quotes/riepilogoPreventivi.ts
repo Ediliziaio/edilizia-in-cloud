@@ -6,7 +6,7 @@
  * l'ordine (prima quelli ancora aperti) e le scadenze in chiaro.
  */
 
-import { mapClassicoStato } from "@/lib/preventivi/statoUnificato";
+import { eScaduto, mapClassicoStato } from "@/lib/preventivi/statoUnificato";
 
 export interface PreventivoRiga {
   id: string;
@@ -24,9 +24,10 @@ type Gruppo = "aperti" | "accettati" | "chiusi";
  * Vinto → accettati, perso → chiusi, il resto aperti: dallo STESSO vocabolario dell'elenco
  * (mapClassicoStato, che rispecchia la vista del database). Prima qui c'era una lista
  * propria che non conosceva «firmata» e «signed»: un'offerta firmata contava fra gli
- * aperti, mentre nell'elenco era vinta.
+ * aperti, mentre nell'elenco era vinta. Uno scaduto resta aperto, come nell'elenco: il cliente non ha detto di no.
  */
 export const gruppoPreventivo = (stato: string | null | undefined): Gruppo => {
+  if (eScaduto(stato)) return "aperti";
   const unificato = mapClassicoStato((stato ?? "").toLowerCase());
   return unificato === "vinto" ? "accettati" : unificato === "perso" ? "chiusi" : "aperti";
 };
@@ -72,13 +73,14 @@ export interface Scadenza {
 
 /** «Scade tra 5 giorni», «Scade domani», «Scaduto da 2 giorni»; null se già chiuso o senza data. */
 export function scadenzaPreventivo(q: PreventivoRiga, adesso: Date = new Date()): Scadenza | null {
-  if (gruppoPreventivo(q.status) !== "aperti" || !q.expires_at) return null;
-  const fine = new Date(q.expires_at);
-  if (Number.isNaN(fine.getTime())) return null;
+  if (gruppoPreventivo(q.status) !== "aperti") return null;
+  const fine = q.expires_at ? new Date(q.expires_at) : null;
+  if (!fine || Number.isNaN(fine.getTime())) return eScaduto(q.status) ? { testo: "Scaduto", urgente: true } : null;
   // Giorni di calendario, non blocchi di 24 ore: «domani» è il giorno dopo, anche se mancano dieci ore.
   const giornoDi = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
   const giorni = Math.round((giornoDi(fine) - giornoDi(adesso)) / 86_400_000);
   if (giorni < 0) return { testo: `Scaduto da ${Math.abs(giorni)} ${Math.abs(giorni) === 1 ? "giorno" : "giorni"}`, urgente: true };
+  if (eScaduto(q.status)) return { testo: "Scaduto", urgente: true };
   if (giorni === 0) return { testo: "Scade oggi", urgente: true };
   if (giorni === 1) return { testo: "Scade domani", urgente: true };
   return { testo: `Scade tra ${giorni} giorni`, urgente: giorni <= 3 };
