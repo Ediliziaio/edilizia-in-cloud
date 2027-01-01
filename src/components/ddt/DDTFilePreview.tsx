@@ -519,7 +519,7 @@ export function DDTFileRiga({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
-          <Button type="button" variant="ghost" size="sm" asChild className="h-7 px-2 text-xs">
+          <Button aria-label={t("Apri")} type="button" variant="ghost" size="sm" asChild className="h-7 px-2 text-xs">
             <DocumentFileLink href={url} target="_blank" rel="noreferrer">
               <ExternalLink className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{t("Apri")}</span>

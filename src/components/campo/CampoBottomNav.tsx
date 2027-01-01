@@ -122,7 +122,6 @@ export function CampoBottomNav({ unreadCount = 0, onTimbraClick }: Props) {
                 to={item.href}
                 onClick={() => { tabHaptic(); onTimbraClick?.(); }}
                 className="relative flex min-w-0 flex-1 flex-col items-center justify-end gap-1 pb-1"
-                aria-label={t("Timbratura")}
                 aria-current={active ? "page" : undefined}
               >
                 <div className="-mt-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-lg shadow-primary/40 ring-4 ring-background transition-transform active:scale-95">

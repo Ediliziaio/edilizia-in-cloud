@@ -177,7 +177,7 @@ export default function AdminSettingsWebhooks() {
   return (
     <PaginaAzienda titolo="Webhook in uscita" icona={Zap}
       azioni={
-        <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
+        <Button aria-label="Registro webhook in entrata" asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
           <Link to="/admin/impostazioni/webhook-logs" aria-label="Registro webhook in entrata">
             <span className="max-sm:hidden">Registro webhook in entrata</span><ExternalLink aria-hidden="true" />
           </Link>

@@ -71,7 +71,7 @@ export function CategorieAttrezziDialog({ open, onOpenChange, conteggi }: Props)
           }}
         >
           <Input value={nuova} onChange={(e) => setNuova(e.target.value)} placeholder={t("Nuova categoria, es. Saldatrici")} aria-label={t("Nuova categoria")} />
-          <Button type="submit" disabled={!nuova.trim() || salva.isPending} className="shrink-0">
+          <Button aria-label={t("Aggiungi")} type="submit" disabled={!nuova.trim() || salva.isPending} className="shrink-0">
             {salva.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
             <span className="ml-1 max-sm:hidden">{t("Aggiungi")}</span>
           </Button>

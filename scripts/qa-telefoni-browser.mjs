@@ -99,7 +99,7 @@ function misura(W) {
   const largo = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - W;
   let colpevole = "";
   if (largo > 1) { const e = [...document.querySelectorAll("body *")].filter((x) => vede(x) && x.getBoundingClientRect().right > W + 1 && !raggiungibile(x) && !tagliato(x) && getComputedStyle(x).pointerEvents !== "none").sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right || b.querySelectorAll("*").length * -1 + a.querySelectorAll("*").length)[0]; colpevole = e ? dove(e) : "?"; }
-  const senzaNome = comandi.filter((e) => e.matches("button,a[href]") && !e.innerText.trim() && !e.textContent.trim() && !e.getAttribute("aria-label") && !e.getAttribute("aria-labelledby") && !e.labels?.length && !e.title && !e.querySelector("img[alt]:not([alt=''])")).map((e) => e.outerHTML.slice(0, 160));
+  const senzaNome = comandi.filter((e) => e.matches("button,a[href]") && !e.innerText.trim() && !e.getAttribute("aria-label") && !e.getAttribute("aria-labelledby") && !e.labels?.length && !e.title && !e.querySelector("img[alt]:not([alt=''])")).map((e) => e.outerHTML.slice(0, 160));
   return { largo, colpevole, fuori: [...new Set(fuori)].slice(0, 5), senzaNome: [...new Set(senzaNome)].slice(0, 5) };
 }
 const ROTTA = /Qualcosa è andato storto(?!\. Chiudi questa finestra)|Errore nell'area|Modulo non caricato|Errore in [A-Z]\w+/;
@@ -170,6 +170,20 @@ async function esegui() {
           if (m.fuori.length) difetti.push(`${width}x${height}: fuori dallo schermo → ${m.fuori.join(" · ")}`);
           if (m.senzaNome.length && width === 390) difetti.push(`comando senza nome → ${m.senzaNome.join(" · ")}`);
           if (process.argv.includes("--foto") && [280, 390, 820].includes(width)) await pagina.screenshot({ path: path.join(uscita, `${ruolo}${via.replace(/[^\w]+/g, "_").slice(0, 90)}-${width}.jpg`), type: "jpeg", quality: 50 });
+        }
+        // Caratteri del telefono al massimo: il testo raddoppia, la pagina non deve allargarsi né perdere comandi.
+        await pagina.setViewportSize({ width: 390, height: 844 });
+        await pagina.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+        await pagina.waitForTimeout(400);
+        const doppio = await pagina.evaluate(misura, 390);
+        if (doppio.largo > 1) difetti.push(`testo al 200%: la pagina scorre di lato di ${doppio.largo}px → ${doppio.colpevole}`);
+        if (doppio.fuori.length) difetti.push(`testo al 200%: fuori dallo schermo → ${doppio.fuori.join(" · ")}`);
+        if (process.argv.includes("--foto")) await pagina.screenshot({ path: path.join(uscita, `${ruolo}${via.replace(/[^\w]+/g, "_").slice(0, 90)}-doppio.jpg`), type: "jpeg", quality: 50 });
+        await pagina.evaluate(() => { document.documentElement.style.fontSize = ""; });
+        // Facoltativo: le regole di accessibilità di axe-core (`--axe=<percorso di axe.min.js>`), raccolte e non bloccanti.
+        if (opzione("axe")) {
+          await pagina.evaluate(readFileSync(opzione("axe"), "utf8"));
+          voce.axe = await pagina.evaluate(async () => (await window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"], resultTypes: ["violations"] })).violations.map((v) => ({ id: v.id, grave: v.impact, quanti: v.nodes.length, esempi: v.nodes.slice(0, 3).map((q) => `${q.html.slice(0, 200)}${v.id === "color-contrast" ? ` :: ${q.any[0]?.data?.contrastRatio} ${q.any[0]?.data?.fgColor} su ${q.any[0]?.data?.bgColor}` : ""}`) })));
         }
         if (difetti.length) await pagina.screenshot({ path: path.join(uscita, `difetto-${ruolo}${via.replace(/[^\w]+/g, "_").slice(0, 90)}.jpg`), type: "jpeg", quality: 60 }).catch(() => {});
       } catch (e) { difetti.push(`prova interrotta: ${String(e).slice(0, 160)}`); }

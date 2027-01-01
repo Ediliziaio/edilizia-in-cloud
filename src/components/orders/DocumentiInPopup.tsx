@@ -79,7 +79,7 @@ export function DocumentiInPopup({ orderId, children, conScadenze = false }: { o
             <div className="commessa-document-bar flex shrink-0 items-center gap-3 border-b px-4 py-2.5 pr-12">
               <DialogTitle className="text-sm font-semibold">{t(TITOLI[documento.tipo])}</DialogTitle>
               <DialogDescription className="sr-only">{t(conScadenze ? "Si apre senza lasciare lo scadenzario." : orderId ? "Si apre senza lasciare la commessa." : "Si apre senza lasciare la pagina.")}</DialogDescription>
-              <a href={percorsoDocumentoGenerale(documento.percorso + (documento.ricerca ?? ""), aspetto?.generaleId)} data-pagina-intera target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:underline">
+              <a aria-label={t("Apri in una scheda")} href={percorsoDocumentoGenerale(documento.percorso + (documento.ricerca ?? ""), aspetto?.generaleId)} data-pagina-intera target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:underline">
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /><span className="max-sm:hidden">{t("Apri in una scheda")}</span>
               </a>
             </div>

@@ -161,7 +161,7 @@ export default function AdminSettingsProductLines() {
   return (
     <PaginaAzienda titolo="Prodotti & Servizi" icona={Package}
       azioni={
-        <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
+        <Button aria-label="Clienti-Servizio" asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
           <Link to="/admin/marketing/clienti-servizio" aria-label="Clienti-Servizio"><Users /><span className="max-sm:hidden">Clienti-Servizio</span></Link>
         </Button>
       }

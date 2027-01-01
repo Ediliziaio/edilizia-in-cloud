@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, type ForwardedRef } from "react";
 
-const COMANDI = 'button,[role="switch"],[role="checkbox"],[role="radio"]';
+const COMANDI = 'button,[role="switch"],[role="checkbox"],[role="radio"],[role="combobox"]';
 let contatore = 0;
 
 /** Il primo testo visibile dentro `dove` che non appartiene a un altro comando. */
@@ -14,7 +14,7 @@ function primoTesto(dove: Element): HTMLElement | null {
 }
 
 /**
- * Interruttori, spunte e scelte hanno quasi sempre la loro scritta accanto, ma non collegata: chi usa il lettore di
+ * Interruttori, spunte, scelte e menu a tendina hanno quasi sempre la loro scritta accanto, ma non collegata: chi usa il lettore di
  * schermo sentiva solo «interruttore, spento». Se chi li usa non dà un nome, glielo dà la scritta più vicina.
  * Ci si ferma appena il riquadro contiene un altro comando dello stesso tipo: lì la scritta potrebbe essere la sua.
  */
@@ -23,7 +23,7 @@ export function collegaNomeDalTesto(comando: HTMLElement): void {
   const gia = comando.getAttribute("aria-labelledby");
   if (gia && document.getElementById(gia)) return;
   const stessoTipo = `[role="${comando.getAttribute("role")}"]`;
-  for (let riquadro = comando.parentElement, passi = 0; riquadro && passi < 6; riquadro = riquadro.parentElement, passi++) {
+  for (let riquadro = comando.parentElement, passi = 0; riquadro && passi < 4; riquadro = riquadro.parentElement, passi++) {
     if (riquadro.querySelectorAll(stessoTipo).length > 1) return;
     const testo = primoTesto(riquadro);
     if (!testo) continue;

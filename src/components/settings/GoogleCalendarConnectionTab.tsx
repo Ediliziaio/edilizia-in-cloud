@@ -406,7 +406,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Button
+              <Button aria-label={t("Aggiorna busy")}
                 variant="outline"
                 size="sm"
                 onClick={handlePullBusySlots}

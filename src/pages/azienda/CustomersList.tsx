@@ -915,7 +915,7 @@ function CustomersListInner() {
       )}
       azioni={sonoCommittenti && customerPermissions.canViewOrderAmounts && (
         // I numeri dell'appalto: solo per i committenti e per chi vede gli importi (lo chiede la rotta).
-        <Button asChild size="sm" variant="outline" className={BOTTONE_SECONDARIO}>
+        <Button aria-label={t("I numeri")} asChild size="sm" variant="outline" className={BOTTONE_SECONDARIO}>
           <Link to="/azienda/committenti/numeri" aria-label={t("I numeri")}>
             <TrendingUp aria-hidden="true" />
             <span className="hidden sm:inline">{t("I numeri")}</span>

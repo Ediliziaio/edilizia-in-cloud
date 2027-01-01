@@ -609,7 +609,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
             <span className="hidden sm:inline">{tr("Appuntamento")}</span>
           </Button>
           {puoModificare && <Button asChild variant="outline" className="tap-compact gap-2" aria-label={tr("Compila rapportino")}>
-            <Link to={`/azienda/assistenza/${ticket.id}/chiudi`}><ListChecks className="h-4 w-4" /><span className="hidden sm:inline">{tr("Rapportino")}</span></Link>
+            <Link aria-label={tr("Rapportino")} to={`/azienda/assistenza/${ticket.id}/chiudi`}><ListChecks className="h-4 w-4" /><span className="hidden sm:inline">{tr("Rapportino")}</span></Link>
           </Button>}
           {/* Chiudi intervento — visibile per tutti i tipi se non già chiuso */}
           {!isClosed && (

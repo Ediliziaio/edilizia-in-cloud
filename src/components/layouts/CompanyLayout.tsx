@@ -269,7 +269,7 @@ const ImpersonationBanner = memo(function ImpersonationBanner() {
       </div>
       <div className="flex items-center gap-2 shrink-0">
         <ImpersonationViewToggle />
-        <Button
+        <Button aria-label={t("Torna a Admin")}
           variant="secondary"
           size="sm"
           onClick={handleExit}

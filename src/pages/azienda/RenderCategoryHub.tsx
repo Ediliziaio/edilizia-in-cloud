@@ -220,7 +220,7 @@ export default function RenderCategoryHub() {
         </Button>
       )}
       {(permessi.isAdmin || permessi.canViewSettingsCustomization) && (
-        <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
+        <Button aria-label={t("Catalogo render")} asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
           <Link to="/azienda/impostazioni/catalogo-render" aria-label={t("Catalogo render")} title={t("Catalogo render")}>
             <Image aria-hidden="true" />
             <span className="hidden sm:inline">{t("Catalogo render")}</span>

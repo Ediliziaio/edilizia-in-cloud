@@ -236,7 +236,7 @@ export function CollegamentiDDTCard({
             <Link2 className="h-4 w-4 text-primary" /> {t("Collegamenti")}
           </CardTitle>
           {modificabile && datiPronti && qualcosaModificabile && !bozza && (
-            <Button size="sm" variant="ghost" className="-mr-3" onClick={apriModifica}>
+            <Button aria-label={t("Modifica")} size="sm" variant="ghost" className="-mr-3" onClick={apriModifica}>
               <Edit3 className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{t("Modifica")}</span>
             </Button>

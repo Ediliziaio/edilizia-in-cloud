@@ -155,7 +155,7 @@ export function RichiesteHrPersonali({ companyId, profiloId }: { companyId: stri
               {tr("Invia una richiesta o una nota all'HR / amministrazione")}
             </p>
           </div>
-          <Button size="sm" className="gap-1.5 shrink-0" onClick={() => { resetForm(); setOpen(true); }}>
+          <Button aria-label={tr("Nuova")} size="sm" className="gap-1.5 shrink-0" onClick={() => { resetForm(); setOpen(true); }}>
             <PencilLine className="h-4 w-4" />
             <span className="hidden sm:inline">{tr("Nuova")}</span>
           </Button>
