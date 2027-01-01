@@ -1,6 +1,6 @@
 -- 20300217090000_offerte_con_storico.sql
 --
--- IN ATTESA: non è applicata. Compatibile con l'app attuale, che ignora il campo nuovo.
+-- Applicata in produzione il 01/01/2027. Compatibile con l'app attuale, che ignora il campo nuovo.
 --
 -- 1. L'offerta di una ditta si sovrascriveva: dopo una trattativa restavano solo l'ultimo prezzo e la prima
 --    risposta online. Ora, quando un'offerta cambia, la versione precedente si aggiunge a `revisioni` della
@@ -47,8 +47,7 @@ begin
   return new;
 end $$;
 revoke all on function private.offerte_con_storico() from public, anon, authenticated;
-drop trigger if exists offerte_con_storico on private.registro_subappalto_commessa;
-create trigger offerte_con_storico before insert or update of richieste on private.registro_subappalto_commessa
+create or replace trigger offerte_con_storico before insert or update of richieste on private.registro_subappalto_commessa
   for each row execute function private.offerte_con_storico();
 
 -- Si correggono i corpi presenti (pubblico e copie private), senza cambiare firma, permessi o security.
