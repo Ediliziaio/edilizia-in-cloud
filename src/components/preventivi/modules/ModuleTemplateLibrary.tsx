@@ -1,3 +1,4 @@
+import { paroleRicerca, pertinenza } from "@/lib/moduli-vendita/ricercaInterventi";
 import { PreferenzaOfferte } from "@/components/moduli/TreOfferte";
 import {useRaccoltaStudio} from "./useRaccoltaStudio";
 import {Star} from "lucide-react";
@@ -227,6 +228,14 @@ export default function ModuleTemplateLibrary({
   // preventivatore l'indirizzo porta anche `area=<id>`. Conta solo se è coerente con `modulo`: un `area` rimasto da prima si ignora.
   const areaScelta = findSalesArea(params.get("area"));
   const area = areaScelta && areaScelta.sourceModule === params.get("modulo") ? areaScelta : findSalesArea(params.get("modulo"));
+  const principale = area && findSalesArea(area.sourceModule);
+  const secondaria = principale && principale.id !== area?.id;
+  const condiviso = area && SALES_AREAS.some(a => a.id !== area.id && a.sourceModule === area.sourceModule);
+  const avviso = principale && condiviso && (
+    <p role="note" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+      {t("Il modello generale di {nome} è condiviso tra più settori. Se lo salvi, cambia la base aziendale dei nuovi preventivi che lo usano. Per modificare un solo intervento, scegli «Personalizza PDF» sulla sua scheda.", { nome: principale.title })}
+    </p>
+  );
   const selected = params.get("modello");
   const module = area?.interventions.find((m) => m.id === selected);
   const navigate = (a?: SalesArea, m?: string) => {
@@ -252,7 +261,7 @@ export default function ModuleTemplateLibrary({
     setParams(next);
     setQuery("");
   };
-  if (selected === "generale" && area && area.id !== "facciate") {
+  if (selected === "generale" && area) {
     // Anche scrivendo l'indirizzo a mano: chi non può modificare non apre l'editor del modello dell'area.
     if (!canEdit)
       return (
@@ -269,7 +278,12 @@ export default function ModuleTemplateLibrary({
           <ArrowLeft className="mr-2 h-4 w-4" />
           {t("Moduli dell'area {area}", { area: area.title })}
         </Button>
-        {renderLegacy()}
+        {avviso}
+        {secondaria ? (
+          <Button variant="outline" className="h-auto whitespace-normal" onClick={() => navigate(principale, "generale")}>
+            {t("Apri il modello condiviso di {nome}", { nome: principale.title })}
+          </Button>
+        ) : renderLegacy()}
       </>
     );
   }
@@ -333,16 +347,11 @@ export default function ModuleTemplateLibrary({
   const scope = area ? [area] : SALES_AREAS;
   const chiave = JSON.stringify([companyId, area?.id, query, filtro]);
   const limite = pagina.chiave === chiave ? pagina.limite : 24;
-  const words = normalize(query).trim().split(/\s+/).filter(Boolean);
+  const words = paroleRicerca(query);
   const results = scope
-    .flatMap((a) => a.interventions.map((m) => ({ a, m })))
-    .filter(({ a, m }) =>
-      words.every((w) =>
-        normalize(
-          `${a.title} ${m.title} ${m.summary} ${m.fields.join(" ")}`,
-        ).includes(w),
-      ),
-    )
+    .flatMap(a => a.interventions.map(m => ({ a, m, score: pertinenza(a, m, words) })))
+    .filter(item => item.score > 0)
+    .sort((x, y) => y.score - x.score)
     .filter(({a,m})=>{
       const key=a.id+"/"+m.id;
       if(filtro==="Consigliati")return suggerite.length ? suggerite.includes(a) : isAreaVisibile(a);
@@ -377,7 +386,7 @@ export default function ModuleTemplateLibrary({
         {cover && <div className="relative h-36 overflow-hidden max-sm:h-24">
           <button type="button" className="absolute right-3 top-3 z-10 rounded-full bg-white p-2.5 text-slate-800 shadow-sm hover:bg-amber-50" aria-label={t("Preferito") + " · " + m.title} aria-pressed={preferito} onClick={()=>raccolta.aggiorna("preferiti",key)}><Star size={18} className={preferito?"fill-amber-400 text-amber-600":""}/></button>
           <img src={cover.startsWith("/module-art/")?coverThumb(cover):miniaturaIntervento(a.id,m.id)} onError={e=>{if(e.currentTarget.getAttribute("src")!==cover)e.currentTarget.src=cover}} alt={t("Copertina illustrativa — {titolo}", { titolo: m.title })} loading="lazy" className="h-full w-full object-cover object-center" />
-          <button type="button" className="absolute bottom-3 left-3 rounded-full bg-slate-950/75 px-3 py-2 text-xs font-medium text-white hover:bg-slate-900" onClick={()=>setPreview({a,m,cover})}>{t("Anteprima rapida")}</button>
+          <button type="button" className="absolute bottom-3 left-3 rounded-full bg-slate-950/75 px-3 py-2 text-xs font-medium text-white hover:bg-slate-900" onClick={()=>setPreview({a,m,cover})}>{t("Scheda intervento")}</button>
         </div>}
         <div className="flex items-center gap-3 border-b bg-slate-50/60 px-5 py-4 max-sm:px-3 max-sm:py-2">
           <span
@@ -666,12 +675,13 @@ export default function ModuleTemplateLibrary({
           </Button>
         </div>
       )}
-      {area && area.id !== "facciate" && (
+      {area && (
         <details className="rounded-xl border bg-slate-50 p-4">
           <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium">
             <Settings2 className="h-4 w-4" aria-hidden="true" />
             {t("Modello dell'area e visibilità")}
           </summary>
+          {avviso}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <Switch
@@ -689,15 +699,16 @@ export default function ModuleTemplateLibrary({
               variant="outline"
               disabled={!canEdit}
               aria-describedby={spiegaSolaLettura}
-              onClick={() => navigate(area, "generale")}
+              onClick={() => navigate(principale ?? area, "generale")}
+              className="h-auto whitespace-normal"
             >
               <FileText className="mr-2 h-4 w-4" aria-hidden="true" />
-              {t("Apri il modello dell'area")}
+              {secondaria ? t("Apri il modello condiviso di {nome}", { nome: principale.title }) : t("Apri il modello dell'area")}
             </Button>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">
+          {!secondaria && <p className="mt-3 text-xs text-muted-foreground">
             {t("Il modello dell'area è quello usato dal preventivatore attuale. Non viene sostituito dai modelli degli interventi qui sopra.")}
-          </p>
+          </p>}
         </details>
       )}
       {!area && (

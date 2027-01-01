@@ -51,3 +51,13 @@ describe("Pavimenti local workspace", () => {
     expect(loadLocalPavTemplate("company-a", "resina")).toBeNull();
   });
 });
+
+it("Giardini mantiene il proprio nome e il percorso di ritorno", () => {
+  render(<MemoryRouter initialEntries={["/?modulo=pavimenti&area=giardini&modello=giardino"]}>
+    <PavModuleTemplatePanel moduleId="giardino" /><Location />
+  </MemoryRouter>);
+  expect(screen.getByText("Giardini e verde")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "← Giardini e verde" }));
+  expect(screen.getByTestId("location")).toHaveTextContent("area=giardini");
+  expect(screen.getByTestId("location")).not.toHaveTextContent("modello=");
+});

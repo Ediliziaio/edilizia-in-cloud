@@ -1202,7 +1202,7 @@ export function SerramentiTemplateEditor({ embedded: _embedded = false, localMod
       {/* Barra del modulo in alto: unica barra dell'editor, NON fissa (scorre con
           la pagina, scelta del titolare). Include: stato modifiche · ANTEPRIMA PDF
           · Salva. La vecchia barra «Modello da salvare» in basso è stata rimossa. */}
-      <div data-template-topbar className="-mx-1 px-1 py-2.5 bg-background/95 backdrop-blur border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+      <div data-template-topbar className="px-1 py-2.5 bg-background/95 backdrop-blur border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <div className="text-xs hidden sm:flex items-center gap-1.5 min-w-0">
             <span className="text-muted-foreground">{localModule ? findSerramentiTemplateModule(localModule.id)?.title : tr("Template PDF Serramenti")}</span>
@@ -1234,7 +1234,7 @@ export function SerramentiTemplateEditor({ embedded: _embedded = false, localMod
             {tr("Qualità:")} {qualityCriticalCount > 0 ? tr("{n} da sistemare", { n: String(qualityCriticalCount ?? "") }) : qualityWarningCount > 0 ? tr("{n} avvisi", { n: String(qualityWarningCount ?? "") }) : tr("pronto")}
           </span>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&>button]:min-h-11 max-sm:[&>button:first-child:nth-last-child(3)]:col-span-2">
           {localModule && moduleDefaults && <InterventionTextPicker title={moduleDefaults.pdf_cover_eyebrow || tr("Serramenti")} choices={serramentiCopyChoices(localModule.id, moduleDefaults)} onApply={patch => { setForm(prev => ({ ...prev, ...patch })); setDirty(true); }} />}
           {!localModule && <AiTemplateGenerator
             settoreFn="ai-genera-template-serramenti"
@@ -2797,9 +2797,12 @@ function TemplateQualityPanel({ items }: { items: TemplateQualityItem[] }) {
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm font-semibold text-slate-900">{t("Controllo qualità template")}</p>
+              <p className="text-sm font-semibold text-slate-900">{t("Controllo del modello")}</p>
               <Badge variant="outline" className={isReady ? "border-emerald-300 text-emerald-700" : critical.length > 0 ? "border-rose-300 text-rose-700" : "border-amber-300 text-amber-700"}>
-                {isReady ? t("Pronto") : t("{n} errori · {n2} avvisi", { n: critical.length, n2: warnings.length })}
+                {isReady ? t("Pronto") : [
+                  critical.length === 1 ? t("1 errore") : t("{n} errori", { n: critical.length }),
+                  warnings.length === 1 ? t("1 avviso") : t("{n} avvisi", { n: warnings.length }),
+                ].join(" · ")}
               </Badge>
             </div>
             <p className="mt-0.5 text-xs text-slate-600">

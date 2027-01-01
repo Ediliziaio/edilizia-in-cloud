@@ -1454,7 +1454,7 @@ export function FotovoltaicoTemplateEditor({ embedded: _embedded = false, localM
   return (
     <div className="space-y-4">
       {/* Top save bar */}
-      <div data-template-topbar className="-mx-1 flex items-center justify-between gap-3 border-b border-slate-100 bg-background/95 px-1 py-2.5 backdrop-blur">
+      <div data-template-topbar className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-background/95 px-1 py-2.5 backdrop-blur">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div className="hidden items-center gap-1.5 text-xs sm:flex">
             <span className="text-muted-foreground">{t("Template PDF Fotovoltaico")}</span>
@@ -1472,7 +1472,7 @@ export function FotovoltaicoTemplateEditor({ embedded: _embedded = false, localM
           )}
 
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&>button]:min-h-11 max-sm:[&>button:first-child:nth-last-child(3)]:col-span-2">
           {localModule && moduleDefaults && <InterventionTextPicker title={localModule.id === "accumulo" ? t("Accumulo fotovoltaico") : moduleDefaults.pdf_cover_eyebrow || t("Fotovoltaico")} choices={accumuloCopyChoices(moduleDefaults)} onApply={patch => { setForm(prev => ({ ...prev, ...patch })); setDirty(true); }} />}
           {!localModule && <AiTemplateGenerator
             settoreFn="ai-genera-template-fotovoltaico"
