@@ -25,7 +25,7 @@ vi.mock("@/integrations/supabase/client", () => {
   const from = (nome: string) => {
     const filtri: Array<[string, unknown]> = [];
     let inserita: Riga | null = null, cancella = false;
-    const esegui = (uno: boolean) => {
+    const esegui = (uno: boolean): { data: unknown; error: { message: string; code?: string } | null } => {
       const righe = (finto.tabelle[nome] ??= []);
       if (inserita) {
         const riga: Riga = { id: `${nome}-${righe.length + 1}`, ...inserita };
