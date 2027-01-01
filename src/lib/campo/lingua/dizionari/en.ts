@@ -13466,6 +13466,11 @@ const dizionario: Dizionario = {
   "Questa persona ha già lo stesso compenso su questa commessa.": "This person already has the same compensation on this job.",
   "Un compenso era già registrato sulla commessa: è contato una volta sola.": "One compensation was already recorded on the job: it is counted only once.",
   "{n} compensi erano già registrati sulla commessa: sono contati una volta sola.": "{n} compensations were already recorded on the job: they are counted only once.",
+  "{n} ore senza costo": "{n} hours without cost",
+  "Ore senza costo": "Hours without cost",
+  "{n} ore lavorate senza costo: il margine vero è più basso. Inserisci il costo orario di chi ha lavorato.": "{n} hours worked without a cost: the real margin is lower. Enter the hourly cost of whoever worked.",
+  "Ore senza costo non controllate: premi Aggiorna dati per riprovare.": "Hours without cost not checked: press Refresh data to try again.",
+  "Sto leggendo avanzamento e costi fissi: stati e totali si completano tra poco.": "Reading progress and fixed costs: statuses and totals will be complete shortly.",
   "Nessun compenso nel periodo selezionato.": "No compensation in the selected period.",
   "Solo su questo browser": "On this browser only",
   "Azioni compenso": "Compensation actions",
@@ -85447,13 +85452,6 @@ const dizionario: Dizionario = {
   "Quello che hai scelto non viene salvato.": "Your choices won't be saved.",
   "Nessun mezzo": "No vehicle",
   "Togli dalla giornata": "Remove from the day",
-<<<<<<< HEAD
-  "{n} ore senza costo": "{n} hours without cost",
-  "Ore senza costo": "Hours without cost",
-  "{n} ore lavorate senza costo: il margine vero è più basso. Inserisci il costo orario di chi ha lavorato.": "{n} hours worked without a cost: the real margin is lower. Enter the hourly cost of whoever worked.",
-  "Ore senza costo non controllate: premi Aggiorna dati per riprovare.": "Hours without cost not checked: press Refresh data to try again.",
-  "Sto leggendo avanzamento e costi fissi: stati e totali si completano tra poco.": "Reading progress and fixed costs: statuses and totals will be complete shortly.",
-=======
   "Chat tra colleghi": "Chat between colleagues",
   "Menzioni e note": "Mentions and notes",
   "Nuovi contatti e appuntamenti": "New contacts and appointments",
@@ -85495,6 +85493,5 @@ const dizionario: Dizionario = {
   "Li riaccendi da Preferenze notifiche.": "You can turn them back on in Notification settings.",
   "Non ricevere più": "Stop receiving these",
   "{n} avvisi · {ultimo}": "{n} alerts · {ultimo}",
->>>>>>> origin/main
 };
 export default dizionario;

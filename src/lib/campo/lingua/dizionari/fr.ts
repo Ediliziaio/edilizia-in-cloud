@@ -13466,6 +13466,11 @@ const dizionario: Dizionario = {
   "Questa persona ha già lo stesso compenso su questa commessa.": "Cette personne a déjà la même rémunération sur ce chantier.",
   "Un compenso era già registrato sulla commessa: è contato una volta sola.": "Une rémunération était déjà enregistrée sur le chantier : elle n'est comptée qu'une fois.",
   "{n} compensi erano già registrati sulla commessa: sono contati una volta sola.": "{n} rémunérations étaient déjà enregistrées sur le chantier : elles ne sont comptées qu'une fois.",
+  "{n} ore senza costo": "{n} heures sans coût",
+  "Ore senza costo": "Heures sans coût",
+  "{n} ore lavorate senza costo: il margine vero è più basso. Inserisci il costo orario di chi ha lavorato.": "{n} heures travaillées sans coût : la marge réelle est plus basse. Saisissez le coût horaire de ceux qui ont travaillé.",
+  "Ore senza costo non controllate: premi Aggiorna dati per riprovare.": "Heures sans coût non vérifiées : actualisez les données pour réessayer.",
+  "Sto leggendo avanzamento e costi fissi: stati e totali si completano tra poco.": "Lecture de l'avancement et des coûts fixes : les statuts et les totaux seront bientôt complets.",
   "Nessun compenso nel periodo selezionato.": "Aucune rémunération sur la période sélectionnée.",
   "Solo su questo browser": "Uniquement sur ce navigateur",
   "Azioni compenso": "Actions rémunération",
@@ -85447,13 +85452,6 @@ const dizionario: Dizionario = {
   "Quello che hai scelto non viene salvato.": "Vos choix ne seront pas enregistrés.",
   "Nessun mezzo": "Aucun véhicule",
   "Togli dalla giornata": "Retirer de la journée",
-<<<<<<< HEAD
-  "{n} ore senza costo": "{n} heures sans coût",
-  "Ore senza costo": "Heures sans coût",
-  "{n} ore lavorate senza costo: il margine vero è più basso. Inserisci il costo orario di chi ha lavorato.": "{n} heures travaillées sans coût : la marge réelle est plus basse. Saisissez le coût horaire de ceux qui ont travaillé.",
-  "Ore senza costo non controllate: premi Aggiorna dati per riprovare.": "Heures sans coût non vérifiées : actualisez les données pour réessayer.",
-  "Sto leggendo avanzamento e costi fissi: stati e totali si completano tra poco.": "Lecture de l'avancement et des coûts fixes : les statuts et les totaux seront bientôt complets.",
-=======
   "Chat tra colleghi": "Chat entre collègues",
   "Menzioni e note": "Mentions et notes",
   "Nuovi contatti e appuntamenti": "Nouveaux contacts et rendez-vous",
@@ -85495,6 +85493,5 @@ const dizionario: Dizionario = {
   "Li riaccendi da Preferenze notifiche.": "Tu les réactives dans Préférences de notification.",
   "Non ricevere più": "Ne plus recevoir",
   "{n} avvisi · {ultimo}": "{n} avis · {ultimo}",
->>>>>>> origin/main
 };
 export default dizionario;

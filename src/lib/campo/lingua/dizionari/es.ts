@@ -13466,6 +13466,11 @@ const dizionario: Dizionario = {
   "Questa persona ha già lo stesso compenso su questa commessa.": "Esta persona ya tiene la misma compensación en esta obra.",
   "Un compenso era già registrato sulla commessa: è contato una volta sola.": "Una compensación ya estaba registrada en la obra: se cuenta una sola vez.",
   "{n} compensi erano già registrati sulla commessa: sono contati una volta sola.": "{n} compensaciones ya estaban registradas en la obra: se cuentan una sola vez.",
+  "{n} ore senza costo": "{n} horas sin coste",
+  "Ore senza costo": "Horas sin coste",
+  "{n} ore lavorate senza costo: il margine vero è più basso. Inserisci il costo orario di chi ha lavorato.": "{n} horas trabajadas sin coste: el margen real es más bajo. Introduce el coste por hora de quien ha trabajado.",
+  "Ore senza costo non controllate: premi Aggiorna dati per riprovare.": "Horas sin coste no comprobadas: actualiza los datos para reintentar.",
+  "Sto leggendo avanzamento e costi fissi: stati e totali si completano tra poco.": "Leyendo el avance y los costes fijos: los estados y los totales se completarán en breve.",
   "Nessun compenso nel periodo selezionato.": "Ninguna compensación en el periodo seleccionado.",
   "Solo su questo browser": "Solo en este navegador",
   "Azioni compenso": "Acciones de la compensación",
@@ -85447,13 +85452,6 @@ const dizionario: Dizionario = {
   "Quello che hai scelto non viene salvato.": "Lo que has elegido no se guarda.",
   "Nessun mezzo": "Ningún vehículo",
   "Togli dalla giornata": "Quitar de la jornada",
-<<<<<<< HEAD
-  "{n} ore senza costo": "{n} horas sin coste",
-  "Ore senza costo": "Horas sin coste",
-  "{n} ore lavorate senza costo: il margine vero è più basso. Inserisci il costo orario di chi ha lavorato.": "{n} horas trabajadas sin coste: el margen real es más bajo. Introduce el coste por hora de quien ha trabajado.",
-  "Ore senza costo non controllate: premi Aggiorna dati per riprovare.": "Horas sin coste no comprobadas: actualiza los datos para reintentar.",
-  "Sto leggendo avanzamento e costi fissi: stati e totali si completano tra poco.": "Leyendo el avance y los costes fijos: los estados y los totales se completarán en breve.",
-=======
   "Chat tra colleghi": "Chat entre compañeros",
   "Menzioni e note": "Menciones y notas",
   "Nuovi contatti e appuntamenti": "Nuevos contactos y citas",
@@ -85495,6 +85493,5 @@ const dizionario: Dizionario = {
   "Li riaccendi da Preferenze notifiche.": "Los vuelves a activar en Preferencias de notificaciones.",
   "Non ricevere più": "No recibir más",
   "{n} avvisi · {ultimo}": "{n} avisos · {ultimo}",
->>>>>>> origin/main
 };
 export default dizionario;

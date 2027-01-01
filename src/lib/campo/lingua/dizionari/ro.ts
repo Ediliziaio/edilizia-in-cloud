@@ -14418,6 +14418,11 @@ const dizionario: Dizionario = {
   "Questa persona ha già lo stesso compenso su questa commessa.": "Această persoană are deja aceeași remunerație pe această lucrare.",
   "Un compenso era già registrato sulla commessa: è contato una volta sola.": "O remunerație era deja înregistrată pe lucrare: este numărată o singură dată.",
   "{n} compensi erano già registrati sulla commessa: sono contati una volta sola.": "{n} remunerații erau deja înregistrate pe lucrare: sunt numărate o singură dată.",
+  "{n} ore senza costo": "{n} ore fără cost",
+  "Ore senza costo": "Ore fără cost",
+  "{n} ore lavorate senza costo: il margine vero è più basso. Inserisci il costo orario di chi ha lavorato.": "{n} ore lucrate fără cost: marja reală este mai mică. Introdu costul orar al celor care au lucrat.",
+  "Ore senza costo non controllate: premi Aggiorna dati per riprovare.": "Orele fără cost nu au fost verificate: actualizează datele pentru a reîncerca.",
+  "Sto leggendo avanzamento e costi fissi: stati e totali si completano tra poco.": "Se citesc stadiul și costurile fixe: stările și totalurile se completează în curând.",
   "Nessun compenso nel periodo selezionato.": "Nicio remunerație în perioada selectată.",
   "Solo su questo browser": "Doar în acest browser",
   "Azioni compenso": "Acțiuni remunerație",
@@ -85729,13 +85734,6 @@ const dizionario: Dizionario = {
   "Quello che hai scelto non viene salvato.": "Ce ai ales nu se salvează.",
   "Nessun mezzo": "Niciun vehicul",
   "Togli dalla giornata": "Scoate din ziua de lucru",
-<<<<<<< HEAD
-  "{n} ore senza costo": "{n} ore fără cost",
-  "Ore senza costo": "Ore fără cost",
-  "{n} ore lavorate senza costo: il margine vero è più basso. Inserisci il costo orario di chi ha lavorato.": "{n} ore lucrate fără cost: marja reală este mai mică. Introdu costul orar al celor care au lucrat.",
-  "Ore senza costo non controllate: premi Aggiorna dati per riprovare.": "Orele fără cost nu au fost verificate: actualizează datele pentru a reîncerca.",
-  "Sto leggendo avanzamento e costi fissi: stati e totali si completano tra poco.": "Se citesc stadiul și costurile fixe: stările și totalurile se completează în curând.",
-=======
   "Chat tra colleghi": "Chat între colegi",
   "Menzioni e note": "Mențiuni și note",
   "Nuovi contatti e appuntamenti": "Contacte noi și programări",
@@ -85777,6 +85775,5 @@ const dizionario: Dizionario = {
   "Li riaccendi da Preferenze notifiche.": "Le reactivezi din Preferințe notificări.",
   "Non ricevere più": "Nu mai primi",
   "{n} avvisi · {ultimo}": "{n} anunțuri · {ultimo}",
->>>>>>> origin/main
 };
 export default dizionario;
