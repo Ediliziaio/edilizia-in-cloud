@@ -69,6 +69,16 @@ begin
   end loop;
   if n < 2 then raise exception 'Trovate % funzioni su almeno 2: verificare i corpi attuali prima di applicare', n; end if;
 end $patch$;
+
+-- 3. affida_righe segnalava «le assegnazioni sono cambiate» con un codice che il gateway ritenta da solo.
+--    20300214090000 nel repository è già corretta: qui si allinea la funzione applicata prima. Altrove non cambia niente.
+do $codice$
+declare f regprocedure := to_regprocedure('public.affida_righe(uuid,jsonb)');
+begin
+  if f is not null and position('''40001''' in pg_get_functiondef(f)) > 0 then
+    execute replace(pg_get_functiondef(f), '''40001''', '''PT409''');
+  end if;
+end $codice$;
 commit;
 
 -- Ripristino:
