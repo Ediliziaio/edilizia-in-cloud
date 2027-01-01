@@ -8,6 +8,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import type { Perdita } from "@/lib/preventivi/motivoPerdita";
+import { MotivoPersoDialog } from "./MotivoPerso";
 import { pianoSpostamentoPreventivo } from "@/lib/preventivi/spostamentoPipeline";
 import { formatCurrency } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -25,7 +27,7 @@ type Props = {
   correlati: (riga: UnifiedRow) => void; puoModificare: boolean; puoEliminare: boolean;
   puoDuplicare: (riga: UnifiedRow) => boolean; inDuplicazione: string | null;
   duplica: (riga: UnifiedRow) => void; cestina: (riga: UnifiedRow) => void;
-  sposta: (riga: UnifiedRow, destinazione: UnifiedStato) => Promise<void>;
+  sposta: (riga: UnifiedRow, destinazione: UnifiedStato, piano?: undefined, perdita?: Perdita) => Promise<void>;
   /** Clic sulla scheda: apre il riepilogo del preventivo (come nell'elenco). */
   apri?: (riga: UnifiedRow) => void;
 };
@@ -132,6 +134,13 @@ export function PreventiviPipeline({ righe, sposta, ...azioni }: Props) {
     const riga = righe.find(r => `${r.tipo}:${r.id}` === String(active.id));
     if (azioni.puoModificare && riga && FASI.some(f => f.id === destinazione)) richiedi(riga, destinazione);
   };
+  const salva = async (perdita?: Perdita) => {
+    if (!scelta) return;
+    setSalvataggio(true);
+    try { await (perdita ? sposta(scelta.riga, scelta.destinazione, undefined, perdita) : sposta(scelta.riga, scelta.destinazione)); setScelta(null); }
+    catch { /* L’errore è mostrato dal salvataggio. */ } finally { setSalvataggio(false); }
+  };
+  const perdendo = scelta?.destinazione === "perso";
   const piano = scelta ? pianoSpostamentoPreventivo(scelta.riga, scelta.destinazione) : null;
   return <><DndContext sensors={sensors} collisionDetection={collisione} onDragStart={inizioTrascinamento} onDragEnd={fineTrascinamento} onDragCancel={() => setInMano(null)}>
     <div aria-label={t("Pipeline preventivi")} className="overflow-x-auto p-3"><p className="mb-2 text-xs text-muted-foreground">{t("Prendi una scheda in qualsiasi punto e lasciala sulla colonna giusta, oppure usa «Sposta». Le azioni che richiedono invio o firma si completano nel documento.")}</p>
@@ -144,5 +153,6 @@ export function PreventiviPipeline({ righe, sposta, ...azioni }: Props) {
       </article>}
     </DragOverlay>
   </DndContext>
-  <AlertDialog open={!!scelta} onOpenChange={open => { if (!open && !salvataggio) setScelta(null); }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{piano ? t(piano.descrizione) : ""}</AlertDialogTitle><AlertDialogDescription>{t("Confermi lo spostamento di {numero} in {fase}?", { numero: scelta?.riga.numero ?? "", fase: scelta ? t(STATO_UNIF_LABEL[scelta.destinazione].label) : "" })}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={salvataggio}>{t("Annulla")}</AlertDialogCancel><AlertDialogAction disabled={salvataggio} onClick={async e => { e.preventDefault(); if (!scelta) return; setSalvataggio(true); try { await sposta(scelta.riga, scelta.destinazione); setScelta(null); } catch { /* L’errore è mostrato dal salvataggio. */ } finally { setSalvataggio(false); } }}>{salvataggio ? t("Salvataggio…") : t("Conferma")}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog></>;
+  {perdendo && <MotivoPersoDialog occupato={salvataggio} onAnnulla={() => setScelta(null)} onConferma={perdita => void salva(perdita)} />}
+  <AlertDialog open={!!scelta && !perdendo} onOpenChange={open => { if (!open && !salvataggio) setScelta(null); }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{piano ? t(piano.descrizione) : ""}</AlertDialogTitle><AlertDialogDescription>{t("Confermi lo spostamento di {numero} in {fase}?", { numero: scelta?.riga.numero ?? "", fase: scelta ? t(STATO_UNIF_LABEL[scelta.destinazione].label) : "" })}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={salvataggio}>{t("Annulla")}</AlertDialogCancel><AlertDialogAction disabled={salvataggio} onClick={e => { e.preventDefault(); void salva(); }}>{salvataggio ? t("Salvataggio…") : t("Conferma")}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog></>;
 }

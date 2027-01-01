@@ -46,6 +46,8 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { statoDocumentoFv } from "@/hooks/useFirmeFvRichieste";
 import { conFirmaDigitale, documentoFirmato, modoFirma, NOME_VINTA } from "@/lib/preventivi/contrattoFirmato";
 import type { PreventivoTipo, UnifiedRow, UnifiedStato } from "./UnifiedPreventiviList";
+import type { Perdita } from "@/lib/preventivi/motivoPerdita";
+import { MotivoPersoDialog, MotivoPersoTesto } from "./MotivoPerso";
 import { pianoRiaperturaComputo, pianoSpostamentoPreventivo, type SpostamentoPreventivo } from "@/lib/preventivi/spostamentoPipeline";
 import { salvaNotaInterna, useCollegamentiComputo, useCommessaDelPreventivo, useCostoDalleVoci, useDatiProgetto, useSchedeCollegate } from "./datiAnteprimaHub";
 
@@ -337,7 +339,7 @@ export function AnteprimaHub({
   chiudi: () => void;
   duplica?: () => void;
   correlati?: () => void;
-  sposta?: (r: UnifiedRow, a: UnifiedStato, piano?: SpostamentoPreventivo) => Promise<void>;
+  sposta?: (r: UnifiedRow, a: UnifiedStato, piano?: SpostamentoPreventivo, perdita?: Perdita) => Promise<void>;
   targaTipo?: Targa;
   targaStato?: Targa;
   /** Aperto da un link «invia»: per il preventivo classico la finestra d'invio è già lì. */
@@ -504,11 +506,11 @@ export function AnteprimaHub({
   const altreMosse = mosse.filter((m) => m !== perdi && m !== riapri);
   const menuStato = modifica && (puoiCambiareFase || puoiVincere || cartaDopoVinto || mosse.length > 0);
   const mossaScelta = mosse.find((m) => m.d === mossa);
-  const esegui = async (d: UnifiedStato) => {
+  const esegui = async (d: UnifiedStato, perdita?: Perdita) => {
     if (!sposta || !possoUscire()) return;
     avviaSpostamento(true);
     try {
-      await sposta(riga, d, pianoPer(d) ?? undefined);
+      await sposta(riga, d, pianoPer(d) ?? undefined, ...(perdita ? [perdita] : []));
       // Senza, riaprendo il popup si leggerebbe ancora lo stato di prima.
       void client.invalidateQueries({ queryKey: ["hub-documento", company, r.tipo, r.id] });
       void client.invalidateQueries({ queryKey: ["module-quote", company] });
@@ -592,6 +594,7 @@ export function AnteprimaHub({
         nomeVinto={pianoVinto ? undefined : t("Segna come vinto")}
         onPerso={perdi ? () => scegliMossa("perso") : undefined}
         onRiapri={riapri ? () => scegliMossa("in_corso") : undefined}
+        motivo={r.stato_unif === "perso" && <MotivoPersoTesto companyId={company} documentoId={riga.id} />}
         nota={r.tipo === "computo" && !chiuso && !q ? t("Per segnarlo vinto o perso apri il preventivo.") : undefined}
         altre={[
           ...(cartaDopoVinto
@@ -723,7 +726,8 @@ export function AnteprimaHub({
                 <Button size="sm" asChild><Link to={r.href}>{t("Apri il computo")}</Link></Button>
               </div>
             )}
-            {mossaScelta && (
+            {mossaScelta?.d === "perso" && <MotivoPersoDialog occupato={spostando} onAnnulla={() => scegliMossa(null)} onConferma={(perdita) => void esegui("perso", perdita)} />}
+            {mossaScelta && mossaScelta.d !== "perso" && (
               <div className="flex flex-wrap items-center justify-end gap-2 rounded-lg border bg-muted/30 px-3 py-2">
                 <span className="mr-auto">{t("Confermi «{azione}»?", { azione: t(mossaScelta.piano.descrizione) })}</span>
                 <Button size="sm" variant="ghost" disabled={spostando} onClick={() => scegliMossa(null)}>

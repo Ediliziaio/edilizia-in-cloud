@@ -11,6 +11,7 @@ import { leggiModalitaCommesse } from "@/lib/finanziamenti/leggiModalitaCommesse
 import type { ModalitaCostoFinanziaria } from "@/lib/finanziamenti/costoFinanziaria";
 import { useEffect, useMemo, useState } from "react";
 import { identitaBeneficiario } from "@/lib/orders/identitaBeneficiario";
+import { chiaveCompenso, senzaCompensiDoppi } from "@/lib/orders/compensiDoppi";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -274,6 +275,7 @@ const ROLE_LABELS: Record<string, string> = {
   manuale: "Manuale",
 };
 
+const COMPENSO_DOPPIO = "compenso_doppio";
 const LOCAL_COMP_STORAGE_PREFIX = "variable_compensations:";
 
 function numeric(value: number | string | null | undefined): number {
@@ -558,6 +560,8 @@ export function OrderCommissionsOverview() {
           )
         `)
         .eq("order.company_id", effectiveCompany.id)
+        // Le commesse nel cestino non hanno niente da pagare: tornano se si ripristinano.
+        .is("order.deleted_at", null)
         .order("created_at", { ascending: false })
         .limit(2500);
 
@@ -631,6 +635,7 @@ export function OrderCommissionsOverview() {
           )
         `)
         .eq("company_id", effectiveCompany.id)
+        .is("order.deleted_at", null)
         .order("created_at", { ascending: false })
         .limit(2500);
 
@@ -735,7 +740,7 @@ export function OrderCommissionsOverview() {
     return [...map.values()].sort((a, b) => a.display_name.localeCompare(b.display_name));
   }, [dbBeneficiaries, legacyBeneficiaries]);
 
-  const viewRows = useMemo<CompensationViewRow[]>(() => {
+  const { righe: viewRows, doppi } = useMemo(() => {
     const legacyViewRows = legacyRows.map((row): CompensationViewRow => {
       const ledger = ledgerByLegacyRow.get(row.id) ?? [];
       const bonus = positiveAdjustments(ledger);
@@ -861,7 +866,7 @@ export function OrderCommissionsOverview() {
       };
     });
 
-    return [...genericViewRows, ...localViewRows, ...legacyViewRows].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return senzaCompensiDoppi([...genericViewRows, ...localViewRows, ...legacyViewRows].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
   }, [genericRows, ledgerByLegacyRow, legacyRows, localRows, orderOptions, beneficiaryOptions]);
 
   const filterBeneficiaries = useMemo(() => {
@@ -1045,6 +1050,18 @@ export function OrderCommissionsOverview() {
 
       if (!displayName) throw new Error("beneficiary_missing");
 
+      // Già scritto sulla commessa: aggiungerlo di nuovo lo farebbe pagare due volte.
+      const scelto = beneficiaryOptions.find((beneficiary) => beneficiary.id === selectedBeneficiaryId);
+      const chiave = chiaveCompenso({
+        orderId: order.id,
+        beneficiaryId: scelto ? identitaBeneficiario(scelto.id, scelto) : null,
+        ruleType: compensationType,
+        ruleValue: positiveNumeric(compensationValue),
+      });
+      if (chiave && viewRows.some((row) => chiaveCompenso({ orderId: row.order?.id, beneficiaryId: row.beneficiaryId, ruleType: row.ruleType, ruleValue: row.ruleValue }) === chiave)) {
+        throw new Error(COMPENSO_DOPPIO);
+      }
+
       const localRow: LocalCompensationRow = {
         id: makeId("comp"),
         company_id: effectiveCompany.id,
@@ -1138,6 +1155,11 @@ export function OrderCommissionsOverview() {
         return;
       }
 
+      if (error instanceof Error && error.message === COMPENSO_DOPPIO) {
+        toast.error(t("Questa persona ha già lo stesso compenso su questa commessa."));
+        return;
+      }
+
       if (shouldUseLocalFallback(error as { code?: string })) {
         const order = selectedOrder;
         const displayName = selectedBeneficiaryId === "__new__"
@@ -1196,17 +1218,20 @@ export function OrderCommissionsOverview() {
         dbTargets.map(async (row) => {
           if (row.source === "legacy") {
             const id = row.id.replace("legacy:", "");
-            const { error } = await supabase
+            const { data, error } = await supabase
               .from("order_salespeople")
               .update({ is_paid: paid, paid_date: today })
-              .eq("id", id);
-            if (error) throw error;
+              .eq("id", id)
+              .select("id");
+            // Senza permesso il database non dà errore: non tocca nessuna riga.
+            if (error || data?.length !== 1) throw error ?? new Error("nessuna_riga");
           } else {
             const id = row.id.replace("generic:", "");
-            const { error } = await (supabase.from("order_variable_compensations" as never) as any)
+            const { data, error } = await (supabase.from("order_variable_compensations" as never) as any)
               .update({ status: paid ? "paid" : "payable", paid_date: today })
-              .eq("id", id);
-            if (error) throw error;
+              .eq("id", id)
+              .select("id");
+            if (error || data?.length !== 1) throw error ?? new Error("nessuna_riga");
           }
         }),
       );
@@ -1235,7 +1260,12 @@ export function OrderCommissionsOverview() {
           : t("Pagamento annullato"),
       );
     },
-    onError: () => toast.error(t("Operazione non riuscita")),
+    onError: () => {
+      // Di più righe insieme qualcuna può essere passata: si rilegge, così a schermo c'è quello che è salvato.
+      queryClient.invalidateQueries({ queryKey: ["orders-commissions-overview", effectiveCompany?.id] });
+      queryClient.invalidateQueries({ queryKey: ["orders-variable-compensations", effectiveCompany?.id] });
+      toast.error(t("Operazione non riuscita"));
+    },
   });
 
   const openLiquidateBeneficiary = (summaryId: string, name: string) => {
@@ -1323,7 +1353,9 @@ export function OrderCommissionsOverview() {
     setAddDialogOpen(true);
   }
 
-  const noteImporti = t("Importi riferiti ai filtri attivi · Totale netto {netto} · Premi {premi} · Decurtazioni {decurtazioni}. In attesa include stime, scadenze future, verifiche e blocchi.", { netto: formatCurrency(totals.net), premi: formatCurrency(totals.bonus), decurtazioni: formatCurrency(totals.deductions) });
+  const noteImporti = [t("Importi riferiti ai filtri attivi · Totale netto {netto} · Premi {premi} · Decurtazioni {decurtazioni}. In attesa include stime, scadenze future, verifiche e blocchi.", { netto: formatCurrency(totals.net), premi: formatCurrency(totals.bonus), decurtazioni: formatCurrency(totals.deductions) }), doppi > 0 && t(doppi === 1
+    ? "Un compenso era già registrato sulla commessa: è contato una volta sola."
+    : "{n} compensi erano già registrati sulla commessa: sono contati una volta sola.", { n: doppi })].filter(Boolean).join(" ");
   const quantiCompensi = t("{compensi} compensi · {beneficiari} beneficiari", { compensi: filteredRows.length, beneficiari: beneficiarySummaries.length });
 
   return (

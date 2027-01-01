@@ -34,7 +34,7 @@ describe("Lettura dei margini per commessa", () => {
       const url = new URL(String(input));
       expect(url.pathname).toBe("/rest/v1/rpc/economia_commesse");
       expect(url.searchParams.get("company_id")).toBe("eq.azienda-collaudo");
-      expect(url.searchParams.get("select")).toBe("id,preventivo_totale,consuntivo,margine,margine_perc");
+      expect(url.searchParams.get("select")).toBe("id,preventivo_totale,consuntivo,costo_provvigioni,margine,margine_perc");
       expect(JSON.parse(String(init?.body)).p_ids.length).toBeLessThanOrEqual(100);
     }
   });

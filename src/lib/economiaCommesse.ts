@@ -12,7 +12,7 @@ import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 
 const BLOCCO = 100;
 
-export const COLONNE_MARGINI_COMMESSE = "id, preventivo_totale, consuntivo, margine, margine_perc";
+export const COLONNE_MARGINI_COMMESSE = "id, preventivo_totale, consuntivo, costo_provvigioni, margine, margine_perc";
 
 export async function leggiEconomiaCommesse<T = Record<string, unknown>>(
   ids: ReadonlyArray<string>,

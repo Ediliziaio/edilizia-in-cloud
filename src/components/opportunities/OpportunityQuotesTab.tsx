@@ -547,7 +547,7 @@ export function OpportunityQuotesTab({ contactId, companyId, opportunityId, onVa
             {([
               { chiave: "aperti", etichetta: t("Aperti"), d: riepilogo.aperti, colore: "text-blue-700" },
               { chiave: "accettati", etichetta: t("Accettati"), d: riepilogo.accettati, colore: "text-green-700" },
-              { chiave: "chiusi", etichetta: t("Rifiutati / scaduti"), d: riepilogo.chiusi, colore: "text-muted-foreground" },
+              { chiave: "chiusi", etichetta: t("Rifiutati"), d: riepilogo.chiusi, colore: "text-muted-foreground" },
             ] as const).map((c) => (
               <button
                 key={c.chiave}
