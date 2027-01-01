@@ -716,7 +716,7 @@ export function AppointmentDialog({
       return (data || []) as unknown as AppointmentOrderReference[];
     },
     enabled: open && !!companyId && showOrderSelect,
-    placeholderData: (prima) => prima,
+    placeholderData: (prima, lettura) => (lettura?.queryKey[1] === companyId ? prima : undefined),
   });
   // La commessa già collegata può non essere fra quelle trovate: si legge da sola.
   const commessaFuoriElenco = !!orderId && !commesseTrovate.some((order) => order.id === orderId);

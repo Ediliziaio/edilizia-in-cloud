@@ -94,7 +94,7 @@ export function RenderCrmLinker({
       return (data ?? []) as ContactOption[];
     },
     enabled: !!companyId && isOpen && contactOpen,
-    placeholderData: (prima) => prima,
+    placeholderData: (prima, lettura) => (lettura?.queryKey[1] === companyId ? prima : undefined),
   });
   const { data: contattoCollegato } = useQuery({
     queryKey: ["render-crm-contacts", companyId, "collegato", contactId],
@@ -128,7 +128,7 @@ export function RenderCrmLinker({
       return (data ?? []) as OpportunityOption[];
     },
     enabled: !!companyId && isOpen && oppOpen,
-    placeholderData: (prima) => prima,
+    placeholderData: (prima, lettura) => (lettura?.queryKey[1] === companyId && lettura?.queryKey[2] === contactId ? prima : undefined),
   });
   const { data: opportunitaCollegata } = useQuery({
     queryKey: ["render-crm-opportunities", companyId, "collegata", opportunityId],
