@@ -16,8 +16,8 @@ const giornoRoma = (d: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Eu
 const giorniFra = (da: string, a: string) =>
   Math.round((Date.parse(a + "T00:00:00Z") - Date.parse(da + "T00:00:00Z")) / 864e5);
 
-/** I titoli di scaduto: «Visita medica scaduto — Mario», «Documento scaduto: …», «Scadenza passata: …». */
-const eDiScaduto = (titolo: string) => /^(Scadenza passata|Documento scaduto)\b| scaduto — /.test(titolo);
+/** I titoli di scaduto: «Visita medica scaduto — Mario», «Documento scaduto: …», «Scadenza passata: …», «Scaduto: …». */
+const eDiScaduto = (titolo: string) => /^(Scadenza passata|Documento scaduto|Scaduto): | scaduto — /.test(titolo);
 
 export function scadutoDaTroppo(dataScadenza: string | null, oggi: string): boolean {
   return dataScadenza != null && giorniFra(dataScadenza, oggi) > GIORNI_SCADUTO_RECENTE;

@@ -26,10 +26,9 @@
 // la pagina. Avvisa gli admin e chi ha il permesso «Sicurezza cantiere»:
 // campanella `sicurezza_scadenza` + email.
 //
-// Anti-doppione — personale e mezzi: al massimo tre avvisi per scadenza (entra
-// in scadenza, ultima settimana, scaduta), vedi avvisiScadenza.ts. Documenti
-// dell'azienda e sicurezza: non prima di 7 giorni dall'ultimo. Di scaduto si
-// avvisa solo il recente (30 giorni): gli arretrati si guardano in elenco.
+// Anti-doppione: al massimo tre avvisi per scadenza (entra in scadenza, ultima
+// settimana, scaduta), vedi avvisiScadenza.ts. Di scaduto si avvisa solo il
+// recente (30 giorni): gli arretrati si guardano in elenco.
 // Nessun JWT utente (verify_jwt=false): l'auth è il cron-secret. Risposta
 // rapida a pg_net (withMetricsRapida): il lavoro finisce sotto waitUntil.
 // ============================================================================
@@ -501,12 +500,11 @@ async function controllaDocumentiAzienda(admin: SupabaseClient): Promise<Esito> 
   for (const cid of companyIds) adminDi.set(cid, []);
   for (const p of profili) if (adminUserIds.has(p.id)) adminDi.get(p.company_id)?.push(p.id);
 
-  const since = new Date(Date.now() - 7 * 864e5).toISOString();
-  const { data: recenti } = await admin
-    .from("notifications").select("user_id, entity_id")
-    .eq("type", "documento_azienda").gte("created_at", since)
-    .in("entity_id", scadenze.map((s) => s.id));
-  const giaInviate = new Set(((recenti ?? []) as Array<{ user_id: string; entity_id: string }>).map((n) => `${n.user_id}|${n.entity_id}`));
+  const oggi = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date());
+  const mandati = await avvisiMandati(admin, ["documento_azienda"], scadenze.map((s) => s.id));
+  const loSa = (utente: string, s: ScadenzaDitta) => giaAvvisato(mandati.get(`${utente}|${s.id}`) ?? [], {
+    scaduto: s.stato === "scaduto", dataScadenza: s.data_scadenza, traguardi: [fmtDate(s.data_scadenza)], oggi,
+  });
 
   let notified = 0, companies = 0, emails = 0;
 
@@ -514,7 +512,7 @@ async function controllaDocumentiAzienda(admin: SupabaseClient): Promise<Esito> 
     const sue = scadenze.filter((s) => s.company_id === cid);
     const righe: Record<string, unknown>[] = [];
     const nuovePerUtente = new Map<string, ScadenzaDitta[]>();
-    const nuove = new Map<string, ScadenzaDitta>(); // prima segnalazione → evento automazione
+    const nuove = new Map<string, ScadenzaDitta>(); // avviso nuovo → evento automazione
 
     for (const s of sue) {
       const scelti = (s.alert_destinatari ?? []).filter((u) => emailDi.has(u));
@@ -524,7 +522,7 @@ async function controllaDocumentiAzienda(admin: SupabaseClient): Promise<Esito> 
       const title = `${s.stato === "scaduto" ? "Scaduto" : "In scadenza"}: ${s.titolo}`;
       const body = `${cosa}${s.ente ? " · " + s.ente : ""}${s.numero ? " · " + s.numero : ""} — ${quandoDitta(s)}`;
       for (const u of utenti) {
-        if (giaInviate.has(`${u}|${s.id}`)) continue;
+        if (loSa(u, s)) continue;
         righe.push({
           company_id: cid, user_id: u, type: "documento_azienda", title, body,
           entity_type: "azienda_documento", entity_id: s.id,
@@ -657,12 +655,11 @@ async function controllaSicurezza(admin: SupabaseClient): Promise<Esito> {
   for (const p of profili) if (adminUserIds.has(p.id)) destinatari.get(p.company_id)?.add(p.id);
   for (const r of (staffRows ?? []) as Array<{ user_id: string; company_id: string }>) destinatari.get(r.company_id)?.add(r.user_id);
 
-  const since = new Date(Date.now() - 7 * 864e5).toISOString();
-  const { data: recenti } = await admin
-    .from("notifications").select("user_id, entity_id")
-    .eq("type", "sicurezza_scadenza").gte("created_at", since)
-    .in("entity_id", scadenze.map((s) => s.riferimento_id));
-  const giaInviate = new Set(((recenti ?? []) as Array<{ user_id: string; entity_id: string }>).map((n) => `${n.user_id}|${n.entity_id}`));
+  const oggi = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date());
+  const mandati = await avvisiMandati(admin, ["sicurezza_scadenza"], scadenze.map((s) => s.riferimento_id));
+  const loSa = (utente: string, s: ScadenzaSicurezza) => giaAvvisato(mandati.get(`${utente}|${s.riferimento_id}`) ?? [], {
+    scaduto: s.stato === "scaduto", dataScadenza: s.data_scadenza, traguardi: [fmtDate(s.data_scadenza)], oggi,
+  });
 
   let notified = 0, companies = 0, emails = 0;
 
@@ -672,7 +669,7 @@ async function controllaSicurezza(admin: SupabaseClient): Promise<Esito> {
     const sue = scadenze.filter((s) => s.company_id === cid);
     const righe: Record<string, unknown>[] = [];
     const nuovePerUtente = new Map<string, ScadenzaSicurezza[]>();
-    const nuove = new Map<string, ScadenzaSicurezza>(); // prima segnalazione → evento automazione
+    const nuove = new Map<string, ScadenzaSicurezza>(); // avviso nuovo → evento automazione
 
     for (const s of sue) {
       const title = `${s.stato === "scaduto" ? "Scaduto" : "In scadenza"}: ${cosaSicurezza(s)}`;
@@ -682,7 +679,7 @@ async function controllaSicurezza(admin: SupabaseClient): Promise<Esito> {
         ? `/azienda/ordini/${s.order_id}?tab=cantiere&vista_cantiere=sicurezza`
         : "/azienda/sicurezza-cantiere?tab=scadenze";
       for (const u of utenti) {
-        if (giaInviate.has(`${u}|${s.riferimento_id}`)) continue;
+        if (loSa(u, s)) continue;
         righe.push({
           company_id: cid, user_id: u, type: "sicurezza_scadenza", title, body,
           entity_type: "sicurezza_scadenza", entity_id: s.riferimento_id, action_url: url,

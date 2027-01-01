@@ -21,10 +21,12 @@ function giri(scadenza: string, da: string, giorni: number, testi: { prima: stri
 const TESTI = {
   personale: { prima: "Visita medica in scadenza — Mario Rossi", dopo: "Visita medica scaduto — Mario Rossi" },
   persona: { prima: "Documento in scadenza: Patente", dopo: "Documento scaduto: Patente" },
+  azienda: { prima: "In scadenza: DURC", dopo: "Scaduto: DURC" },
+  sicurezza: { prima: "In scadenza: PiMUS · Edil Rossi", dopo: "Scaduto: PiMUS · Edil Rossi" },
   mezzi: { prima: "In scadenza: bollo · Ducato", dopo: "Scadenza passata: bollo · Ducato" },
 };
 
-describe("scadenze di personale e mezzi: niente avvisi ripetuti", () => {
+describe("scadenze di personale, mezzi, azienda e sicurezza: niente avvisi ripetuti", () => {
   for (const [chi, testi] of Object.entries(TESTI)) {
     it(`${chi}: in quattro mesi tre avvisi, uno per passo`, () => {
       expect(giri("2027-03-31", "2027-02-01", 120, testi)).toEqual(["2027-03-01", "2027-03-24", "2027-04-01"]);
@@ -65,11 +67,13 @@ describe("scadenze di personale e mezzi: niente avvisi ripetuti", () => {
     expect([m.get("a|d")?.length, m.get("b|d")?.length, m.get("c|d")]).toEqual([2, 1, undefined]);
   });
 
-  it("la funzione usa la regola per personale e mezzi, e non manda niente se non legge lo storico", () => {
+  it("la funzione usa la regola per tutte e quattro, e non manda niente se non legge lo storico", () => {
     const f = readFileSync("supabase/functions/hr-check-scadenze/index.ts", "utf8");
     expect(f).toContain('avvisiMandati(admin, ["hr_scadenza", "hr_scadenza_mia"]');
     expect(f).toContain('avvisiMandati(admin, ["mezzo_scadenza"]');
     expect(f).toMatch(/if \(error\) throw new Error\("Avvisi già mandati non letti/);
-    expect(f).not.toContain("alreadySent");
+    expect(f).toContain('avvisiMandati(admin, ["documento_azienda"]');
+    expect(f).toContain('avvisiMandati(admin, ["sicurezza_scadenza"]');
+    expect(f).not.toMatch(/alreadySent|giaInviate|7 \* 864e5\)\.toISOString/);
   });
 });
