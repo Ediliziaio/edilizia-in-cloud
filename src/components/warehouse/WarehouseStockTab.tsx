@@ -1524,7 +1524,7 @@ const StockItemMobileCard = memo(function StockItemMobileCard({
   const disponibile = Number(item.quantity_available ?? item.quantity);
   const valore = valoreGiacenza(item);
   const dettagli = [
-    impegnato > 0 ? t("{n} disponibili", { n: formattaQuantitaMovimento(disponibile) }) : null,
+    t("{n} disponibili", { n: formattaQuantitaMovimento(disponibile) }),
     impegnato > 0 ? t("{n} impegnati", { n: formattaQuantitaMovimento(impegnato) }) : null,
     isLow ? t("sotto il minimo ({n})", { n: formattaQuantitaMovimento(Number(item.min_stock_level)) }) : null,
     item.tracking_mode === "serialized" ? t("con seriali") : null,
@@ -1540,10 +1540,10 @@ const StockItemMobileCard = memo(function StockItemMobileCard({
           className="relative shrink-0 before:absolute before:-inset-3.5 before:content-['']"
         />
       )}
-      <button type="button" className="min-w-0 flex-1 text-left" onClick={onHistory} aria-label={t("Dettaglio {name}", { name: String(item.name ?? "") })}>
+      <button type="button" className="min-h-11 min-w-0 flex-1 rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring" onClick={onHistory} aria-label={t("Dettaglio {name}", { name: String(item.name ?? "") })}>
         <span className="line-clamp-2 text-sm font-medium leading-snug">{item.name}</span>
         {(dettagli || inArrivo) && (
-          <span className={cn("block truncate text-xs", isLow ? "text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>
+          <span className={cn("mt-1 block break-words text-xs leading-relaxed tabular-nums", isLow ? "text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>
             {dettagli}{dettagli && inArrivo ? " · " : ""}{inArrivo ? t("{valore} in arrivo", { valore: formattaQuantitaMovimento(Number(inArrivo.quantita)) }) : ""}
           </span>
         )}

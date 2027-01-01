@@ -316,7 +316,7 @@ export function OrdersMonthlyChart({
       >
         {/* Riempie il pannello, alto quanto il riepilogo accanto; assoluto perché l'altezza la decide il pannello e non il grafico. */}
         <div className="absolute inset-0">
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 320, height: 150 }}>
           <ComposedChart
             data={data}
             margin={{ top: 18, right: 4, left: 0, bottom: mesiSottoLeBarre ? 2 : 0 }}

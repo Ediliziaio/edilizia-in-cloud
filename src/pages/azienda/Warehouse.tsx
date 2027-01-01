@@ -8,7 +8,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useScopedStorage } from "@/hooks/warehouse/useScopedStorage";
 import { useState, useCallback, useMemo, useRef, lazy, Suspense } from "react";
 import { useApriDaIndirizzo } from "@/hooks/useApriDaIndirizzo";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { FiltriInUso } from "@/components/shared/FiltriInUso";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import type { OrderItemStatus } from "@/types/warehouse";
 import {
@@ -304,7 +305,7 @@ function WarehousePage() {
     clearFilters,
     refetch,
     effectiveCompany,
-  } = useWarehouseData(canViewCosts);
+  } = useWarehouseData(canViewCosts, searchParams.has("ordine") && searchParams.get("ordine") !== "all" ? "list" : "stock");
   // i riquadri si contano nel database su tutti i dati, non sulla pagina mostrata
   // L8: arrivata e non fatturata, bolla e fattura che non tornano (di tutta l'azienda).
   const puoControlliBolle = usePuoVedereControlliBolle();
@@ -1114,6 +1115,21 @@ function WarehousePage() {
           <span className="max-lg:sr-only">{t("Seriali")}</span>
         </Button>
       </BarraElenco>}
+      {isWorkflowView && <div className="flex flex-wrap items-center gap-2 print:hidden">
+        {permissions.canViewOrders && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(orderFilter) &&
+          <Button variant="outline" size="sm" asChild className="max-sm:min-h-11">
+            <Link to={`/azienda/ordini/${orderFilter}?tab=articoli&vista_materiali=articoli`}>{t("Torna alla commessa")}</Link>
+          </Button>}
+        <FiltriInUso azzera={clearFilters} filtri={[
+          !!searchQuery && [searchQuery, () => setSearchQuery("")],
+          orderFilter !== "all" && [uniqueOrders.find(o => o.id === orderFilter)?.code || t("Commessa"), () => setOrderFilter("all")],
+          statusFilter !== "all" && [t(STATUS_CONFIG[statusFilter as OrderItemStatus]?.label ?? "Stato"), () => setStatusFilter("all")],
+          quickFilter !== "all" && [filtriVeloci.find(f => f.id === quickFilter)?.nome ?? t("In ritardo"), () => setQuickFilter("all")],
+          supplierFilter !== "all" && [suppliers.find(s => s.id === supplierFilter)?.name || t("Fornitore"), () => setSupplierFilter("all")],
+          sectionFilter !== "all" && [sectionNameById.get(sectionFilter) || t("Zona"), () => setSectionFilter("all")],
+          lottoFilter !== "all" && [lotti.find(l => l.id === lottoFilter)?.codice_lotto || t("Lotto"), () => setLottoFilter("all")],
+        ]} />
+      </div>}
 
       {/* Sheet filtri avanzati — sidebar destra, dismiss on outside click */}
       <Sheet open={filtersSheetOpen} onOpenChange={setFiltersSheetOpen}>
