@@ -9,6 +9,7 @@ const stato = vi.hoisted(() => ({
   chiamate: [] as { tabella: string; metodo: string; args: unknown[] }[],
   companyId: "azienda",
   struttura: null as unknown,
+  cdgInArrivo: false,
   timeoutConteggio: false,
   structureError: null as unknown,
   impostazioni: null as unknown,
@@ -38,7 +39,7 @@ vi.mock("@/hooks/controlloGestione/useCompanyStructure", () => ({
   useCompanyStructure: () => ({ data: stato.struttura, error: stato.structureError, refetch: stato.refetchStruttura }),
 }));
 vi.mock("@/hooks/controlloGestione/useMarginalitaCommesse", () => ({
-  useMarginalitaCommesse: () => ({ data: { righe: stato.cdg }, refetch: stato.refetchCdg }),
+  useMarginalitaCommesse: () => ({ data: stato.cdgInArrivo ? undefined : { righe: stato.cdg }, isLoading: stato.cdgInArrivo, refetch: stato.refetchCdg }),
 }));
 vi.mock("@/hooks/useSediAnalytics", () => ({ useSediAnalytics: () => ({ data: { sedi: stato.sedi }, isLoading: false, refetch: stato.refetchSedi }) }));
 vi.mock("@/store/sedeFilterStore", () => ({ useSedeFilter: () => ({ sediSelezionate: stato.sediSelezionate, tipoSede: stato.tipoSede, periodo: { da: "", a: "" } }) }));
@@ -52,7 +53,7 @@ vi.mock("@/integrations/supabase/client", () => {
     let da = 0, a = Infinity;
     let conteggioEsatto = false;
     const b: Record<string, unknown> = {};
-    for (const metodo of ["select", "eq", "is", "order", "limit", "range", "in", "or", "not", "returns"]) {
+    for (const metodo of ["select", "eq", "is", "order", "limit", "range", "in", "or", "not", "gt", "returns"]) {
       b[metodo] = (...args: unknown[]) => { stato.chiamate.push({ tabella, metodo, args }); if (metodo === "select") conteggioEsatto = (args[1] as {count?:string} | undefined)?.count === "exact"; if (metodo === "range") { da = Number(args[0]); a = Number(args[1]); } return b; };
     }
     b.maybeSingle = async () => ({ data: stato.impostazioni, error: stato.errori[tabella] ?? null });
@@ -65,6 +66,8 @@ vi.mock("@/integrations/supabase/client", () => {
   return { supabase: { from: costruttore, rpc } };
 });
 
+const scaricaCsv = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => undefined));
+vi.mock("@/lib/controlloGestione/esportaTutto", async (originale) => ({ ...(await originale<Record<string, unknown>>()), scaricaCsv }));
 import MarginalitaCantieri from "@/pages/azienda/MarginalitaCantieri";
 
 const riga = (id: string, over: Record<string, unknown>) => ({
@@ -88,6 +91,8 @@ function apri(indirizzo = "/") {
   );
 }
 
+/** Avanzamento e costi previsti arrivano dopo le righe: fino ad allora gli stati restano in attesa. */
+const numeriArrivati = () => waitFor(() => expect(screen.queryByText(/Sto leggendo avanzamento e costi fissi/)).toBeNull());
 const tabella = () => screen.getByRole("table");
 const codici = () => within(tabella()).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[0].textContent?.match(/#([A-Z]+)/)?.[1]);
 
@@ -95,6 +100,7 @@ beforeEach(() => {
   stato.companyId = "azienda";
   stato.timeoutConteggio = false;
   stato.struttura = null;
+  stato.cdgInArrivo = false;
   stato.structureError = null;
   stato.chiamate = [];
   stato.errore = null;
@@ -186,6 +192,7 @@ describe("Marginalità cantieri", () => {
     apri();
     await waitFor(() => expect(codici()).toHaveLength(6));
     // Una colonna per dato (24/12/2026): prima stavano in una frase sotto lo stato.
+    await numeriArrivati();
     expect(within(tabella()).getByText("40%")).toBeTruthy();
     expect(within(tabella()).getByText("12,5%")).toBeTruthy();
     expect(within(tabella()).queryByText("36%")).toBeNull();
@@ -549,6 +556,7 @@ describe("Lavori aperti, frase in testata e dati da completare (26/12/2026)", ()
     stato.tabelle.economia_commesse_azienda = [riga("APERTA", { consuntivo: 20, costo_acquisti: 20, margine: 980, margine_perc: 98 })];
     stato.cdg = [aperta("APERTA")];
     apri(); await waitFor(() => expect(codici()).toEqual(["APERTA"]));
+    await numeriArrivati();
     expect(within(tabella()).getByText("Provvisorio")).toBeTruthy();
     expect(within(tabella()).queryByText("Sano")).toBeNull();
     expect(screen.getAllByText(/1 lavoro aperto è ancora provvisorio/).length).toBeGreaterThan(0);
@@ -603,6 +611,7 @@ describe("Lavori aperti, frase in testata e dati da completare (26/12/2026)", ()
     ];
     stato.cdg = [aperta("INCORSO"), aperta("FERMA"), aperta("NUOVA")];
     apri(); await waitFor(() => expect(codici()).toHaveLength(3));
+    await numeriArrivati();
     const elenco = screen.getByRole("list", { name: "Completa i dati", hidden: true });
     expect(elenco.textContent).toContain("INCORSO");
     expect(elenco.textContent).not.toContain("NUOVA");
@@ -623,4 +632,55 @@ it("con la sede nell'indirizzo l'elenco mostra solo le sue commesse, anche con u
   expect(screen.getAllByText(/lavori SANA/).length).toBeGreaterThan(0);
   fireEvent.click(screen.getByRole("button", { name: "Mostra tutte le sedi" }));
   expect((await screen.findAllByText(/lavori PERDITA/)).length).toBeGreaterThan(0);
+});
+
+it("le ore senza costo orario si vedono sulla riga della commessa, e se non si leggono lo dice", async () => {
+  stato.tabelle.order_employees = [
+    { id: "1", order_id: "SANA", hours_worked: 8 }, { id: "2", order_id: "SANA", hours_worked: 4.5 }, { id: "3", order_id: "MEDIA", hours_worked: 0 },
+  ];
+  const { unmount } = apri();
+  const di = (id: string) => within(tabella()).getByRole("button", { name: `Dettaglio margine ${id}` }).closest("tr")!.textContent;
+  await waitFor(() => expect(di("SANA")).toContain("12,5 ore senza costo"));
+  expect(di("MEDIA")).not.toContain("ore senza costo");
+  const lettura = stato.chiamate.filter((c) => c.tabella === "order_employees");
+  expect(lettura).toContainEqual({ tabella: "order_employees", metodo: "eq", args: ["order.company_id", "azienda"] });
+  expect(lettura).toContainEqual({ tabella: "order_employees", metodo: "eq", args: ["total_cost", 0] });
+  unmount();
+  stato.errori.order_employees = { message: "Rete assente" };
+  apri();
+  expect(await screen.findByText(/Ore senza costo non controllate/)).toBeTruthy();
+});
+
+it("finché l'avanzamento non è arrivato stati e totali restano in attesa", async () => {
+  stato.cdgInArrivo = true;
+  apri(); await waitFor(() => expect(codici()).toHaveLength(6));
+  expect(screen.getByText(/Sto leggendo avanzamento e costi fissi/)).toBeTruthy();
+  expect(screen.queryByText(/perde soldi/)).toBeNull();
+  const riga = within(tabella()).getByRole("button", { name: "Dettaglio margine PERDITA" }).closest("tr")!;
+  expect(riga.textContent).not.toContain("In perdita");
+  expect(riga.textContent).toContain("…");
+});
+
+it("gli errori ancora da verificare si vedono a parte, con l'importo", async () => {
+  stato.tabelle.order_errors = [
+    { id: "e1", order_id: "SANA", amount: 120, review_status: null }, { id: "e2", order_id: "SANA", amount: 80, review_status: "risolta" },
+  ];
+  apri();
+  await waitFor(() => expect(within(tabella()).getByText(/1 anomalie aperte · 120,00/)).toBeTruthy());
+});
+
+it("nel foglio esportato le voci di costo sommate danno il consuntivo", async () => {
+  stato.tabelle.economia_commesse_azienda = [riga("TUTTE", {
+    costo_acquisti: 100, costo_materiali_magazzino: 20, costo_manodopera: 300, costo_diretto: 40, costo_provvigioni: 50, costo_rimborsi_km: 6, costo_errori: 7,
+    consuntivo: 523, margine: 477, margine_perc: 47.7,
+  })];
+  apri(); await waitFor(() => expect(codici()).toHaveLength(1)); await numeriArrivati();
+  fireEvent.keyDown(screen.getByRole("button", { name: "Altre azioni" }), { key: "Enter", code: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Scarica in CSV" }));
+  const [vista] = scaricaCsv.mock.calls[0] as unknown as [{ tabelle: { colonne: string[]; righe: unknown[][] }[] }[]];
+  const { colonne, righe } = vista[0].tabelle[0];
+  const valore = (nome: string) => Number(righe[0][colonne.indexOf(nome)]);
+  expect(colonne).toHaveLength(righe[0].length);
+  expect(["Acquisti (€)", "Materiali da scorta (€)", "Manodopera e ditte (€)", "Altri costi diretti (€)", "Provvigioni (€)", "Rimborsi chilometrici (€)", "Costo errori e anomalie (€)"]
+    .reduce((somma, nome) => somma + valore(nome), 0)).toBe(valore("Consuntivo (€)"));
 });
