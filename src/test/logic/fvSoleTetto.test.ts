@@ -1,3 +1,6 @@
+import { flussiAnnoOrarioFv } from "../../../supabase/functions/_shared/fvSimulazioneEnergetica";
+import { profiloOrarioDaCodice } from "../../../supabase/functions/_shared/fvBollette";
+
 import { describe, expect, it } from "vitest";
 import { creaDisegnoTetto, disponiModuliAutomaticamente, disponiModuliOttimizzati, leggiDisegnoCommerciale, type DisegnoCommercialeFv } from "../../../supabase/functions/_shared/fvDisegnoCommerciale";
 import { esposizioneFalde, faldePerSole, orientaFalda, resaRelativaFalda } from "../../../supabase/functions/_shared/fvSoleTetto";
@@ -109,4 +112,17 @@ describe("ombre dal disegno", () => {
     ombreDelDisegno({ ...grande, vicini: palazzo(180).vicini }, 42);
     expect(performance.now() - t).toBeLessThan(2500);
   });
+});
+
+it("sposta la produzione verso sera sulle falde ovest conservando i kWh di ogni mese", () => {
+  const flussi = (azimut: number) => {
+    const p = disponiModuliAutomaticamente(casa(azimut), 1);
+    const soleFalde = p.falde.map(f => ({ faldaId: f.id, ore: 1500, pesiMensili: pesi, azimut: f.azimut, inclinazione: 20 }));
+    const resa = resaMappaFv({ ...p, soleFalde, pannelli: [{ ...p.pannelli[0], faldaId: "falda-2" }] })!;
+    return flussiAnnoOrarioFv(7200, 4500, { profilo: profiloOrarioDaCodice("sera"), capacitaAccumulo: 0,
+      pesiProduzioneMensili: resa.pesiMensili, profiloSolare: resa.profiloSolare });
+  };
+  const est = flussi(90), ovest = flussi(270);
+  expect(ovest.autoconsumo).toBeGreaterThan(est.autoconsumo);
+  for (const f of [est, ovest]) for (const m of f.mensili) expect(m.produzione).toBeCloseTo(600, 6);
 });

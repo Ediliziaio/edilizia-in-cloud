@@ -19,17 +19,21 @@ export function economiaDaConsumiFv(
     layout_overlay?: unknown;
   },
   produzioneAnnua = 0,
+  potenzaAccumuloKw?: number,
 ): ParametriEconomiaAzienda {
   const a = data.analisi_consumi;
   if (!a) return base;
   const pesi = a.profilo.pesiMensili,
     totale = pesi.reduce((x, y) => x + y, 0),
-    solare = resaMappaFv(data.layout_overlay)?.pesiMensili ?? PESI_SOLARI_FV,
+    resa = resaMappaFv(data.layout_overlay),
+    solare = resa?.pesiMensili ?? PESI_SOLARI_FV,
     totaleSolare = solare.reduce((x, y) => x + y, 0);
   const fissi = riepilogoBollette(a).fissiAnnui;
   const bilancioOrario = {
+    ...(potenzaAccumuloKw ? {potenzaAccumuloKw} : {}),
     profilo: a.profilo,
     capacitaAccumulo: data.con_accumulo ? data.capacita_accumulo_kwh : 0,
+    profiloSolare: resa?.profiloSolare,
     pesiProduzioneMensili: solare,
   };
   let quota = base.quotaAutoconsumo;

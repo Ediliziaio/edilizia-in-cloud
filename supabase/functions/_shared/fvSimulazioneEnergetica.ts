@@ -1,3 +1,4 @@
+import { curvaOraria, type ProfiloSolare } from "./fvSerieOraria.ts";
 import type { ProfiloOrarioFv } from "./fvBollette.ts";
 export type MeseEnergiaFv = {
   consumo: number;
@@ -12,6 +13,9 @@ export type FlussiEnergiaFv = {
   autoconsumo: number;
   diretto: number;
   daBatteria: number;
+  cicliEquivalenti: number;
+  potenzaAccumuloKw: number | null;
+  serieOrariaPvgis: boolean;
   immessa: number;
   acquistata: number;
   perditeAccumulo: number;
@@ -26,8 +30,10 @@ const finito = (v: number, max = 1e10) =>
   Number.isFinite(v) && v >= 0 && v <= max;
 const cacheProfili = new Map<
   string,
-  Array<{ c: number; s: number; mese: number }>
+  { c: Float64Array; s: Float64Array; pvgis: boolean }
 >();
+// I calendari di entrambi gli anni hanno 365 giorni.
+const mesiOre = Uint8Array.from({ length: 8760 }, (_, i) => new Date(Date.UTC(2023, 0, 1, i)).getUTCMonth());
 export const PESI_SOLARI_FV = [
   .045,
   .055,
@@ -48,10 +54,12 @@ export function simulaEnergiaFv(
     consumoAnnuo: number;
     produzioneAnnua: number;
     batteriaKwh: number;
+    potenzaAccumuloKw?: number;
     costoEvitabileKwh: number;
     prezzoImmissione: number;
     profilo: ProfiloOrarioFv;
     pesiProduzioneMensili?: number[];
+    profiloSolare?: ProfiloSolare;
     azimut?: number;
     latitudine?: number;
   },
@@ -80,20 +88,27 @@ export function simulaEnergiaFv(
   if (!solare.every((x) => finito(x, 100)) || !solare.some((x) => x > 0)) {
     throw Error("Distribuzione mensile della produzione non valida.");
   }
-  const key = JSON.stringify([p, input.azimut, input.latitudine, solare]);
+  const lat = input.profiloSolare?.latitudine ?? input.latitudine ?? 42;
+  const ovest = input.profiloSolare?.ovest;
+  if (!Number.isFinite(lat) || Math.abs(lat) > 90 || (ovest != null &&
+      (!Array.isArray(ovest) || ovest.length !== 12 || !ovest.every(x => Number.isFinite(x) && Math.abs(x) <= 1.000001)))) {
+    throw Error("Orientamento solare non valido.");
+  }
+  const key = JSON.stringify([p, input.azimut, lat, solare, ovest, input.profiloSolare?.faldeOrarie]);
   let ore = cacheProfili.get(key);
   if (!ore) {
-    ore = [];
+    const curva = curvaOraria(input.profiloSolare?.faldeOrarie, solare);
+    ore = { c: new Float64Array(8760), s: new Float64Array(8760), pvgis: !!curva };
     const totaliConsumo = Array(12).fill(0) as number[],
       totaliSole = Array(12).fill(0) as number[];
     const anticipo = ((input.azimut ?? 180) - 180) / 90;
     for (let giorno = 0; giorno < 365; giorno++) {
-      const data = new Date(Date.UTC(2025, 0, 1 + giorno)),
-        mese = data.getUTCMonth(),
-        lavorativo = p.giorni.includes(data.getUTCDay());
+      const mese = mesiOre[giorno * 24],
+        // Il primo gennaio era domenica nel 2023 e mercoledì nel 2025.
+        lavorativo = p.giorni.includes((giorno + (curva ? 0 : 3)) % 7);
       const durata = 12 +
         3.3 * Math.sin((giorno - 80) * 2 * Math.PI / 365) *
-          Math.min(1.25, Math.max(.65, (input.latitudine ?? 42) / 42));
+          Math.min(1.25, Math.max(.65, lat / 42));
       for (let ora = 0; ora < 24; ora++) {
         const inOrario = lavorativo && ora >= p.oraInizio && ora < p.oraFine;
         const c = p.tipo === "azienda"
@@ -102,8 +117,14 @@ export function simulaEnergiaFv(
             ? 1
             : (inOrario ? .45 : p.quotaFuoriOrario));
         const t = (ora + .5 - (12 + anticipo - durata / 2)) / durata,
-          s = t > 0 && t < 1 ? Math.sin(Math.PI * t) : 0;
-        ore.push({ c, s, mese });
+          // Curva convenzionale asimmetrica entro le ore di luce. La normalizzazione
+          // sottostante conserva i kWh mensili già stimati per le singole falde.
+          s = curva ? curva[giorno * 24 + ora] : t > 0 && t < 1
+            ? Math.sin(Math.PI * t) * (1 - .9 * (ovest?.[mese] ?? 0) * Math.cos(Math.PI * t))
+            : 0;
+        const i = giorno * 24 + ora;
+        ore.c[i] = c;
+        ore.s[i] = s;
         totaliConsumo[mese] += c;
         totaliSole[mese] += s;
       }
@@ -113,20 +134,19 @@ export function simulaEnergiaFv(
     if (totaliConsumo.some((v, m) => p.pesiMensili[m] > 0 && v === 0)) {
       throw Error("Il profilo deve prevedere consumi nei mesi selezionati.");
     }
-    ore = ore.map((o) => ({
-      mese: o.mese,
-      c: totaliConsumo[o.mese]
-        ? p.pesiMensili[o.mese] / pesoC * o.c / totaliConsumo[o.mese]
-        : 0,
-      s: totaliSole[o.mese]
-        ? solare[o.mese] / pesoS * o.s / totaliSole[o.mese]
-        : 0,
-    }));
+    for (let i = 0; i < mesiOre.length; i++) {
+      const m = mesiOre[i];
+      ore.c[i] = totaliConsumo[m] ? p.pesiMensili[m] / pesoC * ore.c[i] / totaliConsumo[m] : 0;
+      ore.s[i] = totaliSole[m] ? solare[m] / pesoS * ore.s[i] / totaliSole[m] : 0;
+    }
     cacheProfili.set(key, ore);
     if (cacheProfili.size > 8) {
       cacheProfili.delete(cacheProfili.keys().next().value!);
     }
   }
+  // Intervalli di un’ora: il limite in kW equivale ai kWh trasferibili nel passo.
+  const limite = Number.isFinite(input.potenzaAccumuloKw) && Number(input.potenzaAccumuloKw) > 0
+    ? Number(input.potenzaAccumuloKw) : Infinity;
   const eff = Math.sqrt(.9),
     capacita = input.batteriaKwh * .9,
     mensili: MeseEnergiaFv[] = Array.from(
@@ -145,25 +165,30 @@ export function simulaEnergiaFv(
     immessa = 0,
     acquistata = 0,
     perdite = 0;
-  for (let i = 0; i < ore.length; i++) {
-    const mese = ore[i].mese,
-      c = consumo * ore[i].c,
-      s = produzione * ore[i].s,
+  for (let i = 0; i < mesiOre.length; i++) {
+    const mese = mesiOre[i],
+      c = consumo * ore.c[i],
+      s = produzione * ore.s[i],
       m = mensili[mese];
     m.consumo += c;
     m.produzione += s;
     const uso = Math.min(c, s);
     diretto += uso;
     m.autoconsumo += uso;
-    if (s > c) {
-      const carica = Math.min(s - c, Math.max(0, capacita - soc) / eff),
+    if (!capacita) {
+      immessa += s - uso;
+      m.immessa += s - uso;
+      acquistata += c - uso;
+      m.acquistata += c - uso;
+    } else if (s > c) {
+      const carica = Math.min(limite, s - c, Math.max(0, capacita - soc) / eff),
         exportata = s - c - carica;
       soc += carica * eff;
       perdite += carica * (1 - eff);
       immessa += exportata;
       m.immessa += exportata;
     } else {
-      const scarica = Math.min(c - s, Math.max(0, soc) * eff),
+      const scarica = Math.min(limite, c - s, Math.max(0, soc) * eff),
         importata = c - s - scarica;
       soc -= scarica / eff;
       daBatteria += scarica;
@@ -180,6 +205,9 @@ export function simulaEnergiaFv(
     autoconsumo,
     diretto,
     daBatteria,
+    cicliEquivalenti: capacita > 0 ? daBatteria / eff / capacita : 0,
+    potenzaAccumuloKw: capacita && Number.isFinite(limite) ? limite : null,
+    serieOrariaPvgis: ore.pvgis,
     immessa,
     acquistata,
     perditeAccumulo: perdite,
@@ -194,7 +222,9 @@ export function simulaEnergiaFv(
 export type BilancioOrarioFv = {
   profilo: ProfiloOrarioFv;
   capacitaAccumulo: number;
+  potenzaAccumuloKw?: number;
   pesiProduzioneMensili?: number[];
+  profiloSolare?: ProfiloSolare;
 };
 export function flussiAnnoOrarioFv(
   produzione: number,
@@ -205,9 +235,11 @@ export function flussiAnnoOrarioFv(
     produzioneAnnua: produzione,
     consumoAnnuo: consumo,
     batteriaKwh: bilancio.capacitaAccumulo,
+    potenzaAccumuloKw: bilancio.potenzaAccumuloKw,
     costoEvitabileKwh: 0,
     prezzoImmissione: 0,
     profilo: bilancio.profilo,
+    profiloSolare: bilancio.profiloSolare,
     pesiProduzioneMensili: bilancio.pesiProduzioneMensili,
   });
 }
@@ -221,6 +253,7 @@ export function consigliaModuliFv(
     obiettivo: "spesa" | "autoconsumo" | "copertura";
     copertura: number;
     pesiProduzioneMensili?: number[];
+    profiloSolare?: ProfiloSolare;
   },
 ) {
   if (
@@ -238,6 +271,7 @@ export function consigliaModuliFv(
       costoEvitabileKwh: 1,
       prezzoImmissione: 0,
       profilo: input.profilo,
+      profiloSolare: input.profiloSolare,
       pesiProduzioneMensili: input.pesiProduzioneMensili,
     });
   try {
@@ -285,4 +319,15 @@ export function consigliaModuliFv(
   } catch {
     return null;
   }
+}
+
+export function potenzaBatterieFv(righe: Array<{categoria?:unknown; potenza_unitaria_kw?:unknown; quantita?:unknown}>) {
+  const batterie = righe.filter(r => r.categoria === "accumulo");
+  let totale = 0;
+  for (const r of batterie) {
+    const kw = Number(r.potenza_unitaria_kw), n = Number(r.quantita ?? 1);
+    if (!Number.isFinite(kw) || kw <= 0 || !Number.isInteger(n) || n <= 0) return undefined;
+    totale += kw*n;
+  }
+  return totale || undefined;
 }

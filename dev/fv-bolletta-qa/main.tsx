@@ -10,7 +10,7 @@ import {
 import { INITIAL } from "@/pages/azienda/fotovoltaico/FotovoltaicoWizard/constants";
 import type { WizardData } from "@/pages/azienda/fotovoltaico/FotovoltaicoWizard/types";
 import { validatePersistedDraft } from "@/pages/azienda/fotovoltaico/FotovoltaicoWizard/helpers";
-import { leggiDisegnoCommerciale } from "../../supabase/functions/_shared/fvDisegnoCommerciale";
+import { creaDisegnoTetto, disponiModuliOttimizzati, leggiDisegnoCommerciale } from "../../supabase/functions/_shared/fvDisegnoCommerciale";
 import { datiDalDisegno } from "@/lib/fotovoltaico/disegnoPreventivo";
 import { spostaPinTettoFv } from "@/lib/fotovoltaico/spostaPinTetto";
 import { analisiConsumiIniziale } from "../../supabase/functions/_shared/fvBollette";
@@ -20,6 +20,7 @@ import "@/index.css";
 const listino = {
   pannelli: [{
     id: "p450",
+    descrizione: "Demo Solar PV450",
     nome: "Modulo dimostrativo 450 Wp",marca:"Demo Solar",modello:"PV450",
     potenza_w: 450,
     prezzo_vendita: 180,
@@ -38,6 +39,7 @@ const listino = {
     id: "acc",
     nome: "Accumulo dimostrativo 5 kWh",marca:"Demo Solar",modello:"BAT5",
     capacita_kwh: 5,
+    potenza_kw: 2.5,
     prezzo_vendita: 3000,
     prezzo_netto: 2000,
   }],
@@ -53,6 +55,7 @@ const key = "fv-qa-bolletta-v1",
     latitudine: 41.9,
     longitudine: 12.5,
     pannello_id: "p450",
+    potenza_kwp: INITIAL.numero_pannelli_scelti * .45,
     inverter_id: "inv",
     ore_sole_annue: 1700,
     consumo_annuo_kwh: 6000,
@@ -61,6 +64,10 @@ const key = "fv-qa-bolletta-v1",
   };
 function Qa() {
   const [data, setData] = useState<WizardData>(() => {
+      if (new URLSearchParams(location.search).has("tetto")) {
+        const tetto = creaDisegnoTetto("due_falde", 12, 8, { corto: 1.1, lungo: 1.8, stimato: false });
+        return { ...base, ...datiDalDisegno(disponiModuliOttimizzati(tetto,16),450), costo_kwh_attuale: .28 };
+      }
       try {
         return validatePersistedDraft(
           JSON.parse(localStorage.getItem(key) ?? "null"),
@@ -70,6 +77,7 @@ function Qa() {
       }
     }),
     [fase, setFase] = useState(3),
+    [faseImpianto, setFaseImpianto] = useState(0),
     [stato, setStato] = useState("");
   const update = <K extends keyof WizardData>(k: K, v: WizardData[K]) =>
     setData((d) => {
@@ -157,6 +165,8 @@ function Qa() {
       )}
       {fase === 5 && (
         <Step5Configurazione
+          companyId="10000000-0000-4000-a000-000000000001"
+          fase={faseImpianto} onFase={setFaseImpianto}
           data={data}
           update={update}
           readOnlyMode={false}

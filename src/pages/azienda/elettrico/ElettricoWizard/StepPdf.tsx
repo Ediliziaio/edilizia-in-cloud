@@ -102,15 +102,7 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
   const totali = useMemo(
     () =>
       calcTotaliComputo(
-        computo.map((v) => ({
-          capitolo_nome: v.capitolo_nome,
-          quantita: v.quantita,
-          prezzo_unitario: v.prezzo_unitario,
-          sconto_pct: v.sconto_pct,
-          costo_materiali: v.costo_materiali,
-          costo_manodopera: v.costo_manodopera,
-          opzionale: v.opzionale,
-        })),
+        computo,
         {
           sconto_pct: Number(progetto.sconto_pct) || 0,
           iva_pct: Number(progetto.iva_pct ?? IVA_PREDEFINITA_PCT),

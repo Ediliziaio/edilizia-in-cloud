@@ -230,6 +230,10 @@ export function anteprimaFotovoltaico(d: DatiAnteprimaFv, opzioni: OpzioniAntepr
     },
   ];
 
+  if (opzioni.conImpresa === false) {
+    for (const gruppo of gruppi) for (const riga of gruppo.righe) riga.costo = null;
+  }
+
   // ── totali ──
   const totali: VoceTotale[] = [];
   const note: string[] = [];

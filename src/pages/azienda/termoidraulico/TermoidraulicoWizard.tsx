@@ -14,6 +14,7 @@
  *  5. Economia  — sconto/IVA/detrazione + riepilogo              (Task 19, in arrivo)
  *  6. PDF       — generazione preventivo brandizzato             (Task 22, in arrivo)
  */
+import { usePuoVedereImpresa } from "@/components/preventivatore/usePuoVedereImpresa";
 import { StatoCommercialeModulo } from "@/components/moduli/StatoCommercialeModulo";
 import { useStatoPreventivoModulo } from "@/hooks/useStatoPreventivoModulo";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -100,6 +101,7 @@ export default function TermoidraulicoWizard() {
   const requestedModel = searchParams.get("modello");
   const modelSupport = useSupportoModelloPreventivo("termoidraulico");
   const { user, effectiveCompany } = useAuth();
+  const conImpresa = usePuoVedereImpresa();
   const [resumeDismissed, setResumeDismissed] = useState(false);
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
   // Riprendi bozza su "nuovo": ultima bozza propria (l'azienda la scopa la RLS)
@@ -350,13 +352,14 @@ export default function TermoidraulicoWizard() {
   const [opzioniPdf, setOpzioniPdf] = useState<OpzioniPdfComputo>(OPZIONI_PDF_DI_SERIE);
   const datiAnteprima = useMemo(
     () => anteprimaComputo(vociAnteprima, { ...(detail?.progetto ?? {}), ...form }, calcoliIdr, {
+      conImpresa,
       emittente: templatePdf?.ragione_sociale ?? effectiveCompany?.name ?? null,
       titolo: model?.title ?? null,
       ivaDefault: IVA_PREDEFINITA_PCT,
       // Conto Termico e Casa Full Electric: gli incentivi stanno nei loro dati.
       senzaDetrazione: model?.id === "conto-termico" || model?.id === "full-electric",
     }),
-    [vociAnteprima, detail?.progetto, form, templatePdf?.ragione_sociale, effectiveCompany?.name, model],
+    [conImpresa, vociAnteprima, detail?.progetto, form, templatePdf?.ragione_sociale, effectiveCompany?.name, model],
   );
   // Le misure del passo 2, come sono a video adesso: il computo le propone alle voci.
   const misure = useMemo(() => misurePasso2("termoidraulico", form), [form]);
