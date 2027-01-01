@@ -85454,7 +85454,7 @@ const dizionario: Dizionario = {
   "Scegli la ditta, spunta le voci e conferma. Quantità e prezzi si cambiano riga per riga.": "Choose the firm, tick the items and confirm. Quantities and prices are changed line by line.",
   "Bozza ripresa, salvata il {data}.": "Draft resumed, saved on {data}.",
   "Alcune righe non tornano più con le quantità di adesso: sono segnate qui sotto.": "Some lines no longer match the current quantities: they are marked below.",
-  "{n} righe riguardavano voci che qui non ci sono più.": "{n} lines referred to items that are no longer here.",
+  "Altre {n} righe in bozza sono su voci fuori da questa selezione e restano salvate.": "Another {n} draft rows are on items outside this selection and stay saved.",
   "Ditta per le voci che spunti": "Firm for the items you tick",
   "Attività diverse o fornitura compresa": "Different activities or supply included",
   "Già affidato": "Already assigned",

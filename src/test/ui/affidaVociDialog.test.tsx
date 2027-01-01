@@ -217,6 +217,33 @@ describe("Assegna lavorazioni", () => {
     expect(screen.getByRole("textbox", { name: "Quantità, Massetto" })).toHaveValue("12,5");
   });
 
+  it("con una voce sola basta scegliere la ditta", async () => {
+    apri({ voci: [voci[2]] });
+    await screen.findByRole("checkbox", { name: "Scegli Massetto" });
+    expect(screen.queryByRole("textbox", { name: "Cerca voce o fase" })).toBeNull();
+    scegliDitta(/^Ditta/, /Bianchi/);
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Quantità, Massetto" })).toHaveValue("100"));
+    await pronta(); conferma();
+    await waitFor(() => expect(inviate()).toHaveLength(1));
+    expect(inviate()[0]).toMatchObject([{ voce_id: "v3", subappaltatore_id: "bianchi", quantita: 100, prezzo: 9.5 }]);
+  });
+
+  it("aprendo una voce sola la bozza delle altre voci resta", async () => {
+    const salva = async () => { await pronta(); fireEvent.click(screen.getByRole("button", { name: "Salva bozza" })); cleanup(); };
+    const posa = { ...voci[2], id: "v4", descrizione: "Posa" }, tutte = [...voci, posa];
+    apri({ voci: tutte }); await spunta("Scegli Massetto"); scrivi("Quantità, Massetto", "12,5"); await salva();
+    apri({ voci: [posa] }); await spunta("Scegli Posa"); scrivi("Quantità, Posa", "7"); await salva();
+    apri({ voci: tutte });
+    expect(await screen.findByRole("textbox", { name: "Quantità, Massetto" })).toHaveValue("12,5");
+    expect(screen.getByRole("textbox", { name: "Quantità, Posa" })).toHaveValue("7");
+    cleanup();
+    // Scartando da una voce si scarta la sua riga, non quelle delle altre.
+    apri({ voci: [posa] }); fireEvent.click(await screen.findByRole("button", { name: "Scarta bozza" })); cleanup();
+    apri({ voci: tutte });
+    expect(await screen.findByRole("textbox", { name: "Quantità, Massetto" })).toHaveValue("12,5");
+    expect(screen.queryByRole("textbox", { name: "Quantità, Posa" })).toBeNull();
+  });
+
   it("«Richiedi offerte» passa le voci scelte e non assegna", async () => {
     const richiedi = vi.fn();
     apri({ onRichiediOfferte: richiedi });

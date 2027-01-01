@@ -25,6 +25,7 @@ Il controllo TypeScript globale (`tsconfig.app.json`) ha esaurito il limite di 1
 ## Collaudo di assegnazioni e SAL
 
 - `collaudo.html` — finestra «Assegna lavorazioni» (`?dati=grande`: 100 fasi e oltre 1.000 ditte).
+  Con `?vista=voce` si apre «Organizza il lavoro» su una voce sola, con l'assegnazione dalla sua riga.
 - `collaudo-sal.html` — la pagina vera della ditta con le funzioni SQL vere dei SAL (`?contratto=…`, `?senza=canViewCosts`).
 - `node dev/multi-subappaltatori/affidaRighe.test.mjs` e `sal.test.mjs` — casi B–E, permessi, doppi invii (PGlite).
 - `node dev/multi-subappaltatori/concorrenza.test.mjs` — caso F con più sessioni vere; serve PostgreSQL 17 (`PG_BIN` per un'altra cartella).

@@ -5,10 +5,10 @@ import { riepilogoContratto } from "@/lib/subappaltatori/riconciliazioneContratt
 import { confrontoCommessa } from "@/lib/subappaltatori/confrontoCommessa";
 
 const ditta = (importo: number, budget: number, acconto = 0) => ({
-  contratto: { importo_contrattuale: importo, oneri_sicurezza: 0, acconto_importo: acconto, elenco_lavori: [] },
+  contratto: { importo_contrattuale: importo, oneri_sicurezza: 0, acconto_importo: acconto, elenco_lavori: [] as unknown },
   sal: [] as Parameters<typeof riepilogoContratto>[1], fatture: [] as Parameters<typeof riepilogoContratto>[2],
   ritenute: [] as Parameters<typeof riepilogoContratto>[3],
-  storico: [{ budget, offerta: null, versione: 1, motivo: "", inserito_il: "2027-01-01" }],
+  storico: [{ budget, offerta: null as number | null, versione: 1, motivo: "", inserito_il: "2027-01-01" }],
 });
 const sal1 = { id: "s1", numero_sal: 1, importo_lordo: 550, ritenuta_importo: 27.5, acconto_recuperato: 100, importo_netto: 422.5, pagato_registrato: 200, stato: "verificato" };
 const sal2 = { id: "s2", numero_sal: 2, importo_lordo: 440, ritenuta_importo: 22, acconto_recuperato: 0, importo_netto: 418, pagato_registrato: 0, stato: "verificato" };
@@ -52,7 +52,7 @@ describe("collaudo subappalti: casi A–D", () => {
     expect([dopo.approvato, dopo.daPagare]).toEqual([prima.approvato, prima.daPagare]);
   });
   it("E: la variante approvata alza il contratto, non i SAL già emessi", () => {
-    const e = { ...ditta(11000, 10000), varianti: [{ id: "v", importo_prima: 10000, oneri_prima: 0, importo_dopo: 11000, oneri_dopo: 0, motivo: "Opere", created_at: "" }], quadri: [], misure: [] };
+    const e = { ...ditta(11000, 10000), varianti: [{ id: "v", importo_prima: 10000, oneri_prima: 0, importo_dopo: 11000, oneri_dopo: 0, motivo: "Opere", created_at: "" }], quadri: [] as Parameters<typeof confrontoCommessa>[0]["quadri"], misure: [] as Parameters<typeof confrontoCommessa>[0]["misure"] };
     e.sal = [3000, 2500].map((importo_lordo, i) => ({ id: "e" + i, numero_sal: i + 1, importo_lordo, ritenuta_importo: 0, importo_netto: importo_lordo, stato: "verificato" }));
     const c = confrontoCommessa(e);
     expect([c.iniziale, c.varianti, c.conto.approvato, c.conto.residuo]).toEqual([10000, 1000, 5500, 5500]);

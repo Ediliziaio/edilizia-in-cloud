@@ -11,13 +11,16 @@ async function request(dati: object) {
 function from(table: string) {
   let range: [number,number] | undefined;
   const filters: [string,unknown][]=[];
+  let uno = false;
   const query = {
     select: () => query,
     eq: (k:string,v:unknown) => {filters.push([k,v]);return query;},
     order: () => query,
     limit: () => query,
+    single: () => {uno=true;return query;},
+    maybeSingle: () => {uno=true;return query;},
     range: (from:number,to:number) => {range=[from,to];return query;},
-    then: (ok: (r:unknown)=>unknown,ko?:(e:unknown)=>unknown) => request({table,filters,range}).then(ok,ko),
+    then: (ok: (r:unknown)=>unknown,ko?:(e:unknown)=>unknown) => request({table,filters,range}).then((r)=>uno&&!r.error?{...r,data:r.data[0]??null}:r).then(ok,ko),
   };
   return query;
 }

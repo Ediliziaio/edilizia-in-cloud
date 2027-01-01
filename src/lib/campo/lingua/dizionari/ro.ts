@@ -85736,7 +85736,7 @@ const dizionario: Dizionario = {
   "Scegli la ditta, spunta le voci e conferma. Quantità e prezzi si cambiano riga per riga.": "Alege firma, bifează articolele și confirmă. Cantitățile și prețurile se modifică rând cu rând.",
   "Bozza ripresa, salvata il {data}.": "Ciornă reluată, salvată la {data}.",
   "Alcune righe non tornano più con le quantità di adesso: sono segnate qui sotto.": "Unele rânduri nu mai corespund cantităților de acum: sunt marcate mai jos.",
-  "{n} righe riguardavano voci che qui non ci sono più.": "{n} rânduri priveau articole care nu mai sunt aici.",
+  "Altre {n} righe in bozza sono su voci fuori da questa selezione e restano salvate.": "Alte {n} rânduri în ciornă sunt pe articole din afara acestei selecții și rămân salvate.",
   "Ditta per le voci che spunti": "Firma pentru articolele bifate",
   "Attività diverse o fornitura compresa": "Activități diferite sau furnizare inclusă",
   "Già affidato": "Deja încredințat",

@@ -85454,7 +85454,7 @@ const dizionario: Dizionario = {
   "Scegli la ditta, spunta le voci e conferma. Quantità e prezzi si cambiano riga per riga.": "Elige la empresa, marca las partidas y confirma. Cantidades y precios se cambian línea por línea.",
   "Bozza ripresa, salvata il {data}.": "Borrador recuperado, guardado el {data}.",
   "Alcune righe non tornano più con le quantità di adesso: sono segnate qui sotto.": "Algunas líneas ya no cuadran con las cantidades actuales: están señaladas abajo.",
-  "{n} righe riguardavano voci che qui non ci sono più.": "{n} líneas se referían a partidas que ya no están aquí.",
+  "Altre {n} righe in bozza sono su voci fuori da questa selezione e restano salvate.": "Otras {n} líneas en borrador son de partidas fuera de esta selección y siguen guardadas.",
   "Ditta per le voci che spunti": "Empresa para las partidas que marques",
   "Attività diverse o fornitura compresa": "Actividades distintas o suministro incluido",
   "Già affidato": "Ya adjudicado",

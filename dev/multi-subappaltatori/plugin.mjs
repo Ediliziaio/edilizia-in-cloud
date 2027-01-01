@@ -1,4 +1,4 @@
-import { database, company, user } from './database.mjs';
+import { database, company, id, user } from './database.mjs';
 import { databaseCollaudo } from './collaudo-dati.mjs';
 import { preparaSal, rispondiSal } from './sal-locale.mjs';
 import { resolve } from 'node:path';
@@ -25,11 +25,19 @@ export function locale() {
         const db = q.collaudo ? await (prova??=databaseCollaudo()) : principale;
         if(q.attesa)await new Promise(r=>setTimeout(r,q.attesa));
         let data;
-        if(q.table) {
+        // Quanto serve alla finestra della voce: fasi e commessa di prova, archivio delle richieste vuoto.
+        if(q.collaudo&&q.table==='order_work_phases')data=[[70,'Intonaci e rasature'],[71,'Sottofondi e impianti'],[72,'Opere accessorie']].map(([n,name],position)=>({id:id(n),name,position,sottofasi:[]}));
+        else if(q.collaudo&&q.table==='orders')data=[{order_code:'C-2027-014'}];
+        else if(q.collaudo&&q.fn==='registro_subappalto')data={versione:0,richieste:[],interne:[]};
+        else if(q.table) {
           if(!['subappalto_affidamenti','subappaltatori','order_work_phase_voci','contratti_subappalto','subappaltatori_sicurezza'].includes(q.table))throw new Error('Tabella non disponibile nella prova');
           data=(await db.query(`select * from public.${q.table}`)).rows;
-          data=data.filter(r=>(r.company_id==null||r.company_id===company)&&(q.filters??[]).every(([k,v])=>r[k]===v));
+          data=data.filter(r=>(r.company_id==null||r.company_id===company)&&(q.filters??[]).every(([k,v])=>r[k]===v||(k==='company_id'&&!(k in r))));
           data.sort((a,b)=>a.id.localeCompare(b.id));
+          if(q.table==='subappalto_affidamenti'){
+            const nomi=new Map((await db.query('select id, ragione_sociale from public.subappaltatori')).rows.map(r=>[r.id,r.ragione_sociale]));
+            data=data.map(r=>({...r,ditta:{ragione_sociale:nomi.get(r.subappaltatore_id)}}));
+          }
           if(q.table==='subappaltatori'&&q.collaudo!=='grande')data=data.filter(r=>!r.ragione_sociale.startsWith('Impresa n.'));
           if(q.table==='subappaltatori')data.sort((a,b)=>a.ragione_sociale.localeCompare(b.ragione_sociale));
           // Come il server vero: mai più di mille righe per lettura.

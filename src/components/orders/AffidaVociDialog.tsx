@@ -105,7 +105,7 @@ export function AffidaVociDialog({ orderId, companyId, voci, fasi, onChiudi, onC
   const chiave = chiaveBozzaAssegnazione(utente, companyId, orderId, dittaFissa?.id);
   const [bozza] = useState(() => {
     const b = leggiBozzaAssegnazione(chiave);
-    // Una voce tolta dal computo, o fuori da questa selezione, non torna con la bozza.
+    // Una voce fuori da questa selezione qui non si vede, ma la sua riga resta nella bozza.
     const righe = b?.righe.filter((r) => perId.has(r.voce_id)) ?? [];
     return b && righe.length ? { ...b, righe, perse: b.righe.length - righe.length } : null;
   });
@@ -178,8 +178,15 @@ export function AffidaVociDialog({ orderId, companyId, voci, fasi, onChiudi, onC
       return [...prima, { ...nuova(v, "", resto), quantita: resto ? scritto(resto) : "" }];
     });
   };
+  const unaSola = voci.length === 1;
   const scegliDitta = (d: string) => {
     setDitta(d); ricordaDitta(companyId, d);
+    // Aperta su una voce sola: scelta la ditta non c'è altro da spuntare.
+    if (unaSola && !righe.length && affidamenti.data) {
+      const libera = disponibile(voci[0], attivita, lista);
+      if (libera > 0) { tocca(); setRighe([nuova(voci[0], d, libera)]); }
+      return;
+    }
     if (righe.some((r) => !r.ditta)) { tocca(); setRighe((p) => p.map((r) => (r.ditta ? r : { ...r, ditta: d }))); }
   };
 
@@ -196,10 +203,18 @@ export function AffidaVociDialog({ orderId, companyId, voci, fasi, onChiudi, onC
   const aggiorna = () => { void qc.invalidateQueries({ queryKey: chiaveAffidamenti(orderId) }); refreshWorkQueries(qc, orderId, companyId); onCambio(); };
   const fuocoErrore = () => requestAnimationFrame(() => corpo.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
 
+  /** La bozza è una per commessa: aprendo una voce sola, le righe delle altre non si toccano. */
+  const altrove = () => leggiBozzaAssegnazione(chiave)?.righe.filter((r) => !perId.has(r.voce_id)) ?? [];
+  const conservaBozza = () => salvaBozzaAssegnazione(chiave, [...altrove(), ...righe], attivita);
+  const scartaBozza = () => {
+    const resto = altrove();
+    if (resto.length) salvaBozzaAssegnazione(chiave, resto, ""); else togliBozzaAssegnazione(chiave);
+  };
+
   const conferma = useMutation({
     mutationFn: async () => {
       const payload = daRimandare ? sospeso!.righe : righeDaInviare(righe, lista);
-      const { data, error } = await db.rpc("affida_righe", { p_order: orderId, p_righe: payload }).then((r: unknown) => r, (e: Error) => ({ data: null, error: { message: e.message } }));
+      const { data, error } = await db.rpc("affida_righe", { p_order: orderId, p_righe: payload }).then((r: unknown) => r, (e: Error) => ({ data: null as unknown, error: { message: e.message } }));
       // Nessun codice = nessuna risposta: si tiene da parte proprio questo invio.
       if (error && !error.code) setSospeso({ firma, righe: payload });
       if (error) throw error;
@@ -207,7 +222,7 @@ export function AffidaVociDialog({ orderId, companyId, voci, fasi, onChiudi, onC
     },
     onSuccess: (r) => {
       toast.success(`${t(r.affidate === 1 ? "{n} riga assegnata." : "{n} righe assegnate.", { n: r.affidate })} ${t("Alla ditta non è partito nessun avviso.")}`);
-      togliBozzaAssegnazione(chiave); setSospeso(null);
+      scartaBozza(); setSospeso(null);
       setRighe([]); setModificato(false); setMostraErrori(false); setRifiuto(null); aggiorna();
       onAffidate?.();
     },
@@ -255,7 +270,7 @@ export function AffidaVociDialog({ orderId, companyId, voci, fasi, onChiudi, onC
 
   const occupato = conferma.isPending || modifica.isPending || togli.isPending;
   const salvaBozza = () => {
-    if (!salvaBozzaAssegnazione(chiave, righe, attivita)) { toast.error(t("Il browser non riesce a conservare la bozza.")); return; }
+    if (!conservaBozza()) { toast.error(t("Il browser non riesce a conservare la bozza.")); return; }
     setModificato(false); toast.success(t("Bozza salvata su questo dispositivo. Non impegna quantità e nessuno viene avvisato."));
     onChiudi();
   };
@@ -303,27 +318,27 @@ export function AffidaVociDialog({ orderId, companyId, voci, fasi, onChiudi, onC
               <p role="status" className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-950">
                 {t("Bozza ripresa, salvata il {data}.", { data: new Date(bozza.salvata).toLocaleString(intlCampo(), { dateStyle: "short", timeStyle: "short" }) })}
                 {errori.size > 0 && ` ${t("Alcune righe non tornano più con le quantità di adesso: sono segnate qui sotto.")}`}
-                {bozza.perse > 0 && ` ${t("{n} righe riguardavano voci che qui non ci sono più.", { n: bozza.perse })}`}{" "}
-                <button type="button" className="underline" onClick={() => { togliBozzaAssegnazione(chiave); setRighe([]); }}>{t("Scarta bozza")}</button>
+                {bozza.perse > 0 && ` ${t("Altre {n} righe in bozza sono su voci fuori da questa selezione e restano salvate.", { n: bozza.perse })}`}{" "}
+                <button type="button" className="underline" onClick={() => { scartaBozza(); setRighe([]); }}>{t("Scarta bozza")}</button>
               </p>
             )}
             <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
               {!dittaFissa && <div className="space-y-1">
-                <p className="text-sm font-medium" aria-hidden="true">{t("Ditta per le voci che spunti")}</p>
+                <p className="text-sm font-medium" aria-hidden="true">{unaSola ? t("Ditta") : t("Ditta per le voci che spunti")}</p>
                 <SceltaDitta etichetta={t("Ditta")} ditte={elencoDitte} recenti={recenti} valore={ditta} onScegli={scegliDitta} disabilitata={occupato} />
               </div>}
-              <div className="space-y-1">
+              {!unaSola && <div className="space-y-1">
                 <p className="text-sm font-medium" aria-hidden="true">{t("Cerca voce o fase")}</p>
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-2.5 top-3 h-4 w-4 text-muted-foreground" />
                   <Input value={cerca} onChange={(e) => setCerca(e.target.value)} className="h-10 pl-8" aria-label={t("Cerca voce o fase")} />
                 </div>
-              </div>
+              </div>}
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <label className="flex min-h-9 items-center gap-2 text-sm">
+              {!unaSola && <label className="flex min-h-9 items-center gap-2 text-sm">
                 <Switch checked={soloSenza} onCheckedChange={setSoloSenza} aria-label={t("Solo le voci senza ditta")} />{t("Solo senza ditta")}
-              </label>
+              </label>}
               <details className="min-w-0 flex-1 text-sm" open={!!attivita || undefined}>
                 <summary className="w-fit cursor-pointer py-1 text-primary">{t("Attività diverse o fornitura compresa")}</summary>
                 <div className="mt-2 space-y-2">
@@ -467,13 +482,13 @@ export function AffidaVociDialog({ orderId, companyId, voci, fasi, onChiudi, onC
             <div role="alertdialog" aria-label={t("Righe non confermate")} className="flex flex-wrap items-center justify-end gap-2">
               <p className="min-w-40 flex-1 text-sm font-medium">{t("Hai righe non confermate. Cosa ne fai?")}</p>
               <Button autoFocus variant="outline" onClick={() => setChiedeChiusura(false)}>{t("Continua a scrivere")}</Button>
-              <Button variant="outline" onClick={() => { togliBozzaAssegnazione(chiave); onChiudi(); }}>{t("Scarta")}</Button>
+              <Button variant="outline" onClick={() => { scartaBozza(); onChiudi(); }}>{t("Scarta")}</Button>
               {chiave && <Button onClick={salvaBozza}>{t("Salva bozza")}</Button>}
             </div>
           ) : righe.length > 0 ? (
             <div className="flex flex-wrap items-center justify-end gap-2">
               {chiave && <Button variant="ghost" disabled={occupato} onClick={salvaBozza}>{t("Salva bozza")}</Button>}
-              {onRichiediOfferte && !dittaFissa && <Button variant="outline" disabled={occupato} onClick={() => { if (chiave) salvaBozzaAssegnazione(chiave, righe, attivita); onRichiediOfferte([...new Set(righe.map((r) => r.voce_id))]); }}>{t("Richiedi offerte")}</Button>}
+              {onRichiediOfferte && !dittaFissa && <Button variant="outline" disabled={occupato} onClick={() => { if (chiave) conservaBozza(); onRichiediOfferte([...new Set(righe.map((r) => r.voce_id))]); }}>{t("Richiedi offerte")}</Button>}
               <Button className="max-sm:flex-1" disabled={occupato || cercaPrezzi} onClick={provaConferma}>
                 {conferma.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{daRimandare ? t("Riprova l’invio") : t("Conferma assegnazione")}
               </Button>

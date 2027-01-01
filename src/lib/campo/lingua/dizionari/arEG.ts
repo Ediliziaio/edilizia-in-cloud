@@ -85454,7 +85454,7 @@ const dizionario: Dizionario = {
   "Scegli la ditta, spunta le voci e conferma. Quantità e prezzi si cambiano riga per riga.": "اختار الشركة، علّم على البنود وأكّد. الكميات والأسعار بتتغير سطر بسطر.",
   "Bozza ripresa, salvata il {data}.": "المسودة رجعت، اتحفظت في {data}.",
   "Alcune righe non tornano più con le quantità di adesso: sono segnate qui sotto.": "في سطور ما بقتش متوافقة مع الكميات الحالية: متعلّم عليها تحت.",
-  "{n} righe riguardavano voci che qui non ci sono più.": "{n} سطور كانت لبنود ما بقتش موجودة هنا.",
+  "Altre {n} righe in bozza sono su voci fuori da questa selezione e restano salvate.": "فيه {n} سطور تانية في المسودة على بنود بره الاختيار ده وهتفضل محفوظة.",
   "Ditta per le voci che spunti": "الشركة للبنود اللي بتعلّم عليها",
   "Attività diverse o fornitura compresa": "أنشطة مختلفة أو التوريد شامل",
   "Già affidato": "اتسند بالفعل",

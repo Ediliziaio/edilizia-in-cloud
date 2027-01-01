@@ -85716,7 +85716,7 @@ const dizionario: Dizionario = {
   "Scegli la ditta, spunta le voci e conferma. Quantità e prezzi si cambiano riga per riga.": "Zgjidh firmën, shëno zërat dhe konfirmo. Sasitë dhe çmimet ndryshohen rresht për rresht.",
   "Bozza ripresa, salvata il {data}.": "Drafti u rimor, ruajtur më {data}.",
   "Alcune righe non tornano più con le quantità di adesso: sono segnate qui sotto.": "Disa rreshta nuk përputhen më me sasitë e tanishme: janë shënuar më poshtë.",
-  "{n} righe riguardavano voci che qui non ci sono più.": "{n} rreshta lidheshin me zëra që nuk janë më këtu.",
+  "Altre {n} righe in bozza sono su voci fuori da questa selezione e restano salvate.": "{n} rreshta të tjerë në draft janë për zëra jashtë kësaj përzgjedhjeje dhe mbeten të ruajtur.",
   "Ditta per le voci che spunti": "Firma për zërat që shënon",
   "Attività diverse o fornitura compresa": "Veprimtari të ndryshme ose furnizim i përfshirë",
   "Già affidato": "Tashmë i dhënë",

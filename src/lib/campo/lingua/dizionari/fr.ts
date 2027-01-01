@@ -85454,7 +85454,7 @@ const dizionario: Dizionario = {
   "Scegli la ditta, spunta le voci e conferma. Quantità e prezzi si cambiano riga per riga.": "Choisissez l'entreprise, cochez les postes et confirmez. Quantités et prix se modifient ligne par ligne.",
   "Bozza ripresa, salvata il {data}.": "Brouillon repris, enregistré le {data}.",
   "Alcune righe non tornano più con le quantità di adesso: sono segnate qui sotto.": "Certaines lignes ne correspondent plus aux quantités actuelles : elles sont signalées ci-dessous.",
-  "{n} righe riguardavano voci che qui non ci sono più.": "{n} lignes concernaient des postes qui ne sont plus ici.",
+  "Altre {n} righe in bozza sono su voci fuori da questa selezione e restano salvate.": "{n} autres lignes en brouillon concernent des postes hors de cette sélection et restent enregistrées.",
   "Ditta per le voci che spunti": "Entreprise pour les postes cochés",
   "Attività diverse o fornitura compresa": "Activités différentes ou fourniture comprise",
   "Già affidato": "Déjà confié",
