@@ -29,6 +29,6 @@ export function conRegistro<T extends Record<string, unknown>>(modulo: T): T {
 export function ogniXmlNelloSchema() {
   afterEach(() => {
     const daValidare = generati.splice(0);
-    for (const xml of daValidare) expect(erroriXsd(xml), "XML fuori dallo schema FatturaPA 1.2.2").toEqual([]);
+    for (const xml of daValidare) expect(erroriXsd(xml), "XML fuori dallo schema FatturaPA 1.2.4").toEqual([]);
   });
 }

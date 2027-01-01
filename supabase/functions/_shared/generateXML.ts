@@ -1,9 +1,10 @@
+import { erroreRf21, haNotaArt86, NOTA_RF21, venditaNazionaleRf21 } from "./regimeSdi.ts";
 import { sedeFiscale } from "./sedeFiscale.ts";
 import { gruppiXml, metodoXml } from "./pagamentiXml.ts";
 import { isValidIban } from "./doc-validation.ts";
 import { erroriFatturaRiferimento } from "./fatturaRiferimento.ts";
 // supabase/functions/_shared/generateXML.ts
-// Generatore XML FatturaPA 1.2.2 — uno solo per tutta l'app: lo usano l'invio
+// Generatore XML FatturaPA 1.2.4 — uno solo per tutta l'app: lo usano l'invio
 // allo SDI (invia-sdi) e il pulsante «Scarica XML» (src/lib/fatturazione/
 // generateXML.ts). Niente import Deno: gira anche nel browser e nei test.
 //
@@ -226,6 +227,8 @@ export function generateXML(
   azienda: Dati,
   progressivoInvio?: string
 ): string {
+  const problemaRegime = erroreRf21(doc, azienda.regime_fiscale);
+  if (problemaRegime) throw new Error(problemaRegime);
   const snap: Dati = doc.cliente_snapshot || {};
   const tipoDoc = TIPO_TO_TD[doc.tipo] || "TD01";
   const isInversione = TIPI_INVERSIONE.includes(tipoDoc);
@@ -458,7 +461,8 @@ export function generateXML(
   const notaDocumento = typeof doc.note_documento === "string" ? doc.note_documento.trim() : "";
   const confronta = (t: string) => testoSdi(t, 100_000);
   if (notaDocumento && !scritte.some((c: string) => confronta(c) === confronta(notaDocumento))) scritte.push(notaDocumento);
-  if (!isInversione && azienda.regime_fiscale === "RF19") {
+  if (!isInversione && azienda.regime_fiscale === "RF21" && !haNotaArt86(doc)) causali.push(NOTA_RF21);
+  if (!isInversione && azienda.regime_fiscale === "RF19" && !haNotaArt86(doc)) {
     const { regime, ritenuta } = dicitureForfettario(doc.data_emissione);
     if (!scritte.some((c: string) => /forfett?ari|artt?\.\s*(232|234)\b/i.test(c))) causali.push(regime);
     if (!scritte.some((c: string) => /ritenut[\s\S]*\b(67|235)\b|\b(67|235)\b[\s\S]*ritenut/i.test(c))) causali.push(ritenuta);
@@ -566,7 +570,9 @@ export function generateXML(
 ${lineeXml.join("\n")}
 ${riepilogo.map((r: Dati) => {
     const natura = r.natura ? naturaToXml(r.natura) : "";
-    const riferimento = natura ? (r.riferimento_normativo || riferimentoNormativoNatura(natura, doc.data_emissione)) : (r.riferimento_normativo || "");
+    const riferimento = r.riferimento_normativo || (natura === "N2.2" && venditaNazionaleRf21(doc, azienda.regime_fiscale)
+      ? "Art. 86, comma 7, lett. a), D.Lgs. 117/2017"
+      : natura ? riferimentoNormativoNatura(natura, doc.data_emissione) : "");
     return `      <DatiRiepilogo>
         <AliquotaIVA>${fmtNum(parseFloat(r.aliquota) || 0)}</AliquotaIVA>
         ${natura ? `<Natura>${escXml(natura)}</Natura>` : ""}

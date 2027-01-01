@@ -1,3 +1,4 @@
+import { notaRegimePdf } from "../_shared/regimeSdi.ts";
 /**
  * La copia di cortesia di un documento fiscale come pagina HTML A4, pronta per
  * la stampa nativa del browser (generatePDF.ts → «Salva PDF», «Stampa», «Apri PDF»).
@@ -12,7 +13,7 @@
 import { righeTrasportoDdt } from "../../../shared/ddtTrasportoStampa.ts";
 import { eAddebitoSulCliente, mostraCoordinateBeneficiario, pianoStampa } from "../_shared/addebitoCliente.ts";
 import { naturaToXml, riferimentoNormativoNatura } from "../_shared/generateXML.ts";
-import { dicituraIvaPerCassa, notaForfettario, normaAllaData } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
+import { dicituraIvaPerCassa, normaAllaData } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
 import { iscrizioneRea } from "../_shared/datiSocietari.ts";
 import { nativePdfSnapshot } from "../_shared/nativePdfSnapshot.ts";
 import {
@@ -116,6 +117,7 @@ export function documentoHtml(documento: Record<string, any>, azienda: Record<st
   // Le chiavi dei documenti più vecchi (totale, iva, aliquota_iva) si leggono senza riscrivere nulla.
   const doc = nativePdfSnapshot(documento);
   const isDdt = doc.tipo === "ddt";
+  const notaRegime = notaRegimePdf(doc, azienda.regime_fiscale);
   const righe: Array<Record<string, any>> = doc.righe || [];
   const riepilogo: Array<Record<string, any>> = doc.riepilogo_iva || [];
   const snap: Record<string, any> = doc.cliente_snapshot || {};
@@ -303,7 +305,7 @@ export function documentoHtml(documento: Record<string, any>, azienda: Record<st
 
   ` : `<div class="fd-riquadro"><div class="fd-etichetta">Trasporto</div>${righeTrasportoDdt(doc).map(r => `<div>${esc(r)}</div>`).join("")}</div>${noteHtml}`}
 
-  ${!isDdt && azienda.regime_fiscale === "RF19" ? `<div class="fd-forfettario">${esc(notaForfettario(doc.data_emissione))}</div>` : ""}
+  ${notaRegime ? `<div class="fd-forfettario">${esc(notaRegime)}</div>` : ""}
 
   ${clausole.length > 0 ? `<div class="fd-avvertenze fd-clausole"><div class="fd-etichetta">Clausole</div>${clausole.map((t) => `<div>${esc(t)}</div>`).join("")}</div>` : ""}
 

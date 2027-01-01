@@ -1,3 +1,4 @@
+import { notaRegimePdf } from "./regimeSdi.ts";
 /**
  * Il PDF del documento fiscale, generato sul server (30/11/2026).
  *
@@ -260,9 +261,8 @@ export function datiPdfDaDocumento(documento: Record<string, any>, azienda: Reco
     }
     : null;
 
-  const forfettario = azienda.regime_fiscale === "RF19"
-    ? ["Operazione effettuata ai sensi dell'art. 1, commi da 54 a 89, L. n. 190/2014. Non soggetta a ritenuta d'acconto ai sensi del comma 67, L. n. 190/2014."]
-    : [];
+  const notaRegime = notaRegimePdf(doc, azienda.regime_fiscale);
+  const forfettario = notaRegime ? [notaRegime] : [];
 
   return {
     titolo,

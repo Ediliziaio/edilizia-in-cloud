@@ -76,6 +76,7 @@ export interface RataLetta {
 }
 
 export interface FatturaLetta {
+  cedenteRegimeFiscale?: string;
   cedentePiva: string;
   cedenteNome: string;
   cessionarioPiva: string | null;
@@ -128,6 +129,27 @@ function numeroPresenteValido(el: ElementoXml | null, tag: string, obbligatorio 
   return /^[-+]?\d+(?:[.,]\d+)?$/.test(valore) && Number.isFinite(Number(valore.replace(",", ".")));
 }
 
+/** FSM10 non ha DettaglioLinee né DatiRiepilogo. Importo comprende l'imposta.
+ * Se il documento non consente di ricostruire i valori, evitare una registrazione a zero. */
+export function leggiImportiFsm10(body: ElementoXml) {
+  const righe = [];
+  for (const r of Array.from(body.getElementsByTagName("DatiBeniServizi"))) {
+    const iva = primo(r, "DatiIVA");
+    const natura = testo(r, "Natura") || null;
+    if (!iva || !numeroPresenteValido(r, "Importo") || !numeroPresenteValido(iva, "Aliquota", false)
+        || !numeroPresenteValido(iva, "Imposta", false)) return null;
+    const lordo = numero(r, "Importo");
+    const aliquota = numero(iva, "Aliquota");
+    if (aliquota < 0 || (natura && (aliquota || numero(iva, "Imposta")))) return null;
+    // Se manca l'aliquota ma è presente solo l'imposta, evitare di inventare una percentuale.
+    if (!natura && !aliquota) return null;
+    const imposta = primo(iva, "Imposta") ? numero(iva, "Imposta") : arrotonda(lordo * aliquota / (100 + aliquota));
+    righe.push({ descrizione: testo(r, "Descrizione"), aliquota: String(aliquota), natura,
+      imponibile: arrotonda(lordo - imposta), imposta, esigibilita: "I" });
+  }
+  return righe.length ? righe : null;
+}
+
 /** Due decimali, come su qualsiasi documento contabile. */
 export function arrotonda(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
@@ -157,8 +179,8 @@ export function tipoDocumento(td: string): "invoice" | "credit_note" {
 }
 
 function leggiAnagrafica(parte: ElementoXml | null): AnagraficaFattura {
-  const datiAnagrafici = primo(parte, "DatiAnagrafici");
-  const anagrafica = primo(datiAnagrafici, "Anagrafica");
+  const datiAnagrafici = primo(parte, "DatiAnagrafici") ?? primo(parte, "IdentificativiFiscali") ?? parte;
+  const anagrafica = primo(datiAnagrafici, "Anagrafica") ?? primo(parte, "AltriDatiIdentificativi") ?? datiAnagrafici;
   const sede = primo(parte, "Sede");
 
   // Le societa' hanno Denominazione, le persone fisiche Nome + Cognome.
@@ -200,10 +222,10 @@ function scadenzaRata(el: ElementoXml): string | null {
 /** Numero così com'è scritto; una data impossibile resta null, non si indovina. I doppioni contano una volta. */
 function leggiFattureCollegate(body: ElementoXml): { numero: string; data: string | null }[] {
   const trovate = new Map<string, { numero: string; data: string | null }>();
-  for (const el of Array.from(body.getElementsByTagName("DatiFattureCollegate"))) {
-    const numero = testo(el, "IdDocumento");
+  for (const el of ["DatiFattureCollegate", "DatiFatturaRettificata"].flatMap(tag => Array.from(body.getElementsByTagName(tag)))) {
+    const numero = testo(el, "IdDocumento") || testo(el, "NumeroFR");
     if (!numero) continue;
-    const data = dataVera(testo(el, "Data").slice(0, 10));
+    const data = dataVera((testo(el, "Data") || testo(el, "DataFR")).slice(0, 10));
     trovate.set(`${numero}|${data ?? ""}`, { numero, data });
   }
   return [...trovate.values()];
@@ -289,13 +311,17 @@ export function leggiFatturaPA(
   const data = testo(dgd, "Data");
   if (!numeroFattura || !data) return null;
   const tipoDocumentoSdi = testo(dgd, "TipoDocumento");
+  const fsm = testo(header, "FormatoTrasmissione") === "FSM10";
+  const semplici = fsm ? leggiImportiFsm10(body) : [];
+  if (!semplici) return null;
   const riepiloghi = Array.from(body.getElementsByTagName("DatiRiepilogo"));
   const dettagli = Array.from(body.getElementsByTagName("DettaglioLinee"));
+  if (fsm && (riepiloghi.length || dettagli.length)) return null;
   if (opzioni?.convalidaDatiFiscali) {
     if (!dataVera(data) || !/^TD\d{2}$/.test(tipoDocumentoSdi)
       || !numeroPresenteValido(dgd, "ImportoTotaleDocumento", false)
       || !numeroPresenteValido(primo(dgd, "DatiBollo"), "ImportoBollo", false)
-      || riepiloghi.length === 0
+      || (!fsm && riepiloghi.length === 0)
       || riepiloghi.some((r) =>
         !["AliquotaIVA", "ImponibileImporto", "Imposta"].every((tag) => numeroPresenteValido(r, tag))
         || (primo(r, "EsigibilitaIVA") !== null && !["I", "D", "S"].includes(testo(r, "EsigibilitaIVA"))))
@@ -320,6 +346,11 @@ export function leggiFatturaPA(
     riepilogoIva.push({ aliquota: testo(r, "AliquotaIVA"), natura: testo(r, "Natura") || null, imponibile: numero(r, "ImponibileImporto"), imposta: numero(r, "Imposta"), esigibilita: testo(r, "EsigibilitaIVA") || "I" });
   }
 
+  for (const { aliquota, natura, imponibile: base, imposta: iva, esigibilita } of semplici) {
+    imponibile += base;
+    imposta += iva;
+    riepilogoIva.push({ aliquota, natura, imponibile: base, imposta: iva, esigibilita });
+  }
   const totaleDichiarato = numero(dgd, "ImportoTotaleDocumento");
   const totale = numeroPresenteValido(dgd, "ImportoTotaleDocumento")
     ? totaleDichiarato
@@ -347,9 +378,16 @@ export function leggiFatturaPA(
     };
   });
 
+  for (const r of semplici) {
+    righe.push({ description: r.descrizione, product_code: null, unit: "pz", quantity: 1,
+      unit_price: r.imponibile, discount_percent: 0, tax_rate: Number(r.aliquota), tax_nature: r.natura,
+      line_net: r.imponibile, line_tax: r.imposta, line_gross: arrotonda(r.imponibile + r.imposta), sort_order: righe.length });
+  }
+
   const collegate = tipoDocumento(tipoDocumentoSdi) === "credit_note" ? leggiFattureCollegate(body) : [];
 
   return {
+    cedenteRegimeFiscale: testo(cedente, "RegimeFiscale") || undefined,
     cedentePiva: anagCedente.piva,
     cedenteNome: anagCedente.nome,
     cessionarioPiva: anagCliente.piva,

@@ -39,7 +39,9 @@ export function numeroXml(s: string, prezzo = false): string {
   if (prezzo) frazione = frazione.padEnd(2, '0');
   return m[1] + intero + (frazione ? ',' + frazione : '');
 }
-const TIPI: Record<string, string> = { ...TIPI_DOCUMENTO_FATTURAPA, TD24: 'Fattura differita', TD25: 'Fattura differita (triangolari)' };
+const TIPI: Record<string, string> = { ...TIPI_DOCUMENTO_FATTURAPA,
+  TD07: 'Fattura semplificata', TD08: 'Nota di credito semplificata', TD09: 'Nota di debito semplificata',
+  TD24: 'Fattura differita', TD25: 'Fattura differita (triangolari)' };
 const MODALITA: Record<string, string> = { ...METODI_PAGAMENTO_SDI, MP12: 'Ri.Ba.' };
 const CORE_RIGA = new Set(['NumeroLinea', 'Descrizione', 'Quantita', 'PrezzoUnitario', 'PrezzoTotale', 'AliquotaIVA', 'Natura', 'UnitaMisura']);
 const BINARI = new Set(['Attachment', 'SignatureValue', 'X509Certificate', 'X509CRL', 'Modulus']);
@@ -78,7 +80,8 @@ function campiXml(e: Element, usati: Set<Element>, percorso: string[] = [], salt
 
 export function leggiFattureXmlStampabili(xml: string, opzioni: OpzioniFatturaXml = {}): FatturaXmlStampabile[] {
   const d = (opzioni.parser ?? new DOMParser()).parseFromString(xml, 'application/xml');
-  if (d.getElementsByTagNameNS('*', 'parsererror').length || d.documentElement?.localName !== 'FatturaElettronica') throw new Error('Il file non è un XML FatturaPA valido.');
+  if (d.getElementsByTagNameNS('*', 'parsererror').length || !['FatturaElettronica', 'FatturaElettronicaSemplificata'].includes(d.documentElement?.localName)) throw new Error('Il file non è un XML FatturaPA valido.');
+  const fsm = d.documentElement.localName === 'FatturaElettronicaSemplificata';
   const header = child(d.documentElement, 'FatturaElettronicaHeader');
   const tutti = children(d.documentElement, 'FatturaElettronicaBody');
   if (!header || !tutti.length) throw new Error('Intestazione o corpo della fattura assenti nel file XML.');
@@ -89,13 +92,15 @@ export function leggiFattureXmlStampabili(xml: string, opzioni: OpzioniFatturaXm
     const usati = new Set<Element>();
     const val = (e: Element | null, nome: string) => { const x = child(e, nome); if (x) usati.add(x); return testo(x); };
     const parte = (nome: string): string[] => {
-      const p = child(header, nome), an = child(p, 'DatiAnagrafici'), anag = child(an, 'Anagrafica'), sede = child(p, 'Sede'), iva = child(an, 'IdFiscaleIVA');
+      const p = child(header, nome), an = child(p, 'DatiAnagrafici') ?? child(p, 'IdentificativiFiscali') ?? p;
+      const anag = child(an, 'Anagrafica') ?? child(p, 'AltriDatiIdentificativi') ?? an;
+      const sede = child(p, 'Sede') ?? child(anag, 'Sede'), iva = child(an, 'IdFiscaleIVA');
       const denominazione = val(anag, 'Denominazione') || [val(anag, 'Nome'), val(anag, 'Cognome')].filter(Boolean).join(' ');
       const partita = [val(iva, 'IdPaese'), val(iva, 'IdCodice')].join('');
       const cf = val(an, 'CodiceFiscale'), regime = val(an, 'RegimeFiscale');
       const via = [val(sede, 'Indirizzo'), val(sede, 'NumeroCivico')].filter(Boolean).join(' ');
       const luogo = [val(sede, 'CAP'), val(sede, 'Comune'), val(sede, 'Provincia'), val(sede, 'Nazione')].filter(Boolean).join(' ');
-      return [denominazione, partita ? 'Identificativo fiscale IVA: ' + partita : '', cf ? 'Codice fiscale: ' + cf : '', regime ? 'Regime fiscale: ' + regime : '', via, luogo].filter(Boolean);
+      return [denominazione, partita ? 'Identificativo fiscale IVA: ' + partita : '', cf ? 'Codice fiscale: ' + cf : '', regime === 'RF21' ? 'Regime fiscale: RF21 (APS e ODV, art. 86 D.Lgs. 117/2017)' : regime ? 'Regime fiscale: ' + regime : '', via, luogo].filter(Boolean);
     };
     const cedente = parte('CedentePrestatore'), cliente = parte('CessionarioCommittente');
     const generali = child(body, 'DatiGenerali'), doc = child(generali, 'DatiGeneraliDocumento');
@@ -136,7 +141,7 @@ export function leggiFattureXmlStampabili(xml: string, opzioni: OpzioniFatturaXm
     const beni = child(body, 'DatiBeniServizi');
     const righeXml: RigaXmlStampabile[] = [];
     const dettagliRighe: CampoXml[][] = [];
-    const righe = children(beni, 'DettaglioLinee').map(r => {
+    const righe = (fsm ? children(body, 'DatiBeniServizi') : children(beni, 'DettaglioLinee')).map(r => {
       const linea = val(r, 'NumeroLinea');
       const codici = children(r, 'CodiceArticolo').flatMap(c => {
         const tipo = val(c, 'CodiceTipo');
@@ -145,9 +150,9 @@ export function leggiFattureXmlStampabili(xml: string, opzioni: OpzioniFatturaXm
         return [{ campo: tipo && valore ? 'Codice ' + tipo : 'Codice articolo', valore: valore || tipo }];
       });
       const sconti = children(r, 'ScontoMaggiorazione').map(c => { const tipo = val(c, 'Tipo'), p = val(c, 'Percentuale'), i = val(c, 'Importo'); return [tipo, p ? numeroXml(p) + '%' : '', i ? numeroXml(i, true) : ''].filter(Boolean).join(' '); }).join('\n');
-      const aliquota = val(r, 'AliquotaIVA'), natura = val(r, 'Natura');
+      const aliquota = fsm ? val(child(r, 'DatiIVA'), 'Aliquota') : val(r, 'AliquotaIVA'), natura = val(r, 'Natura');
       const iva = aliquota ? numeroXml(aliquota) + '%' + (natura ? ' · ' + natura : '') : natura;
-      const descrizione = val(r, 'Descrizione'), quantita = numeroXml(val(r, 'Quantita')), prezzoUnitario = numeroXml(val(r, 'PrezzoUnitario'), true), unitaMisura = val(r, 'UnitaMisura') || '—', importo = numeroXml(val(r, 'PrezzoTotale'), true);
+      const descrizione = val(r, 'Descrizione'), quantita = numeroXml(val(r, 'Quantita')), prezzoUnitario = numeroXml(val(r, 'PrezzoUnitario'), true), unitaMisura = val(r, 'UnitaMisura') || '—', importo = numeroXml(val(r, fsm ? 'Importo' : 'PrezzoTotale'), true);
       const collegati = docPerRiga.filter(d => d.linee.some(l => lineaUguale(l, linea))).map(d => d.campo);
       dettagliRighe.push([...codici, ...campiXml(r, usati), ...collegati]);
       const soloColonne = new Set(Array.from(r.children).filter(e => CORE_RIGA.has(e.localName)));
@@ -171,7 +176,7 @@ export function leggiFattureXmlStampabili(xml: string, opzioni: OpzioniFatturaXm
       const es = val(r, 'EsigibilitaIVA'), aliquota = val(r, 'AliquotaIVA'), natura = val(r, 'Natura');
       return [[es ? ({ I: 'I (esigibilità immediata)', D: 'D (esigibilità differita)', S: 'S (scissione pagamenti)' }[es] ?? es) : '', val(r, 'RiferimentoNormativo'), natura].filter(Boolean).join(' · '), aliquota ? numeroXml(aliquota) + '%' : '', numeroXml(val(r, 'SpeseAccessorie'), true), numeroXml(val(r, 'Arrotondamento'), true), numeroXml(val(r, 'ImponibileImporto'), true), numeroXml(val(r, 'Imposta'), true)];
     });
-    tabelle.push({ titolo: 'Riepilogo IVA e totali', intestazioni: ['Esigibilità IVA / riferimenti normativi', '% IVA', 'Spese accessorie', 'Arrotondamento', 'Totale imponibile', 'Totale imposta'], righe: iva, numeriche: [2, 3, 4, 5] });
+    if (!fsm) tabelle.push({ titolo: 'Riepilogo IVA e totali', intestazioni: ['Esigibilità IVA / riferimenti normativi', '% IVA', 'Spese accessorie', 'Arrotondamento', 'Totale imponibile', 'Totale imposta'], righe: iva, numeriche: [2, 3, 4, 5] });
     const totale = val(doc, 'ImportoTotaleDocumento'), arrotondamento = val(doc, 'Arrotondamento');
     tabelle.push({ titolo: '', tipo: 'totale', intestazioni: ['Valuta', 'Arrotondamento documento', 'Totale documento'], righe: [[divisa, numeroXml(arrotondamento, true), totale ? numeroXml(totale, true) : 'Non indicato nell’XML']], numeriche: [1, 2] });
     const rate = children(body, 'DatiPagamento').flatMap(p => {
