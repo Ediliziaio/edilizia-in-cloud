@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 import { OrderFinancialOverview } from "@/components/orders/OrderFinancialOverview";
@@ -452,4 +452,36 @@ it("su desktop affianca IVA e lordo al contratto e al SAL senza raddoppiare i ri
   expect(cella("Ultimo SAL confermato")).toHaveTextContent("IVA 50,00");
   expect(cella("Ultimo SAL confermato")).toHaveTextContent("Con IVA 550,00");
   expect(screen.getAllByText(/1\.150,00/)).toHaveLength(1);
+});
+
+vi.mock("@/hooks/controlloGestione/useCompanyStructure", () => ({ useCompanyStructure: () => ({ isSuccess: false }) }));
+vi.mock("@/hooks/useStimeAFinire", () => ({ useStimeAFinire: () => ({ isSuccess: true, data: { companyId: "a", stime: {} } }) }));
+vi.mock("@/hooks/useConsumiOrdine", () => ({ useConsumiOrdine: () => ({ attivo: false, lettura: {} }) }));
+
+it("riprende la simulazione dopo la rilettura, ricalcola con i nuovi costi e isola le commesse", () => {
+  const foto = {
+    acquisti: { dettaglio: [], impegno: 0, rientri: 0 },
+    quadro: { oggi: "2027-01-01", rate: [], uscite: [] },
+  } as unknown as import("@/hooks/useFotografiaConto").Fotografia;
+  const vista = (stato: "attesa" | "pronto", ordine = "o") => <OrderFinancialOverview
+    orderId={ordine} totalAmount={1000} vatRate={22} items={[]} installments={[]} collectedGross={200} cashTotalGross={1220}
+    canViewAmounts canViewCosts canViewMargins andamento avanzamentoPct={50} onOpenEconomics={vi.fn()} onOpenPayments={vi.fn()}
+    proiezione={{ azienda: "a", inizio: null, fine: null, cassa: false }}
+    letturaConto={{ foto, stato, ambitoEconomico: "a1", aggiorna: vi.fn(async () => {}) }} />;
+  const { rerender } = render(vista("pronto"));
+  fireEvent.click(screen.getByRole("button", { name: /Previsione a fine lavori/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Simulazione" }));
+  fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(/Ricavi/), { target: { value: "500" } });
+  expect(within(screen.getByRole("dialog")).getByText(/700,00/)).toBeVisible();
+  rerender(vista("attesa"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByText(/700,00 €/)).toBeNull();
+  state.costs = 450;
+  rerender(vista("pronto"));
+  expect(within(screen.getByRole("dialog")).getByLabelText(/Ricavi/)).toHaveValue("500");
+  expect(within(screen.getByRole("dialog")).getByText(/600,00/)).toBeVisible();
+  rerender(vista("pronto", "altro"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Simulazione" }));
+  expect(within(screen.getByRole("dialog")).getByLabelText(/Ricavi/)).toHaveValue("");
 });
