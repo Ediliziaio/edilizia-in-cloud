@@ -37,7 +37,7 @@ export function OperativitaMateriali({ azienda, ordine, apriConto }: {
     <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
       {azioni.map(({ nome, icona: Icona, stato, rapido }, i) => (
         <Button key={nome} asChild variant="outline" className="h-auto min-h-11 justify-start gap-2 whitespace-normal px-3 py-2 text-left text-xs">
-          <Link to={"/azienda/magazzino?" + new URLSearchParams({ ordine, stato, rapido })}>
+          <Link aria-label={i < 2 && dati.isSuccess ? nome + " " + dati.data[i] : nome} to={"/azienda/magazzino?" + new URLSearchParams({ ordine, stato, rapido })}>
             <Icona aria-hidden="true" />{nome}
             {i < 2 ? <strong className="ml-auto tabular-nums">{dati.isError ? "—" : dati.data?.[i] ?? "…"}</strong> : <ArrowUpRight aria-hidden="true" className="ml-auto" />}
           </Link>
