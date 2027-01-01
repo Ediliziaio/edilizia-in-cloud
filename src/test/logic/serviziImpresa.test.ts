@@ -111,11 +111,15 @@ describe("Prezzi consigliati per il laboratorio", () => {
   });
   it("separa i prezzi dei documenti e della verifica IBAN", () => {
     const s = schede.find((s) => s.id === "visure")!;
-    expect(s.opzioni.slice(0, 6).map((v) => importo(s, v))).toEqual([
-      990, 1290, 690, 990, 1090, 1090,
-    ]);
-    expect(importo(s, "Certificato camerale")).toBe(2290);
-    expect(importo(s, "Ispezione ipotecaria")).toBe(1990);
+    expect(Object.fromEntries(s.opzioni.map((v) => [v, importo(s, v)]))).toEqual({
+      "Visura camerale ordinaria": 990,
+      "Visura camerale storica": 1290,
+      "Visura catastale": 690,
+      "Elaborato planimetrico": 1090,
+      "Bilancio aziendale": 1090,
+      "Certificato camerale": 2290,
+      "Ispezione ipotecaria": 1990,
+    });
     expect(
       importo(
         schede.find((s) => s.id === "rischio")!,

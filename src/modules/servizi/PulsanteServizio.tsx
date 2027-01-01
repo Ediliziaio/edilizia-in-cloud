@@ -1,6 +1,7 @@
 import { apriServizio } from "./apriServizio";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ShieldCheck,
   Package,
   Scale,
   ChartNoAxesCombined,
@@ -29,9 +30,33 @@ export function PulsanteServizio({
   search: string;
 }) {
   const pagina = posizione(path, search);
-  const regola = usePulsantePagina(azienda, utente, pagina);
-  if (!regola?.servizio || !pagina) return null;
+  const regola = usePulsantePagina(azienda, utente, pagina === "fornitori" ? undefined : pagina);
+  if (!regola || !pagina) return null;
+  return <AccessoServizio regola={regola} pagina={pagina} rif={riferimento(pagina, path)} />;
+}
+
+const brevi: Record<string, string> = {
+  "Richiedi una visura": "Visura",
+  "Richiedi visura catastale": "Visura catastale",
+  "Aggiorna visura aziendale": "Visura aziendale",
+  "Analizza il flusso di cassa": "Flusso di cassa",
+  "Affida i tuoi social a un esperto": "Gestione social",
+  "Fai revisionare il subappalto": "Revisione subappalto",
+  "Stipula il contratto con un legale": "Consulenza legale",
+  "Analizza la situazione fiscale": "Consulenza fiscale",
+  "Pratica Rapida · ENEA": "Pratica ENEA",
+};
+
+export function AccessoServizio({regola, pagina, rif, nome}: {
+  regola: Pulsante;
+  pagina: string;
+  rif?: string;
+  nome?: string;
+}) {
   const id = regola.servizio;
+  if (id === "enea" && pagina === "preventivi") return null;
+  if (id === "visure" && regola.voce === "Estratto di mappa") return null;
+
   const Icona =
     (
       {
@@ -40,26 +65,34 @@ export function PulsanteServizio({
         enea: HousePlug,
         visure: FileSearch,
         marketing: Megaphone,
+        rischio: ShieldCheck,
+        incassi: Scale,
       } as Record<string, typeof Package>
     )[id] || Package;
-  const { titolo, url } = collegamentoDa(
-    regola,
-    pagina,
-    riferimento(pagina, path),
-  );
+  const { url } = collegamentoDa(regola, pagina, rif);
+  const titolo =
+    id === "marketing" && (pagina === "marketing" || pagina === "opportunita")
+      ? "Trova Nuovi Clienti"
+      : regola.titolo;
+  const riga = pagina === "fornitori";
+  const label = brevi[titolo] ?? titolo;
   return (
     <Button
       type="button"
+      data-servizio={id}
       aria-haspopup="dialog"
-      aria-label={titolo}
+      aria-label={nome ? label + " · " + nome : label}
       title={titolo}
-      onClick={() => apriServizio({ url, titolo })}
+      onClick={(event) => {
+        event.stopPropagation();
+        apriServizio({ url, titolo });
+      }}
       size="sm"
       variant="outline"
-      className="shrink-0 rounded-full border-orange-200 bg-orange-50/60 hover:bg-orange-100 dark:border-orange-900 dark:bg-orange-950/30"
+      className={`shrink-0 gap-1.5 rounded-lg border-emerald-200 bg-emerald-50/70 text-xs font-medium text-emerald-800 shadow-none hover:border-emerald-300 hover:bg-emerald-100 hover:text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900 [&_svg]:size-3.5 ${riga ? "h-7 px-2" : "h-8 px-2 lg:px-2.5"}`}
     >
-      <Icona className="text-orange-600" />
-      <span className="hidden lg:inline max-w-[25vw] truncate">{titolo}</span>
+      <Icona aria-hidden />
+      <span className={riga ? "max-w-28 truncate" : "hidden max-w-[16vw] truncate lg:inline"}>{label}</span>
     </Button>
   );
 }

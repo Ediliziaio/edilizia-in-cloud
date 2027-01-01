@@ -1,5 +1,4 @@
 import { FinestraServizio } from "@/modules/servizi/FinestraServizio";
-import { SuggerimentoServizio } from "@/modules/servizi/Contesto";
 import { PulsanteServizio } from "@/modules/servizi/PulsanteServizio";
 import { serviziDisponibili } from "@/modules/servizi/accesso";
 import { HandHelping as IconaServizi } from "lucide-react";
@@ -1583,7 +1582,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
 
             <div className="hidden min-w-0 flex-1 md:block" />
             {/* ViewAsDropdown — visibile SOLO durante impersonazione super_admin */}
-            {effectiveCompany && user && serviziDisponibili(permissions.isAdmin, isCommercialistaMode) && (
+            {effectiveCompany && user && serviziDisponibili(permissions.isAdmin, isCommercialistaMode) && !sezioni.urlSpento(location.pathname) && (
               <PulsanteServizio azienda={effectiveCompany.id} utente={user.id} path={location.pathname} search={location.search} />
             )}
             <ViewAsDropdown />
@@ -1664,10 +1663,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             <RichiestaPushNativa />
             <BarreTabelle />
             {effectiveCompany && user && serviziDisponibili(permissions.isAdmin, isCommercialistaMode) && !sezioni.urlSpento(location.pathname) && (
-              <>
-                <FinestraServizio key={effectiveCompany.id+":"+user.id} azienda={effectiveCompany.id} utente={user.id} />
-                <SuggerimentoServizio azienda={effectiveCompany.id} utente={user.id} path={location.pathname} search={location.search} />
-              </>
+              <FinestraServizio key={effectiveCompany.id+":"+user.id} azienda={effectiveCompany.id} utente={user.id} />
             )}
             <ErrorBoundary title={t("Errore nel caricamento della pagina")} resetKey={location.pathname}>
               {/* Skeleton (non spinner) al cambio pagina: percezione di velocità sul primo paint mobile */}
