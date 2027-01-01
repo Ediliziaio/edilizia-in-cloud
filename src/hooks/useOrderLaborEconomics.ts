@@ -1,3 +1,4 @@
+import { COLONNA_SCHEDA_DITTA, nomeDittaSquadra } from "@/lib/subappaltatori/nomeDitta";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { dipendentiCosti } from "@/lib/authorization/consultazioniAccess";
@@ -48,10 +49,10 @@ export function useOrderLaborEconomics(orderId: string, soloDipendenti = false) 
     enabled: !soloDipendenti && enabled, staleTime: 2 * 60 * 1000,
     queryFn: async () => {
       const { data, error } = await supabase.from("order_external_teams")
-        .select("id,cost_preventivo,total_cost,vat_rate,team:external_teams(name,kind),fase:order_work_phases(name,position),orders!inner(company_id)")
+        .select(`id,cost_preventivo,total_cost,vat_rate,team:external_teams(name,kind,${COLONNA_SCHEDA_DITTA}),fase:order_work_phases(name,position),orders!inner(company_id)`)
         .eq("order_id", orderId).eq("orders.company_id", companyId!).eq("team.company_id", companyId!);
       if (error) throw error;
-      return (data ?? []) as unknown as ExternalLaborRow[];
+      return ((data ?? []) as unknown as ExternalLaborRow[]).map((r) => r.team ? { ...r, team: { ...r.team, name: nomeDittaSquadra(r.team) ?? r.team.name } } : r);
     },
   });
   const pendingReports = useQuery({

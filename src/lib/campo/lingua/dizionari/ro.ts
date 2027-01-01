@@ -17606,6 +17606,8 @@ const dizionario: Dizionario = {
   "Chiudi dettagli": "Închide detaliile",
   "Prepara contratto": "Pregătește contractul",
   "Prepara email": "Pregătește emailul",
+  "Sostituita il {data}": "Înlocuită la {data}",
+  "Sostituita il {data} da {nome}": "Înlocuită la {data} de {nome}",
   "Offerta del {data}": "Oferta din {data}",
   "Non riesco a scaricare il PDF.": "Nu reușesc să descarc PDF-ul.",
   "Segna come inviata": "Marchează ca trimisă",
@@ -85884,5 +85886,14 @@ const dizionario: Dizionario = {
   "Li riaccendi da Preferenze notifiche.": "Le reactivezi din Preferințe notificări.",
   "Non ricevere più": "Nu mai primi",
   "{n} avvisi · {ultimo}": "{n} anunțuri · {ultimo}",
+  "Hai {n} offerte complete: confrontale e prepara il contratto.": "Ai {n} oferte complete: compară-le și pregătește contractul.",
+  "Offerta di {ditta} ricevuta: prepara il contratto.": "Oferta de la {ditta} a sosit: pregătește contractul.",
+  "L’offerta di {ditta} ha voci senza prezzo: completala.": "Oferta de la {ditta} are poziții fără preț: completeaz-o.",
+  "Hai {n} richieste in bozza: inviale alle ditte.": "Ai {n} cereri în ciornă: trimite-le firmelor.",
+  "La richiesta per {ditta} è in bozza: inviala.": "Cererea pentru {ditta} este în ciornă: trimite-o.",
+  "Aspetti l’offerta di {ditta}: quando arriva, registrala.": "Aștepți oferta de la {ditta}: când sosește, înregistreaz-o.",
+  "Il contratto {numero} non è ancora firmato: completa condizioni e firma.": "Contractul {numero} nu este încă semnat: completează condițiile și semnătura.",
+  "Il contratto {numero} è firmato: quando i lavori avanzano, prepara il SAL.": "Contractul {numero} este semnat: când lucrările avansează, pregătește SAL.",
+  "Vai alla richiesta": "Mergi la cerere",
 };
 export default dizionario;

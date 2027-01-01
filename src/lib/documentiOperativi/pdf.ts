@@ -108,7 +108,9 @@ export function creaPdfOperativo(
     ? { ...STANDARD_DOCUMENTI.trasporti, titoloPdf: titoloDocumento(d), destinatario: "COMMITTENTE", condizioni: "Conferma del rendiconto" }
     : d.rendicontoGiornaliero
       ? { ...STANDARD_DOCUMENTI[d.tipo], titoloPdf: titoloDocumento(d), destinatario: "COMMITTENTE" }
-      : STANDARD_DOCUMENTI[d.tipo];
+      : d.tipo === "richiesta" && d.riguardaLavori
+        ? { ...STANDARD_DOCUMENTI.richiesta, destinatario: "SPETT.LE DITTA" }
+        : STANDARD_DOCUMENTI[d.tipo];
   // Prima le scelte di questi documenti, poi i simboli che Helvetica non ha: «≥», «−», spunte ed emoji uscivano a caso.
   const safe = (v: string) =>
     testoDocumento(v
@@ -377,7 +379,7 @@ export function creaPdfOperativo(
     paragraph(`Nostro codice cliente: ${d.codiceCliente}`, true);
   if (d.referenteEmail || d.referenteTelefono)
     paragraph(
-      `Referente fornitore: ${[d.referente, d.referenteEmail, d.referenteTelefono].filter(Boolean).join(" - ")}`,
+      `${d.riguardaLavori ? "Referente della ditta" : "Referente fornitore"}: ${[d.referente, d.referenteEmail, d.referenteTelefono].filter(Boolean).join(" - ")}`,
       true,
     );
   if (d.tipo === "richiesta")
@@ -729,7 +731,7 @@ export function creaPdfOperativo(
   let py = rendiconto && !d.pagamento ? sy : titoloSezioneA("Pagamento", payX, payWidth, sy);
   const pay = [
     d.tipo === "richiesta" ? "Condizione concordata con voi:" : "",
-    d.pagamento || (rendiconto ? null : d.tipo === "economia" ? "Da concordare con il committente" : "Da definire con il fornitore"),
+    d.pagamento || (rendiconto ? null : d.tipo === "economia" ? "Da concordare con il committente" : d.riguardaLavori ? "Da concordare con la ditta" : "Da definire con il fornitore"),
     d.inversioneContabile ? "Fatturazione" : null,
     d.inversioneContabile ? testoInversioneContabile(d) : null,
     d.banca,
@@ -889,7 +891,7 @@ export function creaPdfOperativo(
     pdf.text(
       (modello.etichettaFirma && safe(modello.etichettaFirma)) ||
         (d.tipo === "richiesta"
-          ? "Timbro e firma del fornitore, e data"
+          ? d.riguardaLavori ? "Timbro e firma della ditta, e data" : "Timbro e firma del fornitore, e data"
           : d.tipo === "economia" || d.tipo === "trasporti"
             ? `Per accettazione - ${safe(d.destinatario.nome)}`
             : "Per accettazione - timbro e firma del fornitore"),
