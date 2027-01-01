@@ -18,7 +18,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     from: (tabella: string) => {
       const risposta = Promise.resolve({ data: DATI[tabella] ?? [], error: null });
       const q: Record<string, unknown> = {};
-      Object.assign(q, { select: () => q, eq: () => q, order: () => q, in: () => q, limit: () => risposta, then: (r: (v: unknown) => unknown) => risposta.then(r) });
+      Object.assign(q, { select: () => q, eq: () => q, order: () => q, in: () => q, limit: () => risposta, range: () => risposta, then: (r: (v: unknown) => unknown) => risposta.then(r) });
       return q;
     },
   },

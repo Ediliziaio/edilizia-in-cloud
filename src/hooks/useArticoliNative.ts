@@ -1,3 +1,4 @@
+import { filtriRicercaParole } from "@/lib/ricerca/ricercaContatti";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -19,11 +20,7 @@ export function useArticoliNative(search?: string) {
         .order("descrizione", { ascending: true })
         .limit(200);
 
-      if (search) {
-        query = query.or(
-          `descrizione.ilike.%${search}%,codice.ilike.%${search}%`
-        );
-      }
+      for (const filtro of filtriRicercaParole(search ?? "", ["descrizione", "codice"])) query = query.or(filtro);
 
       const { data, error } = await query;
       if (error) throw error;

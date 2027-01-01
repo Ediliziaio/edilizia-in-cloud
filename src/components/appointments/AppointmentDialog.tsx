@@ -1,3 +1,5 @@
+import { ricercaCommesse } from "@/lib/orders/ricercaCommesse";
+import { useDebounce } from "@/hooks/useDebounce";
 import { bookingEditQueuesOutbox } from '@/lib/commercial/booking';
 import { commercialRpc } from "@/lib/commercial/api";
 import { CompanyWhatsappContactAction } from "@/components/whatsapp-locale/CompanyWhatsappContactAction";
@@ -305,6 +307,8 @@ function getOrderDateSyncPatch(appointmentType: string, appointmentDateValue: st
   return null;
 }
 
+const COLONNE_COMMESSA_APPUNTAMENTO = "id, description, order_code, order_employees(employee:employees(id, first_name, last_name, user_id)), order_external_teams(external_team:external_teams(id, name))";
+
 type SearchableOption = {
   value: string;
   label: string;
@@ -321,10 +325,13 @@ function SearchableSelect({
   emptyLabel,
   disabled,
   onChange,
+  onSearch,
 }: {
   id?: string;
   value: string;
   options: SearchableOption[];
+  /** L'elenco lo filtra il server: il testo scritto esce da qui e le voci arrivano già scelte. */
+  onSearch?: (testo: string) => void;
   placeholder: string;
   searchPlaceholder: string;
   emptyLabel: string;
@@ -335,7 +342,7 @@ function SearchableSelect({
   const selected = options.find((option) => option.value === value);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(aperto) => { setOpen(aperto); if (!aperto) onSearch?.(""); }}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -353,8 +360,8 @@ function SearchableSelect({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[min(560px,calc(100vw-2rem))] p-0" align="start">
-        <Command>
-          <CommandInput placeholder={searchPlaceholder} />
+        <Command shouldFilter={!onSearch}>
+          <CommandInput placeholder={searchPlaceholder} onValueChange={onSearch} />
           <CommandList className="max-h-72">
             <CommandEmpty>{emptyLabel}</CommandEmpty>
             <CommandGroup>
@@ -365,6 +372,7 @@ function SearchableSelect({
                   onSelect={() => {
                     onChange(option.value);
                     setOpen(false);
+                    onSearch?.("");
                   }}
                   className="items-start gap-2"
                 >
@@ -690,27 +698,46 @@ export function AppointmentDialog({
     });
   }, [dayAppointments, durationMinutes]);
 
-  const { data: orders = [] } = useQuery({
-    queryKey: ["appointment-orders", companyId],
+  // Si cerca sul server fra tutte le commesse (prima solo fra le ultime 100), anche per cliente.
+  const [testoCommessa, setTestoCommessa] = useState("");
+  const commessaCercata = useDebounce(testoCommessa.trim());
+  const { data: commesseTrovate = [] } = useQuery({
+    queryKey: ["appointment-orders", companyId, commessaCercata],
     queryFn: async () => {
       if (!companyId) return [];
-      const { data, error } = await supabase
+      const ricerca = ricercaCommesse(commessaCercata, ["order_code", "description", "client_name"]);
+      const { data, error } = await ricerca.applica(supabase
         .from("orders")
-        .select(`
-          id,
-          description,
-          order_code,
-          order_employees(employee:employees(id, first_name, last_name, user_id)),
-          order_external_teams(external_team:external_teams(id, name))
-        `)
+        .select(COLONNE_COMMESSA_APPUNTAMENTO + ricerca.colonne)
         .eq("company_id", companyId)
         .order("created_at", { ascending: false })
-        .limit(100);
+        .limit(50));
       if (error) throw error;
-      return (data || []) as AppointmentOrderReference[];
+      return (data || []) as unknown as AppointmentOrderReference[];
     },
     enabled: open && !!companyId && showOrderSelect,
+    placeholderData: (prima) => prima,
   });
+  // La commessa già collegata può non essere fra quelle trovate: si legge da sola.
+  const commessaFuoriElenco = !!orderId && !commesseTrovate.some((order) => order.id === orderId);
+  const { data: commessaCollegata } = useQuery({
+    queryKey: ["appointment-orders", companyId, "collegata", orderId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("orders")
+        .select(COLONNE_COMMESSA_APPUNTAMENTO)
+        .eq("company_id", companyId!)
+        .eq("id", orderId)
+        .maybeSingle();
+      if (error) throw error;
+      return data as unknown as AppointmentOrderReference | null;
+    },
+    enabled: open && !!companyId && showOrderSelect && commessaFuoriElenco,
+  });
+  const orders = useMemo(
+    () => (commessaFuoriElenco && commessaCollegata?.id === orderId ? [commessaCollegata, ...commesseTrovate] : commesseTrovate),
+    [commessaFuoriElenco, commessaCollegata, commesseTrovate, orderId],
+  );
 
   const { data: tickets = [] } = useQuery({
     queryKey: ["appointment-ticket-references", companyId, savedTicketId],
@@ -1323,6 +1350,7 @@ export function AppointmentDialog({
                       placeholder={tr("Nessuna commessa")}
                       searchPlaceholder="Cerca codice, cliente o descrizione..."
                       emptyLabel="Nessuna commessa trovata"
+                      onSearch={setTestoCommessa}
                       onChange={(value) => setOrderId(value === "none" ? "" : value)}
                     />
                   </div>

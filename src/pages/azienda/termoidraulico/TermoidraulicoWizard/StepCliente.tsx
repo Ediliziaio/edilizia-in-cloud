@@ -8,6 +8,7 @@
  *
  * Tutti i campi sono controllati e salvano sul progetto via `onChange`.
  */
+import { useDebounce } from "@/hooks/useDebounce";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -68,12 +69,13 @@ export default function StepCliente({ form, onChange }: Props) {
   const companyId = useEffectiveCompanyId();
   const [oppPickerOpen, setOppPickerOpen] = useState(false);
   const [oppSearch, setOppSearch] = useState("");
+  const oppCercata = useDebounce(oppSearch.trim());
   // Dove si fanno i lavori: se il contatto del CRM ha un indirizzo, di serie lo stesso. Sta qui e non più in «Immobile».
   const indirizzo = useIndirizzoLavoriEdile(form, (chiave, valore) => onChange(chiave, valore), { contattoId: form.cliente_id, nuovo: !form.id });
 
 
   const { data: opportunities = [] } = useQuery({
-    queryKey: ["idr-opp-picker", companyId, oppSearch],
+    queryKey: ["idr-opp-picker", companyId, oppCercata],
     enabled: !!companyId && oppPickerOpen,
     queryFn: async (): Promise<OpportunityLite[]> => {
       let query = supabase
@@ -82,7 +84,7 @@ export default function StepCliente({ form, onChange }: Props) {
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .limit(20);
-      for (const filtro of filtriRicercaParole(oppSearch, ["name"])) query = query.or(filtro);
+      for (const filtro of filtriRicercaParole(oppCercata, ["name"])) query = query.or(filtro);
       const { data, error } = await query.order("created_at", { ascending: false });
       if (error) throw error;
       return (data ?? []) as OpportunityLite[];

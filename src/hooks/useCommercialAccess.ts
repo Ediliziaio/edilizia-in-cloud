@@ -1,6 +1,5 @@
-import {useEffect,useRef} from 'react';
+import {useEffect} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
-import {supabase} from '@/integrations/supabase/client';
 import {useAuth} from '@/contexts/AuthContext';
 import {useFeatureFlags} from '@/hooks/useFeatureFlags';
 import {COMMERCIAL_ACTIONS,DENIED_COMMERCIAL_CAPABILITIES,LEGACY_COMMERCIAL_CAPABILITIES,isCommercialFunctionMissing,isCommercialQuery,normalizeCommercialCapabilities,type CommercialAction,type CommercialCapabilities,type CommercialPolicy,type CommercialResourceType} from '@/lib/commercial/access';

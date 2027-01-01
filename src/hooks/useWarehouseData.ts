@@ -1,3 +1,5 @@
+import { filtriRicercaParole } from "@/lib/ricerca/ricercaContatti";
+import { useDebounce } from "@/hooks/useDebounce";
 import { useState, useMemo, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -43,6 +45,8 @@ export function useWarehouseData(canViewCosts = false) {
   });
   const { imposta } = filtriUrl;
   const searchQuery = filtriUrl.valori.cerca;
+  // Il campo risponde subito, il database si interroga a dita ferme.
+  const ricercaFerma = useDebounce(searchQuery.trim());
   const statusFilter = filtriUrl.valori.stato;
   const orderFilter = filtriUrl.valori.ordine;
   const supplierFilter = filtriUrl.valori.fornitore;
@@ -200,7 +204,7 @@ export function useWarehouseData(canViewCosts = false) {
     isError: isErrorItems,
     refetch: refetchItems,
   } = useQuery({
-    queryKey: [...queryKeys.warehouse.items(companyId, searchQuery, statusFilter, orderFilter, supplierFilter, sectionFilter, quickFilter, page, magazzinoMerce, lastStatusId), lottoFilter, canViewCosts],
+    queryKey: [...queryKeys.warehouse.items(companyId, ricercaFerma, statusFilter, orderFilter, supplierFilter, sectionFilter, quickFilter, page, magazzinoMerce, lastStatusId), lottoFilter, canViewCosts],
     queryFn: async () => {
       if (!companyId) return { items: [] as WarehouseItem[], totalCount: 0 };
 
@@ -229,20 +233,14 @@ export function useWarehouseData(canViewCosts = false) {
         query = query.eq("status", statusFilter);
       }
 
-      if (searchQuery) {
+      if (ricercaFerma) {
         // Multi-field search: nome + product_code (codice articolo della riga
         // commessa). NOTA: questa query parte da order_items, non da
         // warehouse_stock — quindi internal_code/barcode del catalogo magazzino
         // non sono qui. Per cercare per codice articolo del catalogo o seriale,
         // l'utente userà /azienda/magazzino-manager (con WarehouseManager + ricerca
         // catalogo). Qui invece cerchiamo nelle righe commessa.
-        // Escape virgola/parentesi per evitare injection sintassi PostgREST.
-        const escaped = searchQuery.replace(/[(),]/g, " ").trim();
-        if (escaped) {
-          query = query.or(
-            `name.ilike.%${escaped}%,product_code.ilike.%${escaped}%`,
-          );
-        }
+        for (const filtro of filtriRicercaParole(ricercaFerma, ["name", "product_code"])) query = query.or(filtro);
       }
 
       if (supplierFilter !== "all") {

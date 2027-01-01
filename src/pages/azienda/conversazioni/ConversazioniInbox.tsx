@@ -183,7 +183,7 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
   const [selectedPartner,setSelectedPartner]=useState<Interlocutore|null>(null);
   const partnerRighe=useMemo(()=>partners.map((p):RigaInbox=>({entita_tipo:p.tipo as 'fornitore'|'subappaltatore',entita_id:p.id,nome:p.nome,email:p.email,telefono:p.telefono??null,ultimo_ts:p.ultimoTs??null,ultimo_canale:p.ultimoCanale??null,ultimo_direzione:null,anteprima:p.anteprima??etichettaInterlocutore[p.tipo],non_letti:p.nonLetti??0,totale_messaggi:0,stato:p.stato??'aperta',assegnato_a:p.assegnatoA??null,partner:p})),[partners]);
   // Ricerca full-content (degrada a client-side se l'RPC non è ancora deployata).
-  const contentSearch = useConversazioniCerca(companyId, search);
+  const contentSearch = useConversazioniCerca(companyId, partnerSearch);
 
   const selectedItem = useMemo(
     () => lista.find((c) => keyOf(c) === selectedKey) ?? null,

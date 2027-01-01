@@ -1,3 +1,4 @@
+import { paroleRicerca } from "@/lib/ricerca/ricercaContatti";
 import { leggiModalitaCommesse } from "@/lib/finanziamenti/leggiModalitaCommesse";
 import {readAllOrderRows, readOrderDetails} from "./listScope";
 import {supabase} from "@/integrations/supabase/client";
@@ -182,8 +183,8 @@ async function readOrders(
         { alias: "cliente_filtro", testo: sf.orderSearch },
         { alias: "cliente_ricerca", testo: debouncedSearch },
       ].flatMap(({ alias, testo }) => {
-        const termine = testo.replace(/[(),"\\]/g, " ").trim();
-        return termine ? [{ alias, termine }] : [];
+        // Ogni parola per conto suo: «Mario Rossi» sta in due colonne e la frase intera non trovava nessuno.
+        return paroleRicerca(testo).map((termine, i) => ({ alias: i ? `${alias}_${i}` : alias, termine }));
       });
       const buildQuery = (projection: string, ids: string[] | null, count = false) => {
       let query = supabase.from("orders")
@@ -210,7 +211,7 @@ async function readOrders(
       // L'embed vuoto filtra il profilo senza modificare quello esposto nella riga.
       for (const { alias, termine } of ricerche) {
         query = query
-          .or(`first_name.ilike.%${termine}%,last_name.ilike.%${termine}%`, { referencedTable: alias })
+          .or(`first_name.ilike.%${termine}%,last_name.ilike.%${termine}%,business_name.ilike.%${termine}%`, { referencedTable: alias })
           .or(`description.ilike.%${termine}%,order_code.ilike.%${termine}%,client_name.ilike.%${termine}%,${alias}.not.is.null`);
       }
       if (statusFilter === "__da_completare__") {

@@ -1,3 +1,5 @@
+import { filtriRicercaContatti, filtriRicercaParole } from "@/lib/ricerca/ricercaContatti";
+import { useDebounce } from "@/hooks/useDebounce";
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -51,6 +53,8 @@ interface RenderCrmLinkerProps {
   disabled?: boolean;
 }
 
+const COLONNE_CONTATTO = "id, first_name, last_name, company_name, email, phone";
+
 export function RenderCrmLinker({
   contactId,
   opportunityId,
@@ -67,24 +71,44 @@ export function RenderCrmLinker({
   const [contactOpen, setContactOpen] = useState(false);
   const [oppOpen, setOppOpen] = useState(false);
 
+  // Si cerca sul server: le aziende con decine di migliaia di contatti vedevano solo gli ultimi 500,
+  // e quei 500 si scaricavano a ogni apertura della pagina, anche a riquadro chiuso.
+  const [testoContatto, setTestoContatto] = useState("");
+  const [testoOpp, setTestoOpp] = useState("");
+  const contattoCercato = useDebounce(testoContatto.trim());
+  const oppCercata = useDebounce(testoOpp.trim());
   const { data: contacts = [] } = useQuery({
-    queryKey: ["render-crm-contacts", companyId],
+    queryKey: ["render-crm-contacts", companyId, contattoCercato],
     queryFn: async () => {
       if (!companyId) return [];
-      const { data, error } = await supabase
+      let q = supabase
         .from("marketing_contacts")
-        .select("id, first_name, last_name, company_name, email, phone")
+        .select(COLONNE_CONTATTO)
         .eq("company_id", companyId)
+        .is("deleted_at", null);
+      for (const filtro of filtriRicercaContatti(contattoCercato)) q = q.or(filtro);
+      const { data, error } = await q
         .order("last_activity_at", { ascending: false, nullsFirst: false })
-        .limit(500);
+        .limit(50);
       if (error) throw error;
       return (data ?? []) as ContactOption[];
     },
-    enabled: !!companyId,
+    enabled: !!companyId && isOpen && contactOpen,
+    placeholderData: (prima) => prima,
+  });
+  const { data: contattoCollegato } = useQuery({
+    queryKey: ["render-crm-contacts", companyId, "collegato", contactId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("marketing_contacts").select(COLONNE_CONTATTO)
+        .eq("company_id", companyId!).eq("id", contactId!).maybeSingle();
+      if (error) throw error;
+      return data as ContactOption | null;
+    },
+    enabled: !!companyId && isOpen && !!contactId,
   });
 
   const { data: opportunities = [] } = useQuery({
-    queryKey: ["render-crm-opportunities", companyId, contactId],
+    queryKey: ["render-crm-opportunities", companyId, contactId, oppCercata],
     queryFn: async () => {
       if (!companyId) return [];
       let q = supabase
@@ -92,20 +116,33 @@ export function RenderCrmLinker({
         .select("id, name, value, status")
         .eq("company_id", companyId)
         .eq("status", "open")
+        .is("deleted_at", null)
         .order("created_at", { ascending: false })
-        .limit(200);
+        .limit(50);
       if (contactId) {
         q = q.eq("contact_id", contactId);
       }
+      for (const filtro of filtriRicercaParole(oppCercata, ["name"])) q = q.or(filtro);
       const { data, error } = await q;
       if (error) throw error;
       return (data ?? []) as OpportunityOption[];
     },
-    enabled: !!companyId,
+    enabled: !!companyId && isOpen && oppOpen,
+    placeholderData: (prima) => prima,
+  });
+  const { data: opportunitaCollegata } = useQuery({
+    queryKey: ["render-crm-opportunities", companyId, "collegata", opportunityId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("marketing_opportunities").select("id, name, value, status")
+        .eq("company_id", companyId!).eq("id", opportunityId!).maybeSingle();
+      if (error) throw error;
+      return data as OpportunityOption | null;
+    },
+    enabled: !!companyId && isOpen && !!opportunityId,
   });
 
-  const selectedContact = contacts.find((c) => c.id === contactId);
-  const selectedOpp = opportunities.find((o) => o.id === opportunityId);
+  const selectedContact = contacts.find((c) => c.id === contactId) ?? (contattoCollegato?.id === contactId ? contattoCollegato : undefined);
+  const selectedOpp = opportunities.find((o) => o.id === opportunityId) ?? (opportunitaCollegata?.id === opportunityId ? opportunitaCollegata : undefined);
   const hasLink = !!contactId || !!opportunityId;
 
   const changeContact = (id: string | null) => {
@@ -166,15 +203,15 @@ export function RenderCrmLinker({
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-[calc(100vw-2rem)] p-0 sm:w-[300px]" align="start">
-                <Command>
-                  <CommandInput placeholder={t("Nome, azienda, email...")} />
+                <Command shouldFilter={false}>
+                  <CommandInput placeholder={t("Nome, azienda, email...")} value={testoContatto} onValueChange={setTestoContatto} />
                   <CommandList>
                     <CommandEmpty>{t("Nessun contatto")}</CommandEmpty>
                     <CommandGroup>
                       {contacts.map((c) => (
                         <CommandItem
                           key={c.id}
-                          value={`${c.first_name} ${c.last_name || ""} ${c.company_name || ""} ${c.email || ""}`}
+                          value={c.id}
                           onSelect={() => {
                             changeContact(c.id);
                             setContactOpen(false);
@@ -232,15 +269,15 @@ export function RenderCrmLinker({
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-[calc(100vw-2rem)] p-0 sm:w-[300px]" align="start">
-                <Command>
-                  <CommandInput placeholder={t("Nome opportunità...")} />
+                <Command shouldFilter={false}>
+                  <CommandInput placeholder={t("Nome opportunità...")} value={testoOpp} onValueChange={setTestoOpp} />
                   <CommandList>
                     <CommandEmpty>{contactId ? t("Nessuna opportunità per questo contatto") : t("Nessuna opportunità")}</CommandEmpty>
                     <CommandGroup>
                       {opportunities.map((o) => (
                         <CommandItem
                           key={o.id}
-                          value={o.name}
+                          value={o.id}
                           onSelect={() => {
                             changeOpportunity(o.id);
                             setOppOpen(false);

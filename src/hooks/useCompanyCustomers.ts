@@ -42,6 +42,8 @@ export const companyCustomersKeys = {
     ["company-customers", companyId] as const,
 };
 
+const RIGHE_PER_RISPOSTA = 1000;
+
 /**
  * Lista clienti aziendali risolta lato database.
  *
@@ -86,7 +88,16 @@ export function useCompanyCustomers(companyId: string | null | undefined, enable
         const { data, error } = await (supabase as unknown as {
           rpc: (fn: string, args: Record<string, unknown>) => Promise<RpcResult>;
         }).rpc("clienti_per_scelta", { p_company_id: companyId });
-        if (!error && Array.isArray(data)) return ordinaClienti(data as CompanyCustomer[]);
+        if (!error && Array.isArray(data)) {
+          // PostgREST taglia a mille righe senza dirlo: oltre, si leggono le pagine successive (la funzione ordina per id).
+          const clienti = data as CompanyCustomer[];
+          for (let da = RIGHE_PER_RISPOSTA; clienti.length === da; da += RIGHE_PER_RISPOSTA) {
+            const pagina = await supabase.rpc("clienti_per_scelta" as never, { p_company_id: companyId } as never).range(da, da + RIGHE_PER_RISPOSTA - 1);
+            if (pagina.error) throw pagina.error;
+            clienti.push(...((pagina.data ?? []) as unknown as CompanyCustomer[]));
+          }
+          return ordinaClienti(clienti);
+        }
         logger.warn(`[useCompanyCustomers] RPC clienti_per_scelta failed: ${error?.message ?? "rpc_unknown_error"}`);
       } catch (e) {
         logger.warn("[useCompanyCustomers] RPC clienti_per_scelta threw:", e);

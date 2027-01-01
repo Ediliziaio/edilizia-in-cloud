@@ -1,6 +1,7 @@
 /**
  * Tabella contatti SMS con ricerca, filtro tag, filtro opt-out ed export CSV.
  */
+import { useDebounce } from "@/hooks/useDebounce";
 import { useState } from "react";
 import { Search, Plus, Download, UserX, UserCheck, Loader2, Trash2, Pencil } from "lucide-react";
 import { toast } from "sonner";
@@ -55,8 +56,9 @@ export function SmsContattiList() {
   const [editContatto, setEditContatto] = useState<SmsContatto | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
+  const cercato = useDebounce(search.trim());
   const filtri = {
-    search: search || undefined,
+    search: cercato || undefined,
     soloPropri: optOutFiltro === "attivi",
     soloOptOut: optOutFiltro === "opt_out",
   };

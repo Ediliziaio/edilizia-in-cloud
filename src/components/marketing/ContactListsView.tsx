@@ -747,6 +747,7 @@ interface AddContactsToListDialogProps {
 function AddContactsToListDialog({ open, onOpenChange, listId, companyId, onDone }: AddContactsToListDialogProps) {
   const t = useT();
   const [search, setSearch] = useState("");
+  const cercata = useDebounce(search.trim());
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -759,7 +760,7 @@ function AddContactsToListDialog({ open, onOpenChange, listId, companyId, onDone
 
   // Search contacts
   const { data: contacts = [] } = useQuery({
-    queryKey: queryKeys.listMembers.searchContacts(companyId, search),
+    queryKey: queryKeys.listMembers.searchContacts(companyId, cercata),
     queryFn: async () => {
       if (!companyId) return [];
       let query = supabase
@@ -769,7 +770,7 @@ function AddContactsToListDialog({ open, onOpenChange, listId, companyId, onDone
         .is("deleted_at", null)
         .order("first_name")
         .limit(50);
-      for (const filtro of filtriRicercaContatti(search)) query = query.or(filtro);
+      for (const filtro of filtriRicercaContatti(cercata)) query = query.or(filtro);
 
       const { data, error } = await query;
       if (error) throw error;
