@@ -3,6 +3,7 @@
  * restare la stessa. Il 01/01/2027 nel profilo azienda il modulo si rifaceva da capo e si perdeva ciò che si era scritto.
  */
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { Users } from "lucide-react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
 import { TestataConSezioni } from "@/components/orders/TestataScheda";
@@ -22,7 +23,7 @@ function Gruppo() {
 const casi = {
   "testata di una pagina": <TestataConSezioni pagina titolo="Profilo"><input aria-label="Nome" defaultValue="" /></TestataConSezioni>,
   "testata con le sezioni": <TestataConSezioni titolo="Rapportini" sezioni={<span>Sezioni</span>}><input aria-label="Nome" defaultValue="" /></TestataConSezioni>,
-  "pagina dell'area azienda": <PaginaAzienda titolo="Clienti"><input aria-label="Nome" defaultValue="" /></PaginaAzienda>,
+  "pagina dell'area azienda": <PaginaAzienda titolo="Clienti" icona={Users}><input aria-label="Nome" defaultValue="" /></PaginaAzienda>,
   "pagina di un gruppo delle impostazioni": <TestataConSezioni pagina titolo="Listino"><Gruppo /></TestataConSezioni>,
 };
 

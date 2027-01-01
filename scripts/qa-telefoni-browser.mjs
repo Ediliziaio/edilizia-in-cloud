@@ -133,7 +133,7 @@ async function esegui() {
       const persona = PERSONE[ruolo] ?? PERSONE.titolare;
       contesti[ruolo] ??= await (async () => {
         const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(motore === "firefox" ? {} : { isMobile: true }), locale: "it-IT", timezoneId: "Europe/Rome", serviceWorkers: "block", reducedMotion: "reduce" });
-        await c.addInitScript(({ k, s }) => { try { localStorage.length; } catch { return; } localStorage.setItem("campo-lingua-scelta", "it"); localStorage.setItem("cookie_consent", JSON.stringify({ necessary: true })); if (s) localStorage.setItem(k, s); }, { k: chiave, s: ruolo === "nessuno" ? null : JSON.stringify(sessione(persona)) });
+        await c.addInitScript(({ k, s }) => { window.close = () => {}; /* le pagine di ritorno OAuth si chiudono da sole */ try { localStorage.length; } catch { return; } localStorage.setItem("campo-lingua-scelta", "it"); localStorage.setItem("cookie_consent", JSON.stringify({ necessary: true })); if (s) localStorage.setItem(k, s); }, { k: chiave, s: ruolo === "nessuno" ? null : JSON.stringify(sessione(persona)) });
         await c.route((u) => u.origin !== origine && !/^(data|blob):/.test(u.protocol), (r) => {
           const u = new URL(r.request().url());
           if (!/\/(rest|auth|functions|storage)\/v1\//.test(u.pathname)) return r.abort();
@@ -155,6 +155,9 @@ async function esegui() {
           ferme = s === prima && !s.startsWith("0|") && s.endsWith("|0") ? ferme + 1 : 0; prima = s;
         }
         voce.pronta = ferme >= 2;
+        voce.arrivo = new URL(pagina.url()).pathname;
+        // Dopo un rimando c'è un istante vuoto: bianca è solo la pagina che resta tale.
+        await pagina.waitForFunction(() => document.body.innerText.trim().length >= 20, null, { timeout: 8_000 }).catch(() => {});
         voce.arrivo = new URL(pagina.url()).pathname;
         const testo = await pagina.evaluate(() => document.body.innerText);
         voce.lettere = testo.length;
