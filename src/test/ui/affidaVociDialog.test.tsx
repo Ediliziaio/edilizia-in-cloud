@@ -185,7 +185,7 @@ describe("Assegna lavorazioni", () => {
     await spunta("Scegli Massetto");
     scegliDitta(/^Ditta, Massetto/, /Rossi/);
     scrivi("Quantità, Massetto", "77");
-    finto.risposte.push(async () => ({ data: null, error: { code: "40001", message: "Restano 30 mq.", details: JSON.stringify({ voce_id: "v3", residuo: 30 }) } }));
+    finto.risposte.push(async () => ({ data: null, error: { code: "PT409", message: "Restano 30 mq.", details: JSON.stringify({ voce_id: "v3", residuo: 30 }) } }));
     await pronta(); conferma();
     expect(await screen.findByText("Restano 30 mq.")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Quantità, Massetto" })).toHaveValue("77");

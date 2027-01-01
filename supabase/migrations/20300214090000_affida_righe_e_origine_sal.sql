@@ -99,7 +99,7 @@ begin
         detail = jsonb_build_object('voce_id', g.voce_id)::text;
     end if;
     if g.vista <> g.gia or g.vista_max <> g.gia then
-      raise exception using errcode = '40001',
+      raise exception using errcode = 'PT409',
         message = format('«%s»: nel frattempo le assegnazioni sono cambiate. Ora restano %s.', left(g.descrizione, 80),
                          public.quantita_testo(greatest(g.totale - g.gia, 0))),
         detail = jsonb_build_object('voce_id', g.voce_id, 'attivita', g.attivita, 'residuo', greatest(g.totale - g.gia, 0))::text;
