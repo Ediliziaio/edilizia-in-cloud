@@ -5,6 +5,7 @@ import type { EsitoRicerca, GuidaIndicizzata } from "@/lib/guide/ricerca";
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
 import { giudizioSullaDomanda, tipoEsito, useDomandaRegistrata } from "@/components/guide/domandeRegistrate";
+import { LIMITE } from "@/lib/guide/ricerca";
 
 const guida = (id: string) => ({ id, titolo: id, percorso: "/", domande: [] as string[], faq: [], testo: "" }) as unknown as GuidaIndicizzata;
 const scegli: EsitoRicerca = { tipo: "scegli", guide: [guida("a"), guida("b")] };
@@ -44,7 +45,7 @@ it("chi ha spento i conteggi non lascia la domanda, e un errore non ferma la ric
 });
 
 it("distingue la pagina non permessa dalla domanda da precisare", () => {
-  expect(tipoEsito({ tipo: "nessuna", vicine: [], chiedi: "Questo lavoro si fa in una pagina che il tuo accesso non apre." })).toBe("vietata");
+  expect(tipoEsito({ tipo: "nessuna", vicine: [], chiedi: LIMITE })).toBe("vietata");
   expect(tipoEsito({ tipo: "nessuna", vicine: [], chiedi: "Che cosa stavi facendo?" })).toBe("chiarire");
   expect(tipoEsito({ tipo: "nessuna", vicine: [] })).toBe("nessuna");
 });

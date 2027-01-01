@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { normalizza, proposte, type EsitoRicerca } from "@/lib/guide/ricerca";
+import { LIMITE, normalizza, proposte, type EsitoRicerca } from "@/lib/guide/ricerca";
 
 /** Il tempo di finire di scrivere e, se la ricerca è incerta, di far arrivare la scelta dell'AI. */
 const ATTESA = 2500;
@@ -10,7 +10,7 @@ let corrente: Registrata | undefined;
 
 export function tipoEsito(e: EsitoRicerca) {
   if (e.tipo !== "nessuna" || !e.chiedi) return e.tipo;
-  return e.chiedi.includes("il tuo accesso non apre") ? "vietata" : "chiarire";
+  return e.chiedi === LIMITE ? "vietata" : "chiarire";
 }
 
 /** Serve solo a migliorare le guide: se non si riesce a salvare, chi cerca non deve accorgersene. */

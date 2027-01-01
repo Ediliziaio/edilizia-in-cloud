@@ -15,7 +15,7 @@ export interface GuidaIndicizzata {
   principale?: boolean;
 }
 
-const LIMITE = "Questo lavoro si fa in una pagina che il tuo accesso non apre. Chiedi a chi gestisce gli utenti nella tua azienda.";
+export const LIMITE = "Questo lavoro si fa in una pagina che il tuo accesso non apre: ti manca il permesso, oppure quella parte non è attiva. Chiedi a chi gestisce gli utenti nella tua azienda.";
 
 export type EsitoRicerca =
   /** Una risposta chiara. `altre` sono vicine, non equivalenti. */
@@ -258,8 +258,22 @@ export function conScelte(e: EsitoRicerca, scelte: GuidaIndicizzata[]): EsitoRic
   return { tipo: "scegli", guide: [...new Set([...scelte, ...prima])].slice(0, 5) };
 }
 
+/** Le scelte comprendono anche le pagine chiuse. Se la più adatta è una di quelle lo si dice, senza mostrarne il titolo, e
+ * sotto restano solo le altre scelte che si possono aprire. */
+export function conAccesso(e: EsitoRicerca, scelte: string[], trova: (id: string) => GuidaIndicizzata | undefined): EsitoRicerca {
+  const aperte = scelte.map(trova).filter((g): g is GuidaIndicizzata => !!g);
+  return scelte.length && !trova(scelte[0]) ? { tipo: "nessuna", vicine: aperte, chiedi: LIMITE } : conScelte(e, aperte);
+}
+
 /** Quante delle meglio votate entrano comunque fra le candidate. */
 const MEGLIO_VOTATE = 8;
+
+const RACCONTI = new WeakMap<GuidaIndicizzata[], ReturnType<typeof preparaRacconti>>();
+function racconti(guide: GuidaIndicizzata[]) {
+  let pronti = RACCONTI.get(guide);
+  if (!pronti) RACCONTI.set(guide, pronti = preparaRacconti(guide));
+  return pronti;
+}
 
 const PRONTI = new WeakMap<GuidaIndicizzata[], ReturnType<typeof prepara>>();
 /** Preparare duemila guide blocca la pagina per qualche istante: si fa una volta sola per lo stesso elenco. */
@@ -506,12 +520,12 @@ function prepara(guide: GuidaIndicizzata[]) {
     return e;
   }
   const elenco = (d: string) => punteggi(risolvi(d), d);
-  let racconti: ReturnType<typeof preparaRacconti> | undefined;
   /** Le guide fra cui far scegliere quando la ricerca è incerta: prima quelle già proposte e le meglio votate, poi
-   * soprattutto quelle che somigliano nel racconto. */
-  const candidate = (d: string, quante: number) => {
+   * soprattutto quelle che somigliano nel racconto. Queste ultime si cercano in tutto l'archivio: se la guida giusta è
+   * di una pagina chiusa va detto, invece di proporre quella sbagliata che si può aprire. */
+  const candidate = (d: string, quante: number, tutte = guide) => {
     const votate = elenco(d).map(r => r.guida);
-    const simili = (racconti ??= preparaRacconti(guide))(d, quante * 2);
+    const simili = racconti(tutte)(d, quante * 2);
     const punti = new Map<GuidaIndicizzata, number>();
     const segna = (lista: GuidaIndicizzata[], peso: number) => lista.forEach((g, i) => punti.set(g, (punti.get(g) ?? 0) + peso / (20 + i)));
     segna(simili, 2);
@@ -527,7 +541,7 @@ function prepara(guide: GuidaIndicizzata[]) {
  * vede le fatture «come registro un incasso» apriva con sicurezza un'altra guida. I titoli tolti non si mostrano.
  */
 export function perAccesso(esito: EsitoRicerca, ammessa: (g: GuidaIndicizzata) => boolean): EsitoRicerca {
-  const negata: EsitoRicerca = { tipo: "nessuna", vicine: [], chiedi: "Questo lavoro si fa in una pagina che il tuo accesso non apre. Chiedi a chi gestisce gli utenti nella tua azienda." };
+  const negata: EsitoRicerca = { tipo: "nessuna", vicine: [], chiedi: LIMITE };
   if (esito.tipo === "trovata") return ammessa(esito.guida) ? { ...esito, altre: esito.altre.filter(ammessa) } : negata;
   if (esito.tipo === "nessuna") return { ...esito, vicine: esito.vicine.filter(ammessa) };
   const guide = esito.guide.filter(ammessa);
