@@ -125,7 +125,11 @@ export function seminaSchedaCommessa(qc: QueryClient, scheda: SchedaCommessa, { 
   if (e) {
     metti(["order-economics-canonical", id, ...ambito], e.canonica ?? null);
     metti(["order-economics-vehicles", id, ...ambito], e.mezzi ?? null);
-    metti(["oes-employees", id, ...ambito], e.dipendenti);
+    // La scheda compatta non distingue un assegnato a zero ore da ore senza tariffa.
+    // In caso di dubbio lasciamo leggere commessa_costo_personale_aggregato.
+    if (e.dipendenti.every(r => typeof r.unpriced === "boolean" || Number(r.total_cost) > 0)) {
+      metti(["oes-employees", id, ...ambito], e.dipendenti);
+    }
     metti(["oes-external-teams", id, ...ambito], e.squadre);
     metti(["oes-salespeople", id, ...ambito], e.venditori);
     metti(["oes-errors", id, ...ambito], e.errori);

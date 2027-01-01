@@ -25,6 +25,7 @@ interface OrdineDetailHeaderProps {
   onNuovaAttivita?: () => void;
   /** Computer e tablet (23/12/2026): «Completa al 40 %» e le azioni rapide stanno qui, accanto a «Modifica»,
    *  invece di occupare una riga ciascuna sotto la testata. */
+  indirizzo?: ReactNode;
   completezza?: ReactNode;
   azioni?: ReactNode;
 }
@@ -58,6 +59,7 @@ export function OrdineDetailHeader({
   canEdit = true,
   azioniTelefono,
   onNuovaAttivita,
+  indirizzo,
   completezza,
   azioni,
 }: OrdineDetailHeaderProps) {
@@ -69,6 +71,7 @@ export function OrdineDetailHeader({
     <header className="commessa-detail-header pb-1">
       <TestataScheda titolo={<span dir="auto">{descrizione || t("Commessa senza descrizione")}</span>} icona={ClipboardList} azioni={azioniTelefono}
         nuovo={onNuovaAttivita ? { etichetta: t("Nuova attività"), onClick: onNuovaAttivita } : canEdit ? { etichetta: t("Modifica commessa"), icona: Pencil, onClick: onModifica } : undefined} />
+      {indirizzo}
     </header>
   );
   return (
@@ -94,22 +97,25 @@ export function OrdineDetailHeader({
       </div>
       {/* Title row */}
       <div className="commessa-heading-row">
-        <div className="commessa-heading-copy flex items-start gap-3 min-w-0">
-          <div className="commessa-heading-icon hidden sm:flex">
-            <ClipboardList className="h-4 w-4 sm:h-5 sm:w-5" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h1 dir="auto" className="commessa-heading-title">
-              {descrizione || t("Commessa senza descrizione")}
-            </h1>
-            <div className="mt-0.5 flex items-center gap-2">
-              <p className="min-w-0 flex-1 break-words text-xs text-slate-500 sm:text-sm">
-                <span>{(() => { try { return format(new Date(dataCreazione), "dd MMM yyyy", { locale: dateFnsCampo() }); } catch { return "—"; } })()} · </span>
-                <span dir="auto" className="font-medium text-slate-700">{nomeCliente}</span>
-              </p>
+        <div className="commessa-heading-copy flex flex-wrap items-start gap-x-5 gap-y-2 min-w-0">
+          <div className="flex min-w-0 max-w-full items-start gap-3">
+            <div className="commessa-heading-icon hidden sm:flex">
+              <ClipboardList className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
-            {referente?.trim() && referente.trim() !== nomeCliente.trim() && <p className="mt-1 text-xs text-slate-500">{t("Referente: {nome}", { nome: referente })}</p>}
+            <div className="min-w-0 flex-1">
+              <h1 dir="auto" className="commessa-heading-title">
+                {descrizione || t("Commessa senza descrizione")}
+              </h1>
+              <div className="mt-0.5 flex items-center gap-2">
+                <p className="min-w-0 flex-1 break-words text-xs text-slate-500 sm:text-sm">
+                  <span>{(() => { try { return format(new Date(dataCreazione), "dd MMM yyyy", { locale: dateFnsCampo() }); } catch { return "—"; } })()} · </span>
+                  <span dir="auto" className="font-medium text-slate-700">{nomeCliente}</span>
+                </p>
+              </div>
+              {referente?.trim() && referente.trim() !== nomeCliente.trim() && <p className="mt-1 text-xs text-slate-500">{t("Referente: {nome}", { nome: referente })}</p>}
+            </div>
           </div>
+          {indirizzo && <div className="min-w-0 max-w-full md:border-s md:ps-4">{indirizzo}</div>}
         </div>
         <div className="commessa-page-actions">
           {completezza}
