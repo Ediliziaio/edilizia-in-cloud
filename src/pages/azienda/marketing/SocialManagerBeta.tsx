@@ -935,7 +935,7 @@ function CalendarioTab({
 
       {/* ── NAVIGAZIONE E FILTRI ─────────────────────────────────────── */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <button type="button" aria-label={t("Periodo precedente")} onClick={() => vaiA(-1)} className="rounded-xl p-2 hover:bg-slate-100"><ChevronLeft className="h-4 w-4" /></button>
           <span className="min-w-[min(9.5rem,40vw)] text-center text-sm font-bold text-slate-800 dark:text-slate-100">{titoloPeriodo}</span>
           <button type="button" aria-label={t("Periodo successivo")} onClick={() => vaiA(1)} className="rounded-xl p-2 hover:bg-slate-100"><ChevronRight className="h-4 w-4" /></button>
