@@ -440,7 +440,7 @@ export function FvScenariEnergia({
   const [capacita, setCapacita] = useState<
       { firma: string; piano: DisegnoCommercialeFv } | null
     >(null),
-    [errore, setErrore] = useState("");
+    [errorePosa, setErrore] = useState<{ firma: string; messaggio: string } | null>(null);
   // L'anteprima non tocca la posa salvata. Una modifica alle falde, al sole
   // o alle distanze invalida i candidati prima del successivo aggiornamento.
   const firma = useMemo(() => piano ? JSON.stringify({ ...piano, pannelli: [] }) : "", [piano]);
@@ -452,14 +452,14 @@ export function FvScenariEnergia({
       if (base.modulo.stimato) return;
       const next = disponiModuliOttimizzati(base, limiteModuliDisegno(base));
       setCapacita({ firma, piano: next });
-      setErrore("");
+      setErrore(null);
     } catch (e) {
-      setErrore(e instanceof Error ? e.message : "Verifica le dimensioni del modulo e le falde.");
+      setErrore({ firma, messaggio: e instanceof Error ? e.message : "Verifica le dimensioni del modulo e le falde." });
     }
   }, [firma]);
   const pronto = !!piano && !piano.modulo.stimato && watt > 0;
+  const errore = pronto && errorePosa?.firma === firma ? errorePosa.messaggio : "";
   useEffect(() => {
-    setErrore("");
     if (!pronto || valida) return;
     const timer = setTimeout(calcola, 180);
     return () => clearTimeout(timer);

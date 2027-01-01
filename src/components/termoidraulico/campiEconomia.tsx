@@ -3,7 +3,7 @@
  * Electric): numeri e testi che si salvano quando si esce dal campo, le scelte a
  * pillola e la scheda tecnica a righe.
  */
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -29,12 +29,12 @@ const testoDaNumero = (n: number): string => {
 /** Un numero che si salva quando si esce dal campo, non a ogni tasto. */
 export function CampoNumero({ id, etichetta, valore, onCommit, suffisso, aiuto }: { id: string; etichetta: string; valore: number | null; onCommit: (v: number | null) => void; suffisso?: string; aiuto?: string }) {
   const tr = useT();
-  const [errore, setErrore] = useState(false);
-  const [testo, setTesto] = useState(valore == null ? "" : testoDaNumero(valore));
-  useEffect(() => {
-    setTesto(valore == null ? "" : testoDaNumero(valore));
-    setErrore(false);
-  }, [valore]);
+  const [bozza, setBozza] = useState<{ origine: number | null; testo: string; errore: boolean } | null>(null);
+  const originale = valore == null ? "" : testoDaNumero(valore);
+  const attiva = bozza?.origine === valore ? bozza : null;
+  const testo = attiva?.testo ?? originale;
+  const errore = attiva?.errore ?? false;
+  if (bozza && !attiva) setBozza(null);
   return (
     <div className="space-y-1">
       <Label htmlFor={id} className="text-xs">{etichetta}</Label>
@@ -45,15 +45,14 @@ export function CampoNumero({ id, etichetta, valore, onCommit, suffisso, aiuto }
           value={testo}
           aria-invalid={errore}
           aria-describedby={errore ? id + "-errore" : undefined}
-          onChange={(e) => { setErrore(false); setTesto(e.target.value); }}
+          onChange={(e) => { setBozza({ origine: valore, testo: e.target.value, errore: false }); }}
           onBlur={() => {
             const n = numeroDaTesto(testo);
             if (n == null && testo.trim()) {
-              setErrore(true);
-              setTesto(valore == null ? "" : testoDaNumero(valore));
+              setBozza({ origine: valore, testo: originale, errore: true });
               return;
             }
-            setErrore(false);
+            setBozza(null);
             onCommit(n);
           }}
           className={cn("h-9", suffisso && "pr-12")}
