@@ -15,7 +15,7 @@ const NAV = [
 
 /**
  * Layout dedicato dell'area Produttore (produttore.ediliziaincloud.com).
- * Responsive: sidebar su desktop (lg+), top-bar orizzontale su mobile.
+ * Responsive: sidebar su desktop (lg+), griglia di navigazione su mobile.
  */
 export function ProduttoreLayout() {
   const t = useT();
@@ -28,9 +28,9 @@ export function ProduttoreLayout() {
   };
 
   return (
-    <div className="flex h-dvh flex-col bg-slate-50 lg:flex-row">
+    <div className="flex h-dvh flex-col bg-muted/30 lg:flex-row">
       {/* Sidebar — desktop */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r bg-white lg:flex">
+      <aside className="hidden w-60 shrink-0 flex-col border-r bg-card lg:flex">
         <div className="border-b p-4">
           <img src={ediliziaLogo} alt="Edilizia in Cloud" className="h-8 object-contain" />
           <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
@@ -68,9 +68,9 @@ export function ProduttoreLayout() {
       </aside>
 
       {/* Top-bar — mobile */}
-      <header className="flex items-center gap-2 border-b bg-white px-3 py-2 lg:hidden">
-        <Factory className="h-5 w-5 shrink-0 text-primary" />
-        <nav className="flex flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <header className="flex items-center gap-1 border-b bg-card p-2 lg:hidden">
+
+        <nav className="grid min-w-0 flex-1 grid-cols-2 gap-1 sm:grid-cols-4">
           {NAV.map(({ to, end, label, Icon }) => (
             <NavLink
               key={to}
@@ -78,7 +78,7 @@ export function ProduttoreLayout() {
               end={end}
               className={({ isActive }) =>
                 cn(
-                  "flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
+                  "flex min-h-11 items-center gap-1 rounded-lg px-1.5 py-2 text-xs font-medium transition-colors",
                   isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
                 )
               }
@@ -91,7 +91,7 @@ export function ProduttoreLayout() {
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 shrink-0 text-muted-foreground"
+          className="h-10 w-10 shrink-0 text-muted-foreground"
           onClick={handleLogout}
           aria-label={t("Esci")}
         >
@@ -99,7 +99,7 @@ export function ProduttoreLayout() {
         </Button>
       </header>
 
-      <main className="flex-1 overflow-auto">
+      <main className="min-w-0 flex-1 overflow-auto motion-reduce:[&_*]:!transition-none">
         <Outlet />
       </main>
     </div>

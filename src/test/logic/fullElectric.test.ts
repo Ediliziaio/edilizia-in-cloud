@@ -84,6 +84,18 @@ describe("Casa Full Electric: i conti del preventivo", () => {
     expect(villa.incentivi.detrazione).toMatchObject({ base: 96000, totale: 48000, perAnno: 4800 });
   });
 
+  it("non usa il surplus estivo per azzerare gli acquisti invernali", () => {
+    const domani = { ...esempio().domani, produzioneKwh: 7001.33, consumoKwh: 7001.33, autoconsumoPct: 100 };
+    const r = calcolaFullElectric({ ...esempio(), domani });
+    expect(r.limiteStagionale).toBe(true);
+    expect(r.energia.dallaRete).toBeGreaterThan(0);
+    expect(r.energia.dallaRete).toBe(r.energia.immessa);
+    expect(r.energia.autoconsumo).toBeCloseTo(r.mesi.reduce((s, m) => s + Math.min(m.produzione, m.consumo), 0), 6);
+    expect(r.mesi.reduce((s, m) => s + m.produzione, 0)).toBeCloseTo(domani.produzioneKwh, 6);
+    expect(r.mesi.reduce((s, m) => s + m.consumo, 0)).toBeCloseTo(domani.consumoKwh, 6);
+    expect(calcolaFullElectric(esempio()).limiteStagionale).toBe(false);
+  });
+
   it("il tetto non copre più dei consumi, e senza consumi non si divide per zero", () => {
     const grande = calcolaFullElectric({ ...esempio(), domani: { ...esempio().domani, produzioneKwh: 20000, consumoKwh: 3000 } });
     expect(grande.energia).toMatchObject({ autoconsumo: 3000, dallaRete: 0, immessa: 17000, coperturaPct: 100 });
@@ -234,4 +246,17 @@ describe("Casa Full Electric: il modello nel preventivatore Termoidraulico", () 
     expect(comune).toContain("ensurePdfBufferCompatibility();");
     expect(comune).toContain("Font.registerHyphenationCallback((word) => [word]);");
   });
+});
+
+it("distingue la spesa esplicitamente azzerata dal campo vuoto anche alla riapertura", () => {
+  for (const v of [0, "0", null, ""]) {
+    const dati = leggiDatiFullElectric({ ...DATI_FULL_ELECTRIC_DIMOSTRATIVI, importo_detraibile: v });
+    const r = calcolaFullElectric(economiaFullElectric(dati, 28600, 10));
+    expect(r.incentivi.detrazione?.base).toBe(v === 0 || v === "0" ? 0 : 28600);
+  }
+});
+it("il totale delle quote coincide al centesimo con la detrazione", () => {
+  const e = esempio();
+  const r = calcolaFullElectric({ ...e, incentivi: { ...e.incentivi, importoDetraibile: 15323.52, contributoCt: 0 } });
+  expect(r.anniBeneficio.reduce((tot, a) => tot + a.incentivi, 0)).toBeCloseTo(r.incentivi.detrazione!.totale, 6);
 });

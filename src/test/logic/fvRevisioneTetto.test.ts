@@ -118,6 +118,7 @@ describe("resa", () => {
     expect(resaRelativaDisegno(crea("est_ovest"), 42)!).toBeLessThan(resaRelativaDisegno(crea("sud"), 42)!);
     const p = crea("est_ovest"), letto = leggiDisegnoCommerciale(JSON.parse(JSON.stringify({ ...p, soleFalde: [{ faldaId: "falda-1", ore: 1450, pesiMensili: pesi, azimut: 90, inclinazione: 15 }] })));
     expect(resaMappaFv(letto)?.ore).toBeCloseTo(1450);
+    expect(resaMappaFv(letto)?.profiloSolare.ovest).toEqual(Array(12).fill(0));
     expect(resaMappaFv({ ...letto, industriale: { ...letto!.industriale, posa: "sud" } })).toBeNull();
   });
   it("escluso dal PDF, il disegno non fa scalare due volte la direzione", () => {

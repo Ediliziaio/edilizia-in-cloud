@@ -64,15 +64,7 @@ export default function StepEconomia({ form, onChange, computo, onVaiAlPasso }: 
   const totali = useMemo(
     () =>
       calcTotaliComputo(
-        computo.map((v) => ({
-          capitolo_nome: v.capitolo_nome,
-          quantita: v.quantita,
-          prezzo_unitario: v.prezzo_unitario,
-          sconto_pct: v.sconto_pct,
-          costo_materiali: v.costo_materiali,
-          costo_manodopera: v.costo_manodopera,
-          opzionale: v.opzionale,
-        })),
+        computo,
         // Il prezzo scritto a mano prende il posto della somma delle righe.
         { sconto_pct: scontoPct, iva_pct: ivaPct, prezzo_manuale: form.prezzo_manuale ?? null, prezzo_manuale_iva_mista: form.prezzo_manuale_iva_mista ?? null },
       ),

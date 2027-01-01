@@ -114,7 +114,7 @@ export function leggiDatiFullElectric(raw: unknown): DatiFullElectric {
     prezzo_immissione: Math.min(2, positivo(r.prezzo_immissione, d.prezzo_immissione)),
     quota_fissa: positivo(r.quota_fissa),
     detrazione_pct: detrazione === null || detrazione <= 0 ? null : Math.min(100, detrazione),
-    importo_detraibile: detraibile && detraibile > 0 ? detraibile : null,
+    importo_detraibile: detraibile,
     contributo_ct: positivo(r.contributo_ct),
     modalita_ct: r.modalita_ct === "rimborso" ? "rimborso" : "sconto_in_fattura",
     aumento_energia_pct: Math.min(10, positivo(r.aumento_energia_pct, d.aumento_energia_pct)),

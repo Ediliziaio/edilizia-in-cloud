@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { syncItemScope, syncQueue, type SyncItem } from "@/lib/campo/sync-queue";
 import type { PrelievoInCoda } from "@/lib/campo/prelievoInCoda";
 import type { RapportoInCoda } from "@/lib/campo/rapportoInCoda";
+import type { ResoInCoda } from "@/lib/campo/resoInCoda";
 
-type OperazioniCampo = { prelievo: PrelievoInCoda; rapportino: RapportoInCoda };
+type OperazioniCampo = { prelievo: PrelievoInCoda; reso: ResoInCoda; rapportino: RapportoInCoda };
 
 export function useCodaCampo<Tipo extends keyof OperazioniCampo>(companyId: string | null, userId: string | undefined, tipo: Tipo) {
   const [stato, setStato] = useState<{ chiave: string; voci: SyncItem<OperazioniCampo[Tipo]>[] }>({ chiave: "", voci: [] });

@@ -1,3 +1,4 @@
+import { usePuoVedereImpresa } from "@/components/preventivatore/usePuoVedereImpresa";
 import { specializzazione } from "@/lib/moduli-vendita/settori";
 import { StatoCommercialeModulo } from "@/components/moduli/StatoCommercialeModulo";
 import { useStatoPreventivoModulo } from "@/hooks/useStatoPreventivoModulo";
@@ -100,6 +101,7 @@ export default function RistrutturazioneWizard() {
   const requestedModel = searchParams.get("modello");
   const modelSupport = useSupportoModelloPreventivo("ristrutturazione");
   const { user, effectiveCompany } = useAuth();
+  const conImpresa = usePuoVedereImpresa();
   const [resumeDismissed, setResumeDismissed] = useState(false);
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
   // Riprendi bozza su "nuovo": ultima bozza propria (l'azienda la scopa la RLS)
@@ -370,6 +372,7 @@ export default function RistrutturazioneWizard() {
   const [opzioniPdf, setOpzioniPdf] = useState<OpzioniPdfComputo>(OPZIONI_PDF_DI_SERIE);
   const titoloModello = model?.title ?? null;
   const datiAnteprima = anteprimaComputo(vociAnteprima, { ...(detail?.progetto ?? {}), ...form }, calcoliRst, {
+      conImpresa,
       emittente: templatePdf?.ragione_sociale ?? effectiveCompany?.name ?? null,
       titolo: titoloModello,
       ivaDefault: IVA_PREDEFINITA_PCT,

@@ -1168,6 +1168,7 @@ export default function CampoLavoroDetail() {
 
             {isOperaio && companyId && orderId && (
               <CampoMaterialiCantiere companyId={companyId} orderId={orderId}
+                nomeCantiere={[order.order_code, order.description].filter(Boolean).join(" · ")}
                 chiuso={commessaChiusa(order.status)} apri={searchParams.get("vista") === "materiali"} />
             )}
 

@@ -72,7 +72,7 @@ const MODULI_VENDITA: ModuloVendita[] = [
     slug: "serramenti",
     nome: "Serramenti",
     icon: RectangleVertical,
-    description: "Sette modelli PDF: finestre, persiane, avvolgibili, zanzariere, porte d'ingresso, porte interne e interventi combinati.",
+    description: "Finestre, persiane, avvolgibili, zanzariere, porte, portoni garage, grate e interventi combinati.",
     coverPreview: "/cover-stock/serramenti/1-thumb.jpg",
     designNote: "Offerta con disegni e misure",
     available: true,

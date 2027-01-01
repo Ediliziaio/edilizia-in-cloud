@@ -34,7 +34,7 @@ type Riga = {
   daRileggere?: SyncItem<DatiBozzaTecnica>;
 };
 
-const NOME: Record<Riga["tipo"], string> = { documento_ddt: "Bolla", prelievo: "Prelievo", rapportino: "Rapportino",
+const NOME: Record<Riga["tipo"], string> = { documento_ddt: "Bolla", prelievo: "Prelievo", reso: "Reso", rapportino: "Rapportino",
   timbratura: "Timbratura", checklist: "Controllo sicurezza", foto: "Foto di cantiere", rapportino_vocale: "Nota vocale", fine_giornata_materiali: "Risposta materiali",
   generic: "Operazione da verificare", merce: "Ritiro merce", avanzamento: "Avanzamento", rilievo: "Rilievo", spesa: "Spesa", segnalazione: "Segnalazione", sicurezza: "Sicurezza: segnala", segnalazione_mezzo: "Segnalazione del mezzo" };
 const GRUPPI = [
@@ -65,7 +65,7 @@ function righeLocali(coda: SyncItem[], ricevute: RicevutaCampo[], bozze: BozzaTe
       continue;
     }
     if (soloTecniche) continue;
-    const p = voce.payload as { order_id?: string | null; giorno?: string; fileNames?: string[]; source?: string;
+    const p = voce.payload as { order_id?: string | null; giorno?: string; fileNames?: string[]; source?: string; nomeCantiere?: string;
       campi?: { ore_lavorate?: number | null; foto_urls?: string[] | null };
       riga?: { order_id?: string | null; subject?: string }; locale?: { bozza?: { nomeCantiere?: string } } };
     if (p.source === "desktop") continue;
@@ -84,7 +84,7 @@ function righeLocali(coda: SyncItem[], ricevute: RicevutaCampo[], bozze: BozzaTe
         foto: Array.isArray(p.campi?.foto_urls) ? p.campi.foto_urls.length : undefined,
       };
       rapportiniAccodati.add(`${orderId}:${p.giorno}`);
-    } else if (voce.type === "prelievo") href = "/campo/magazzino?tab=prelievi";
+    } else if (voce.type === "prelievo" || voce.type === "reso") href = "/campo/magazzino?tab=prelievi";
     else if (voce.type === "documento_ddt") href = `/campo/ddt?${query.toString()}`;
     else if (voce.type === "timbratura") href = "/campo/timbratura";
     else if (voce.type === "checklist") href = "/campo/sicurezza";
@@ -95,7 +95,7 @@ function righeLocali(coda: SyncItem[], ricevute: RicevutaCampo[], bozze: BozzaTe
     else if (voce.type === "foto" && orderId) href = `/campo/lavoro/${encodeURIComponent(orderId)}/foto`;
     else if (voce.type === "rapportino_vocale" || scope.legacyAudio) href = "/campo/rapportino-vocale";
     righe.push({ id: voce.id, tipo: voce.type, stato: voce.status === "failed" ? "daCorreggere" : "inCoda",
-      orderId, rapporto, cantiere: p.locale?.bozza?.nomeCantiere, nome: p.fileNames?.[0], href,
+      orderId, rapporto, cantiere: p.locale?.bozza?.nomeCantiere ?? p.nomeCantiere, nome: p.fileNames?.[0], href,
       oggetto: voce.type === "segnalazione" ? p.riga?.subject : undefined,
       dettaglio: voce.status === "failed" ? voce.lastError : voce.status === "syncing" ? "Invio in corso" : undefined });
   }
@@ -130,7 +130,7 @@ function righeLocali(coda: SyncItem[], ricevute: RicevutaCampo[], bozze: BozzaTe
   for (const r of ricevute) {
     if (soloTecniche && !isInvioTecnico(r.tipo)) continue;
     const href = isInvioTecnico(r.tipo) ? (r.orderId ? percorsoCantiereTecnico(r.orderId) + (r.tipo === "rilievo" ? "?tab=rilievi" : "") : undefined)
-      : r.tipo === "prelievo" ? "/campo/magazzino?tab=prelievi"
+      : r.tipo === "prelievo" || r.tipo === "reso" ? "/campo/magazzino?tab=prelievi"
         : r.tipo === "documento_ddt" ? "/campo/ddt" : `/campo/lavoro/${encodeURIComponent(r.orderId ?? "")}?tab=rapportini`;
     righe.push({ id: `ricevuta:${r.id}`, tipo: r.tipo, stato: "inviato", orderId: r.orderId, nome: r.nome,
       cantiere: r.cantiere, dettaglio: dataBreve.format(r.data), href });

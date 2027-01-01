@@ -1,3 +1,4 @@
+import { ReportRete } from "@/components/portali/ReportRete";
 import { PartnerPageHeading, PartnerPageLink, PartnerLoadError } from "@/components/partner/PartnerPageHeading";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -5,19 +6,20 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { referralPerformanceWindow, sumReferralPerformanceMovements } from "@/lib/referralCommissionTotals";
-import { exportToCSV } from "@/lib/csvExport";
+
 import { formatCurrency } from "@/lib/formatters";
-import { subDays, format } from "date-fns";
+import { subDays } from "date-fns";
+import { serieRoma, ripetizioni, giornoRoma } from "@/lib/reteReport";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   AlertTriangle,
-  Download,
+
   Loader2,
   MousePointerClick,
   Target,
@@ -113,13 +115,11 @@ export default function PartnerPerformance() {
     enabled: !!referrer?.id,
     queryFn: async () => {
       const from = subDays(new Date(), periodDays * 2).toISOString();
-      const { data, error } = await supabase
+      return leggiTutteLeRighe((start, end, options) => supabase
         .from("referral_clicks")
-        .select("id, created_at, converted, dedupe_key, device_hash, landing_page, utm_campaign, utm_medium, utm_source")
+        .select("id, created_at, converted, dedupe_key, device_hash, landing_page, utm_campaign, utm_medium, utm_source", options)
         .eq("referrer_id", referrer!.id)
-        .gte("created_at", from);
-      if (error) throw error;
-      return (data || []) as ClickRow[];
+        .gte("created_at", from).order("id").range(start, end)) as Promise<ClickRow[]>;
     },
   });
 
@@ -128,13 +128,11 @@ export default function PartnerPerformance() {
     enabled: !!referrer?.id,
     queryFn: async () => {
       const from = subDays(new Date(), periodDays * 2).toISOString();
-      const { data, error } = await supabase
+      return leggiTutteLeRighe((start, end, options) => supabase
         .from("referral_conversions")
-        .select("created_at, status, revenue, commission_amount, fraud_status, source_click_id")
+        .select("created_at, status, revenue, commission_amount, fraud_status, source_click_id", options)
         .eq("referrer_id", referrer!.id)
-        .gte("created_at", from);
-      if (error) throw error;
-      return (data || []) as ConversionRow[];
+        .gte("created_at", from).order("id").range(start, end)) as Promise<ConversionRow[]>;
     },
   });
 
@@ -187,23 +185,8 @@ export default function PartnerPerformance() {
 
   const clickById = useMemo(() => new Map(clicks.map((click) => [click.id, click])), [clicks]);
 
-  const daily = useMemo(() => {
-    return Array.from({ length: periodDays }, (_, index) => {
-      const day = subDays(now, periodDays - 1 - index);
-      const key = format(day, "yyyy-MM-dd");
-      const dayClicks = currentClicks.filter((click) => click.created_at?.startsWith(key)).length;
-      const dayConversions = currentConversions.filter((conversion) => conversion.created_at?.startsWith(key)).length;
-      const revenue = currentConversions
-        .filter((conversion) => conversion.created_at?.startsWith(key))
-        .reduce((sum, conversion) => sum + Number(conversion.revenue || 0), 0);
-      return {
-        date: format(day, periodDays > 30 ? "dd/MM" : "dd MMM"),
-        click: dayClicks,
-        conversioni: dayConversions,
-        revenue,
-      };
-    });
-  }, [currentClicks, currentConversions, now, periodDays]);
+  const daily = useMemo(() => serieRoma(currentFrom, now, currentClicks, currentConversions),
+    [currentClicks, currentConversions, now, currentFrom]);
 
   const sourceRows = useMemo(() => {
     const map = new Map<string, {
@@ -222,7 +205,7 @@ export default function PartnerPerformance() {
       const source = click.utm_source || "direct";
       const campaign = click.utm_campaign || "senza campagna";
       const medium = click.utm_medium || "n/d";
-      const key = `${source}__${campaign}__${medium}`;
+      const key = JSON.stringify([source, campaign, medium]);
       const row = map.get(key) || { source, campaign, medium, clicks: 0, convertedClicks: 0, conversions: 0, revenue: 0, commission: 0, flagged: 0 };
       row.clicks += 1;
       if (click.converted) row.convertedClicks += 1;
@@ -234,7 +217,7 @@ export default function PartnerPerformance() {
       const source = click?.utm_source || "non tracciata";
       const campaign = click?.utm_campaign || "senza campagna";
       const medium = click?.utm_medium || "n/d";
-      const key = `${source}__${campaign}__${medium}`;
+      const key = JSON.stringify([source, campaign, medium]);
       const row = map.get(key) || { source, campaign, medium, clicks: 0, convertedClicks: 0, conversions: 0, revenue: 0, commission: 0, flagged: 0 };
       row.conversions += 1;
       row.revenue += Number(conversion.revenue || 0);
@@ -244,7 +227,7 @@ export default function PartnerPerformance() {
     });
 
     return Array.from(map.values())
-      .map((row) => ({ ...row, rate: row.clicks > 0 ? (row.conversions / row.clicks) * 100 : 0 }))
+      .map((row) => ({ ...row, rate: row.clicks > 0 ? (row.convertedClicks / row.clicks) * 100 : 0 }))
       .sort((a, b) => b.commission - a.commission || b.revenue - a.revenue || b.clicks - a.clicks);
   }, [clickById, currentClicks, currentConversions]);
 
@@ -256,50 +239,21 @@ export default function PartnerPerformance() {
   const currentRevenue = currentConversions.reduce((sum, item) => sum + Number(item.revenue || 0), 0);
   const { current: currentCommission, previous: previousCommission } = commissionTotals;
   const currentCustomers = currentConversions.filter((conversion) => statusCountsAsCustomer(conversion.status)).length;
-  const conversionRate = currentClicks.length > 0 ? (currentConversions.length / currentClicks.length) * 100 : Number(referrer?.conversion_rate || 0);
-  const previousRate = previousClicks.length > 0 ? (previousConversions.length / previousClicks.length) * 100 : 0;
-  const duplicateSignals = currentClicks.filter((click) => click.dedupe_key || click.device_hash).length;
+  const conversionRate = currentClicks.length > 0 ? (currentClicks.filter(c => c.converted).length / currentClicks.length) * 100 : 0;
+  const previousRate = previousClicks.length > 0 ? (previousClicks.filter(c => c.converted).length / previousClicks.length) * 100 : 0;
+  const duplicateSignals = ripetizioni(currentClicks);
   const flaggedConversions = currentConversions.filter((conversion) => conversion.fraud_status && conversion.fraud_status !== "clear").length;
   const bestSource = sourceRows[0];
   const leakySource = sourceRows.find((row) => row.clicks >= Math.max(5, currentClicks.length * 0.15) && row.conversions === 0);
 
   const insights = [
     currentClicks.length === 0 ? "Nessun click nel periodo: crea una campagna dedicata o condividi il link partner." : "",
-    conversionRate < previousRate ? `Conversion rate in calo: ${formatRate(previousRate)} -> ${formatRate(conversionRate)}.` : "",
+    conversionRate < previousRate ? `Tasso di conversione in calo: ${formatRate(previousRate)} -> ${formatRate(conversionRate)}.` : "",
     leakySource ? `${leakySource.source} porta traffico ma nessuna conversione: rivedi messaggio o landing.` : "",
     flaggedConversions > 0 ? `${flaggedConversions} conversione/i con controllo frode: verifica prima di considerarle definitive.` : "",
-    duplicateSignals > currentClicks.length * 0.25 && currentClicks.length > 0 ? "Molti click hanno segnali duplicati: attenzione a traffico ripetuto dallo stesso dispositivo." : "",
+    duplicateSignals > currentClicks.length * 0.25 && currentClicks.length > 0 ? "Oltre un quarto dei clic ha un identificativo già visto. Può trattarsi di visite di ritorno." : "",
     bestSource && bestSource.conversions > 0 ? `Canale migliore: ${bestSource.source} con ${bestSource.conversions} conversione/i e ${formatCurrency(bestSource.commission)} di commissioni attribuite.` : "",
   ].filter(Boolean);
-
-  const exportPerformance = () => {
-    if (sourceRows.length === 0) return;
-    exportToCSV(
-      sourceRows.map((row) => ({
-        source: row.source,
-        campaign: row.campaign,
-        medium: row.medium,
-        clicks: String(row.clicks),
-        conversions: String(row.conversions),
-        rate: formatRate(row.rate),
-        revenue: row.revenue.toFixed(2),
-        commission: row.commission.toFixed(2),
-        flagged: String(row.flagged),
-      })),
-      [
-        { key: "source", label: "Sorgente" },
-        { key: "campaign", label: "Campagna" },
-        { key: "medium", label: "Medium" },
-        { key: "clicks", label: "Click" },
-        { key: "conversions", label: "Conversioni" },
-        { key: "rate", label: "Tasso" },
-        { key: "revenue", label: "Valore attribuito" },
-        { key: "commission", label: "Commissione attribuita" },
-        { key: "flagged", label: "Controlli frode" },
-      ],
-      `performance-partner-${periodDays}g.csv`,
-    );
-  };
 
   if (isLoading) {
     return <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin" /></div>;
@@ -331,8 +285,8 @@ export default function PartnerPerformance() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-6">
-      <PartnerPageHeading title="Performance" description="Confronta visite, conversioni e commissioni contabilizzate con il periodo precedente."
+    <div className="mx-auto max-w-7xl space-y-5 p-3 sm:p-6">
+      <PartnerPageHeading title="Performance" description="Il tasso misura i clic del periodo che hanno convertito. Le conversioni possono derivare anche da clic precedenti."
         actions={<><PartnerPageLink to="/partner/link">Gestisci i link</PartnerPageLink>        <div className="flex flex-wrap items-center gap-2">
           <Tabs value={String(periodDays)} onValueChange={(value) => setPeriodDays(Number(value) as PeriodDays)}>
             <TabsList>
@@ -341,23 +295,27 @@ export default function PartnerPerformance() {
               <TabsTrigger value="90">90g</TabsTrigger>
             </TabsList>
           </Tabs>
-          <Button variant="outline" size="sm" onClick={exportPerformance} disabled={sourceRows.length === 0}>
-            <Download className="mr-2 h-4 w-4" /> Export
-          </Button>
+          <ReportRete titolo={`Campagne partner · ${periodDays} giorni`}
+            sintesi={`${giornoRoma(currentFrom)} – ${giornoRoma(now)} · ${currentClicks.length} clic · ${currentConversions.length} conversioni · Commissioni contabilizzate: ${ledgerError ? "non disponibili" : formatCurrency(currentCommission)}. Tasso sui clic convertiti.`}
+            righe={sourceRows.map(r => ({
+              Fonte: r.source, Campagna: r.campaign, Mezzo: r.medium, Clic: String(r.clicks),
+              Conversioni: String(r.conversions), Tasso: formatRate(r.rate), "Valore €": r.revenue.toFixed(2),
+              "Attribuite €": r.commission.toFixed(2), Verifiche: String(r.flagged),
+            }))} />
         </div></>} />
 
       {ledgerError && <PartnerLoadError message="Commissioni del periodo temporaneamente non disponibili." retry={() => void reloadLedger()} />}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <KpiCard title={`Click ${periodDays}g`} value={String(currentClicks.length)} note={`${previousClicks.length} nel periodo precedente`} icon={MousePointerClick} delta={getDelta(currentClicks.length, previousClicks.length)} />
         <KpiCard title="Conversioni" value={String(currentConversions.length)} note={`${currentCustomers} clienti attivi/paganti`} icon={Users} delta={getDelta(currentConversions.length, previousConversions.length)} />
-        <KpiCard title="Conversion rate" value={formatRate(conversionRate)} note={`${formatRate(previousRate)} nel periodo precedente`} icon={Target} delta={conversionRate - previousRate} />
+        <KpiCard title="Tasso di conversione" value={formatRate(conversionRate)} note={`${formatRate(previousRate)} nel periodo precedente`} icon={Target} delta={conversionRate - previousRate} />
         <KpiCard title="Commissioni nette" value={ledgerError ? "—" : formatCurrency(currentCommission)}
           note={ledgerError ? "Registro non disponibile" : `${formatCurrency(previousCommission)} nel periodo precedente`}
           icon={Wallet} delta={!ledgerError && previousCommission > 0 ? getDelta(currentCommission, previousCommission) : undefined} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card className="min-w-0 lg:col-span-2">
           <CardHeader>
             <CardTitle className="text-base">Andamento visite e conversioni</CardTitle>
           </CardHeader>
@@ -385,7 +343,7 @@ export default function PartnerPerformance() {
           <CardContent className="space-y-4">
             {[
               { label: "Click", value: currentClicks.length, percent: 100 },
-              { label: "Conversioni", value: currentConversions.length, percent: currentClicks.length ? (currentConversions.length / currentClicks.length) * 100 : 0 },
+              { label: "Clic convertiti", value: currentClicks.filter(c => c.converted).length, percent: currentClicks.length ? (currentClicks.filter(c => c.converted).length / currentClicks.length) * 100 : 0 },
               { label: "Clienti attivi", value: currentCustomers, percent: currentConversions.length ? (currentCustomers / currentConversions.length) * 100 : 0 },
               { label: "Commissione attribuita", value: formatCurrency(currentCommission), percent: currentRevenue ? Math.min((currentCommission / currentRevenue) * 100, 100) : 0 },
             ].map((step) => (
@@ -401,8 +359,8 @@ export default function PartnerPerformance() {
         </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card className="min-w-0 lg:col-span-2">
           <CardHeader>
             <CardTitle className="text-base">Sorgenti e campagne</CardTitle>
           </CardHeader>
@@ -412,7 +370,16 @@ export default function PartnerPerformance() {
                 Nessun dato nel periodo selezionato.
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <><ul className="divide-y md:hidden">{sourceRows.map(row => (
+                <li key={JSON.stringify([row.source,row.medium,row.campaign])} className="space-y-2 break-words p-4 text-sm">
+                  <strong>{row.source} · {row.campaign}</strong>
+                  <p className="text-muted-foreground">{row.medium} · {row.clicks} clic · {row.conversions} conversioni</p>
+                  <p>Clic convertiti {formatRate(row.rate)}</p>
+                  <p>Valore {formatCurrency(row.revenue)}</p>
+                  <p>Commissioni attribuite {formatCurrency(row.commission)}</p>
+                  {row.flagged > 0 && <Badge variant="destructive">{row.flagged} controlli</Badge>}
+                </li>))}</ul>
+              <div className="hidden overflow-x-auto md:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -452,7 +419,7 @@ export default function PartnerPerformance() {
                     ))}
                   </TableBody>
                 </Table>
-              </div>
+              </div></>
             )}
           </CardContent>
         </Card>

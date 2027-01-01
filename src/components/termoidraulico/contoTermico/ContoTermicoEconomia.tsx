@@ -47,7 +47,7 @@ export function ContoTermicoEconomia({ dati, onChange, prezzoIvaInclusa, ivaPct 
               [t("Contributo"), euro(r.contributo)],
               [t("Resta a lui"), euro(r.restaATe)],
               [t("Paga ai lavori"), euro(r.pagaOggi)],
-              [t("Risparmio all'anno"), euro(Math.max(0, r.risparmioAnnuo))],
+              [r.risparmioAnnuo < 0 ? t("Spesa in più all'anno") : t("Risparmio all'anno"), euro(Math.abs(r.risparmioAnnuo))],
               [t("Spesa ripagata"), r.anniDiRientro != null ? t("in {durata}", { durata: anniTesto(r.anniDiRientro) }) : t("oltre il periodo")],
               [t("In {n} anni", { n: dati.anni }), euro(r.beneficioFinale)],
             ].map(([k, v]) => (

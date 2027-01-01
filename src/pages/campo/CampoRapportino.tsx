@@ -52,6 +52,10 @@ import { ScegliDalRullino } from "@/components/campo/ScegliDalRullino";
 import { RegistraGiornata } from "@/components/campo/RegistraGiornata";
 import { FotoRapportinoCarta } from "@/components/campo/FotoRapportinoCarta";
 import { MezzoAlVolo } from "@/components/campo/MezzoAlVolo";
+import { ElencoReso, useElencoReso, type ScelteReso } from "@/components/campo/ElencoReso";
+import { accodaReso, idRigaReso, stessoMateriale } from "@/lib/campo/resoInCoda";
+import { unitaConfrontabile } from "@/lib/distinta/confrontaTavole";
+import { formatoQuantitaMagazzino } from "@/lib/campo/magazzino";
 import type { RapportinoLetto } from "../../../supabase/functions/ai-rapportini-da-documento/mappa";
 import { chiParlaCera, presenzeDaVoce } from "@/lib/campo/presenzeDaVoce";
 import { daRicopiare, type UltimoRapportino } from "@/lib/campo/comeIeri";
@@ -194,6 +198,8 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   const [fasiDichiarate, setFasiDichiarate] = useState<Record<string, number>>({});
   // Materiali usati oggi: key (order_item id o "libero_<n>") → nome+quantità
   const [materialiSel, setMaterialiSel] = useState<Record<string, RapportinoMaterialDraft>>({});
+  // Materiale avanzato che torna in magazzino: parte col rapportino, come invio a sé.
+  const [resoSel, setResoSel] = useState<ScelteReso>({});
   // Mezzi e attrezzi di oggi: usati e dove restano stasera (si salvano col rapportino)
   const [mezziSel, setMezziSel] = useState<Record<string, RigaMezzoGiornata>>({});
   const [arrivo, setArrivo] = useState(ARRIVI_VUOTI);
@@ -228,7 +234,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     mezziSel: {} as Record<string, RigaMezzoGiornata>, fotoUrls: [] as string[], fotoFase: {} as Record<string, string>,
     campiValori: {} as Record<string, unknown>, arrivo: ARRIVI_VUOTI,
     sottofasiSpunte: [] as string[], sottofasiLavorate: [] as string[], sottofasiAvanzate: {} as Record<string, { quantita?: number; percentuale?: number }>, presenzeSel: {} as Record<string, CampoHoursDraft>, firmaClienteNome: "",
-    presenzeModificate: {} as Record<string, true>,
+    presenzeModificate: {} as Record<string, true>, resoSel: {} as ScelteReso,
   });
   const [ripresaDecisa, setRipresaDecisa] = useState(!bozza.hasSavedDraft);
   const bozzaAttivata = useRef(false);
@@ -367,11 +373,11 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   const segnaPresenzeModificate = (chiavi: string[]) => setPresenzeModificate(prev => ({
     ...prev, ...Object.fromEntries(chiavi.map(chiave => [chiave, true as const])),
   }));
-  const bozzaCorrente = useMemo(() => ({ descrizione, meteo, oreLavorate, oreStraordinario, percentuale, fasiDichiarate, materialiSel, mezziSel, fotoUrls, fotoFase, sottofasiSpunte, sottofasiLavorate, sottofasiAvanzate, presenzeSel, presenzeModificate, firmaClienteNome, campiValori, arrivo }),
-    [descrizione, meteo, oreLavorate, oreStraordinario, percentuale, fasiDichiarate, materialiSel, mezziSel, fotoUrls, fotoFase, sottofasiSpunte, sottofasiLavorate, sottofasiAvanzate, presenzeSel, presenzeModificate, firmaClienteNome, campiValori, arrivo]);
+  const bozzaCorrente = useMemo(() => ({ descrizione, meteo, oreLavorate, oreStraordinario, percentuale, fasiDichiarate, materialiSel, mezziSel, fotoUrls, fotoFase, sottofasiSpunte, sottofasiLavorate, sottofasiAvanzate, presenzeSel, presenzeModificate, firmaClienteNome, campiValori, arrivo, resoSel }),
+    [descrizione, meteo, oreLavorate, oreStraordinario, percentuale, fasiDichiarate, materialiSel, mezziSel, fotoUrls, fotoFase, sottofasiSpunte, sottofasiLavorate, sottofasiAvanzate, presenzeSel, presenzeModificate, firmaClienteNome, campiValori, arrivo, resoSel]);
   useEffect(() => {
     if (!ripresaDecisa || !companyId || !user?.id || bozzaAccodata.current) return;
-    if (bozzaAttivata.current || avanzamentoModificato.current || bozzaCorrente.arrivo.length || Object.keys(bozzaCorrente.campiValori).length || bozzaCorrente.descrizione.trim() || oreModificate.current || bozzaCorrente.fotoUrls.length || Object.keys(bozzaCorrente.materialiSel).length || Object.keys(bozzaCorrente.presenzeSel).length || Object.keys(bozzaCorrente.presenzeModificate).length || Object.keys(bozzaCorrente.fasiDichiarate).length || Object.keys(bozzaCorrente.mezziSel).length || bozzaCorrente.sottofasiSpunte.length || bozzaCorrente.sottofasiLavorate.length || bozzaCorrente.firmaClienteNome.trim()) {
+    if (bozzaAttivata.current || avanzamentoModificato.current || bozzaCorrente.arrivo.length || Object.keys(bozzaCorrente.campiValori).length || bozzaCorrente.descrizione.trim() || oreModificate.current || bozzaCorrente.fotoUrls.length || Object.keys(bozzaCorrente.materialiSel).length || Object.keys(bozzaCorrente.resoSel).length || Object.keys(bozzaCorrente.presenzeSel).length || Object.keys(bozzaCorrente.presenzeModificate).length || Object.keys(bozzaCorrente.fasiDichiarate).length || Object.keys(bozzaCorrente.mezziSel).length || bozzaCorrente.sottofasiSpunte.length || bozzaCorrente.sottofasiLavorate.length || bozzaCorrente.firmaClienteNome.trim()) {
       bozzaAttivata.current = true;
       aggiornaBozza(bozzaCorrente);
     }
@@ -380,7 +386,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     setDescrizione(typeof b.descrizione === "string" ? b.descrizione : "");
     if (typeof b.oreLavorate === "number" && Number.isFinite(b.oreLavorate)) modificaOre(b.oreLavorate);
     setOreStraordinario(Number(b.oreStraordinario) || 0); setMeteo(b.meteo || ""); setPercentuale(Number(b.percentuale) || 0);
-    setFasiDichiarate(b.fasiDichiarate || {}); setMaterialiSel(b.materialiSel || {}); setMezziSel(b.mezziSel || {});
+    setFasiDichiarate(b.fasiDichiarate || {}); setMaterialiSel(b.materialiSel || {}); setResoSel(b.resoSel || {}); setMezziSel(b.mezziSel || {});
     setFotoUrls(Array.isArray(b.fotoUrls) ? b.fotoUrls : []);
     setFotoFase(b.fotoFase || {}); setSottofasiSpunte(Array.isArray(b.sottofasiSpunte) ? b.sottofasiSpunte : []); setSottofasiLavorate(Array.isArray(b.sottofasiLavorate) ? b.sottofasiLavorate : []); setSottofasiAvanzate(b.sottofasiAvanzate && typeof b.sottofasiAvanzate === "object" ? b.sottofasiAvanzate : {});
     setPresenzeSel(b.presenzeSel || {}); setFirmaClienteNome(b.firmaClienteNome || ""); setCampiValori(b.campiValori || {});
@@ -746,6 +752,11 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   });
   const materialiConsegnati = (delivered.data ?? []).filter(item =>
     !materialiCommessa.some(article => article.stock_item_id === item.stock_item_id));
+  // Il materiale avanzato, uscito dal magazzino o consegnato qui dal fornitore, senza ciò che si dichiara usato qui.
+  const reso = useElencoReso(companyId, user?.id, orderId, resoSel, !confermaCliente && !soloOreAllOperaio, articolo =>
+    Object.values(materialiSel).reduce((somma, m) => (articolo.stock_item_id ? m.stockItemId === articolo.stock_item_id
+      : !m.stockItemId && ((!!articolo.order_item_id && m.orderItemId === articolo.order_item_id) || stessoMateriale(m.nome, articolo.nome)))
+      && (!m.unita || unitaConfrontabile(m.unita) === unitaConfrontabile(articolo.unita_misura)) ? somma + (Number(m.quantita) || 0) : somma, 0));
   // La ricerca vale su tutte e due le liste: un materiale non si cerca sapendo da dove arriva.
   // Quelli già scelti non spariscono mai, o si perderebbe di vista cosa si sta dichiarando.
   const inVistaMateriali = (elenco: RapportinoArticle[]) => {
@@ -1039,6 +1050,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
           return t("{campo} di {nome}", { campo: m.etichetta ?? "", nome: m.nome });
         }).join(", ") }));
       }
+      if (reso.inErrore) throw new Error(t("Materiale da riportare: controlla la quantità di {nome}.", { nome: reso.inErrore.nome }));
       controllaGiorno();
       if (!companyId || !orderId || !user?.id) throw new Error(t("Sessione non pronta, ricarica la pagina"));
 
@@ -1130,7 +1142,8 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
           ...(firmaClienteUrl ? { firma_cliente_url: firmaClienteUrl, firma_cliente_nome: firmaClienteNome.trim(), firma_cliente_at: quando } : {}),
         },
         allegati,
-        bozzaCompilata: lavoro_completato ? undefined : { ...bozzaCorrente, fotoUrls: fotoAllegate },
+        // Il reso ha il suo invio: se il rapportino si corregge dalla coda non va riportato una seconda volta.
+        bozzaCompilata: lavoro_completato ? undefined : { ...bozzaCorrente, fotoUrls: fotoAllegate, resoSel: {} },
         uscita: modificaCoda?.payload.uscita ?? (chiudeGiornata ? rigaTimbratura({
           companyId, userId: user.id, tipo: "uscita", orderId, quando,
           lat: lat || null, lng: lng || null, accuracy: accuracy ? Math.round(accuracy) : null,
@@ -1145,6 +1158,14 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
         void syncQueue.processQueue().catch(() => {});
       } else {
         await syncQueue.enqueue<RapportoInCoda>({ type: "rapportino", dedupKey: chiaveBozza, operationId, payload });
+      }
+      // Dopo il rapportino, che è già al sicuro: se questo non si salva, lo si dice senza perdere la giornata.
+      const resoPerso = () => { toast.error(t("Il rapportino è salvato, ma il materiale da riportare no. Avvisa l’ufficio.")); };
+      if (reso.righe.length < Object.keys(resoSel).length) resoPerso(); // scelto in bozza, ma non risulta più in cantiere
+      if (reso.righe.length) {
+        await accodaReso({ company_id: companyId, user_id: user.id, order_id: orderId, nomeCantiere: "", righe: reso.righe,
+          note: `Dal rapportino del ${workDay.split("-").reverse().join("/")}` })
+          .catch(resoPerso);
       }
       return { esito: undefined };
     },
@@ -1215,7 +1236,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     fotoUrls.length > 0 || arrivo.length > 0 || Object.keys(campiValori).length > 0 ||
     Object.keys(fasiDichiarate).length > 0 ||
     Object.keys(presenzeSel).length > 0 || Object.keys(presenzeModificate).length > 0 ||
-    Object.keys(materialiSel).length > 0 || Object.keys(mezziSel).length > 0 ||
+    Object.keys(materialiSel).length > 0 || Object.keys(resoSel).length > 0 || Object.keys(mezziSel).length > 0 ||
     !!firmaOperaio || !!firmaCliente || firmaClienteNome.trim().length > 0;
 
   // Conferme nella finestra dell'app, non in quella del browser (collaudo 23/11: sul telefono la finestrella
@@ -1882,6 +1903,16 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
 
     </>
   );
+  // Compare solo dove il magazzino si usa: chi non ce l'ha riceve un rifiuto e non vede una domanda in più.
+  const bloccoReso = (reso.elenco.isSuccess || reso.materiali.length > 0) && (
+    <details className="rounded-2xl border bg-background px-3 shadow-sm sm:px-4">
+      <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">{t("È avanzato del materiale?")}{reso.scelti.length > 0 ? ` · ${reso.scelti.length}` : ""}</summary>
+      <div className="space-y-2 pb-3">
+        <p className="text-xs text-muted-foreground">{t("Tocca quello che torna in magazzino: parte insieme al rapportino.")}</p>
+        <ElencoReso materiali={reso.materiali} scelte={resoSel} bloccato={saving} onChange={setResoSel} />
+      </div>
+    </details>
+  );
   // Mezzi e attrezzi si spostano solo per oggi e ieri: per un giorno più vecchio non si chiede dove restano.
   const mezziAmmessi = workDay >= shiftWorkDay(campoWorkDay(), -1);
   const compilaArrivo = !lavoro_completato && (parti.mezzi || (daRifare && arrivo.length > 0));
@@ -2508,6 +2539,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                 </div>
               </details>
             )}
+            {semplice && bloccoReso}
             {semplice && bloccoCampiFase}
             {/* «Ognuno le sue ore»: anche lo straordinario è un'ora propria. */}
             {semplice && soloOreAllOperaio && !oreNonMie && parti.straordinario && (
@@ -2539,6 +2571,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
               <summary className="cursor-pointer py-2.5 text-sm font-semibold">{t("Materiali usati · facoltativo")}{Object.keys(materialiSel).length > 0 ? ` · ${Object.keys(materialiSel).length}` : ""}</summary>
               {bloccoMateriali}
             </details>}
+            {bloccoReso}
             {parti.mezzi && bloccoMezzi && <details className="rounded-2xl border px-3 py-1 [&[open]]:pb-3">
               <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-semibold">{t("Mezzi e attrezzature")} · {numeroMezziUsati ?
                 (numeroMezziUsati === 1 ? t("1 usato") : t("{n} usati", { n: numeroMezziUsati })) : t("facoltativo")}</summary>
@@ -2633,6 +2666,16 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                     ))}
                   </div>
                 )}
+              </BloccoRiepilogo>
+            )}
+
+            {reso.righe.length > 0 && (
+              <BloccoRiepilogo titolo={t("Torna in magazzino")}>
+                {reso.righe.map(r => (
+                  <p key={idRigaReso(r)} className="text-sm text-foreground">
+                    {r.name} <span className="font-semibold text-primary">× {formatoQuantitaMagazzino.format(r.quantita)} {r.unita}</span>
+                  </p>
+                ))}
               </BloccoRiepilogo>
             )}
 

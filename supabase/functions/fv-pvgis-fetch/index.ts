@@ -1,3 +1,4 @@
+import { seriePvgis } from "../_shared/fvSerieOraria.ts";
 import { parsePvgis } from "../_shared/fvPvgisResponse.ts";
 import { cellaNasa, leggiClimaNasa, stimaDaClima, urlNasa, type ClimaSole } from "../_shared/fvSoleNasa.ts";
 /**
@@ -22,6 +23,7 @@ interface Payload {
   lat: number;
   lng: number;
   kwp: number;
+  orario?: boolean;
   tilt?: number;       // default 30°
   azimuth_solar?: number; // default 180 (sud) — formato Solar API
   loss_pct?: number;   // default 14 (perdite di sistema PVGIS)
@@ -71,8 +73,34 @@ Deno.serve(async (req: Request) => {
       .gt("expires_at", new Date().toISOString())
       .maybeSingle();
 
+    const conOrario = !useMock && p.orario === true;
+    const chiaveOre = "oraria2023:" + cacheKey;
+    const arricchisci = async (base: Record<string, unknown>, richiesta: Promise<string | undefined>) => {
+      // La stima mensile resta subito disponibile anche se il servizio orario è lento.
+      const serie2023 = await Promise.race([richiesta, new Promise<undefined>(ok => setTimeout(() => ok(undefined), 320))]);
+      return serie2023 ? { ...base, serie2023 } : base;
+    };
+    const richiesta = conOrario ? (async () => {
+      const {data} = await supabaseAdmin.from("fv_pvgis_cache").select("response")
+        .eq("cache_key", chiaveOre).gt("expires_at", new Date().toISOString()).maybeSingle();
+      if (data?.response?.serie2023) return data.response.serie2023 as string;
+      const url = "https://re.jrc.ec.europa.eu/api/v5_3/seriescalc?" + new URLSearchParams({
+        lat:String(p.lat),lon:String(p.lng),startyear:"2023",endyear:"2023",pvcalculation:"1",
+        peakpower:"1",loss:String(loss),angle:String(tilt),aspect:String(pvgisAzimuth),
+        outputformat:"json",raddatabase:"PVGIS-SARAH3",
+      });
+      const resp = await fetch(url, {signal:AbortSignal.timeout(10000)});
+      if (!resp.ok) return;
+      const serie2023 = seriePvgis(await resp.json());
+      if (serie2023) await supabaseAdmin.from("fv_pvgis_cache").upsert({
+        cache_key:chiaveOre,response:{serie2023},expires_at:new Date(Date.now()+365*86400000).toISOString(),
+      });
+      return serie2023;
+    })().catch(() => undefined) : Promise.resolve(undefined);
+    const runtime = (globalThis as {EdgeRuntime?:{waitUntil:(p:Promise<unknown>)=>void}}).EdgeRuntime;
+    if (conOrario) runtime?.waitUntil(richiesta);
     if (cached) {
-      return jsonResponse(cached.response, 200, corsHeaders);
+      return jsonResponse(await arricchisci(cached.response, richiesta), 200, corsHeaders);
     }
 
     if (useMock) {
@@ -116,7 +144,7 @@ Deno.serve(async (req: Request) => {
       expires_at: new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString(),
     }, { onConflict: "cache_key" });
 
-    return jsonResponse(result, 200, corsHeaders);
+    return jsonResponse(await arricchisci(result, richiesta), 200, corsHeaders);
   } catch (err) {
     if (err instanceof Response) return err;
     const msg = err instanceof Error ? err.message : String(err);

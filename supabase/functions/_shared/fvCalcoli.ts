@@ -18,6 +18,7 @@ export interface FvFlowsInput {
   potenza_kwp: number;
   has_accumulo: boolean;
   capacita_accumulo_kwh: number;
+  potenzaAccumuloKw?: number;
   consumo_annuo_kwh: number;
   ore_sole_annue?: number | null;
   /** Performance Ratio: PR=0.85 default per impianti residenziali */
@@ -129,7 +130,7 @@ export function calcolaEnergyFlows(input: FvFlowsInput): FvFlows {
   const profiloOrario=analisi?.profilo??input.profilo_orario;
   if(profiloOrario){
     const produzioneSimulata=input.produzione_kwh??input.potenza_kwp*oreSole*pr*effSistema*(1-perdita_ombra);
-    const f=simulaEnergiaFv({consumoAnnuo:input.consumo_annuo_kwh,produzioneAnnua:produzioneSimulata,batteriaKwh:input.has_accumulo?input.capacita_accumulo_kwh:0,costoEvitabileKwh:0,prezzoImmissione:0,profilo:profiloOrario,pesiProduzioneMensili:resa?.pesiMensili});
+    const f=simulaEnergiaFv({consumoAnnuo:input.consumo_annuo_kwh,produzioneAnnua:produzioneSimulata,potenzaAccumuloKw:input.potenzaAccumuloKw,batteriaKwh:input.has_accumulo?input.capacita_accumulo_kwh:0,costoEvitabileKwh:0,prezzoImmissione:0,profilo:profiloOrario,profiloSolare:resa?.profiloSolare,pesiProduzioneMensili:resa?.pesiMensili});
     return{produzione_kwh:f.produzione,autoconsumo_kwh:f.autoconsumo,ceduto_rete_kwh:f.immessa,prelievo_rete_kwh:f.acquistata,autoconsumo_pct:f.quotaProduzioneUsata,autosufficienza_pct:f.coperturaConsumi,consumo_da_rete_pct:1-f.coperturaConsumi,consumo_da_fv_pct:f.coperturaConsumi,perdite_accumulo_kwh:f.perditeAccumulo,energia_accumulo_finale_kwh:f.energiaFinaleBatteria,consumo_simulato_kwh:f.consumo};
   }
 

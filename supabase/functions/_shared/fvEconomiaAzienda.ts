@@ -135,7 +135,9 @@ export function calcolaEconomiaAzienda(i: InputEconomiaAzienda): RisultatoEconom
     const p = i.parametri, rental = p.modo === "noleggio" ? calcolaCanone(p.tabellaNoleggio!, i.imponibile, p.durataNoleggioMesi, p.periodoNoleggioMesi, i.companyId, p.dataPreventivo) : p.modo==="leasing"?calcolaLeasing(p.leasing,i.imponibile,i.companyId,p.dataPreventivo):null, c = rental?.tabella.condizioni;
     const durataCanoni=rental?.riga.durataMesi??0;
     const fineDefinita = !rental || c?.fine !== "da_definire", orizzonte = p.orizzonteAnni * 12, ultimo = rental && c?.fine !== "acquisto" ? Math.min(orizzonte, durataCanoni) : orizzonte, avvisi: string[] = [];
-    if(p.bilancioOrario)avvisi.push("Simulazione energetica su anno orario convenzionale: giorni, orari e stagionalità confermati nelle fasi Consumi e Tetto; accumulo utile 90%, rendimento 90%. Produzione e ombre da verificare nel sopralluogo.");
+    if (p.bilancioOrario?.profiloSolare?.faldeOrarie?.length) {
+      avvisi.push("Produzione oraria PVGIS 2023 riproporzionata sulle stime mensili. Consumi simulati, capacità utile e rendimento del ciclo stimati al 90%. Produzione e ombre da verificare nel sopralluogo.");
+    } else if(p.bilancioOrario)avvisi.push("Simulazione energetica su anno orario convenzionale: giorni, orari e stagionalità confermati nelle fasi Consumi e Tetto; accumulo utile 90%, rendimento 90%. Produzione e ombre da verificare nel sopralluogo.");
     if(p.modo==="leasing")avvisi.push("Leasing: maxicanone e canoni seguono l’offerta inserita, comprese numero e prima scadenza. La fiscalità è una stima per competenza senza verifiche normative sul contratto. Il riscatto si include solo se scelto esplicitamente; non è un finanziamento all’acquisto.");
     if(rental?.tabella.soloSimulazione&&!rental.tabella.prova)avvisi.push("Coefficienti dal documento fornito: simulazione non impegnativa, validità commerciale non confermata.");
     if(rental?.tabella.assicurazioneDaQuotare)avvisi.push("Assicurazione obbligatoria non inclusa nei coefficienti e non quantificata: i saldi sono prima del premio. Anche spese accessorie e prelocazione sono da confermare.");

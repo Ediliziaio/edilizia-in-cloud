@@ -224,7 +224,7 @@ export function righeComponentiFv(data: ConfigurazioneComponentiFv, listino: Lis
           prezzo_unitario_vendita: vendita,
           margine_pct: margine(vendita, netto),
           potenza_unitaria_w: null,
-          potenza_unitaria_kw: null,
+          potenza_unitaria_kw: positivo(p.potenza_kw),
           capacita_kwh: positivo(p.capacita_kwh) ?? data.capacita_accumulo_kwh / quanteBatterie,
           garanzia_anni: (p.garanzia_anni as number) ?? 10,
           ordinamento: 3,

@@ -28,7 +28,13 @@ const testoDaNumero = (n: number): string => {
 
 /** Un numero che si salva quando si esce dal campo, non a ogni tasto. */
 export function CampoNumero({ id, etichetta, valore, onCommit, suffisso, aiuto }: { id: string; etichetta: string; valore: number | null; onCommit: (v: number | null) => void; suffisso?: string; aiuto?: string }) {
-  const [testo, setTesto] = useState(valore == null ? "" : testoDaNumero(valore));
+  const tr = useT();
+  const [bozza, setBozza] = useState<{ origine: number | null; testo: string; errore: boolean } | null>(null);
+  const originale = valore == null ? "" : testoDaNumero(valore);
+  const attiva = bozza?.origine === valore ? bozza : null;
+  const testo = attiva?.testo ?? originale;
+  const errore = attiva?.errore ?? false;
+  if (bozza && !attiva) setBozza(null);
   return (
     <div className="space-y-1">
       <Label htmlFor={id} className="text-xs">{etichetta}</Label>
@@ -37,12 +43,23 @@ export function CampoNumero({ id, etichetta, valore, onCommit, suffisso, aiuto }
           id={id}
           inputMode="decimal"
           value={testo}
-          onChange={(e) => setTesto(e.target.value)}
-          onBlur={() => onCommit(numeroDaTesto(testo))}
+          aria-invalid={errore}
+          aria-describedby={errore ? id + "-errore" : undefined}
+          onChange={(e) => { setBozza({ origine: valore, testo: e.target.value, errore: false }); }}
+          onBlur={() => {
+            const n = numeroDaTesto(testo);
+            if (n == null && testo.trim()) {
+              setBozza({ origine: valore, testo: originale, errore: true });
+              return;
+            }
+            setBozza(null);
+            onCommit(n);
+          }}
           className={cn("h-9", suffisso && "pr-12")}
         />
         {suffisso ? <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">{suffisso}</span> : null}
       </div>
+      {errore && <p id={id + "-errore"} role="alert" className="text-xs text-red-700">{tr("Numero non valido. Ho mantenuto il valore precedente.")}</p>}
       {/* Telefono: niente testo d'aiuto sotto il campo. */}
       {aiuto ? <p className="text-[10px] leading-snug text-muted-foreground max-sm:hidden">{aiuto}</p> : null}
     </div>

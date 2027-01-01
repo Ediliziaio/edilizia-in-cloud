@@ -160,8 +160,36 @@ export function posizioneModuloValida(piano: DisegnoCommercialeFv, pannello: Mod
     ? moduliTroppoVicini(v, verticiModulo(p, piano.modulo), piano.spazioModuli)
     : rettangoliSovrapposti(r, ingombroModulo(p, piano.modulo), piano.spazioModuli)) || interfilaViolata(piano,pannello,p)));
 }
+/** Indice locale alla singola operazione. La diagonale copre anche i moduli
+ * ruotati e i supporti. Restano invariati i controlli geometrici esatti. */
+function indicePosa(piano: DisegnoCommercialeFv) {
+  const passo = 2 * Math.hypot(piano.modulo.corto, piano.modulo.lungo)
+    + Math.max(piano.spazioModuli, piano.industriale?.interfila ?? 0);
+  const celle = new Map<string, ModuloPosatoFv[]>();
+  const inserisci = (p: ModuloPosatoFv) => {
+    const k = Math.floor(p.x / passo) + ":" + Math.floor(p.y / passo);
+    const lista = celle.get(k);
+    if (lista) lista.push(p);
+    else celle.set(k, [p]);
+  };
+  piano.pannelli.forEach(inserisci);
+  function valida(p: ModuloPosatoFv) {
+    if (!(passo > 0) || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return posizioneModuloValida(piano, p);
+    const x = Math.floor(p.x / passo), y = Math.floor(p.y / passo);
+    const vicini: ModuloPosatoFv[] = [];
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const lista = celle.get((x + i) + ":" + (y + j));
+      if (lista) vicini.push(...lista);
+    }
+    return posizioneModuloValida({ ...piano, pannelli: vicini }, p);
+  }
+  return { inserisci, valida };
+}
 export function pannelliDaRivedere(piano: DisegnoCommercialeFv) {
-  return piano.pannelli.filter(p => !posizioneModuloValida(piano, p)).map(p => p.id);
+  const valida = piano.pannelli.length < 50
+    ? (p: ModuloPosatoFv) => posizioneModuloValida(piano, p)
+    : indicePosa(piano).valida;
+  return piano.pannelli.filter(p => !valida(p)).map(p => p.id);
 }
 export function limitiDisegno(piano: Pick<DisegnoCommercialeFv, "falde">) {
   const punti = piano.falde.flatMap(f => f.punti);
@@ -186,6 +214,7 @@ function interfilaViolata(piano:DisegnoCommercialeFv,a:ModuloPosatoFv,b:ModuloPo
 export function disponiModuliIndustriali(piano:DisegnoCommercialeFv,quantita:number,orizzontale=false,soloFalda?:string):DisegnoCommercialeFv{
   const cfg=piano.industriale!;
   const conservati=soloFalda?piano.pannelli.filter(p=>p.faldaId!==soloFalda):[],next={...piano,pannelli:[...conservati]};
+  const indice = indicePosa(next);
   const target=Math.min(limiteModuliDisegno(piano),conservati.length+Math.max(0,Math.floor(Number.isFinite(quantita)?quantita:0))),ids=new Set(conservati.map(m=>m.id));let seriale=0,tentativi=0;
   const nuovoId=()=>{let id;do{id=`modulo-${++seriale}`;}while(ids.has(id));ids.add(id);return id;};
   for(const f of faldePerSole(piano,piano.falde.filter(f=>!soloFalda||f.id===soloFalda))){
@@ -196,7 +225,7 @@ export function disponiModuliIndustriali(piano:DisegnoCommercialeFv,quantita:num
           if(next.pannelli.length>=target||++tentativi>40000)return next;
           const supporto=cfg.posa==="aderente"?undefined:{inclinazione:cfg.inclinazione,verso:cfg.posa==="sud"?"y-" as const:lato===0?"x-" as const:"x+" as const,gruppo:cfg.posa==="sud"?riga:colonna};
           const p:ModuloPosatoFv={id:nuovoId(),faldaId:f.id,x:arrotondaMetro(x+lato*(Math.ceil((pw+piano.spazioModuli)*100)/100)),y:arrotondaMetro(y),orizzontale,...(supporto?{supporto}:{})};
-          if(posizioneModuloValida(next,p))next.pannelli.push(p);
+          if (indice.valida(p)) { next.pannelli.push(p); indice.inserisci(p); }
         }
       }
     }
@@ -245,6 +274,7 @@ export function disponiModuliOttimizzati(piano: DisegnoCommercialeFv, quantita: 
   const conservati = soloFalda ? piano.pannelli.filter(p => p.faldaId !== soloFalda) : [];
   const target = Math.min(500, conservati.length + (Number.isFinite(quantita) ? Math.max(0, Math.floor(quantita)) : 0));
   const next = { ...piano, pannelli: [...conservati] };
+  const indice = indicePosa(next);
   let tentativi = 0, seriale = 0;
   const ids = new Set(conservati.map(p => p.id));
   const nuovoId = () => { do { seriale++; } while (ids.has("modulo-" + seriale)); const id = "modulo-" + seriale; ids.add(id); return id; };
@@ -252,6 +282,7 @@ export function disponiModuliOttimizzati(piano: DisegnoCommercialeFv, quantita: 
     if (!poligonoValido(f.punti) || next.pannelli.length >= target) continue;
     const b = limitiDisegno({ falde: [f] }), mancanti = target - next.pannelli.length;
     let migliore: ModuloPosatoFv[] = [];
+    const griglie = new Map<boolean, ModuloPosatoFv[]>();
     const orientamenti = orientamento === "auto" ? [false, true] : [orientamento];
     cerca: for (const orizzontale of orientamenti) {
       const w = orizzontale ? piano.modulo.lungo : piano.modulo.corto, h = orizzontale ? piano.modulo.corto : piano.modulo.lungo;
@@ -270,9 +301,35 @@ export function disponiModuliOttimizzati(piano: DisegnoCommercialeFv, quantita: 
           }
           if (candidati.length >= mancanti) break;
         }
+        if (candidati.length > (griglie.get(orizzontale)?.length ?? 0)) griglie.set(orizzontale, candidati);
         if (candidati.length > migliore.length) migliore = candidati;
         if (migliore.length >= mancanti) break cerca;
       }
+    }
+    // Se una griglia sola lascia spazio, completa le fasce libere anche
+    // dal bordo opposto, ruotando soltanto i moduli aggiuntivi.
+    if (orientamento === "auto") for (const base of griglie.values()) {
+      if (migliore.length >= mancanti) break;
+      const misti = [...base];
+      const orizzontale = !base[0].orizzontale;
+      const { w, h } = dimensioniModulo({ orizzontale }, piano.modulo);
+      const sx = Math.ceil((w + piano.spazioModuli) * 100) / 100;
+      const sy = Math.ceil((h + piano.spazioModuli) * 100) / 100;
+      const bordo = piano.distanzaBordo;
+      const interno = (v: number, inversa: boolean) => (inversa ? Math.floor(v * 100 + 1e-8) : Math.ceil(v * 100 - 1e-8)) / 100;
+      const prova = indicePosa({ ...next, pannelli: [...next.pannelli, ...misti] });
+      if (sx > 0 && sy > 0) completa: for (const inversa of [true, false]) {
+        for (let dy = 0; dy + h <= b.h - 2 * bordo + EPS; dy += sy) {
+          for (let dx = 0; dx + w <= b.w - 2 * bordo + EPS; dx += sx) {
+            if (++tentativi > 120000 || misti.length >= mancanti) break completa;
+            const p = { id: "prova-" + tentativi, faldaId: f.id, orizzontale,
+              x: interno(b.x + (inversa ? b.w - bordo - w - dx : bordo + dx), inversa),
+              y: interno(b.y + (inversa ? b.h - bordo - h - dy : bordo + dy), inversa) };
+            if (prova.valida(p)) { misti.push(p); prova.inserisci(p); }
+          }
+        }
+      }
+      if (misti.length > migliore.length) migliore = misti;
     }
     if (migliore.length) {
       const rett = migliore.map(p => ingombroModulo(p, piano.modulo));
@@ -283,7 +340,7 @@ export function disponiModuliOttimizzati(piano: DisegnoCommercialeFv, quantita: 
       if (centrati.every(p => posizioneModuloValida(next, p))) migliore = centrati;
       for (const p of migliore) {
         const finale = { ...p, id: nuovoId() };
-        if (posizioneModuloValida(next, finale)) next.pannelli.push(finale);
+        if (indice.valida(finale)) { next.pannelli.push(finale); indice.inserisci(finale); }
       }
     }
   }

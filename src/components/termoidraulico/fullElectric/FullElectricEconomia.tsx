@@ -69,7 +69,7 @@ export function FullElectricEconomia({ dati, onChange, prezzoIvaInclusa, ivaPct 
           <p className="text-xs font-semibold text-emerald-900">{tr("Cosa ottiene il cliente")}</p>
           <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-xs sm:grid-cols-4">
             {[
-              [tr("Risparmio all'anno"), euro(Math.max(0, r.risparmioAnnuo))],
+              [r.risparmioAnnuo < 0 ? tr("Spesa in più all'anno") : tr("Risparmio all'anno"), euro(Math.abs(r.risparmioAnnuo))],
               [tr("Bolletta di domani"), euro(r.bollette.domani.totale)],
               [tr("Dal suo tetto"), tr("{n}% dei consumi", { n: r.energia.coperturaPct })],
               [tr("Incentivi stimati"), euro(r.incentivi.totale)],
@@ -142,11 +142,13 @@ export function FullElectricEconomia({ dati, onChange, prezzoIvaInclusa, ivaPct 
           <p className="text-[11px] text-muted-foreground max-sm:hidden">
             {tr("Con questi numeri: {autoconsumo} dal tetto, {dallaRete} dalla rete, {immessa} venduti. Bolletta di domani {domani} contro {oggi} di oggi.", { autoconsumo: kwh(r.energia.autoconsumo), dallaRete: kwh(r.energia.dallaRete), immessa: kwh(r.energia.immessa), domani: euro(r.bollette.domani.totale), oggi: euro(r.bollette.oggi.totale) })}
           </p>
-          {senzaProduzione || oltreIConsumi ? (
+          {senzaProduzione || r.limiteStagionale || oltreIConsumi ? (
             <p className="flex items-start gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-2 text-[11px] text-orange-900">
               <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               {senzaProduzione
                 ? tr("C'è il fotovoltaico ma la produzione è a zero: il PDF mostrerebbe un tetto che non produce.")
+                : r.limiteStagionale
+                ? tr("Autoconsumo limitato a {kwh} in base ai consumi mensili. Le eccedenze estive non coprono i prelievi invernali.", { kwh: kwh(r.energia.autoconsumo) })
                 : tr("Il tetto copre quasi tutti i consumi: d'inverno la casa prende comunque energia dalla rete. Ricontrolla la quota usata in casa.")}
             </p>
           ) : null}
@@ -163,8 +165,8 @@ export function FullElectricEconomia({ dati, onChange, prezzoIvaInclusa, ivaPct 
               />
               {dati.detrazione_pct ? (
                 <CampoNumero id="fe-detraibile" etichetta={tr("Spesa detraibile, IVA inclusa")} valore={dati.importo_detraibile} suffisso="€"
-                  onCommit={(v) => cambia({ importo_detraibile: v && v > 0 ? v : null })}
-                  aiuto={tr("Fotovoltaico, batteria e lavori collegati. Vuoto = tutto il prezzo.")} />
+                  onCommit={(v) => cambia({ importo_detraibile: v == null ? null : Math.max(0, v) })}
+                  aiuto={tr("Fotovoltaico, batteria e lavori collegati. Vuoto = tutto il prezzo. Zero = nessuna spesa detraibile.")} />
               ) : null}
             </div>
             <div className="space-y-1.5">
