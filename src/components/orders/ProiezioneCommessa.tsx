@@ -1,7 +1,7 @@
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { campiVuoti as iniziali, useProvaCommessa } from "@/hooks/useProvaCommessa";
 import { useQuery } from "@tanstack/react-query";
-import { Calculator, ChartNoAxesCombined, ChevronDown, RotateCcw, SlidersHorizontal, TrendingUp, Wallet } from "lucide-react";
+import { ChartNoAxesCombined, RotateCcw, SlidersHorizontal, TrendingUp } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
@@ -27,9 +27,7 @@ export interface ContestoProiezione {
 }
 
 interface Props extends ContestoProiezione {
-  sessione?: ReturnType<typeof useProvaCommessa>;
-  maturato?: ReactNode;
-  azioni?: ReactNode;
+  dettagli?: ReactNode;
   ordine: string;
   ambito: string;
   foto: Fotografia;
@@ -72,25 +70,24 @@ const euro = (n: number | null) => n == null ? "—" : formatCurrency(n);
 
 export function ProiezioneCommessa(p: Props) {
   const t = useT();
-  const locale = useProvaCommessa();
-  const [{input, aperto, dialogo, scheda}, aggiorna] = p.sessione ?? locale;
+  const [{input, dialogo, scheda}, aggiorna] = useProvaCommessa();
   const imposta = (valori: typeof iniziali) => aggiorna(s => ({...s, input: valori}));
   const { acquisti, quadro } = p.foto;
-  const struttura = useCompanyStructure(true);
-  const dati = struttura.isSuccess && !struttura.isFetching ? struttura.data : null;
+  const struttura = useCompanyStructure(dialogo);
+  const dati = struttura.isSuccess ? struttura.data : null;
   const maturata = dati?.storico?.perOrdine.get(p.ordine)?.totale ?? null;
   const futura = strutturaResidua(p.inizio, p.fine, dati?.today ?? "", dati?.monthlyPerActiveOrder ?? null, p.avanzamento === 100);
   const quota = maturata == null || futura == null ? null : Math.round((maturata + futura) * 100) / 100;
-  const { attivo, lettura } = useConsumiOrdine(p.ordine, p.consumi && acquisti.dettaglio.length > 0 && !acquisti.rientri);
-  const fonti = attivo && lettura.isSuccess && !lettura.isFetching && !lettura.isPaused ? lettura.data : null;
+  const { attivo, lettura } = useConsumiOrdine(p.ordine, dialogo && p.consumi && acquisti.dettaglio.length > 0 && !acquisti.rientri);
+  const fonti = attivo && lettura.isSuccess && !lettura.isPaused ? lettura.data : null;
   // Se manca anche una sola attribuzione, lascia visibile solo la base registrata.
   const rettifica = !acquisti.dettaglio.length || p.avanzamento === 100 ? null : acquisti.dettaglio.reduce<number | null>((somma,o) => {
     if (somma == null || !fonti) return null;
     const r = riconcilia(o, fonti);
     return r ? somma + r.consumato - o.registrato : null;
   }, 0);
-  const stime = useStimeAFinire(p.ordine);
-  const libere = stime.data?.companyId === p.azienda && stime.isSuccess && !stime.isFetching
+  const stime = useStimeAFinire(p.ordine, dialogo);
+  const libere = stime.data?.companyId === p.azienda && stime.isSuccess
     ? Object.values(stime.data.stime).reduce((somma,n) => somma + n, 0) : null;
   const stima = libere == null ? null : proietta({ ricavo: p.ricavo, registrati: p.registrati, progresso: p.avanzamento,
     libero: libere, ordini: acquisti.impegno, subappalti: residuoSubappaltiNetto(quadro.uscite), struttura: quota, budget: p.budget, rettifica });
@@ -124,62 +121,27 @@ export function ProiezioneCommessa(p: Props) {
   const differenza = simulato != null && base != null ? Math.round((simulato - base) * 100) / 100 : null;
   const attiva = scheda === "storico" || (scheda === "cassa" && flussi) || (scheda === "margine" && stima)
     ? scheda : stima ? "margine" : flussi ? "cassa" : "storico";
-  const id = useId();
   return <Dialog open={dialogo} onOpenChange={open => aggiorna(s => ({...s, dialogo: open, scheda: ""}))}>
-    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-1.5">
-      <button type="button" aria-expanded={aperto} aria-controls={id} onClick={() => aggiorna(s => ({...s, aperto: !s.aperto}))}
-        className="flex min-h-9 flex-1 flex-wrap items-center gap-x-2 gap-y-1 rounded-md text-start text-xs font-semibold text-[color:var(--blu)] hover:underline">
-        <span className="inline-flex items-center gap-1">
-          <ChevronDown aria-hidden className={aperto ? "size-4 rotate-180" : "size-4"} />
-          {t("Previsione a fine lavori")}
-        </span>
-        {stima?.perdita ? <strong className="rounded-md bg-red-50 px-2 py-1 text-[11px] text-red-700 dark:bg-red-950 dark:text-red-300">{t("Rischio di perdita")}</strong>
-          : stima?.sforamento ? <span className="text-amber-800 dark:text-amber-300">{t("Oltre il budget")}</span>
-          : !stima && !stime.isPending && !stime.isFetching ? <span>{t("Verifica i dati economici")}</span> : null}
-      </button>
-      <DialogTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className="h-9 gap-2 rounded-lg text-xs">
-          <SlidersHorizontal aria-hidden className="size-3.5" />{t("Simulazione")}
-        </Button>
-      </DialogTrigger>
-    </div>
-    <div id={id} hidden={!aperto}>
-      <div className="mt-2 grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
-        {p.maturato}
-        {stima && <div className="min-w-0">
-          <RiquadroNumero icona={ChartNoAxesCombined} label={t("Previsione a fine lavori")} value={`≈ ${euro(base)}`}
-            tono={tono(base)} aside={titoloMargine}>
-            <NotaRiquadro>
-              {stima.sforamento && p.budget != null ? <>{t("Oltre il budget")} {euro(stima.costo - p.budget)}</> : <>{t("Costo finale")} {euro(stima.costo)}</>}
-              {parziale && <> · {t("Dati parziali")}</>}
-            </NotaRiquadro>
-          </RiquadroNumero>
-        </div>}
-        {stima?.margineConsumo != null && <div className="min-w-0">
-          <RiquadroNumero icona={Calculator} label={t("Margine sui consumi")} value={`≈ ${euro(stima.margineConsumo)}`} tono={tono(stima.margineConsumo)}>
-            <NotaRiquadro>{t("Senza IVA")}</NotaRiquadro>
-          </RiquadroNumero>
-        </div>}
-        {!!flussi?.fabbisogno && <div className="min-w-0">
-          <RiquadroNumero icona={Wallet} label={t("Fabbisogno")} value={euro(flussi.fabbisogno)} tono="text-amber-800 dark:text-amber-300">
-            <NotaRiquadro>{t("Cassa")} · 90 {t("giorni")}</NotaRiquadro>
-          </RiquadroNumero>
-        </div>}
-        {!stima && <div role="status" className="flex-1 text-xs text-muted-foreground">
-          {libere != null ? t("Verifica i dati economici") : stime.isPending || stime.isFetching ? t("Aggiornamento in corso…")
-            : <button type="button" className="underline" onClick={() => void stime.refetch()}>{t("Stime non disponibili. Previsione sospesa.")} {t("Riprova")}</button>}
-        </div>}
-      </div>
-      {p.azioni}
-    </div>
+    <DialogTrigger asChild>
+      <Button type="button" variant="outline" size="sm" title={t("Simulazione")}
+        className="h-8 gap-2 rounded-lg border-slate-300 text-xs max-sm:w-8 max-sm:px-0 dark:border-white/30">
+        <SlidersHorizontal aria-hidden className="size-3.5" /><span className="max-sm:sr-only">{t("Simulazione")}</span>
+      </Button>
+    </DialogTrigger>
     <DialogContent className="sm:max-w-2xl" overlayClassName="bg-black/40">
       <DialogHeader className="text-start">
         <DialogTitle className="flex items-center gap-2 pe-6">
           <SlidersHorizontal aria-hidden className="size-5 shrink-0 text-orange-500" />{t("Simulazione")}
         </DialogTitle>
         <DialogDescription>{t("Stai simulando: le stime scritte qui non sono salvate.")}</DialogDescription>
+        {stima?.perdita ? <strong className="rounded-md bg-red-50 px-2 py-1 text-[11px] text-red-700 dark:bg-red-950 dark:text-red-300">{t("Rischio di perdita")}</strong>
+          : stima?.sforamento ? <span className="text-amber-800 dark:text-amber-300">{t("Oltre il budget")}</span>
+          : !stima && libere != null ? <span>{t("Verifica i dati economici")}</span> : null}
+        {!stima && libere == null && (stime.isPending || stime.isFetching
+          ? <p role="status">{t("Aggiornamento in corso…")}</p>
+          : <button type="button" className="underline" onClick={() => void stime.refetch()}>{t("Stime non disponibili. Previsione sospesa.")} {t("Riprova")}</button>)}
       </DialogHeader>
-      <Tabs value={attiva} onValueChange={v => aggiorna(s => ({...s, scheda: v}))}>
+      {!stime.isPending && <Tabs value={attiva} onValueChange={v => aggiorna(s => ({...s, scheda: v}))}>
         <TabsList aria-label={t("Simulazione")}>
           {stima && <TabsTrigger value="margine">{t("Margine")}</TabsTrigger>}
           {flussi && <TabsTrigger value="cassa">{t("Cassa")}</TabsTrigger>}
@@ -210,7 +172,7 @@ export function ProiezioneCommessa(p: Props) {
           <div className="border-t pt-3">
             <h3 className="mb-1 text-sm font-semibold">{t("Previsione a fine lavori")}</h3>
             <dl className="divide-y text-sm">
-              {([[t("Costi a finire"),stima.costo - p.registrati],[t("Costo finale"),stima.costo],[t("Margine diretto"),stima.diretto],[t("Struttura"),quota],[t("Dopo struttura"),stima.dopo]] as const).map(([label,n]) =>
+              {([[t("Costi a finire"),stima.costo - p.registrati],[t("Costo finale"),stima.costo],...(stima.margineConsumo == null ? [] : [[t("Margine sui consumi"),stima.margineConsumo] as const]),[t("Margine diretto"),stima.diretto],[t("Struttura"),quota],[t("Dopo struttura"),stima.dopo]] as const).map(([label,n]) =>
                 <div key={label} className="flex flex-wrap justify-between gap-x-3 py-1.5 last:font-semibold">
                   <dt>{label}</dt><dd className={`tabular-nums ${tono(n) ?? ""}`}>{euro(n)}</dd>
                 </div>)}
@@ -237,7 +199,8 @@ export function ProiezioneCommessa(p: Props) {
           <h3 className="mb-2 font-semibold">{t("Storico settimanale")}</h3>
           <Storico azienda={p.azienda} ordine={p.ordine} ambito={p.ambito} />
         </TabsContent>
-      </Tabs>
+      </Tabs>}
+      {p.dettagli}
     </DialogContent>
   </Dialog>;
 }

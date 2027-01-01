@@ -12,6 +12,7 @@ import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
  * Il contratto nasce in bozza: firma, SAL e pagamenti restano nella scheda del
  * subappaltatore, dove c'erano già.
  */
+import { COLONNA_SCHEDA_DITTA, nomeDittaSquadra } from "@/lib/subappaltatori/nomeDitta";
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -125,7 +126,7 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
       const [fasi, assegnazioni, ditte, storico, varianti, contratti, schede, sottofasi, anagrafiche] = await Promise.all([
         db.from("order_work_phases").select("id, name, position, start_date, end_date").eq("order_id", orderId).eq("company_id", companyId).order("position"),
         db.from("order_external_teams").select("id, external_team_id, phase_id, cost_preventivo, vat_rate, costo_origine").eq("order_id", orderId),
-        db.from("external_teams").select("id, name, vat_rate, subappaltatore_id, kind, is_active").eq("company_id", companyId).order("name"),
+        db.from("external_teams").select(`id, name, vat_rate, subappaltatore_id, kind, is_active, ${COLONNA_SCHEDA_DITTA}`).eq("company_id", companyId).order("name"),
         // Le fasi date alle ditte nelle altre commesse: chi fa sempre quel lavoro.
         db.from("order_external_teams").select("external_team_id, fase:order_work_phases(name), ordine:orders!inner(company_id)")
           .eq("ordine.company_id", companyId).neq("order_id", orderId).not("phase_id", "is", null).limit(3000),
@@ -142,7 +143,7 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
         sottofasi: ((sottofasi.data ?? []) as Array<{ sottofasi: SottofaseLavoro[] | null }>).flatMap((f) => f.sottofasi ?? []),
         fasi: (fasi.data ?? []) as Fase[],
         assegnazioni: (assegnazioni.data ?? []) as Assegnazione[],
-        ditte: ((ditte.data ?? []) as Array<Ditta & { kind: string }>).filter((d) => d.kind !== "interna"),
+        ditte: ((ditte.data ?? []) as Array<Ditta & { kind: string }>).filter((d) => d.kind !== "interna").map((d) => ({ ...d, name: nomeDittaSquadra(d) ?? d.name })),
         storico: ((storico.data ?? []) as Array<{ external_team_id: string | null; fase: { name: string } | null }>)
           .filter((s) => s.external_team_id && s.fase?.name)
           .map((s) => ({ external_team_id: s.external_team_id!, fase: s.fase!.name })) as FaseStorica[],

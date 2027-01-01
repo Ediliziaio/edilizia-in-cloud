@@ -1,3 +1,4 @@
+import { mancaBudgetOre } from "@/lib/orders/laborEconomics";
 import { AperturaFaseExtra } from "./aperturaFaseExtra";
 import { TurniLavorazione } from "./TurniLavorazione";
 import { spostaSottofasi } from "@/lib/orders/spostaSottofasi";
@@ -31,7 +32,7 @@ import { StatoPill } from "./TabellaCommessa";
 import { EmptyRow } from "./EmptyRow";
 import { NewPhaseMaterial } from "./NewPhaseMaterial";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import {
+import { Handshake,
   ArrowDown,
   ArrowUp,
   HardHat,
@@ -214,12 +215,13 @@ interface OrderWorkPhasesProps {
   importoContratto?: number | null;
   /** Le figure della commessa condividono l'organizzazione, senza duplicare anagrafiche o permessi. */
   organizationContent?: ReactNode;
+  orePreviste?: (ids: string[]) => ReactNode;
   logisticaIntegrata?: boolean;
   propostaMappa?: PropostaCommessaMappa;
   faseIniziale?: string | null;
 }
 
-export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContratto, organizationContent, onApriCronoprogramma, lavoriExtra, logisticaIntegrata, propostaMappa, faseIniziale }: OrderWorkPhasesProps) {
+export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContratto, organizationContent, onApriCronoprogramma, lavoriExtra, orePreviste, logisticaIntegrata, propostaMappa, faseIniziale }: OrderWorkPhasesProps) {
   const tr = useT();
   const paginaLavorazioni = view === "lavorazioni" && logisticaIntegrata;
   const showWork = true;
@@ -1177,12 +1179,15 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
   );
   // Le richieste d'offerta vivono in un registro solo: da «Ditte e contratti» si va a vederle
   // nella scheda Subappalto, invece di avere due elenchi che non si parlano (29/11/2026).
+  const apriSubappalto = () => {
+    setAziendaPopup(effectiveCompany?.id);
+    // Senza `subappalto` si apre sulle richieste d'offerta, che è quello che si cercava.
+    setOrganizza({ attiva: INTERA_COMMESSA, ids: [INTERA_COMMESSA], sezione: "subappalto" });
+  };
   const ditteContratti = !telefono && <DitteContrattiCommessa orderId={orderId} aperto={ditteAperto} onAperto={setDitteAperto} senzaBottone={paginaLavorazioni}
-    onVaiAlSubappalto={() => {
-      setAziendaPopup(effectiveCompany?.id);
-      // Senza `subappalto` si apre sulle richieste d'offerta, che è quello che si cercava.
-      setOrganizza({ attiva: INTERA_COMMESSA, ids: [INTERA_COMMESSA], sezione: "subappalto" });
-    }} />;
+    onVaiAlSubappalto={apriSubappalto} />;
+  // Offerte, contratti e SAL delle ditte con un clic (01/01/2027): prima bisognava sapere che stavano dentro «Assegna».
+  const puoAprireSubappalto = canEditOrders && !solaLettura && canViewCosts && canViewSubappaltatoriAmministrazione && !!effectiveCompany?.id && phases.length > 0;
   const azioneVerifica = !telefono && showWork && attentionCount > 0 && (
     <Button variant={paginaLavorazioni ? "link" : "ghost"} size="sm"
       className={paginaLavorazioni ? CLASSE_AVVISO_IN_RIGA : "h-8 text-amber-800"}
@@ -1202,6 +1207,9 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
           <TestataSezione dettoSopra icona={<HardHat />} titolo={tr("Lavorazioni")} etichettaAzioni={tr("Strumenti delle lavorazioni")}
             avvisi={<>
               {azioneVerifica}
+              {!isLoading && !isError && !previsionale.carica && !previsionale.errore && orePreviste?.(
+                allAssignments.filter(a => mancaBudgetOre(a, previsioneSalvata.fasi)).map(a => a.id)
+              )}
               {!telefono && canEditOrders && !isLoading && !isError && <PianoDalPreventivo orderId={orderId} fasi={phases} apri={onApriCronoprogramma} />}
             </>}
             sotto={!isLoading && !isError && phases.length > 0 && <>
@@ -1226,6 +1234,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
                   {!telefono && canEditOrders && canViewCosts && <DropdownMenuItem onSelect={() => setDitteAperto(true)}><Users className="mr-2 h-4 w-4" aria-hidden="true" />{tr("Ditte e contratti")}</DropdownMenuItem>}
+                  {telefono && puoAprireSubappalto && <DropdownMenuItem onSelect={apriSubappalto}><Handshake className="mr-2 h-4 w-4" aria-hidden="true" />{tr("Subappalto")}</DropdownMenuItem>}
                   {telefono && canEditOrders && showWork && <DropdownMenuItem onSelect={() => setImportaAperto(true)}><FileUp className="mr-2 h-4 w-4" aria-hidden="true" />{tr("Importa fasi")}</DropdownMenuItem>}
                   <DropdownMenuItem onSelect={() => {
                     const apri = !responsabiliAperti;
@@ -1237,7 +1246,10 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              {!telefono && <>{azioniCommessa}{azioneAggiungi}</>}
+              {!telefono && <>
+                {puoAprireSubappalto && <Button type="button" size="sm" variant="outline" className="h-9 font-semibold" onClick={apriSubappalto}><Handshake className="h-4 w-4" aria-hidden="true" />{tr("Subappalto")}</Button>}
+                {azioniCommessa}{azioneAggiungi}
+              </>}
             </>} />
         </> : <>
         <div className={cn("flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between", view && "contents")}>

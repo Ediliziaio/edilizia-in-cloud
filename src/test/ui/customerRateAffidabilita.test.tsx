@@ -32,3 +32,8 @@ it('in attesa di nuova azienda non mostra i dati precedenti',()=>{
  expect(screen.queryByText('Rata sana')).toBeNull();
  expect(screen.queryByText('Totale dovuto')).toBeNull();
 });
+it('conserva le rate già verificate mentre aggiorna la stessa azienda',()=>{
+ state.result={data:{rate:[sana],pianiDaVerificare:[]},isFetching:true,isFetchedAfterMount:true};
+ render(<CustomerInstallments/>);
+ expect(screen.getByText('Rata sana')).toBeVisible();
+});

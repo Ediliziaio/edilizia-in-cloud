@@ -460,7 +460,7 @@ vi.mock("@/hooks/controlloGestione/useCompanyStructure", () => ({ useCompanyStru
 vi.mock("@/hooks/useStimeAFinire", () => ({ useStimeAFinire: () => ({ isSuccess: true, data: { companyId: "a", stime: {} } }) }));
 vi.mock("@/hooks/useConsumiOrdine", () => ({ useConsumiOrdine: () => ({ attivo: false, lettura: {} }) }));
 
-it("riprende la simulazione dopo la rilettura, ricalcola con i nuovi costi e isola le commesse", () => {
+it("mantiene aperta la simulazione dopo la rilettura, ricalcola con i nuovi costi e isola le commesse", () => {
   const foto = {
     acquisti: { dettaglio: [], impegno: 0, rientri: 0 },
     quadro: { oggi: "2027-01-01", rate: [], uscite: [] },
@@ -468,17 +468,21 @@ it("riprende la simulazione dopo la rilettura, ricalcola con i nuovi costi e iso
   const vista = (stato: "attesa" | "pronto", ordine = "o") => <OrderFinancialOverview
     orderId={ordine} totalAmount={1000} vatRate={22} items={[]} installments={[]} collectedGross={200} cashTotalGross={1220}
     canViewAmounts canViewCosts canViewMargins andamento avanzamentoPct={50} onOpenEconomics={vi.fn()} onOpenPayments={vi.fn()}
-    proiezione={{ azienda: "a", inizio: null, fine: null, cassa: false }}
+    onOpenStatement={vi.fn()} proiezione={{ azienda: "a", inizio: null, fine: null, cassa: false }}
     letturaConto={{ foto, stato, ambitoEconomico: "a1", aggiorna: vi.fn(async () => {}) }} />;
   const { rerender } = render(vista("pronto"));
-  fireEvent.click(screen.getByRole("button", { name: /Previsione a fine lavori/ }));
+  expect(screen.queryByText("Previsione a fine lavori")).toBeNull();
+  expect(screen.getByRole("button", { name: "Conto economico" }).nextElementSibling)
+    .toBe(screen.getByRole("button", { name: "Simulazione" }));
   fireEvent.click(screen.getByRole("button", { name: "Simulazione" }));
   fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(/Ricavi/), { target: { value: "500" } });
   expect(within(screen.getByRole("dialog")).getByText(/700,00/)).toBeVisible();
-  rerender(vista("attesa"));
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.queryByText(/700,00 €/)).toBeNull();
+  const dialogo = screen.getByRole("dialog");
   state.costs = 450;
+  rerender(vista("attesa"));
+  expect(screen.queryByText(/Aggiornamento in corso/)).toBeNull();
+  expect(screen.getByRole("dialog")).toBe(dialogo);
+  expect(within(dialogo).getByText(/700,00/)).toBeVisible();
   rerender(vista("pronto"));
   expect(within(screen.getByRole("dialog")).getByLabelText(/Ricavi/)).toHaveValue("500");
   expect(within(screen.getByRole("dialog")).getByText(/600,00/)).toBeVisible();
@@ -527,4 +531,31 @@ it("quando il budget è completo l'avviso scompare", () => {
   state.previsto.senzaBudgetPersonale = 0;
   mount({ andamento: true, canViewCosts: true, letturaConto: { stato: "pronto", aggiorna: vi.fn(async () => {}) } });
   expect(screen.queryByText(/Budget da completare/)).toBeNull();
+});
+
+it("mantiene la tabella durante le riletture e la rimuove al cambio di ambito o in errore", () => {
+  const vista = (stato: "attesa" | "pronto" | "errore" | "offline", ambitoEconomico = "a") =>
+    <OrderFinancialOverview orderId="o" totalAmount={1000} vatRate={22} items={[]} installments={[]}
+      collectedGross={200} cashTotalGross={1220} canViewAmounts canViewCosts canViewMargins
+      onOpenEconomics={vi.fn()} onOpenPayments={vi.fn()}
+      letturaConto={{ stato, ambitoEconomico, aggiorna: vi.fn(async () => {}) }} />;
+  const { rerender } = render(vista("pronto"));
+  const tabella = screen.getByRole("table");
+  for (const costs of [425, 450, 480]) {
+    state.costs = costs;
+    rerender(vista("attesa"));
+    expect(screen.getByRole("table")).toBe(tabella);
+    expect(cella("Costi registrati")).toHaveTextContent("400,00");
+  }
+  rerender(vista("pronto"));
+  expect(cella("Costi registrati")).toHaveTextContent("480,00");
+  rerender(vista("attesa", "b"));
+  expect(screen.queryByRole("table")).toBeNull();
+  for (const stato of ["errore", "offline"] as const) {
+    rerender(vista("pronto"));
+    rerender(vista(stato));
+    expect(screen.queryByRole("table")).toBeNull();
+    rerender(vista("attesa"));
+    expect(screen.queryByRole("table")).toBeNull();
+  }
 });

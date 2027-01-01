@@ -20,3 +20,23 @@ it('settimana: errore di rinnovo non recupera il vecchio DTO',async()=>{const{re
 it('settimana: risposta tardiva non riappare dopo revoca e cambio attore',async()=>{let release!:()=>void;m.hold=new Promise<void>(r=>release=r);const{result,rerender}=renderHook(()=>useGiornatePreparate(C,[DAY],true),{wrapper});await waitFor(()=>expect(m.calls).toHaveLength(1));m.auth.user.id='actor-b';m.permissions.canViewOrders=false;rerender();await act(async()=>release());await waitFor(()=>expect(result.current[0].caricamento).toBe(false));expect(result.current[0].giornata).toBeNull();});
 it('settimana: native reader usa header azienda e AbortSignal',async()=>{const{result}=renderHook(()=>useGiornatePreparate(C,[DAY],true),{wrapper});await waitFor(()=>expect(result.current[0].giornata?.interventi).toHaveLength(1));expect(m.calls.every(c=>c.company===C&&c.signal instanceof AbortSignal)).toBe(true);});
 it('settimana: permesso negato non legge neppure una bozza locale del tenant',async()=>{salvaBozza(C,{giorno:DAY,interventi:[{id:'local',tipo:'altro',orderId:null,codice:null,titolo:'Bozza riservata',indirizzo:null,faseId:null,inizio:null,fine:null,persone:[],mezzi:[],capoId:null,note:null}]} as Giornata);m.permissions.canViewOrders=false;const{result}=renderHook(()=>useGiornatePreparate(C,[DAY],false),{wrapper});await waitFor(()=>expect(result.current[0].caricamento).toBe(false));expect(result.current[0].giornata).toBeNull();expect(m.calls).toHaveLength(0);});
+
+it("durante il rinnovo la settimana resta visibile ma le operazioni attendono la conferma", async () => {
+  const { result, rerender } = renderHook(() => ({
+    vista: useGiornatePreparate(C, [DAY], true, false, "vista")[0],
+    verifica: useGiornatePreparate(C, [DAY], true)[0],
+  }), { wrapper });
+  await waitFor(() => expect(result.current.vista.giornata?.interventi).toHaveLength(1));
+  let release!: () => void;
+  m.hold = new Promise<void>(resolve => { release = resolve; });
+  const rinnovo = client.invalidateQueries({ queryKey: ["programmazione", "preparata"] });
+  await waitFor(() => expect(result.current.verifica.caricamento).toBe(true));
+  expect(result.current.verifica.giornata).toBeNull();
+  expect(result.current.vista.caricamento).toBe(false);
+  expect(result.current.vista.giornata?.interventi).toHaveLength(1);
+  m.permissions.canViewOrders = false;
+  rerender();
+  expect(result.current.vista.giornata).toBeNull();
+  await act(async () => { release(); await rinnovo; });
+  expect(result.current.vista.giornata).toBeNull();
+});

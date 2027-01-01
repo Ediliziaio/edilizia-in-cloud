@@ -16670,6 +16670,8 @@ const dizionario: Dizionario = {
   "Chiudi dettagli": "اقفل التفاصيل",
   "Prepara contratto": "جهّز العقد",
   "Prepara email": "جهّز الإيميل",
+  "Sostituita il {data}": "اتبدّل يوم {data}",
+  "Sostituita il {data} da {nome}": "اتبدّل يوم {data} بواسطة {nome}",
   "Offerta del {data}": "العرض بتاريخ {data}",
   "Non riesco a scaricare il PDF.": "مش قادر أنزّل PDF.",
   "Segna come inviata": "علّم إنه اتبعت",
@@ -85602,5 +85604,14 @@ const dizionario: Dizionario = {
   "Li riaccendi da Preferenze notifiche.": "تقدر تشغلهم تاني من إعدادات الإشعارات.",
   "Non ricevere più": "ما توصلنيش تاني",
   "{n} avvisi · {ultimo}": "{n} تنبيهات · {ultimo}",
+  "Hai {n} offerte complete: confrontale e prepara il contratto.": "لديك {n} عروض كاملة: قارن بينها وحضّر العقد.",
+  "Offerta di {ditta} ricevuta: prepara il contratto.": "وصل عرض {ditta}: حضّر العقد.",
+  "L’offerta di {ditta} ha voci senza prezzo: completala.": "عرض {ditta} فيه بنود بلا سعر: أكمله.",
+  "Hai {n} richieste in bozza: inviale alle ditte.": "لديك {n} طلبات في المسودة: أرسلها إلى الشركات.",
+  "La richiesta per {ditta} è in bozza: inviala.": "الطلب الخاص بـ {ditta} مسودة: أرسله.",
+  "Aspetti l’offerta di {ditta}: quando arriva, registrala.": "في انتظار عرض {ditta}: سجّله عند وصوله.",
+  "Il contratto {numero} non è ancora firmato: completa condizioni e firma.": "العقد {numero} لم يُوقَّع بعد: أكمل الشروط والتوقيع.",
+  "Il contratto {numero} è firmato: quando i lavori avanzano, prepara il SAL.": "العقد {numero} موقَّع: عندما تتقدم الأعمال حضّر SAL.",
+  "Vai alla richiesta": "اذهب إلى الطلب",
 };
 export default dizionario;

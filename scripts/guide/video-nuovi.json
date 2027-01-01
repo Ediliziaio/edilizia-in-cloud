@@ -36,5 +36,7 @@
  "guida-537": {"file": "P1/guida-537.mp4", "nome": "guide/guida-537.mp4"},
  "guida-542": {"file": "P1/guida-542.mp4", "nome": "guide/guida-542.mp4"},
  "guida-543": {"file": "P1/guida-543.mp4", "nome": "guide/guida-543.mp4"},
-  "guida-533": {"file": "P1/guida-533.mp4", "nome": "guide/guida-533.mp4"}
+  "guida-533": {"file": "P1/guida-533.mp4", "nome": "guide/guida-533.mp4"},
+    "guida-004": {"file": "P1/guida-004-v2.mp4", "nome": "guide/guida-004.mp4"},
+    "guida-127": {"file": "P1/guida-127-v2.mp4", "nome": "guide/guida-127.mp4"}
 }

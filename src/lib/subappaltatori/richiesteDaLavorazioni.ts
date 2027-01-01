@@ -34,6 +34,8 @@ export interface RichiestaDaLavorazioni {
     messaggio?: string; allegato?: { percorso: string; nome: string };
   };
   rifiuto?: { il: string; da: "link" | "portale"; motivo?: string | null };
+  /** Le offerte sostituite, dalla più vecchia: le scrive il database, `il` è quando sono state cambiate. */
+  revisioni?: Array<{ offerta: { data: string; riferimento?: string; prezzi: Record<string, number> }; il: string; chi?: string }>;
 }
 
 /** La ditta ha detto di no e non ha mandato prezzi: non è più attesa. Un'offerta registrata dopo supera il rifiuto. */

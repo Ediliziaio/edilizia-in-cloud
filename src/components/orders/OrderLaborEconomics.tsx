@@ -1,5 +1,3 @@
-import { BudgetManodopera } from "./BudgetManodopera";
-import { tariffePersonaleVisibili } from "@/lib/authorization/consultazioniAccess";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useParametriCostoPersonale } from "@/hooks/useParametriCostoPersonale";
@@ -62,10 +60,6 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
   const pendingUnknown = canCheckPending === false || !!pendingReports?.isPending || !!pendingReports?.isError;
   const pending = pendingReports?.data ?? 0;
   const incomplete = internal.unpricedPeople > 0 || pending > 0 || pendingUnknown;
-  const mancanti = permessi.canEditOrders && !permessi.solaLettura && tariffePersonaleVisibili(permessi)
-    && permessi.canViewEmployees && !permessi.isLoading && parametri.isSuccess
-    ? righe.filter(r => r.employee && (r.cost_preventivo === null || laborAmount(r.cost_preventivo) === 0)) : [];
-  const perPersona = new Map(internal.people.map(p => [p.id, p]));
   const confronto = cedolini.data ? costoDaCedolini({
     persone: internal.people.map((p) => ({ id: p.id, ore: p.hours, costo: p.cost })),
     rapportini: cedolini.data.rapportini, cedolini: cedolini.data.cedolini,
@@ -116,15 +110,6 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
     </nav>
   );
   return <div id="section-manodopera-costi" className="scroll-mt-24 space-y-4">
-    {mancanti.length > 0 && <section className="rounded-xl border bg-card px-3 py-2">
-      <h3 className="text-sm font-semibold">{t("Completa manodopera")}</h3>
-      <p className="mb-2 text-xs text-muted-foreground">{t("Il costo previsto usa la tariffa pianificata o, se manca, quella della scheda. Le ore lavorate restano invariate.")}</p>
-      {mancanti.map(r => {
-        const persona = perPersona.get(r.employee_id);
-        return persona && <BudgetManodopera key={[orderId, r.id, r.phase_id, r.planned_hours, r.planned_hourly_rate].join(":")}
-          orderId={orderId} riga={r} nome={persona.name} tariffa={persona.rate?.amount ?? null} />;
-      })}
-    </section>}
     <RiquadroCommessa vista
       icona={<UsersRound className="h-5 w-5 text-primary" aria-hidden="true" />}
       titolo={t("Dipendenti e operai interni")} conteggio={internal.people.length}

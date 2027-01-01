@@ -178,7 +178,7 @@ export async function inviaDocumentoPersistente(input: {
       ...(i === 0 && righeViste && { righe_viste_telefono: righeViste }),
     };
     // Il server sa convertire HEIC: un browser che fallisce la conversione non perde l'originale.
-    const { lettura } = await preparaDocumento(originale).catch(() => ({
+    const { lettura } = await preparaDocumento(originale, {}).catch(() => ({
       lettura: originale,
     }));
     if (lettura !== originale) {

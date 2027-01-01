@@ -188,64 +188,78 @@ function ModificaIndirizzo({ orderId, indirizzo, onClose }: { orderId: string; i
   </Dialog>;
 }
 
-export function CantiereLogistica({ orderId, showSiteEquipment = true }: { orderId: string; showSiteEquipment?: boolean }) {
+export function IndirizzoCommessa({ orderId, compatto = false }: { orderId: string; compatto?: boolean }) {
   const t = useT();
-  const qc = useQueryClient();
   const perms = usePermissions();
-  const puoMezzi = (perms.canEditMezzi || perms.isAdmin) && !perms.solaLettura;
-  const vedeMezzi = perms.canViewMezzi === true || perms.isAdmin;
+  const icona = "size-10 p-0 md:size-8 [&_svg]:m-0 [&_svg]:size-4";
   const sede = useCompanyBase();
   const indirizzo = useIndirizzoCantiere(orderId);
   const cantiere = indirizzo.data;
   const distanze = useDistanzeCantieri([orderId]);
-  const { data: mezzi } = useMezziLavoro(orderId);
-  const togli = useAssegnaMezzoACommessa();
-  const [aperto, setAperto] = useState(false);
   const [modificaIndirizzo, setModificaIndirizzo] = useState(false);
 
   const strada = distanze.data?.[orderId];
   const indicazioni = linkIndicazioni(sede, cantiere);
   const tempo = durataViaggio(strada?.minuti);
-  const sulCantiere = mezzi?.sul_cantiere ?? [];
-  const montati = mezzi?.montati ?? [];
-  // Con le persone: solo chi lavora su tutta la commessa; quelli di una fase
-  // stanno dentro la fase.
-  const conTutti = (mezzi?.con_le_persone ?? []).filter((m) => m.fasi === null);
-
+  const percorso = strada && `${kmIt(strada.km)} km${tempo ? " · " + tempo : ""}`;
   return (
-    <section aria-label={t("Indirizzo e indicazioni")} className="space-y-2.5 rounded-2xl border bg-card p-3 sm:px-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 grow basis-full items-center max-md:basis-0 gap-2.5 sm:basis-56">
-          <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg max-md:hidden bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300"><MapPin className="size-4" /></span>
+    <section aria-label={t("Indirizzo e indicazioni")} className={compatto ? "min-w-0" : undefined}>
+      <div className={compatto ? "flex min-w-0 items-center gap-2" : "flex flex-wrap items-center justify-between gap-3"}>
+        <div className={compatto ? "flex min-w-0 items-start gap-1.5" : "flex min-w-0 grow basis-full items-center max-md:basis-0 gap-2.5 sm:basis-56"}>
+          {compatto ? <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-orange-700 dark:text-orange-300" /> : <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg max-md:hidden bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300"><MapPin className="size-4" /></span>}
           <div className="min-w-0">
-            <h3 className="text-[15px] font-bold leading-6">{t("Indirizzo del cantiere")}</h3>
+            <h3 className={compatto ? "sr-only" : "text-[15px] font-bold leading-6"}>{t("Indirizzo del cantiere")}</h3>
             {indirizzo.isError ? <p role="alert" className="text-sm text-muted-foreground">{t("Indirizzo non disponibile.")} <button type="button" onClick={() => void indirizzo.refetch()} className="underline">{t("Riprova")}</button></p>
-              : <p dir="auto" className="break-words text-[13px]">{indirizzo.isPending ? t("Carico l’indirizzo…") : cantiere?.indirizzo ?? t("Da inserire")}</p>}
-            {cantiere?.indirizzo && <p className={cn("text-xs tabular-nums text-muted-foreground", !strada && "max-md:hidden")}>
-              {strada ? <>{t("Stima dalla sede")} · <b className="font-medium text-foreground">{kmIt(strada.km)} km{tempo && ` · ${tempo}`}</b> {t("di sola andata")}</>
+              : <p dir="auto" className={cn("text-[13px] [overflow-wrap:anywhere]", compatto && "font-medium")}>{indirizzo.isPending ? t("Carico l’indirizzo…") : cantiere?.indirizzo ?? t("Da inserire")}</p>}
+            {cantiere?.indirizzo && <p className={cn("text-xs tabular-nums text-muted-foreground", !compatto && !strada && "max-md:hidden")}>
+              {strada && compatto ? <span title={`${t("Stima dalla sede")} · ${percorso} ${t("di sola andata")}`}>
+                <span className="sr-only">{t("Stima dalla sede")} · </span>{percorso}<span className="sr-only"> {t("di sola andata")}</span>
+              </span> : strada ? <>{t("Stima dalla sede")} · <b className="font-medium text-foreground">{percorso}</b> {t("di sola andata")}</>
                 : !sede ? t("Imposta la sede operativa per stimare la distanza.")
                   : cantiere.lat == null || cantiere.lng == null ? t("Imposta la posizione sulla mappa per stimare la distanza.")
                     : distanze.isFetching ? t("Calcolo il percorso dalla sede…") : t("Stima del percorso non disponibile.")}
             </p>}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2 max-md:flex-nowrap max-md:[&>*]:h-10">
+        <div className={compatto ? "flex shrink-0 items-center gap-1" : "flex flex-wrap gap-2 max-md:flex-nowrap max-md:[&>*]:h-10"}>
           {perms.canEditOrders && !perms.solaLettura && indirizzo.isSuccess && (
-            <Button size="sm" className={cn(cantiere?.indirizzo && "max-md:order-2 max-md:w-10 max-md:px-0")} aria-label={cantiere?.indirizzo ? t("Modifica indirizzo") : undefined} variant={cantiere?.indirizzo ? "outline" : "default"} onClick={() => setModificaIndirizzo(true)}>
-              <Pencil className={cn("mr-1.5 h-3.5 w-3.5", cantiere?.indirizzo && "max-md:mr-0")} aria-hidden />{cantiere?.indirizzo ? <span className="max-md:hidden">{t("Modifica indirizzo")}</span> : t("Inserisci indirizzo")}
+            <Button size="sm" title={cantiere?.indirizzo ? t("Modifica indirizzo") : t("Inserisci indirizzo")} className={compatto ? icona : cn(cantiere?.indirizzo && "max-md:order-2 max-md:w-10 max-md:px-0")} aria-label={cantiere?.indirizzo ? t("Modifica indirizzo") : undefined} variant={compatto ? "ghost" : cantiere?.indirizzo ? "outline" : "default"} onClick={() => setModificaIndirizzo(true)}>
+              {compatto && !cantiere?.indirizzo ? <Plus aria-hidden className="size-4" /> : <Pencil className={cn("mr-1.5 h-3.5 w-3.5", cantiere?.indirizzo && "max-md:mr-0")} aria-hidden />}<span className={compatto ? "sr-only" : undefined}>{cantiere?.indirizzo ? <span className="max-md:hidden">{t("Modifica indirizzo")}</span> : t("Inserisci indirizzo")}</span>
             </Button>
           )}
-          {indicazioni && <Button asChild size="sm" variant="outline">
-            <a href={indicazioni} target="_blank" rel="noopener noreferrer">
-              <Navigation className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />{t("Indicazioni")}
+          {indicazioni && <Button asChild size="sm" className={compatto ? icona : undefined} variant={compatto ? "ghost" : "outline"}>
+            <a title={t("Indicazioni")} href={indicazioni} target="_blank" rel="noopener noreferrer">
+              <Navigation className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /><span className={compatto ? "sr-only" : undefined}>{t("Indicazioni")}</span>
             </a>
           </Button>}
         </div>
       </div>
       {modificaIndirizzo && <ModificaIndirizzo orderId={orderId} indirizzo={cantiere} onClose={() => setModificaIndirizzo(false)} />}
+    </section>
+  );
+}
 
+export function CantiereLogistica({ orderId, showSiteEquipment = true, mostraIndirizzo = true }: { orderId: string; showSiteEquipment?: boolean; mostraIndirizzo?: boolean }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const perms = usePermissions();
+  const puoMezzi = (perms.canEditMezzi || perms.isAdmin) && !perms.solaLettura;
+  const vedeMezzi = perms.canViewMezzi === true || perms.isAdmin;
+  const { data: mezzi } = useMezziLavoro(orderId);
+  const togli = useAssegnaMezzoACommessa();
+  const [aperto, setAperto] = useState(false);
+  const sulCantiere = mezzi?.sul_cantiere ?? [];
+  const montati = mezzi?.montati ?? [];
+  // Con le persone: solo chi lavora su tutta la commessa; quelli di una fase
+  // stanno dentro la fase.
+  const conTutti = (mezzi?.con_le_persone ?? []).filter((m) => m.fasi === null);
+
+  if (!mostraIndirizzo && !showSiteEquipment && !conTutti.length) return null;
+  return (
+    <div className="space-y-2.5 rounded-2xl border bg-card p-3 sm:px-4">
+      {mostraIndirizzo && <IndirizzoCommessa orderId={orderId} />}
       {((showSiteEquipment && (sulCantiere.length > 0 || montati.length > 0 || puoMezzi)) || conTutti.length > 0) && (
-        <div className="flex flex-wrap items-center gap-1.5 border-t pt-2.5">
+        <div className={cn("flex flex-wrap items-center gap-1.5", mostraIndirizzo && "border-t pt-2.5")}>
           <Truck className="mr-0.5 h-4 w-4 shrink-0 text-teal-700" aria-hidden="true" />
           <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{showSiteEquipment ? t("Mezzi e attrezzi") : t("Al seguito della squadra")}</span>
           {sulCantiere.length === 0 && montati.length === 0 && conTutti.length === 0 && (
@@ -304,6 +318,6 @@ export function CantiereLogistica({ orderId, showSiteEquipment = true }: { order
       {puoMezzi && aperto && (
         <MettiMezzoDialog orderId={orderId} aperto={aperto} onAperto={setAperto} giaQui={new Set(sulCantiere.map((m) => m.id))} />
       )}
-    </section>
+    </div>
   );
 }

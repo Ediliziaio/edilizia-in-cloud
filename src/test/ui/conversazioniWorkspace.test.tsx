@@ -1,4 +1,4 @@
-import { cleanup,fireEvent,render,screen,waitFor } from '@testing-library/react';
+import { act,cleanup,fireEvent,render,screen,waitFor } from '@testing-library/react';
 import { afterEach,describe,expect,it,vi } from 'vitest';
 import { QueryClient,QueryClientProvider } from '@tanstack/react-query';
 import { ConversazioniWorkspace } from '@/components/conversazioni/ConversazioniWorkspace';
@@ -38,4 +38,20 @@ describe('nomi rate indipendenti dagli accordi',()=>{
  function Rata(){const [value,setValue]=useState('Saldo');return <NomeRata value={value} onChange={setValue} numero={1}/>;}
  it('offre una voce standard invece di obbligare a scrivere',()=>{render(<Rata/>);expect(screen.getByRole('combobox',{name:'Tipo di rata 1'})).toHaveTextContent('Saldo');expect(screen.queryByLabelText('Nome della rata 1')).toBeNull();});
  it('passa a una voce libera mantenendo il nome esistente',async()=>{render(<Rata/>);fireEvent.keyDown(screen.getByRole('combobox',{name:'Tipo di rata 1'}),{key:'ArrowDown'});fireEvent.click(await screen.findByRole('option',{name:'Voce libera'}));expect(screen.getByLabelText('Nome della rata 1')).toHaveValue('Saldo');fireEvent.change(screen.getByLabelText('Nome della rata 1'),{target:{value:'Dopo il collaudo concordato'}});expect(screen.getByLabelText('Nome della rata 1')).toHaveValue('Dopo il collaudo concordato');});
+});
+
+it("il rinnovo della conversazione non aggiunge una riga di caricamento allo storico", async () => {
+  const client = new QueryClient();
+  const a = adapter();
+  let fine!: (valore: { righe: MessaggioAziendale[]; altre: boolean }) => void;
+  a.messaggi = vi.fn().mockResolvedValueOnce({ righe: [m], altre: false })
+    .mockReturnValueOnce(new Promise(resolve => { fine = resolve; }));
+  render(<QueryClientProvider client={client}><ConversazioniWorkspace adapter={a} iniziale={p} onScrivi={vi.fn()} /></QueryClientProvider>);
+  const riga = await screen.findByText(m.testo!);
+  const rinnovo = client.invalidateQueries({ queryKey: ['filo-aziendale'] });
+  await waitFor(() => expect(a.messaggi).toHaveBeenCalledTimes(2));
+  expect(screen.queryByText('Caricamento messaggi…')).toBeNull();
+  expect(screen.getByText(m.testo!)).toBe(riga);
+  await act(async () => { fine({ righe: [m, {...m,id:'nuovo',testo:'Consegna confermata'}], altre: false }); await rinnovo; });
+  expect(await screen.findByText('Consegna confermata')).toBeVisible();
 });

@@ -4,9 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import type { CommissionContract } from "@/lib/orders/commissionContractDetails";
 
-const state = vi.hoisted(() => ({ fail: false }));
+const state = vi.hoisted(() => ({ fail: false, rinnovo: false, erroreUnita: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company-demo" } }) }));
-vi.mock("@/hooks/useCommesseGenerali", () => ({ useIncassiUnita: () => ({ data: { incassi: 0, permute: 0 }, isFetching: false }) }));
+vi.mock("@/hooks/useCommesseGenerali", () => ({ useIncassiUnita: () => ({ data: { incassi: 0, permute: 0 }, isEnabled: true, isPending: false, isFetching: state.rinnovo, isError: state.erroreUnita }) }));
 vi.mock("@/lib/orders/commissionContractDetails", async (original) => {
   const actual = await original<typeof import("@/lib/orders/commissionContractDetails")>();
   return { ...actual, loadCommissionContract: vi.fn(async () => {
@@ -28,7 +28,7 @@ function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}><MemoryRouter><CommissionContractDetails orderId="order-demo" /></MemoryRouter></QueryClientProvider>);
 }
-afterEach(() => { cleanup(); state.fail = false; vi.clearAllMocks(); });
+afterEach(() => { cleanup(); state.fail = state.rinnovo = state.erroreUnita = false; vi.clearAllMocks(); });
 
 describe("Popup contratto e incassi", () => {
   it("carica la commessa scelta per l'azienda corrente e separa incassi e provvigione", async () => {
@@ -51,4 +51,18 @@ describe("Popup contratto e incassi", () => {
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Riprova" })).toBeVisible();
   });
+});
+
+it("conserva il contratto durante il rinnovo degli incassi già letti", async () => {
+  state.rinnovo = true;
+  mount();
+  expect(await screen.findByRole("table")).toBeVisible();
+  expect(screen.queryByText(/Caricamento contratto/)).toBeNull();
+});
+
+it("non considera pari a zero gli incassi dell’unità se la lettura fallisce", async () => {
+  state.erroreUnita = true;
+  mount();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Contratto e incassi non disponibili");
+  expect(screen.queryByRole("table")).toBeNull();
 });

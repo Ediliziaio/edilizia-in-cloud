@@ -137,7 +137,7 @@ Deno.serve(async (req) => {
       });
 
       // ── Notifica in-app agli admin dell'azienda ──
-      if (esito.id) await avvisaFatturaRicevuta(supabase, azienda.company_id, esito.id, parsed);
+      if (esito.id) await avvisaFatturaRicevuta(supabase, azienda.company_id, esito.id, parsed, 1 + esito.altre);
 
       return new Response(
         JSON.stringify({ success: true, id: esito.id }),

@@ -327,6 +327,11 @@ export function clausoleStandard(
     { id: "firma", etichetta: "Valore della firma", testo: "La firma vale come conferma delle quantità eseguite in economia. Il rapporto non è una fattura." },
   ];
 }
+/** La richiesta a una ditta per dei lavori: stesse clausole, senza le parole della merce. Il testo scritto dall'azienda vince. */
+const RICHIESTA_LAVORI: Record<string, string> = {
+  "non-disponibili": "Le lavorazioni che non fate lasciatele vuote o segnatele come «non disponibile».",
+  "non-impegna": "Questa è una richiesta di prezzo: non è un contratto e non ci impegna ad affidare i lavori.",
+};
 /** Le clausole del documento con la scelta dell'azienda già applicata (testo compilato). */
 export function clausoleDocumento(
   d: DocumentoOperativo,
@@ -344,7 +349,7 @@ export function clausoleDocumento(
       return {
         ...c,
         attiva: scelta?.attiva !== false,
-        testo: compilaClausola(scelta?.testo?.trim() || c.testo, d),
+        testo: compilaClausola(scelta?.testo?.trim() || (d.tipo === "richiesta" && d.riguardaLavori && RICHIESTA_LAVORI[c.id]) || c.testo, d),
       };
     });
 }
@@ -397,7 +402,7 @@ export function dettagliDocumento(d: DocumentoOperativo): [string, string][] {
       ["Consegna richiesta", dataIt(d.consegna)],
       ["Rispondere entro", dataIt(d.scadenzaOfferta)],
       [
-        "Referente fornitore",
+        d.riguardaLavori ? "Referente della ditta" : "Referente fornitore",
         [d.referente, d.referenteEmail, d.referenteTelefono]
           .filter(Boolean)
           .join(" · "),

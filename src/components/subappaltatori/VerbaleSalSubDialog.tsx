@@ -54,7 +54,11 @@ type Originale = {
 type Storico = { id: string; created_at: string; pdf_sha256: string; accettato_il?: string | null; accettato_da?: string | null; accettazione_modo?: string | null };
 const MODI_ACCETTAZIONE: Record<string, string> = { carta: "firmato su carta", email: "per email", pec: "per PEC", portale: "dal portale" };
 const euro = (v: number) =>
-  Number(v).toLocaleString(intlCampo(), { style: "currency", currency: "EUR" });
+  Number(v).toLocaleString(intlCampo(), {
+    style: "currency", currency: "EUR",
+    // Senza "always" l'italiano scrive 1500,00 e 12.500,00 nello stesso riquadro (vedi lib/formatters).
+    useGrouping: "always" as unknown as boolean,
+  });
 async function invoca(body: Record<string, unknown>) {
   const r = await supabase.functions.invoke("genera-verbale-sal-sub", { body });
   if (r.error) {

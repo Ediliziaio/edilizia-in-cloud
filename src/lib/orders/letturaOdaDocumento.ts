@@ -37,7 +37,7 @@ export async function leggiDocumentoOda(file: File, companyId: string, parentSig
         if (native) return native;
       } catch (e) { if (signal.aborted) throw e; /* PDF non strutturato: stesso lettore assistito esistente. */ }
     }
-    const { lettura } = await preparaDocumento(file);
+    const { lettura } = await preparaDocumento(file, { signal });
     if (signal.aborted) throw signal.reason;
     const document_base64 = await inBase64(lettura);
     if (signal.aborted) throw signal.reason;

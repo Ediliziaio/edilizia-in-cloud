@@ -31,6 +31,7 @@ import { INTERA_COMMESSA, vociDelSubappalto, type AmbitoLavoro } from "@/lib/ord
 import { parseAssignmentAmount } from "@/lib/orders/assignmentAmounts";
 import { formatCurrency } from "@/lib/formatters";
 import { nonPartecipa, situazioneSubappalto, type RichiestaDaLavorazioni } from "@/lib/subappaltatori/richiesteDaLavorazioni";
+import { prossimoPassoSubappalto } from "@/lib/subappaltatori/prossimoPasso";
 import { prezziOfferta, riepilogoOfferta, type FontePrezzo } from "@/lib/subappaltatori/prezziOfferta";
 import { useListinoDittaVoci } from "@/hooks/useListinoDittaVoci";
 import type { RigaElencoLavori } from "@/lib/subappaltatori/contrattoSubappaltoHtml";
@@ -531,6 +532,25 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
   const richiesteDaInviare = registro.richieste.filter((r) => daInviare?.includes(r.id));
   const inBozza = elencoRichieste.filter((r) => !r.inviataIl && !r.offerta && !r.contrattoId);
 
+  const passo = disponibile ? prossimoPassoSubappalto(registro.richieste, datiContratti.data.contratti, new Map(righe.filter((r) => !r.interna).map((r) => [r.ambito.id, r.residua]))) : null;
+  const testoPasso = !passo ? "" : "contrattoId" in passo
+    ? passo.tipo === "firma" ? t("Il contratto {numero} non è ancora firmato: completa condizioni e firma.", { numero: passo.numero })
+      : t("Il contratto {numero} è firmato: quando i lavori avanzano, prepara il SAL.", { numero: passo.numero })
+    : passo.tipo === "prepara-contratto"
+      ? passo.n > 1 ? t("Hai {n} offerte complete: confrontale e prepara il contratto.", { n: passo.n }) : t("Offerta di {ditta} ricevuta: prepara il contratto.", { ditta: passo.ditta })
+    : passo.tipo === "completa-offerta" ? t("L’offerta di {ditta} ha voci senza prezzo: completala.", { ditta: passo.ditta })
+    : passo.tipo === "invia" ? passo.n > 1 ? t("Hai {n} richieste in bozza: inviale alle ditte.", { n: passo.n }) : t("La richiesta per {ditta} è in bozza: inviala.", { ditta: passo.ditta })
+    : t("Aspetti l’offerta di {ditta}: quando arriva, registrala.", { ditta: passo.ditta });
+  /** Porta nel punto giusto e basta: inviare, firmare o salvare resta un gesto di chi lavora. */
+  const vaiAlPasso = () => {
+    if (!passo) return;
+    if ("contrattoId" in passo) { apriContratto(passo.contrattoId); return; }
+    azzeraFiltri();
+    setFiltroSelezione(false);
+    setScheda("offerte");
+    setUltimaBozza(passo.richiestaId);
+  };
+
   return <section className="space-y-3" aria-label={t("Subappalto")}>
     <TestataSezione icona={<Handshake className="size-4" aria-hidden="true" />} titolo={t("Subappalto")} livello="h3"
       sotto={<>{t("Voci del computo nella selezione")} · {daRipartire.length} / {misurate.data.length}{!!coperte.length && <> · {t("Quantità già coperte, escluse dalla nuova richiesta")} · {coperte.length}</>}</>}
@@ -543,6 +563,10 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
       </>} />
         {!!senzaMisura.length && <p role="status" className="text-xs font-medium text-orange-800 dark:text-orange-300">{t("Completa le quantità nel riepilogo prima di chiedere un preventivo")} · {senzaMisura.length}</p>}
         {finestraAssegna}
+    {passo && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[13px]" role="note" aria-label={t("Prossimo passo")}>
+      <p className="min-w-0 flex-1 basis-56"><strong className="font-semibold">{t("Prossimo passo")}</strong> · {testoPasso}</p>
+      <Button size="sm" variant="outline" className="h-8" onClick={vaiAlPasso}>{"contrattoId" in passo ? t("Apri contratto") : t("Vai alla richiesta")}</Button>
+    </div>}
 
     <Tabs value={disponibile ? scheda : scheda === "offerte" ? "lavorazioni" : scheda}
       onValueChange={(valore) => { setUltimaBozza(undefined); setScheda(valore as SchedaSubappalto); }} activationMode="manual">
@@ -550,7 +574,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
         {disponibile && <TabsTrigger value="offerte" className="h-8 gap-1.5 px-2.5 py-0 text-xs"><Mail className="size-3.5 shrink-0" aria-hidden="true" />{t("Richieste d’offerta")}
           {registro.richieste.length > 0 && <span className="text-xs text-muted-foreground">{registro.richieste.length}</span>}</TabsTrigger>}
         <TabsTrigger value="lavorazioni" className="h-8 gap-1.5 px-2.5 py-0 text-xs"><ClipboardList className="size-3.5 shrink-0" aria-hidden="true" />{t("Lavorazioni")}</TabsTrigger>
-        <TabsTrigger value="contratti" className="h-8 gap-1.5 px-2.5 py-0 text-xs"><FileText className="size-3.5 shrink-0" aria-hidden="true" />{t("Contratti")}</TabsTrigger>
+        <TabsTrigger value="contratti" className="h-8 gap-1.5 px-2.5 py-0 text-xs"><FileText className="size-3.5 shrink-0" aria-hidden="true" />{t("Contratti e SAL")}</TabsTrigger>
       </TabsList>
       <TabsContent value="lavorazioni">{elenco || <p className="rounded-xl border border-dashed px-3 py-2.5 text-[13px] text-muted-foreground">{t("Seleziona una fase o una voce per vedere cosa affidare.")}</p>}</TabsContent>
       {disponibile && <TabsContent value="offerte" className="space-y-3">
@@ -739,6 +763,23 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
                   <span className="break-words">{v.descrizione}</span>
                   <span className="block text-xs text-muted-foreground">{[r.risposta!.escluse.includes(v.id) && t("La ditta non la fa"), r.risposta!.note[v.id]].filter(Boolean).join(" · ")}</span></li>)}
               </ul>}
+              {!!r.revisioni?.length && <section aria-label={t("Versioni precedenti")} className="rounded-lg border text-sm">
+                <h5 className="border-b px-3 py-2 text-xs font-semibold">{t("Versioni precedenti")}</h5>
+                <ul className="divide-y">{[...r.revisioni].reverse().map((v) => {
+                  const suo = riepilogoOfferta(r.righe, v.offerta.prezzi);
+                  return <li key={v.il}><details>
+                    <summary className="flex min-h-11 cursor-pointer items-center gap-x-2 px-3 py-2">
+                      <span className="min-w-0 flex-1 break-words">{t("Offerta del {data}", { data: dataIt(v.offerta.data) })}{v.offerta.riferimento && ` · ${v.offerta.riferimento}`}
+                        <span className="block text-xs text-muted-foreground">{v.chi ? t("Sostituita il {data} da {nome}", { data: dataIt(v.il), nome: v.chi }) : t("Sostituita il {data}", { data: dataIt(v.il) })}</span></span>
+                      <span className="shrink-0 text-right font-medium tabular-nums">{formatCurrency(suo.totale)}
+                        {suo.parziale && <span className="block text-xs font-normal text-muted-foreground">{t("{n} di {totale} voci quotate", { n: suo.quotate, totale: r.righe.length })}</span>}</span>
+                    </summary>
+                    <ul className="space-y-1 border-t bg-muted/25 px-3 py-2 text-xs">{r.righe.filter((x) => v.offerta.prezzi[x.id] != null || r.offerta?.prezzi[x.id] != null).map((x) =>
+                      <li key={x.id} className="flex justify-between gap-3"><span className="min-w-0 break-words">{x.descrizione}</span>
+                        <span className="shrink-0 tabular-nums">{v.offerta.prezzi[x.id] == null ? "—" : formatCurrency(v.offerta.prezzi[x.id])}{x.unita && ` / ${x.unita}`}</span></li>)}</ul>
+                  </details></li>;
+                })}</ul>
+              </section>}
               <ComputoSubappaltoAnteprima dati={r} richiesta={r} />
             </div>}
             {inModifica && contrattoId && <p role="status">{t("Un altro operatore ha collegato il contratto. L’offerta è ora in sola lettura.")}</p>}
