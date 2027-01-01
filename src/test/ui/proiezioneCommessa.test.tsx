@@ -15,9 +15,9 @@ const props = {
   cassa:true,registrati:92500,consumi:false,parziale:false,avanzamento:80,budget:88000,saldo:5000,
   foto:{acquisti:{dettaglio:[],impegno:3000,rientri:0},quadro:{oggi:"2027-04-30",rate:[],uscite:[]}} as unknown as Fotografia,
 };
-it("avverte subito, simula, azzera e non modifica il conto",()=>{
+it("avverte nel popup, simula, azzera e non modifica il conto",()=>{
   render(<ProiezioneCommessa {...props}/>);
-  expect(screen.getByText("Rischio di perdita")).toBeVisible();
+  expect(screen.queryByText("Rischio di perdita")).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:/Simulazione/}));
   fireEvent.change(screen.getByLabelText(/Ricavi/),{target:{value:"12000,50"}});
   expect(screen.getByText(/3.375,50/)).toBeVisible();
@@ -46,17 +46,11 @@ it("conserva le prove tra schede e azzera solo quella attiva",()=>{
   apri("Cassa");
   expect(screen.getByLabelText(/Ritardo incassi/)).toHaveValue("31");
 });
-it("lascia visibili rischio e simulazione con la previsione chiusa",()=>{
-  render(<ProiezioneCommessa {...props} maturato={<span>Margine maturato</span>} azioni={<button>Aggiorna</button>}/>);
-  const toggle = screen.getByRole("button",{name:/Previsione a fine lavori/});
-  expect(toggle).toHaveAttribute("aria-expanded","false");
-  expect(screen.getByText("Rischio di perdita")).toBeVisible();
-  expect(screen.getByText("Margine maturato")).not.toBeVisible();
-  expect(screen.getByRole("button",{name:"Simulazione"})).toBeVisible();
-  fireEvent.click(toggle);
-  expect(toggle).toHaveAttribute("aria-expanded","true");
+it("mostra solo il pulsante prima di aprire il popup",()=>{
+  render(<ProiezioneCommessa {...props} dettagli={<span>Margine maturato</span>}/>);
+  expect(screen.queryByText("Previsione a fine lavori")).toBeNull();
+  expect(screen.queryByText("Margine maturato")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Simulazione"}));
   expect(screen.getByText("Margine maturato")).toBeVisible();
-  expect(screen.getByRole("button",{name:"Aggiorna"})).toBeVisible();
-  fireEvent.click(toggle);
-  expect(screen.getByText("Margine maturato")).not.toBeVisible();
+  expect(screen.getByText("Previsione a fine lavori")).toBeVisible();
 });

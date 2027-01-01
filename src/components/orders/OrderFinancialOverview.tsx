@@ -1,11 +1,10 @@
 import { CostoPreventivoOrigine } from "./CostoPreventivoOrigine";
-import { useProvaCommessa } from "@/hooks/useProvaCommessa";
 import { ProiezioneCommessa, type ContestoProiezione } from "./ProiezioneCommessa";
 import { ImportiClienteCommessa } from "./ImportiClienteCommessa";
 import { importiClienteCommessa } from "@/lib/orders/importiClienteCommessa";
 import { Button } from "@/components/ui/button";
 import { ConsumiAcquisti } from "./ConsumiAcquisti";
-import { AttesaConto, type Lettura } from "./LetturaConto";
+import { AttesaConto, VistaConto, type Lettura } from "./LetturaConto";
 import { useAffidabilitaConto } from "@/hooks/useAffidabilitaConto";
 import { useMerceDaFatturare } from "@/hooks/useMerceDaFatturare";
 import { costiRegistrati, maturatoMenoCosti } from "@/lib/orders/baseMargine";
@@ -116,8 +115,6 @@ function Numeri(props: Props & {
 }) {
   const t = useT();
   const { totalAmount, vatRate, items, canViewAmounts, canViewMargins } = props;
-  // La rilettura sospende gli importi e smonta la proiezione, ma non la prova.
-  const sessione = useProvaCommessa();
   const [consumi, mostraConsumi] = useState(false);
   const [cassa, setCassa] = useState(false);
   const [ivaScelta, setIvaScelta] = useState(leggiConIva);
@@ -136,7 +133,11 @@ function Numeri(props: Props & {
   const quadro = canViewCosts ? props.quadro : null;
   if (!canViewAmounts && !canViewMargins) return null;
 
-  if (props.letturaConto && props.letturaConto.stato !== "pronto") return <AttesaConto lettura={props.letturaConto} />;
+  const chiaveVista = JSON.stringify([props.letturaConto?.ambitoEconomico, props.orderId, props.leggiConsumi, props.proiezione?.cassa, canViewAmounts, canViewMargins, canViewCosts]);
+  if (props.letturaConto && props.letturaConto.stato !== "pronto") {
+    const avviso = <AttesaConto lettura={props.letturaConto} />;
+    return props.letturaConto.stato === "attesa" ? <VistaConto key={chiaveVista} attesa>{avviso}</VistaConto> : avviso;
+  }
   const registrati = costiRegistrati(actual.costs, actual.purchases, impegni.data);
   if (props.controlli && impegni.isSuccess && registrati == null && !isPending && !isError) return (
     <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border p-4 text-sm">
@@ -288,12 +289,7 @@ function Numeri(props: Props & {
   const dettaglioFasi = verificaFasi || previsto.lavorazioniSenzaPrevisto > 0 || previsto.senzaFaseIncompleto || !numeri.previsto;
   const dettagli = andamento && verifiche && (
     <section aria-label={t("Importi")} className="border-t text-xs">
-      {props.proiezione && props.letturaConto?.foto && realeReady && registrati != null ?
-        <ProiezioneCommessa sessione={sessione} maturato={maturato} azioni={azioni} {...props.proiezione} key={props.letturaConto.ambitoEconomico + props.orderId}
-          ordine={props.orderId} ambito={props.letturaConto.ambitoEconomico ?? ""} foto={props.letturaConto.foto}
-          avanzamento={props.chiusa ? 100 : props.avanzamentoPct ?? null} ricavo={actual.revenue} registrati={registrati}
-          budget={budgetCompleto ? numeri.previsto?.costo ?? null : null}
-          saldo={saldo} consumi={!!props.leggiConsumi} parziale={!!daVerificare || quality.status !== "ready"} /> : <div className="space-y-2 pt-2">{maturato}{azioni}</div>}
+      <div className="space-y-2 pt-2">{maturato}{azioni}</div>
       {verificaBudget && <details className="mt-1 rounded-lg border border-amber-200 bg-amber-50/60 px-3 text-xs dark:border-amber-800 dark:bg-amber-950/20">
         <summary className="cursor-pointer py-3 font-semibold text-amber-900 dark:text-amber-200">
           {t("Budget da completare")} · {t("Verifica dati")}
@@ -344,13 +340,20 @@ function Numeri(props: Props & {
   );
 
   return (
-    <PannelloNumeri appendice={dettagli} label={t("Riepilogo economico commessa")} className="commessa-financial-overview" suUnaRiga={props.suUnaRiga}
+    <VistaConto key={chiaveVista} attesa={false}>
+    <PannelloNumeri appendice={props.proiezione ? null : dettagli} label={t("Riepilogo economico commessa")} className="commessa-financial-overview" suUnaRiga={props.suUnaRiga}
       testata={(riduci) => <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-x-4">
         <h2 className="text-sm font-semibold">{t("La commessa in numeri")}</h2>
         {!mostraCassa && conImpegni && distinzioneDisponibile && <button type="button" onClick={props.onOpenOrders ?? props.onOpenCosts ?? props.onOpenEconomics}
           className="inline-flex min-h-6 items-center gap-0.5 text-xs font-semibold tabular-nums text-[color:var(--blu)] underline-offset-2 hover:underline max-sm:order-last max-sm:px-1">{t("Ordini aperti · imponibile {importo}", {importo:formatCurrency(impegno)})}<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></button>}
         <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
         {props.onOpenStatement && canViewAmounts && canViewMargins && canViewCosts && <button type="button" onClick={props.onOpenStatement} aria-haspopup="dialog" title={t("Conto economico")} className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium hover:border-slate-400 max-sm:w-8 max-sm:justify-center max-sm:px-0 dark:border-white/30 dark:bg-transparent"><Table2 className="h-3.5 w-3.5 sm:hidden" aria-hidden="true" /><span className="max-sm:sr-only">{t("Conto economico")}</span></button>}
+      {props.andamento && verifiche && props.proiezione && props.letturaConto?.foto && realeReady && registrati != null &&
+        <ProiezioneCommessa dettagli={dettagli} {...props.proiezione} key={props.letturaConto.ambitoEconomico + props.orderId}
+          ordine={props.orderId} ambito={props.letturaConto.ambitoEconomico ?? ""} foto={props.letturaConto.foto}
+          avanzamento={props.chiusa ? 100 : props.avanzamentoPct ?? null} ricavo={actual.revenue} registrati={registrati}
+          budget={budgetCompleto ? numeri.previsto?.costo ?? null : null}
+          saldo={saldo} consumi={!!props.leggiConsumi} parziale={!!daVerificare || quality.status !== "ready"} />}
         {canViewAmounts && !mostraCassa && <VisteElenco label={t("Importi: con o senza IVA")} valore={conIva ? "con" : "senza"} onCambia={v => cambiaIva(v === "con")}
           viste={[{ id: "con", nome: t("Con IVA") }, { id: "senza", nome: t("Senza IVA") }]} />}
         {canViewAmounts && canViewMargins && <VisteElenco label={t("La commessa in numeri")} valore={mostraCassa ? "cassa" : "economia"} onCambia={v => setCassa(v === "cassa")}
@@ -454,6 +457,7 @@ function Numeri(props: Props & {
         </>}
       </div>
     </PannelloNumeri>
+    </VistaConto>
   );
 }
 

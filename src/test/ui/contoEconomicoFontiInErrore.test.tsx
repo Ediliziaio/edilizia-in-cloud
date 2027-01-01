@@ -31,7 +31,7 @@ vi.mock("@/hooks/useCostoPrevistoCommessa", () => ({ useCostoPrevistoCommessa: (
 vi.mock("@/hooks/useCostiDirettiPerTipo", () => ({ leggiSalIncluso: vi.fn(), scartoDiretti: () => 0,
   useCostiDirettiPerTipo: () => ok({}), useCostiDirettiPerVoce: () => ({ ...ok({}), personale: [] as never[] }) }));
 vi.mock("@/hooks/useMerceDaFatturare", () => ({ useMerceDaFatturare: () => ({ ...m.merce, refetch: m.rileggi }) }));
-vi.mock("@/hooks/useImpegniAcquisti", () => ({ useImpegniAcquisti: () => ok({ impegno: 0, registrato: 0, dateOrdini: [], dettaglio: [] }) }));
+vi.mock("@/hooks/useImpegniAcquisti", () => ({ useImpegniAcquisti: () => ok({ impegno: 0, registrato: 300, dateOrdini: [], dettaglio: [] }) }));
 vi.mock("@/hooks/useOrderControlTasks", () => ({ useOrderControlTasks: () => ({ controls: [] as never[], controlsToCreate: [] as never[], isError: false, isLoading: false }) }));
 vi.mock("@/hooks/controlloGestione/useCompanyStructure", () => ({ useCompanyStructure: () => ok(undefined) }));
 vi.mock("@/components/orders/QuadroPagamentiCommessa", () => ({ useQuadroPagamenti: () => ok(null) }));
@@ -100,4 +100,21 @@ it("dati di fase in errore: nessun documento, messaggio con «Riprova» che rile
   await waitFor(() => expect(m.dossier).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(m.toast).toHaveBeenCalledTimes(2));
   expect(m.anteprima).not.toHaveBeenCalled();
+});
+
+it("conserva il conto durante il refresh e lo nasconde se cambiano i permessi", () => {
+  const client = new QueryClient();
+  const vista = (stato: "attesa" | "pronto") => (
+    <QueryClientProvider client={client}><MemoryRouter>
+      <OrderEconomicsSummary orderId="o" totalAmount={1000} vatRate={22} items={[]} collectedAmount={0} avanzamentoPct={20}
+        letturaConto={{ stato, ambitoEconomico: "A", aggiorna: vi.fn(async () => {}) }} />
+    </MemoryRouter></QueryClientProvider>
+  );
+  const { rerender } = render(vista("pronto"));
+  const ricavi = screen.getByRole("region", { name: "Ricavi" });
+  rerender(vista("attesa"));
+  expect(screen.getByRole("region", { name: "Ricavi" })).toBe(ricavi);
+  m.importi = false;
+  rerender(vista("attesa"));
+  expect(screen.queryByRole("region", { name: "Ricavi" })).toBeNull();
 });

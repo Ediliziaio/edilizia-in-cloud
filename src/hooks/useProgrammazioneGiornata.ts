@@ -1485,7 +1485,7 @@ export function chiaveMeteo(p: Punto): string {
  * The week only presents current, authorized native snapshots. Browser drafts
  * predate actor attribution and cannot certify a programme for another view.
  */
-export function useGiornatePreparate(companyId: string | null, giorni: string[], nelDatabase: boolean, mensile=false) {
+export function useGiornatePreparate(companyId: string | null, giorni: string[], nelDatabase: boolean, mensile=false, uso: "verifica" | "vista" = "verifica") {
   const auth = useAuth();
   const permissions = usePermissions();
   const identityPending = !auth.user?.id || !companyId || permissions.isLoading;
@@ -1540,9 +1540,11 @@ export function useGiornatePreparate(companyId: string | null, giorni: string[],
     : !nativeAvailable ? new Error("Per verificare la settimana è necessario il database della programmazione. Le bozze del browser non vengono usate.") : null;
   return giorni.map((g, k) => {
     const query = r[k];
-    const confirmed = enabled && !query?.isFetching && !query?.isError && query?.isSuccess;
-    const data = confirmed ? query.data : null;
-    return { giorno: g, giornata: data ?? null, caricamento: !!identityPending || enabled && !!query?.isFetching,
+    // Solo calendario e lavagna mantengono la versione già letta in questa vista.
+    // Condivisione e copie attendono sempre la conferma del server.
+    const attesa = !!query?.isFetching && (uso === "verifica" || !query.isFetchedAfterMount);
+    const data = enabled && !attesa && query?.isSuccess && !query.isPlaceholderData ? query.data : null;
+    return { giorno: g, giornata: data ?? null, caricamento: !!identityPending || enabled && attesa,
       errore: scopeError ?? query?.error ?? null, versione: data?.versione ?? 0 };
   });
 }

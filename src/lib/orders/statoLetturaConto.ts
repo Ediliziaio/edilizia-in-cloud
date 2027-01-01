@@ -10,7 +10,8 @@ export function fonteConto(k: readonly unknown[], ordine: string, azienda: strin
   if (nome === "order_work_phases") return k[1] === ordine && (k[2] == null || k[2] === azienda);
   if (fontiOrdine.has(nome)) return k[1] === ordine;
   if (fontiAzienda.has(nome)) return k[1] === azienda && k[2] === ordine;
-  if (nome === "ordine-fatture") return k[1] === ordine && k[2] === azienda;
+  // La verifica SDI aggiorna solo gli esiti di invio, non gli importi.
+  if (nome === "ordine-fatture") return k[1] === ordine && k[2] === azienda && k[3] !== "trasmissione";
   if (nome === "orders") return k[1] === "detail" && k[2] === ordine && (k[3] == null || k[3] === azienda);
   return ((nome === "order-supplier-payments" && k[1] === "quadro") ||
     (nome === "company-costs" && k[1] === "commessa-diretti")) && k[2] === ordine && k[3] === azienda;
@@ -25,7 +26,9 @@ export function statoLetturaConto(client: QueryClient, ordine: string, azienda: 
     const s = q.state;
     if (s.fetchStatus === "paused") return "offline";
     if (s.status === "error" && s.fetchStatus === "idle") return "errore";
-    if (s.isInvalidated || s.fetchStatus !== "idle" || s.status === "pending") attesa = true;
+    // Un controllo periodico (es. fatture ogni 15 s) mantiene valida la lettura
+    // precedente. Una modifica esplicita invece invalida le fonti fino a fine lettura.
+    if (s.isInvalidated || s.status !== "success") attesa = true;
   }
   return attesa ? "attesa" : "pronto";
 }

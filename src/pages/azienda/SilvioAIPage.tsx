@@ -1776,7 +1776,7 @@ export function MemoriaSilvioDialog({
   companyId?: string;
 }) {
   const t = useT();
-  const { data: facts = [], isPending, isFetching, isError, refetch } = useQuery({
+  const { data: facts = [], isPending, isFetching, isFetchedAfterMount, isError, refetch } = useQuery({
     retry: false,
     queryKey: ["silvio-brain-facts", companyId],
     enabled: open && !!companyId,
@@ -1819,7 +1819,7 @@ export function MemoriaSilvioDialog({
         <div className="max-h-[60vh] overflow-y-auto space-y-2">
           {!companyId ? (
             <p role="alert" className="py-6 text-center text-sm">{t("Azienda non disponibile.")}</p>
-          ) : isPending || isFetching ? (
+          ) : isPending || (isFetching && !isFetchedAfterMount) ? (
             <div role="status" className="py-6 text-center text-sm text-slate-400">{t("Carico la memoria…")}</div>
           ) : isError ? (
             <div className="space-y-3 py-6 text-center text-sm">
