@@ -206,12 +206,12 @@ All colors MUST be HSL.
     --secondary-foreground: 0 0% 100%;
 
     --muted: 216 20% 96%;
-    --muted-foreground: 215 16% 47%;
+    --muted-foreground: 215 17% 42%;
 
     --accent: 214 50% 96%;
     --accent-foreground: 214 52% 25%;
 
-    --destructive: 0 84% 60%;
+    --destructive: 0 76% 50%;
     --destructive-foreground: 0 0% 100%;
 
     --success: 142 76% 36%;
@@ -1185,6 +1185,17 @@ html .react-flow .react-flow__edges svg {
   [role="dialog"] :is(.max-sm\:text-\[9px\], .max-sm\:text-\[10px\], .max-md\:text-\[9px\], .max-md\:text-\[10px\]) {
     font-size: 11px;
   }
+}
+
+/* Schermi senza mouse: i comandi che compaiono al passaggio del puntatore (elimina allegato,
+   sposta pagina, modifica voce…) col dito non si vedevano mai. Si mostrano sempre; le icone
+   solo decorative e le barre che si aprono in un altro modo (pointer-events-none) restano
+   nascoste. Due regole separate: un browser senza :has() scarterebbe anche la prima. */
+@media (hover: none) {
+  :is(button, a, [role="button"]).opacity-0[class*="group-hover"][class*=":opacity-100"]:not(.pointer-events-none) { opacity: 1; }
+}
+@media (hover: none) {
+  .opacity-0[class*="group-hover"][class*=":opacity-100"]:not(.pointer-events-none):has(button, a[href]) { opacity: 1; }
 }
 
 /* Telefono: la finestra è una pagina intera (dialog.tsx, FOGLIO_MOBILE) e i suoi bottoni
