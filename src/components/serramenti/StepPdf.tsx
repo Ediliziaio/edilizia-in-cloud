@@ -70,6 +70,7 @@ export function StepPdf({ progettoId, detail, onIndietro, onVaiAlPasso, onCondiz
 
   // PDF nativo A4 client-side (@react-pdf/renderer, code-split via dynamic import)
   const { downloadPDF, previewPDF, isGenerating: isGeneratingPdf } = useSerramentoPDF();
+  const [scaricato, setScaricato] = useState(0);
   const { data: template } = useTemplatePdf();
   // Il modello del documento: quello congelato nel preventivo, se è stato fatto con un modello della libreria,
   // altrimenti quello dell'azienda — lo stesso che userà il PDF (resolveSrDocumentTemplate).
@@ -83,7 +84,9 @@ export function StepPdf({ progettoId, detail, onIndietro, onVaiAlPasso, onCondiz
   const [conPassi, setConPassi] = useState(() => localStorage.getItem("sr_pdf_con_passi") !== "no");
   const ricorda = (chiave: string, acceso: boolean) => { try { localStorage.setItem(chiave, acceso ? "si" : "no"); } catch { /* memoria piena o spenta: vale per questa volta */ } };
   const handleDownloadNative = () => {
-    void downloadPDF({ detail, template: template ?? null, company: company ?? null, useFreshTemplate: true, senzaPrezzi: copia === "senza", senzaData: !conData, senzaPassi: !conPassi });
+    // La copia senza prezzi è per il tecnico: non è il preventivo che va al cliente.
+    void downloadPDF({ detail, template: template ?? null, company: company ?? null, useFreshTemplate: true, senzaPrezzi: copia === "senza", senzaData: !conData, senzaPassi: !conPassi })
+      .then((r) => { if (r.ok && copia !== "senza") setScaricato((n) => n + 1); });
   };
   const handlePreviewNative = () => {
     void previewPDF({ detail, template: template ?? null, company: company ?? null, useFreshTemplate: true, senzaPrezzi: copia === "senza", senzaData: !conData, senzaPassi: !conPassi });
@@ -426,6 +429,7 @@ export function StepPdf({ progettoId, detail, onIndietro, onVaiAlPasso, onCondiz
           validityDays={p.valido_fino_giorni ?? 15}
           pdfDisponibile={ready}
           onIndietro={onIndietro}
+          scaricato={scaricato}
           disabled={!ready || motiviSoloInvio.length > 0}
           disabledReason={t("Completa prima: {elenco}", { elenco: [...mancano.map((c) => c.breve), ...motiviSoloInvio].map((voce) => t(voce ?? "")).join(", ") })}
           // In firma le condizioni ci sono sempre: il preventivo firmato è il contratto.

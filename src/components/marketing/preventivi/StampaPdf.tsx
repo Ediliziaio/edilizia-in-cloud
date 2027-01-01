@@ -15,11 +15,18 @@ import { FINESTRA_DOCUMENTO, TestataDocumento } from "@/components/shared/Finest
 
 const PdfViewer = lazy(() => import("@/components/ui/pdf-viewer").then(m => ({ default: m.PdfViewer })));
 
-type Documento = { nome: string; nomeFile: string; blob: Blob; url: string };
+/** Per chi lavora, non per il cliente: scaricarle non vuol dire averlo mandato. */
+const COPIE_INTERNE = ["senza-prezzi", "tecnica", "elenco-prezzi"];
+
+type Documento = { nome: string; nomeFile: string; blob: Blob; url: string; perCliente: boolean };
 export type DocumentoFirmato = { nome: string; nota?: string; apri: () => Promise<PdfPronto> | void };
 
 /** «Stampa PDF»: si sceglie la versione, si guarda, e da lì si stampa o si scarica. Non invia niente al cliente. */
-export function StampaPdf({ r, firmati = [] }: { r: UnifiedRow; firmati?: DocumentoFirmato[] }) {
+export function StampaPdf({ r, firmati = [], onScaricato }: {
+  r: UnifiedRow; firmati?: DocumentoFirmato[];
+  /** È uscita una copia del preventivo per il cliente. */
+  onScaricato?: () => void;
+}) {
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const [inCorso, avvia] = useState(false);
@@ -31,13 +38,15 @@ export function StampaPdf({ r, firmati = [] }: { r: UnifiedRow; firmati?: Docume
   useEffect(() => () => { if (url) revokePdfPreviewUrl(url); }, [url]);
   if (!effectiveCompany || !user) return null;
 
-  const prepara = async (nome: string, genera: () => Promise<PdfPronto>) => {
+  const prepara = async (nome: string, genera: () => Promise<PdfPronto>, perCliente = false) => {
     avvia(true);
     const avviso = toast.loading(t("Preparo il PDF…"));
     try {
       const pronto = await genera();
       toast.dismiss(avviso);
-      if (pronto && montato.current) mostra({ nome, ...pronto, url: createPdfPreviewUrl(pronto.blob) });
+      // Il fotovoltaico passa dalla stampa del browser: il PDF è già uscito da lì.
+      if (!pronto && perCliente && montato.current) onScaricato?.();
+      if (pronto && montato.current) mostra({ nome, perCliente, ...pronto, url: createPdfPreviewUrl(pronto.blob) });
     } catch (e) {
       toast.error(t("PDF non generato"), { id: avviso, description: e instanceof Error ? t(e.message) : undefined });
     } finally {
@@ -81,7 +90,7 @@ export function StampaPdf({ r, firmati = [] }: { r: UnifiedRow; firmati?: Docume
           <DropdownMenuLabel className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Scegli la versione")}</DropdownMenuLabel>
           {versioniPdf(r.tipo).map((v) => (
             <DropdownMenuItem key={v.chiave} className="items-start gap-2.5"
-              onSelect={() => void prepara(t(v.nome), () => generaPdfDalPopup({ tipo: r.tipo, id: r.id, numero: r.numero, versione: v.chiave, azienda: effectiveCompany, utenteId: user.id }))}>
+              onSelect={() => void prepara(t(v.nome), () => generaPdfDalPopup({ tipo: r.tipo, id: r.id, numero: r.numero, versione: v.chiave, azienda: effectiveCompany, utenteId: user.id }), !COPIE_INTERNE.includes(v.chiave))}>
               <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <span>{t(v.nome)}<span className="block text-xs text-muted-foreground">{t(v.nota)}</span></span>
             </DropdownMenuItem>
@@ -101,7 +110,7 @@ export function StampaPdf({ r, firmati = [] }: { r: UnifiedRow; firmati?: Docume
               <Button asChild variant="outline">
                 <a href={documento.url} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-1.5 size-4" />{t("Apri in una nuova scheda")}</a>
               </Button>
-              <Button variant="outline" onClick={() => void salvaDocumento(documento.blob, documento.nomeFile)}><Download className="mr-1.5 size-4" />{t("Scarica")}</Button>
+              <Button variant="outline" onClick={() => void salvaDocumento(documento.blob, documento.nomeFile).then((ok) => { if (ok && documento.perCliente) onScaricato?.(); })}><Download className="mr-1.5 size-4" />{t("Scarica")}</Button>
               <Button className="max-md:hidden" onClick={stampa}><Printer className="mr-1.5 size-4" />{t("Stampa")}</Button>
             </DialogFooter>
           </DialogContent>
