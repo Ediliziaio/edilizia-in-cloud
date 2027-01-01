@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-const SQL = readFileSync("supabase/migrations/20300217090000_avviso_fatture_unico.sql", "utf8").replace(/^set local.*$/gm, "");
+const SQL = readFileSync("supabase/migrations/20300217093000_avviso_fatture_unico.sql", "utf8").replace(/^set local.*$/gm, "");
 const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
 const [AZ, ANNA, BRUNO, SPENTO, COMMESSA] = [1, 2, 3, 4, 5].map(id);
 let db: PGlite;
