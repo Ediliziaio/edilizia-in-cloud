@@ -12,6 +12,7 @@
  * Regola del margine (la stessa dei moduli): con una voce venduta senza costo il
  * margine non si conosce e resta `null` («—»), non il 100%.
  */
+import { moltiplicatoreProgressivo, voceProgressivaInclusa, type ProgressioneVoce } from "@/lib/preventivi/progressioneVoce";
 import { calcolaQuoteIva, leggiIvaMista } from "@/lib/orders/ivaMista";
 import { calcDetraibile, superaMassimale } from "@/lib/preventivi/incentivi";
 import { leggiEsigenze } from "@/lib/preventivatore/esigenze";
@@ -28,6 +29,7 @@ import {
 
 /** Una voce del computo, ridotta ai campi che hanno in comune gli otto moduli. */
 export interface VoceComputoAnteprima {
+  progressione_dati?: ProgressioneVoce | null;
   id: string;
   capitolo_nome: string;
   descrizione: string;
@@ -144,15 +146,7 @@ export function anteprimaComputo(
   const prezzoManuale = progetto.prezzo_manuale ?? null;
 
   const totali = calcoli.calcTotaliComputo(
-    voci.map((v) => ({
-      capitolo_nome: v.capitolo_nome || "Generale",
-      quantita: v.quantita,
-      prezzo_unitario: v.prezzo_unitario,
-      sconto_pct: v.sconto_pct,
-      costo_materiali: v.costo_materiali,
-      costo_manodopera: v.costo_manodopera,
-      opzionale: v.opzionale,
-    })),
+    voci,
     { sconto_pct: scontoPct, iva_pct: ivaPct, prezzo_manuale: prezzoManuale, prezzo_manuale_iva_mista: progetto.prezzo_manuale_iva_mista ?? null },
   );
 
@@ -163,11 +157,16 @@ export function anteprimaComputo(
     const capitolo = v.capitolo_nome || "Generale";
     if (!perCapitolo.has(capitolo)) { perCapitolo.set(capitolo, []); ordine.push(capitolo); }
     const costoUnitario = Math.max(0, numero(v.costo_materiali)) + Math.max(0, numero(v.costo_manodopera));
-    const costoRiga = costoUnitario * Math.max(0, numero(v.quantita));
+    const costoRiga = costoUnitario * (v.progressione_dati?.basePrezzo === "corpo"
+      ? moltiplicatoreProgressivo(v.quantita, "corpo") ?? 1 : Math.max(0, numero(v.quantita)));
+    const trattamento = v.progressione_dati?.trattamento;
+    const stato = v.opzionale || !voceProgressivaInclusa(v.progressione_dati) ? "opzionale, non nel totale"
+      : trattamento === "compreso" ? "già compresa" : trattamento === "omaggio" ? "omaggio"
+      : v.progressione_dati?.basePrezzo === "corpo" ? "a corpo" : null;
     perCapitolo.get(capitolo)!.push({
       id: v.id,
       titolo: v.descrizione?.trim() || "Voce senza descrizione",
-      dettaglio: [v.ambiente?.trim(), v.opzionale === true ? "opzionale, non nel totale" : null, numero(v.sconto_pct) > 0 ? `sconto ${percentuale(numero(v.sconto_pct))}%` : null]
+      dettaglio: [v.ambiente?.trim(), stato, numero(v.sconto_pct) > 0 ? `sconto ${percentuale(numero(v.sconto_pct))}%` : null]
         .filter(Boolean).join(" · ") || null,
       quantita: numero(v.quantita),
       unita: v.unita_misura,
@@ -176,7 +175,7 @@ export function anteprimaComputo(
       descrizione: descrizioneBreve(v.descrizione_estesa, 200),
       prezzoUnitario: v.prezzo_unitario ?? null,
       totale: calcoli.calcRigaImporto(v),
-      costo: costoRiga > 0 ? costoRiga : null,
+      costo: opzioni.conImpresa !== false && costoRiga > 0 ? costoRiga : null,
     });
   }
   const gruppi: GruppoAnteprima[] = ordine.map((capitolo) => ({

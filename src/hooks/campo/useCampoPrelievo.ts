@@ -122,7 +122,27 @@ export function useCampoCantieriPrelievo(companyId: string, enabled: boolean) {
   });
 }
 
+export type DaRendere = CampoRpc["campo_magazzino_da_rendere"]["Returns"][number];
+
+/** Il materiale uscito per il cantiere che può ancora tornare in magazzino. */
+export function useCampoDaRendere(companyId: string, cantiereId: string, enabled: boolean) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["campo-da-rendere", companyId, cantiereId, user?.id],
+    enabled: !!user?.id && !!companyId && !!cantiereId && enabled,
+    staleTime: 0,
+    // Chi non può riportare riceve un rifiuto: riprovare non cambia niente.
+    retry: (volte, errore) => (errore as { code?: string }).code !== "42501" && volte < 2,
+    queryFn: async ({ signal }): Promise<DaRendere[]> => {
+      const { data, error } = await supabase.rpc("campo_magazzino_da_rendere", { p_azienda: companyId, p_cantiere: cantiereId }).abortSignal(signal);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
 interface PrelievoRow extends PrelievoEsito {
+  tipo: "prelievo" | "reso";
   data: string;
   righe: RigaPrelievo[];
   note: string | null;
@@ -141,7 +161,7 @@ export function useMieiPrelievi(companyId: string, enabled = true) {
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
         .from("prelievi_campo")
-        .select("id, data, stato, righe, note, order_id, ddt_richiesto, documento_numero, motivo_rifiuto")
+        .select("id, tipo, data, stato, righe, note, order_id, ddt_richiesto, documento_numero, motivo_rifiuto")
         .eq("company_id", companyId)
         .eq("operaio_id", user!.id)
         .order("data", { ascending: false })

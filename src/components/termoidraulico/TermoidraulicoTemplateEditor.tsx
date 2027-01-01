@@ -690,19 +690,12 @@ export function TermoidraulicoTemplateEditor({ embedded = false, localModule }: 
       )}
 
       {/* ── CTA: genera la bozza dei testi con l'AI ───────────────── */}
-      <div className="rounded-xl border border-orange-200 bg-orange-50 p-4 dark:border-orange-900/40 dark:bg-orange-950/30">
+      <div className={localModule ? "flex justify-end" : "rounded-xl border border-orange-200 bg-orange-50 p-4 dark:border-orange-900/40 dark:bg-orange-950/30"}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-500 text-white">
-              <Wand2 className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold">{localModule ? t("Testi pronti per questo intervento") : t("Scrivi il template con l’AI")}</p>
-              <p className="text-[12px] text-muted-foreground">
-                {localModule ? t("Personalizza testi e immagini delle singole pagine, poi verifica il PDF a destra.") : t("Genera una bozza dei testi, poi rifinisci e salva.")}
-              </p>
-            </div>
-          </div>
+          {!localModule && <div>
+            <p className="text-sm font-semibold">{t("Prepara i testi del modello con l’AI")}</p>
+            <p className="text-xs text-muted-foreground">{t("Genera una bozza dei testi, poi rifinisci e salva.")}</p>
+          </div>}
           {!localModule && <Button
             type="button"
             onClick={() => setAiOpen(true)}
@@ -737,7 +730,7 @@ export function TermoidraulicoTemplateEditor({ embedded = false, localModule }: 
                 className="h-8 w-full gap-1.5 bg-orange-500 hover:bg-orange-600"
               >
                 <Eye className="h-3.5 w-3.5" />
-                {t("Anteprima live")}
+                {t("Anteprima interattiva")}
               </Button>
               <Button
                 type="button"
@@ -778,7 +771,7 @@ export function TermoidraulicoTemplateEditor({ embedded = false, localModule }: 
                 className="gap-1.5 bg-orange-500 hover:bg-orange-600"
               >
                 {upsert.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                {localModule ? t("Salva modello") : t("Salva template")}
+                {t("Salva modello")}
               </Button>
             </div>
           </TemplateEditorSaveBar>

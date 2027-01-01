@@ -35,6 +35,12 @@ export default function OfflineBanner(): JSX.Element | null {
 
   useEffect(() => syncQueue.on("processed", (esito) => {
     if (!esito || esito.companyId !== companyId || esito.userId !== user?.id) return;
+    if (esito.tipo === "reso") {
+      aggiornaPrelieviCampo(queryClient, esito);
+      if (esito.stato === "rifiutato") toast.info(t("Reso rifiutato"));
+      else toast.success(esito.stato === "richiesto" ? t("Reso inviato al magazzino") : t("Materiale rientrato in magazzino"));
+      return;
+    }
     if (esito.tipo === "prelievo") {
       aggiornaPrelieviCampo(queryClient, esito);
       if (esito.errore) toast.error(t("Controlla il prelievo"), { description: esito.errore });

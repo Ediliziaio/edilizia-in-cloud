@@ -19,6 +19,7 @@ export type SyncItemType =
   | "fine_giornata_materiali"
   | "rapportino"
   | "prelievo"
+  | "reso"
   | "avanzamento"
   | "rilievo"
   | "timbratura"
@@ -74,7 +75,7 @@ export function syncItemScope(item: SyncItem) {
   return { owner, companyId: row?.company_id, legacyAudio };
 }
 
-export type TipoInvioCampo = Extract<SyncItemType, "prelievo" | "rapportino" | "documento_ddt" | "avanzamento" | "rilievo">;
+export type TipoInvioCampo = Extract<SyncItemType, "prelievo" | "reso" | "rapportino" | "documento_ddt" | "avanzamento" | "rilievo">;
 export interface RicevutaCampo {
   id: string;
   tipo: TipoInvioCampo;
@@ -88,7 +89,7 @@ export interface RicevutaCampo {
 }
 
 function ricevutaCampo(item: SyncItem, result?: CampoSyncResult): RicevutaCampo | undefined {
-  if (result?.errore || (item.type !== "prelievo" && item.type !== "rapportino" && item.type !== "documento_ddt"
+  if (result?.errore || (item.type !== "prelievo" && item.type !== "reso" && item.type !== "rapportino" && item.type !== "documento_ddt"
     && !isInvioTecnico(item.type))) return;
   const { owner, companyId } = syncItemScope(item);
   const dati = item.payload as { order_id?: unknown; giorno?: unknown; fileNames?: unknown; source?: unknown };
@@ -116,7 +117,7 @@ export async function syncOperationId(item: SyncItem): Promise<string> {
 }
 
 export type CampoSyncResult = {
-  tipo: "prelievo" | "rapportino" | "avanzamento" | "rilievo";
+  tipo: "prelievo" | "reso" | "rapportino" | "avanzamento" | "rilievo";
   companyId: string;
   userId: string;
   orderId: string;
@@ -542,7 +543,7 @@ async function processQueueUnlocked(lockEsclusivo = false): Promise<void> {
           continue;
         }
         const message = testoGrezzoErrore(error);
-        const inCampo = item.type === "prelievo" || item.type === "rapportino" || isInvioTecnico(item.type);
+        const inCampo = item.type === "prelievo" || item.type === "reso" || item.type === "rapportino" || isInvioTecnico(item.type);
         const reteInterrotta = inCampo && !(
           error instanceof SyncPermanentError
         ) && (!isOnline() || /failed to fetch|load failed|network|timeout|timed out|tempo scaduto/i.test(message));

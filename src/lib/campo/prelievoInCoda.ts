@@ -61,6 +61,7 @@ export function aggiornaPrelieviCampo(qc: QueryClient, { companyId, orderId, sta
     return;
   }
   void qc.invalidateQueries({ queryKey: ["campo-miei-prelievi", companyId] });
+  void qc.invalidateQueries({ queryKey: ["campo-da-rendere", companyId, orderId] });
   void qc.invalidateQueries({ queryKey: ["prelievi-campo-attesa", companyId] });
   void qc.invalidateQueries({ queryKey: ["warehouse-stock"] });
   if (stato === "consegnato") {

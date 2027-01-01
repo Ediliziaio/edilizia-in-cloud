@@ -153,7 +153,7 @@ export default function ProduttoreFatturazione() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-4xl space-y-4 p-6">
+      <div className="mx-auto max-w-4xl space-y-4 p-3 sm:p-6">
         <Skeleton className="h-9 w-64" />
         <Skeleton className="h-44 rounded-xl" />
         <Skeleton className="h-40 rounded-xl" />

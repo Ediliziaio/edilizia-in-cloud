@@ -1,3 +1,4 @@
+import { unisciSerie } from "../../../../supabase/functions/_shared/fvSerieOraria";
 import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
 import { usePostoBozza } from "@/lib/bozze/postoBozza";
 import { statoDocumentoFv, useFirmeFvRichieste } from "@/hooks/useFirmeFvRichieste";
@@ -1193,16 +1194,16 @@ function FotovoltaicoWizard() {
           let riserva=false;const solare:NonNullable<NonNullable<typeof mappa>["solare"]>=[];
           for(let i=0;i<faldeStima.length;i+=3){const gruppo=await Promise.all(faldeStima.slice(i,i+3).map(async f=>{
             const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),25000);
-            const chiedi=async(azimut:number)=>{const {data:r,error}=await supabase.functions.invoke("fv-pvgis-fetch",{body:{lat:coordinate.lat,lng:coordinate.lng,kwp:1,tilt:f.inclinazione,azimuth_solar:azimut},signal:controller.signal});
+            const chiedi=async(azimut:number)=>{const {data:r,error}=await supabase.functions.invoke("fv-pvgis-fetch",{body:{lat:coordinate.lat,lng:coordinate.lng,kwp:1,orario:true,tilt:f.inclinazione,azimuth_solar:azimut},signal:controller.signal});
               if(error)throw Error(await edgeErrorMessage(error,"Stima della falda non disponibile"));
               if(r?._mock)throw Error("Stima solare non disponibile: inserisci una stima tecnica manuale oppure riprova.");
               const ore=Number(r?.ore_sole_annue_equivalenti),mensili=r?.produzione_mensile_kwh as unknown;
               if(!(ore>0&&ore<=4000)||!Array.isArray(mensili)||mensili.length!==12||!mensili.every(x=>typeof x==="number"&&Number.isFinite(x)&&x>=0))throw Error("La stima solare non è completa per questa parte della falda.");
               const totale=mensili.reduce((a,b)=>a+b,0);if(!(totale>0))throw Error("Produzione mensile della falda non disponibile.");
-              if(r?.fonte==="nasa")riserva=true;return{ore,pesi:mensili.map(x=>x/totale)};};
+              if(r?.fonte==="nasa")riserva=true;return{ore,pesi:mensili.map(x=>x/totale),serie2023:r?.serie2023 as string|undefined};};
             // Le coppie est–ovest contano metà per parte.
             try{const parti=await Promise.all((f.opposta?[f.azimut,(f.azimut+180)%360]:[f.azimut]).map(chiedi)),somma=parti.reduce((s,p)=>s+p.ore,0);
-              return{faldaId:f.id,ore:somma/parti.length,pesiMensili:parti[0].pesi.map((_,m)=>parti.reduce((s,p)=>s+p.pesi[m]*p.ore,0)/somma)};
+              return{faldaId:f.id,serie2023:unisciSerie(parti),ore:somma/parti.length,pesiMensili:parti[0].pesi.map((_,m)=>parti.reduce((s,p)=>s+p.pesi[m]*p.ore,0)/somma)};
             }finally{clearTimeout(timeout);}
           }));solare.push(...gruppo);}
           const piano=mappa?{...disegno,mappa:{...mappa,solare}}:{...disegno,soleFalde:solare.map((s,i)=>({...s,azimut:faldeStima[i].azimut,inclinazione:faldeStima[i].inclinazione}))},resa=resaMappaFv(piano);if(!resa)throw Error("Stima delle falde non valida.");fonteEffettiva="pvgis";
@@ -5195,7 +5196,7 @@ function ModalitaPagamentoCard({
 export function Step6Finanziario(props:Parameters<typeof Step6FinanziarioPrivato>[0]&{imponibileCorrente?:number|null;readOnlyMode?:boolean}){
  if(props.data.cliente_tipo==="azienda")return <>
   {props.onCambiaPrezzo&&props.imponibileCorrente!=null&&<CambiaPrezzoFv prezzo={props.imponibileCorrente} onClick={props.onCambiaPrezzo}/>}
-  <FvEconomiaAzienda data={props.data} update={props.update} imponibile={props.imponibileCorrente??null} produzioneAnnua={props.scenario?.produzione_annua_kwh!=null?Number(props.scenario.produzione_annua_kwh):undefined} readOnly={props.readOnlyMode}/></>;
+  <FvEconomiaAzienda potenzaAccumuloKw={Number(props.scenario?.potenza_accumulo_kw) || undefined} data={props.data} update={props.update} imponibile={props.imponibileCorrente??null} produzioneAnnua={props.scenario?.produzione_annua_kwh!=null?Number(props.scenario.produzione_annua_kwh):undefined} readOnly={props.readOnlyMode}/></>;
  return <Step6FinanziarioPrivato {...props} data={props.data.finanziamento_modalita==="leasing"?{...props.data,finanziamento_modalita:"cash"}:props.data}/>;
 }
 function Step6FinanziarioPrivato({
@@ -5393,8 +5394,10 @@ function Step6FinanziarioPrivato({
       ? {
           // Ora per ora come il calcolo e il PDF, anche senza bolletta: altrimenti la «configurazione scelta» non torna.
           bilancio_orario: {
+            potenzaAccumuloKw: Number(scenario.potenza_accumulo_kw) || undefined,
             profilo: data.analisi_consumi?.profilo ?? profiloOrarioDaCodice(data.profilo_consumo),
             capacitaAccumulo: data.con_accumulo ? data.capacita_accumulo_kwh : 0,
+            profiloSolare: resaMappaFv(data.layout_overlay)?.profiloSolare,
             pesiProduzioneMensili: resaMappaFv(data.layout_overlay)?.pesiMensili,
           },
           contributo_eur: Number(scenario.contributo_eur) || 0,

@@ -9,7 +9,7 @@ import {
   BOZZA_PRELIEVO_VUOTA, bozzeCantieriPrelievo, chiaveBozzaPrelievo, leggiBozzaPrelievo, quantitaNelleBozze, salvaBozzaPrelievo,
 } from "@/lib/campo/bozzaPrelievo";
 
-const state = vi.hoisted(() => ({ mutate: vi.fn(), refetch: vi.fn(), disponibile: 10, online: true, datiInCache: true, depositoTubo: "deposito", prelievi: [] as unknown[], matricole: [] as string[], prenotati: {} as Record<string, unknown[]>, cantieri: [
+const state = vi.hoisted(() => ({ codice: "8012345678901", mutate: vi.fn(), pronto: false, refetch: vi.fn(), disponibile: 10, online: true, datiInCache: true, depositoTubo: "deposito", prelievi: [] as unknown[], matricole: [] as string[], prenotati: {} as Record<string, unknown[]>, cantieri: [
   { id: "C064", order_code: "C-064", description: "Via Roma" },
   { id: "C065", order_code: "C-065", description: "Scuola via Milano" },
 ] }));
@@ -22,7 +22,7 @@ vi.mock("@/hooks/campo/useCampoPrelievo", () => ({
       { id: "viti", warehouse_id: "deposito", name: "Viti zincate", unita_misura: "pz", disponibile: 12, magazzino: "Deposito nord", ubicazione: "Corsia B · Ripiano 1" },
       { id: "nastro", warehouse_id: "deposito", name: "Nastro isolante", unita_misura: "pz", disponibile: 0, magazzino: "Deposito nord", ubicazione: null },
     ].filter((articolo) => !soloDisponibili || articolo.disponibile > 0)] } : undefined,
-    refetch: state.refetch,
+    refetch: state.refetch, isSuccess: state.pronto,
   }),
   useCampoCantieriPrelievo: () => ({ data: state.datiInCache ? state.cantieri : undefined, refetch: state.refetch }),
   useCampoPrenotati: (_azienda: string, cantiere: string) => ({ data: state.prenotati[cantiere] ?? [], isError: false, refetch: state.refetch }),
@@ -34,7 +34,7 @@ vi.mock("@/hooks/campo/useCampoPrelievo", () => ({
 vi.mock("@/hooks/campo/useCampoGiornata", () => ({ useMiaGiornata: () => ({ data: { giorni: [] as unknown[], senza_date: [] as unknown[] } }) }));
 vi.mock("@/hooks/useOnlineStatus", () => ({ useOnlineStatus: () => state.online }));
 vi.mock("@/components/warehouse/BarcodeScanner", () => ({ BarcodeScanner: ({ open, onScan }: { open: boolean; onScan: (codice: string) => void }) =>
-  open ? <button onClick={() => onScan("8012345678901")}>Leggi etichetta di prova</button> : null }));
+  open ? <button onClick={() => onScan(state.codice)}>Leggi etichetta di prova</button> : null }));
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   rpc: async (_nome: string, args: {
@@ -68,6 +68,8 @@ beforeEach(async () => {
   state.matricole = [];
   state.depositoTubo = "deposito";
   state.online = true;
+  state.pronto = false;
+  state.codice = "8012345678901";
   state.refetch.mockClear();
   state.mutate.mockReset().mockResolvedValue({ stato: "consegnato" });
   sessionStorage.clear();
@@ -94,6 +96,33 @@ it("apre lo scanner e riapre i materiali consegnati con la disponibilità attual
   fireEvent.click(screen.getByRole("button", { name: "Scansiona codice articolo" }));
   fireEvent.click(screen.getByRole("button", { name: "Leggi etichetta di prova" }));
   expect(screen.getByRole("searchbox")).toHaveValue("8012345678901");
+});
+
+function leggiEtichetta(codice: string) {
+  state.pronto = true;
+  state.codice = codice;
+  fireEvent.click(screen.getByRole("button", { name: "Scansiona codice articolo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Leggi etichetta di prova" }));
+}
+
+it("l'etichetta letta aggiunge subito l'articolo, una volta sola", async () => {
+  inventario("C064");
+  leggiEtichetta("tub-12");
+  expect(await screen.findByRole("textbox", { name: "Quantità di Tubo corrugato" })).toHaveValue("1");
+  leggiEtichetta("TUB-12");
+  await waitFor(() => expect(screen.getByRole("searchbox")).toHaveValue("TUB-12"));
+  await new Promise(resolve => setTimeout(resolve, 400));
+  expect(screen.getByRole("textbox", { name: "Quantità di Tubo corrugato" })).toHaveValue("1");
+});
+
+it("l'etichetta sconosciuta, esaurita o a matricola non aggiunge niente", async () => {
+  state.matricole = ["tubo"];
+  inventario("C064");
+  for (const codice of ["TUB-12", "999999"]) {
+    leggiEtichetta(codice);
+    await new Promise(resolve => setTimeout(resolve, 400));
+    expect(screen.queryByRole("textbox", { name: "Quantità di Tubo corrugato" })).toBeNull();
+  }
 });
 
 function apriDaCantiere(cantiereIniziale: string) {

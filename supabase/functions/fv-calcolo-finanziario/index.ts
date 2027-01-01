@@ -1,3 +1,4 @@
+import { potenzaBatterieFv } from "../_shared/fvSimulazioneEnergetica.ts";
 /**
  * Edge Function: fv-calcolo-finanziario (§14-26, §37.1)
  *
@@ -234,8 +235,10 @@ Deno.serve(async (req: Request) => {
     const analisiConsumi=leggiAnalisiConsumi(prog.analisi_consumi);
     const problemiConsumi=problemiConsumiFv(prog.analisi_consumi,prog.consumo_annuo_kwh,prog.costo_kwh_attuale);if(problemiConsumi.length)return errorResponse(problemiConsumi[0],400,corsHeaders);
     if(prog.analisi_consumi!=null&&!analisiConsumi)return errorResponse("Verifica i dati e il profilo dei consumi prima del calcolo.",400,corsHeaders);
-    const bilancioOrario:BilancioOrarioFv={profilo:analisiConsumi?.profilo??profiloOrarioDaCodice(prog.profilo_consumo),capacitaAccumulo:prog.con_accumulo?prog.capacita_accumulo_kwh??0:0,pesiProduzioneMensili:resaMappaFv(prog.layout_overlay)?.pesiMensili};
-    const flussiOrari=calcolaEnergyFlows({analisi_consumi:analisiConsumi,profilo_orario:bilancioOrario.profilo,layout_overlay:prog.layout_overlay,potenza_kwp:prog.potenza_kwp,produzione_kwh:produzione_anno_1,has_accumulo:prog.con_accumulo,capacita_accumulo_kwh:prog.capacita_accumulo_kwh??0,consumo_annuo_kwh:prog.consumo_annuo_kwh});
+    const resaOraria = resaMappaFv(prog.layout_overlay);
+    const potenzaAccumuloKw = prog.con_accumulo ? potenzaBatterieFv(componenti) : undefined;
+    const bilancioOrario:BilancioOrarioFv={potenzaAccumuloKw,profilo:analisiConsumi?.profilo??profiloOrarioDaCodice(prog.profilo_consumo),capacitaAccumulo:prog.con_accumulo?prog.capacita_accumulo_kwh??0:0,profiloSolare:resaOraria?.profiloSolare,pesiProduzioneMensili:resaOraria?.pesiMensili};
+    const flussiOrari=calcolaEnergyFlows({potenzaAccumuloKw,analisi_consumi:analisiConsumi,profilo_orario:bilancioOrario.profilo,layout_overlay:prog.layout_overlay,potenza_kwp:prog.potenza_kwp,produzione_kwh:produzione_anno_1,has_accumulo:prog.con_accumulo,capacita_accumulo_kwh:prog.capacita_accumulo_kwh??0,consumo_annuo_kwh:prog.consumo_annuo_kwh});
     const autoconsumo_pct = flussiOrari.autoconsumo_pct;
     const energia_autoconsumata = Math.min(produzione_anno_1 * autoconsumo_pct, flussiOrari.consumo_simulato_kwh ?? prog.consumo_annuo_kwh);
     const energia_immessa = flussiOrari.ceduto_rete_kwh;
@@ -385,6 +388,7 @@ Deno.serve(async (req: Request) => {
 
     // ── 13. Compongo risultato ────────────────────────────────────────────
     const risultato = {
+      potenza_accumulo_kw: potenzaAccumuloKw ?? null,
       produzione_annua_kwh: round2(produzione_anno_1),
       autoconsumo_pct: round4(autoconsumo_pct),
       // I prezzi dell'energia con cui è stato fatto il calcolo: il confronto varianti e il

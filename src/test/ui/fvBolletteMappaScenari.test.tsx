@@ -625,3 +625,16 @@ describe("Scelte rapide del commerciale", () => {
     expect(a.profilo.aumentoConsumiPct).toBe(0);
   });
 });
+
+it("mostra automaticamente la capienza senza applicare né salvare una nuova posa", async () => {
+  const onLayout = vi.fn(), onScenario = vi.fn();
+  const data = { ...INITIAL, consumo_annuo_kwh: 6000, costo_kwh_attuale: .24, pannello_id: "p450",
+    inverter_id: "inv", ore_sole_annue: 1700, profilo_consumo: "sera" as const, analisi_consumi: null as AnalisiConsumiFv | null,
+    layout_overlay: creaDisegnoTetto("singola", 4.2, 3.6, { corto: 1.134, lungo: 1.722, stimato: false }) };
+  render(<FvScenariEnergia data={data} listino={listino} modificabile onLayout={onLayout} onScenario={onScenario} />);
+  expect(await screen.findByText(/5 pannelli fisicamente collocati/, {}, {timeout: 5000})).toBeTruthy();
+  expect(onLayout).not.toHaveBeenCalled();
+  expect(onScenario).not.toHaveBeenCalled();
+  fireEvent.click(screen.getAllByRole("button", { name: "Usa questa configurazione" })[1]);
+  expect(onScenario.mock.calls[0][0].analisi_consumi.profilo.oraInizio).toBe(17);
+});

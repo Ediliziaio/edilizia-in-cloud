@@ -1,3 +1,4 @@
+import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { PartnerPageHeading, PartnerPageLink, PartnerLoadError } from "@/components/partner/PartnerPageHeading";
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -9,7 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, Copy, Check, QrCode, Share2, Link2 } from "lucide-react";
 import { toast } from "sonner";
-import { subDays, format } from "date-fns";
+import { subDays } from "date-fns";
+import { serieRoma } from "@/lib/reteReport";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { buildReferralLink } from "@/lib/referral";
 
@@ -23,6 +25,7 @@ export default function PartnerLink() {
   const [copied, setCopied] = useState(false);
   const [copiedUtm, setCopiedUtm] = useState(false);
   const [utmSource, setUtmSource] = useState("");
+  const [medium, setMedium] = useState("");
   const [utmCampaign, setUtmCampaign] = useState("");
   const [showQR, setShowQR] = useState(false);
 
@@ -40,45 +43,38 @@ export default function PartnerLink() {
     },
   });
 
-  const { data: clicks = [] } = useQuery<ReferralClickRow[]>({
+  const { data: clicks = [], isError: clicksError, refetch: reloadClicks } = useQuery<ReferralClickRow[]>({
     queryKey: ["my-clicks-7d", referrer?.id],
     enabled: !!referrer?.id,
     queryFn: async () => {
       const sevenDaysAgo = subDays(new Date(), 7).toISOString();
-      const { data } = await supabase
+      return leggiTutteLeRighe((start, end, options) => supabase
         .from("referral_clicks")
-        .select("created_at, utm_source")
+        .select("created_at, utm_source", options)
         .eq("referrer_id", referrer!.id)
-        .gte("created_at", sevenDaysAgo);
-      return (data || []) as ReferralClickRow[];
+        .gte("created_at", sevenDaysAgo).order("id").range(start, end));
     },
   });
 
   const baseLink = referrer ? buildReferralLink(referrer.referral_code) : "";
 
-  const { data: qrUrl, isError: qrError, refetch: retryQr } = useQuery({
-    queryKey: ["partner-link-qr", baseLink],
-    enabled: showQR && !!baseLink,
-    staleTime: Infinity,
-    queryFn: async () => {
-      const QRCode = await import("qrcode");
-      return QRCode.toDataURL(baseLink, { width: 200, margin: 2 });
-    },
-  });
-
   const utmLink = referrer ? buildReferralLink(referrer.referral_code, {
+    utm_medium: medium,
     utm_source: utmSource,
     utm_campaign: utmCampaign,
   }) : "";
 
-  const chartData = Array.from({ length: 7 }, (_, i) => {
-    const date = subDays(new Date(), 6 - i);
-    const dateStr = format(date, "yyyy-MM-dd");
-    return {
-      date: format(date, "dd/MM"),
-      click: clicks.filter((c) => c.created_at?.startsWith(dateStr)).length,
-    };
+  const { data: qrUrl, isError: qrError, refetch: retryQr } = useQuery({
+    queryKey: ["partner-link-qr", utmLink],
+    enabled: showQR && !!baseLink,
+    staleTime: Infinity,
+    queryFn: async () => {
+      const QRCode = await import("qrcode");
+      return QRCode.toDataURL(utmLink, { width: 200, margin: 2 });
+    },
   });
+
+  const chartData = serieRoma(subDays(new Date(), 7), new Date(), clicks);
 
   // Top sources
   const sources = useMemo(() => {
@@ -94,7 +90,7 @@ export default function PartnerLink() {
 
   const copyToClipboard = async (text: string, setCopiedFn: (v: boolean) => void) => {
     try {
-      await navigator.clipboard?.writeText(text);
+      await navigator.clipboard.writeText(text);
       setCopiedFn(true);
       toast.success("Link copiato!");
       setTimeout(() => setCopiedFn(false), 2000);
@@ -132,13 +128,13 @@ export default function PartnerLink() {
 
 
   return (
-    <div className="space-y-6 p-6 max-w-4xl mx-auto">
+    <div className="space-y-5 p-3 sm:p-6 max-w-4xl mx-auto">
       <PartnerPageHeading title="Link referral" description="Condividi il link diretto o aggiungi una campagna per riconoscere la provenienza delle visite." actions={<PartnerPageLink to="/partner/performance">Vedi performance</PartnerPageLink>} />
 
       {/* Main link */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Link Diretto</CardTitle>
+          <CardTitle className="text-base">Link diretto</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center gap-2">
@@ -147,6 +143,7 @@ export default function PartnerLink() {
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             </Button>
           </div>
+          {utmLink !== baseLink && <p className="text-sm text-primary">QR e condivisione usano la campagna selezionata.</p>}
           <div className="flex gap-2 flex-wrap">
             <Button variant="outline" size="sm" onClick={() => setShowQR(!showQR)} aria-expanded={showQR}>
               <QrCode className="h-4 w-4 mr-1.5" /> QR Code
@@ -168,10 +165,19 @@ export default function PartnerLink() {
       {/* UTM Builder */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Link con UTM Personalizzati</CardTitle>
+          <CardTitle className="text-base">Crea una campagna</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="flex flex-wrap gap-2">
+            {["WhatsApp", "Facebook", "Instagram", "Newsletter"].map(canale => <Button key={canale} variant="outline" size="sm"
+              aria-pressed={utmSource === canale.toLowerCase()} onClick={() => {
+                setUtmSource(canale.toLowerCase());
+                setMedium(canale === "Newsletter" ? "email" : canale === "WhatsApp" ? "messaggio" : "social");
+              }}>{canale}</Button>)}
+            <Button size="sm" variant="ghost" onClick={() => {setUtmSource(""); setMedium(""); setUtmCampaign("");}}>Azzera</Button>
+          </div>
+          <div className="grid sm:grid-cols-3 gap-4">
+            <label className="space-y-1.5 text-xs">Mezzo<Input placeholder="es. social" value={medium} onChange={e => setMedium(e.target.value)} /></label>
             <div className="space-y-1.5">
               <Label className="text-xs">Fonte (utm_source)</Label>
               <Input placeholder="es. facebook" value={utmSource} onChange={(e) => setUtmSource(e.target.value)} />
@@ -184,7 +190,7 @@ export default function PartnerLink() {
           {utmLink !== baseLink && (
             <div className="flex items-center gap-2">
               <code className="flex-1 bg-muted px-3 py-2 rounded text-xs font-mono truncate">{utmLink}</code>
-              <Button variant="outline" size="sm" onClick={() => copyToClipboard(utmLink, setCopiedUtm)}>
+              <Button variant="outline" size="sm" aria-label="Copia link campagna" onClick={() => copyToClipboard(utmLink, setCopiedUtm)}>
                 {copiedUtm ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               </Button>
             </div>
@@ -192,6 +198,7 @@ export default function PartnerLink() {
         </CardContent>
       </Card>
 
+      {clicksError ? <PartnerLoadError message="Statistiche dei clic non disponibili." retry={() => void reloadClicks()} /> :
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Chart */}
         <Card>
@@ -236,7 +243,7 @@ export default function PartnerLink() {
             )}
           </CardContent>
         </Card>
-      </div>
+      </div>}
     </div>
   );
 }

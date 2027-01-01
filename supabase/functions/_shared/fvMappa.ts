@@ -1,3 +1,4 @@
+import { decodificaSerie, type FaldaOraria } from "./fvSerieOraria.ts";
 import { leggiFotoSolar, type FotoSolarFv } from "./fvGoogleSolar.ts";
 import { dataMisuraValida } from "./fvVerificaMisure.ts";
 /** Riferimenti della mappa, senza immagini o chiavi del provider. Metri est/nord dall'origine. */
@@ -20,7 +21,7 @@ export type MappaFv = {
   >;
   distanzaOstacoli: number;
   fotoSolar?: FotoSolarFv;
-  solare?: Array<{ faldaId: string; ore: number; pesiMensili: number[] }>;
+  solare?: Array<{ serie2023?: string; faldaId: string; ore: number; pesiMensili: number[] }>;
 };
 const record = (x: unknown): x is Record<string, unknown> =>
   !!x && typeof x === "object" && !Array.isArray(x);
@@ -86,6 +87,7 @@ export function leggiMappaFv(raw: unknown): MappaFv | null {
           ) > .00001
       ) return null;
       solare.push({
+        ...(decodificaSerie(s.serie2023) ? {serie2023: String(s.serie2023)} : {}),
         faldaId: s.faldaId,
         ore: s.ore,
         pesiMensili: s.pesiMensili as number[],
@@ -109,7 +111,7 @@ export function leggiMappaFv(raw: unknown): MappaFv | null {
   };
 }
 /** Le ore di sole di una falda di uno schema, con la posizione per cui sono state chieste. */
-export type SoleFaldaFv = { faldaId: string; ore: number; pesiMensili: number[]; azimut: number; inclinazione: number };
+export type SoleFaldaFv = { serie2023?: string; faldaId: string; ore: number; pesiMensili: number[]; azimut: number; inclinazione: number };
 /** La pendenza di uno schema senza misure scritte: la stessa che si vede nel disegno. */
 const PENDENZA_SCHEMA = 20;
 /** Il nome della fonte delle ore di sole, come si scrive a schermo e nel PDF. */
@@ -143,7 +145,7 @@ export function leggiSoleFalde(raw: unknown): SoleFaldaFv[] | null {
       !s.pesiMensili.every((x) => n(x) && x >= 0 && x <= 1) ||
       Math.abs((s.pesiMensili as number[]).reduce((a, b) => a + b, 0) - 1) > .00001
     ) return null;
-    uscita.push({ faldaId: s.faldaId, ore: s.ore, pesiMensili: s.pesiMensili as number[], azimut: s.azimut, inclinazione: s.inclinazione });
+    uscita.push({ ...(decodificaSerie(s.serie2023) ? {serie2023: String(s.serie2023)} : {}), faldaId: s.faldaId, ore: s.ore, pesiMensili: s.pesiMensili as number[], azimut: s.azimut, inclinazione: s.inclinazione });
   }
   return uscita;
 }
@@ -154,6 +156,9 @@ function resaSchemaFv(raw: Record<string, unknown>) {
   const pannelli = raw.pannelli as unknown[], falde = raw.falde as Array<Record<string, unknown>>;
   let peso = 0, ore = 0;
   const mesi = Array(12).fill(0) as number[];
+  const orientamento = Array<number>(12).fill(0);
+  const faldeOrarie: FaldaOraria[] = [];
+  let completa = true;
   for (const s of sole) {
     const punti = falde.find((f) => f.id === s.faldaId)?.punti as Array<{ x: number; y: number }> | undefined;
     const area = Array.isArray(punti) ? Math.abs(punti.reduce((v, p, i) => {
@@ -162,10 +167,25 @@ function resaSchemaFv(raw: Record<string, unknown>) {
     }, 0)) / 2 : 0;
     const w = pannelli.length ? pannelli.filter((p) => record(p) && p.faldaId === s.faldaId).length : area;
     peso += w;
+    // Per le coppie est/ovest il dato solare comprende già entrambe le esposizioni.
+    const ovest = record(raw.industriale) && raw.industriale.posa === "est_ovest"
+      ? 0 : componenteOvest(s.azimut, s.inclinazione);
+    if (w > 0) {
+      if (s.serie2023) faldeOrarie.push({serie2023:s.serie2023, pesi:s.pesiMensili.map(v => v*s.ore*w)});
+      else completa = false;
+    }
     ore += s.ore * w;
-    for (let i = 0; i < 12; i++) mesi[i] += s.pesiMensili[i] * s.ore * w;
+    for (let i = 0; i < 12; i++) {
+      const energia = s.pesiMensili[i] * s.ore * w;
+      mesi[i] += energia;
+      orientamento[i] += energia * ovest;
+    }
   }
-  return peso > 0 && ore > 0 ? { ore: ore / peso, pesiMensili: mesi.map((x) => x / ore) } : null;
+  return peso > 0 && ore > 0 ? { ore: ore / peso, pesiMensili: mesi.map((x) => x / ore), profiloSolare: { ...(completa && faldeOrarie.length ? {faldeOrarie} : {}), ovest: mesi.map((v, i) => v ? orientamento[i] / v : 0) } } : null;
+}
+// Componente est-ovest della normale alla falda. Nessun anticipo o ritardo su un piano.
+function componenteOvest(azimut: number, inclinazione: number) {
+  return Math.sin((azimut - 180) * Math.PI / 180) * Math.sin(inclinazione * Math.PI / 180);
 }
 export function resaMappaFv(raw: unknown) {
   if (!record(raw) || !Array.isArray(raw.pannelli)) return null;
@@ -174,6 +194,9 @@ export function resaMappaFv(raw: unknown) {
   if (!m?.solare?.length) return null;
   let peso = 0, ore = 0;
   const mesi = Array(12).fill(0) as number[];
+  const orientamento = Array<number>(12).fill(0);
+  const faldeOrarie: FaldaOraria[] = [];
+  let completa = true;
   for (const s of m.solare) {
     const f = m.falde.find((f) => f.id === s.faldaId)!,
       conta = raw.pannelli.filter((p) =>
@@ -185,11 +208,22 @@ export function resaMappaFv(raw: unknown) {
     }, 0)) / 2 / Math.cos(f.inclinazione * Math.PI / 180);
     const w = raw.pannelli.length ? conta : area;
     peso += w;
+    // Per le coppie est/ovest il dato solare comprende già entrambe le esposizioni.
+    const ovest = record(raw.industriale) && raw.industriale.posa === "est_ovest"
+      ? 0 : componenteOvest(f.azimut, f.inclinazione);
+    if (w > 0) {
+      if (s.serie2023) faldeOrarie.push({serie2023:s.serie2023, pesi:s.pesiMensili.map(v => v*s.ore*w)});
+      else completa = false;
+    }
     ore += s.ore * w;
-    for (let i = 0; i < 12; i++) mesi[i] += s.pesiMensili[i] * s.ore * w;
+    for (let i = 0; i < 12; i++) {
+      const energia = s.pesiMensili[i] * s.ore * w;
+      mesi[i] += energia;
+      orientamento[i] += energia * ovest;
+    }
   }
   if (!(peso > 0 && ore > 0)) return null;
-  return { ore: ore / peso, pesiMensili: mesi.map((x) => x / ore) };
+  return { ore: ore / peso, pesiMensili: mesi.map((x) => x / ore), profiloSolare: { ...(completa && faldeOrarie.length ? {faldeOrarie} : {}), latitudine: m.origine.lat, ovest: mesi.map((v, i) => v ? orientamento[i] / v : 0) } };
 }
 const R = 6378137, rad = Math.PI / 180;
 export function metriDaCoordinate(

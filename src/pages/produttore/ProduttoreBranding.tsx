@@ -125,7 +125,7 @@ export default function ProduttoreBranding() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4 p-6">
+      <div className="mx-auto max-w-3xl space-y-4 p-3 sm:p-6">
         <Skeleton className="h-9 w-64" />
         {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-40 rounded-xl" />)}
       </div>
@@ -133,7 +133,7 @@ export default function ProduttoreBranding() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl p-6">
+    <div className="mx-auto max-w-3xl p-3 sm:p-6">
       <div className="mb-6 flex items-start justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">

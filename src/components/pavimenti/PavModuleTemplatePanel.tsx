@@ -1,3 +1,4 @@
+import { SALES_AREAS } from "@/lib/moduli-vendita/areas";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,8 @@ export function PavModuleTemplatePanel({ moduleId }: { moduleId: FullPavModuleId
 function Workspace({ companyId, moduleId }: { companyId: string; moduleId: FullPavModuleId }) {
   const t = useT();
   const [params, setParams] = useSearchParams();
+  const settoreIntervento = SALES_AREAS.find(a => a.sourceModule === "pavimenti" && a.id !== "pavimenti" &&
+    a.interventions.some(m => m.id === moduleId));
   const [initial] = useState(() => {
     try { const record = loadLocalPavTemplate(companyId, moduleId); return { record, template: record?.template ?? createFullPavTemplate({ company_id: companyId }, moduleId), error: "" }; }
     catch (error) { return { record: null, template: null, error: String(error) }; }
@@ -41,6 +44,7 @@ function Workspace({ companyId, moduleId }: { companyId: string; moduleId: FullP
   const navigate = (previous: boolean) => {
     const next = new URLSearchParams(params);
     next.delete("section");
+    if (settoreIntervento) next.set("area", settoreIntervento.id);
     if (previous) next.set("edizione", "precedente");
     else { next.delete("modello"); next.delete("edizione"); }
     setParams(next);
@@ -53,9 +57,9 @@ function Workspace({ companyId, moduleId }: { companyId: string; moduleId: FullP
         <AlertDialogFooter><AlertDialogCancel>{t("Resta nel modulo")}</AlertDialogCancel><AlertDialogAction onClick={() => { const target = leaveTarget; setLeaveTarget(null); dirtyRef.current = false; target?.click(); }}>{t("Esci senza salvare")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-    <div className="flex flex-wrap justify-between gap-2"><Button variant="outline" onClick={() => navigate(false)}>{t("← Moduli Pavimenti")}</Button><Button variant="ghost" onClick={() => navigate(true)}>{t("Apri la bozza precedente")}</Button></div>
-    <div><p className="text-xs font-semibold uppercase tracking-wider text-orange-700">{t("Area Pavimenti · Modulo PDF")}</p><h2 className="text-2xl font-semibold">{PAV_MODULE_TITLES[moduleId]}</h2><p className="text-sm text-muted-foreground">{t("Le pagine del modello originale, con testi e immagini dedicati a questo intervento.")}</p></div>
-    <p className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950"><strong>{t("Modello dell'azienda.")}</strong> {import.meta.env.DEV && import.meta.env.VITE_UFFICIO_LOCAL_COPY === "1" ? t("Copia di prova. Salva modello aggiorna solo i tuoi preventivi locali. Per condividere testi e grafica usa Modifica pagine → Versioni.") : t("Testi, immagini e impostazioni si salvano online e li vedono tutti i colleghi. Quando crei un preventivo con questo intervento, il PDF usa questo modello. La bozza precedente e il template aziendale restano invariati.")}</p>
+    <div className="flex flex-wrap justify-between gap-2"><Button variant="outline" onClick={() => navigate(false)}>{settoreIntervento ? "← " + t(settoreIntervento.title) : t("← Moduli Pavimenti")}</Button><Button variant="ghost" onClick={() => navigate(true)}>{t("Apri la bozza precedente")}</Button></div>
+    <div><p className="text-xs font-semibold uppercase tracking-wider text-orange-700">{settoreIntervento ? t(settoreIntervento.title) : t("Area Pavimenti · Modulo PDF")}</p><h2 className="text-2xl font-semibold">{PAV_MODULE_TITLES[moduleId]}</h2><p className="text-sm text-muted-foreground">{t("Le pagine del modello originale, con testi e immagini dedicati a questo intervento.")}</p></div>
+    <p className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950"><strong>{t("Modello dell'azienda.")}</strong> {import.meta.env.DEV && import.meta.env.VITE_UFFICIO_LOCAL_COPY === "1" ? t("Copia di prova. Salva modello aggiorna solo i tuoi preventivi locali. Per condividere testi e grafica usa Modifica pagine → Versioni.") : t("La squadra userà questo modello per i nuovi preventivi di questo intervento. Il modello generale e la bozza precedente restano invariati.")}</p>
     <div data-pav-module-editor><PavimentiTemplateEditor embedded localModule={{ id: moduleId, template: initial.template, saved: !!initial.record, onDirtyChange,
       save: template => { revision.current = saveLocalPavTemplate(companyId, moduleId, template, revision.current).savedAt; },
     }} /></div>

@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   weather: undefined as Map<string, { code: number }> | undefined,
   articles: [] as RapportinoArticle[], articlesError: false, articlesRefetch: vi.fn(),
   deliveries: [] as RapportinoArticle[], deliveriesError: false,
+  daRendere: [] as Array<Record<string, unknown>>, resi: [] as unknown[],
   prodotti: [] as Array<{ id: string; nome: string; unit_of_measure: string | null }>,
   giaUsati: new Map<string, { quantita: number | null; unita: string | null; giornate: number; unitaDiscordi: boolean }>(),
   reportDate: null as string | null, existing: null as ({ id: string; created_at: string; stato?: string; invio_operazione_id?: string; descrizione_lavori?: string; ore_lavorate?: number } & Record<string, unknown>) | null,
@@ -26,7 +27,8 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/campo/sync-queue", async (importOriginal) => {
   const originale = await importOriginal<typeof import("@/lib/campo/sync-queue")>();
-  return { ...originale, syncQueue: { ...originale.syncQueue, enqueue: async (voce: { payload: RapportoInCoda; operationId: string }) => {
+  return { ...originale, syncQueue: { ...originale.syncQueue, enqueue: async (voce: { type: string; payload: RapportoInCoda; operationId: string }) => {
+    if (voce.type === "reso") { state.resi.push(voce.payload); return voce.operationId; }
     state.invii.push(voce);
     const { inviaRapportoInCoda } = await import("@/lib/campo/rapportoInCoda");
     await inviaRapportoInCoda(voce.payload, voce.operationId);
@@ -50,6 +52,7 @@ vi.mock("@tanstack/react-query", () => ({
     queryKey[0] === "campo-quantita-sottofasi" ? new Map() :
     queryKey[0] === "campo-articoli-commessa-rapportino" ? state.articles :
     queryKey[0] === "campo-materiali-consegnati-rapportino" ? state.deliveries :
+    queryKey[0] === "campo-da-rendere" ? state.daRendere :
     queryKey[0] === "campo-prodotti-listino-rapportino" ? state.prodotti :
     queryKey[0] === "campo-materiali-gia-usati" ? state.giaUsati :
     queryKey[0] === "campo-rapportino-cantiere" ? { order_code: "C-123", description: "Ristrutturazione Via Roma" } :
@@ -97,7 +100,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
 } }));
 beforeEach(() => { vi.clearAllMocks(); state.allowed = true; state.role = { isCapocantiere: true, esisteCapo: true }; state.phases = []; state.punches = []; state.timeError = false; state.crew = []; state.orderId = "order"; state.weather = undefined; state.articles = [{ id: "article", name: "Malta", categoria: "Materiali" }]; state.articlesError = false; });
 beforeEach(() => { localStorage.clear(); state.ricevute.clear(); state.invii = []; state.reportDate = null; state.existing = null; vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-09-24T15:00:00+02:00")); });
-beforeEach(() => { state.deliveries = []; state.deliveriesError = false; state.prodotti = []; });
+beforeEach(() => { state.daRendere = []; state.resi = []; state.deliveries = []; state.deliveriesError = false; state.prodotti = []; });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 const openMaterials = () => { render(<CampoRapportino />); changeFormControl(screen.getByLabelText("Ore ordinarie su questo cantiere"), { target: { value: "0" } }); fireEvent.click(screen.getByRole("button", { name: "Avanti" })); fireEvent.click(screen.getByRole("button", { name: "Malta" })); };
 
@@ -118,6 +121,45 @@ describe('Materiali consegnati: scelta esplicita senza nuovo scarico',()=>{
     expect(screen.getByRole('alert')).toHaveTextContent('Materiali consegnati non disponibili');
     fireEvent.click(screen.getByRole('button',{name:'Riprova consegne'}));
     expect(state.articlesRefetch).toHaveBeenCalled();expect(screen.getByLabelText('Quantità Malta')).toHaveValue(1);
+  });
+});
+
+describe("È avanzato del materiale? Il reso parte col rapportino", () => {
+  const avanzo = (id: string, nome: string, rendibile: number) =>
+    ({ stock_item_id: id, nome, unita_misura: "kg", magazzino: "Deposito", warehouse_id: "d", rendibile, gia_usato: 0, conferma: true });
+  it("non chiede niente se dal magazzino non è arrivato niente", () => {
+    openMaterials();
+    expect(screen.queryByText("È avanzato del materiale?")).toBeNull();
+  });
+  it("propone l'avanzo senza quello usato oggi e lo manda come reso a sé, una volta sola", async () => {
+    state.deliveries = [{ id: "libero_stock_cement", name: "Cemento", stock_item_id: "cement", order_item_id: null, categoria: "Materiali" }];
+    state.daRendere = [avanzo("cement", "Cemento", 40), avanzo("sabbia", "Sabbia", 10)];
+    openMaterials(); fireEvent.click(screen.getByRole("button", { name: "Rimuovi materiale Malta" }));
+    fireEvent.click(screen.getByText("Dal magazzino al cantiere (1)"));
+    fireEvent.click(screen.getByRole("button", { name: "Cemento" }));
+    changeFormControl(screen.getByLabelText("Unità Cemento"), { target: { value: "kg" } });
+    changeFormControl(screen.getByLabelText("Quantità Cemento"), { target: { value: "25" } });
+    fireEvent.click(screen.getByText("È avanzato del materiale?"));
+    fireEvent.click(screen.getByRole("button", { name: "Riporta tutto l’avanzo" }));
+    expect(screen.getByLabelText("Quantità di Cemento")).toHaveValue("15");
+    fireEvent.click(screen.getByRole("button", { name: "Rimuovi Sabbia" }));
+    fireEvent.click(screen.getByRole("button", { name: "Invia rapportino" }));
+    await waitFor(() => expect(state.resi).toHaveLength(1));
+    expect(state.resi[0]).toMatchObject({ company_id: "company", user_id: "worker", order_id: "order", note: "Dal rapportino del 24/09/2026",
+      righe: [{ stock_item_id: "cement", quantita: 15 }] });
+    expect(state.invii).toHaveLength(1);
+    expect(state.invii[0].payload.bozzaCompilata).toMatchObject({ resoSel: {} });
+  });
+  it("se usato e riportato insieme superano quello che c'è, si ferma prima di inviare", async () => {
+    state.daRendere = [avanzo("sabbia", "Sabbia", 10)];
+    openMaterials();
+    changeFormControl(screen.getByLabelText("Unità Malta"), { target: { value: "kg" } });
+    fireEvent.click(screen.getByText("È avanzato del materiale?"));
+    fireEvent.click(screen.getByRole("button", { name: "Riporta Sabbia" }));
+    changeFormControl(screen.getByLabelText("Quantità di Sabbia"), { target: { value: "11" } });
+    fireEvent.click(screen.getByRole("button", { name: "Invia rapportino" }));
+    await waitFor(() => expect(state.error).toHaveBeenCalledWith("Materiale da riportare: controlla la quantità di Sabbia."));
+    expect(state.invii).toHaveLength(0); expect(state.resi).toHaveLength(0);
   });
 });
 
