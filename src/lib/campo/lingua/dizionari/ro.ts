@@ -29803,6 +29803,7 @@ const dizionario: Dizionario = {
   "Contesta": "Contestă",
   "Verifica…": "Verificare…",
   "Approva SAL": "Aprobă SAL",
+  "Il contratto con la ditta è ancora in bozza: fallo firmare, poi approva il SAL.": "Contractul cu firma este încă o ciornă: cere semnarea lui, apoi aprobă SAL-ul.",
   "Registro: trattenute": "Registru: rețineri",
   "{n} registrazioni": "{n} înregistrări",
   "Registro: svincolate": "Registru: eliberate",

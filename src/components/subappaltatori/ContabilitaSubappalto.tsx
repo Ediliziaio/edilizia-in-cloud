@@ -151,6 +151,8 @@ export function SALContabilita({
   contratto,
   canWrite,
   approvazioneInCorso,
+  contrattoInBozza = false,
+  onApriContratto,
   onVerbale,
   onApprova,
   onContesta,
@@ -160,6 +162,9 @@ export function SALContabilita({
   contratto: string;
   canWrite: boolean;
   approvazioneInCorso: boolean;
+  /** Contratto in bozza e non firmato: il SAL si legge e si contesta, ma non si approva. */
+  contrattoInBozza?: boolean;
+  onApriContratto?: () => void;
   onVerbale: (sal: SALSubappaltatore) => void;
   onApprova: (sal: SALSubappaltatore) => void;
   onContesta: (sal: SALSubappaltatore) => void;
@@ -292,7 +297,12 @@ export function SALContabilita({
                   <div className="flex flex-wrap items-center gap-2"><Stato stato={corrente.stato}>{t(nomeStato(corrente))}</Stato>{corrente.origine&&<span className="text-sm text-muted-foreground">{t(originiSAL[corrente.origine])}</span>}</div>
                   {corrente.stato!=="contestato"&&<strong className="text-sm tabular-nums">{t("Da pagare")} · {euroSub(residuoSal(corrente))}</strong>}
                 </div>
-                {corrente.stato==="ricevuto"&&<p className="text-sm">{t("Controlla importi, note e verbale. Puoi approvare il SAL oppure contestarlo indicando il motivo.")}</p>}
+                {corrente.stato==="ricevuto"&&(contrattoInBozza
+                  ? <div role="note" id="sal-contratto-in-bozza" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                      <p className="min-w-0 flex-1 basis-56">{t("Il contratto con la ditta è ancora in bozza: fallo firmare, poi approva il SAL.")}</p>
+                      {onApriContratto&&<Button size="sm" variant="outline" onClick={onApriContratto}>{t("Apri contratto")}</Button>}
+                    </div>
+                  : <p className="text-sm">{t("Controlla importi, note e verbale. Puoi approvare il SAL oppure contestarlo indicando il motivo.")}</p>)}
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Importo
                     titolo={t("Lordo")}
@@ -361,7 +371,8 @@ export function SALContabilita({
                         {t("Contesta")}
                       </Button>
                       <Button
-                        disabled={approvazioneInCorso}
+                        disabled={approvazioneInCorso || contrattoInBozza}
+                        aria-describedby={contrattoInBozza ? "sal-contratto-in-bozza" : undefined}
                         onClick={() => onApprova(corrente)}
                       >
                         {approvazioneInCorso ? t("Verifica…") : t("Approva SAL")}

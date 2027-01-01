@@ -29803,6 +29803,7 @@ const dizionario: Dizionario = {
   "Contesta": "Kontesto",
   "Verifica…": "Verifikim…",
   "Approva SAL": "Mirato SAL",
+  "Il contratto con la ditta è ancora in bozza: fallo firmare, poi approva il SAL.": "Kontrata me firmën është ende draft: bëje të nënshkruhet, pastaj mirato SAL-in.",
   "Registro: trattenute": "Regjistri: mbajtjet",
   "{n} registrazioni": "{n} regjistrime",
   "Registro: svincolate": "Regjistri: të çliruara",

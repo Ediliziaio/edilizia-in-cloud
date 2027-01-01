@@ -647,13 +647,13 @@ function ContrattoDitta({ orderId, companyId, ditta, elenco, periodo, nomiFasi, 
   const [bozzaElenco, setBozzaElenco] = useState<RigaElencoLavori[] | null>(null);
   const [varianteAperta, setVarianteAperta] = useState(false);
   // Misure e SAL dalla commessa (11/11/2026): prima solo dalla scheda della ditta.
-  const [misure, setMisure] = useState<{ id: string; order_id: string; numero_contratto: string | null; descrizione_lavori: string; importo_contrattuale: number; oneri_sicurezza: number; ritenuta_garanzia_pct: number; elenco_lavori?: unknown } | null>(null);
+  const [misure, setMisure] = useState<{ id: string; order_id: string; numero_contratto: string | null; descrizione_lavori: string; importo_contrattuale: number; oneri_sicurezza: number; ritenuta_garanzia_pct: number; elenco_lavori?: unknown; stato?: string; firmato_il?: string | null; senza_documento?: boolean | null } | null>(null);
   const [verbale, setVerbale] = useState<SALSubappaltatore | null>(null);
   const apriMisure = useMutation({
     mutationFn: async () => {
       if (!contratto) return null;
       const { data, error } = await db.from("contratti_subappalto")
-        .select("id, order_id, numero_contratto, descrizione_lavori, importo_contrattuale, oneri_sicurezza, ritenuta_garanzia_pct, elenco_lavori")
+        .select("id, order_id, numero_contratto, descrizione_lavori, importo_contrattuale, oneri_sicurezza, ritenuta_garanzia_pct, elenco_lavori, stato, firmato_il, senza_documento")
         .eq("id", contratto.id).eq("company_id", companyId).single();
       if (error) throw error;
       return { ...data, importo_contrattuale: Number(data.importo_contrattuale) || 0, oneri_sicurezza: Number(data.oneri_sicurezza) || 0, ritenuta_garanzia_pct: Number(data.ritenuta_garanzia_pct) || 0 };
