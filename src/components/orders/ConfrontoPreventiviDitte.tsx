@@ -4,8 +4,11 @@ import {Input} from "@/components/ui/input";
 import {useT} from "@/lib/campo/lingua/LinguaCampo";
 import {formatCurrency} from "@/lib/formatters";
 import {parseAssignmentAmount} from "@/lib/orders/assignmentAmounts";
+import {totaliConfronto} from "@/lib/subappaltatori/confrontoOfferte";
 import type {RichiestaDaLavorazioni as Richiesta, RigaRichiesta} from "@/lib/subappaltatori/richiesteDaLavorazioni";
 
+/** I costi fissi stanno nella stessa simulazione delle quote, con una chiave loro. */
+const FISSO="fisso:";
 type Candidato={r:Richiesta; voce:RigaRichiesta; prezzo:number};
 export type BozzaRipartita={id:string;dittaId:string;origine:RigaRichiesta[];prezzi:Record<string,number>;quote:RigaRichiesta[]};
 export function ConfrontoPreventiviDitte({richieste,residui,apri,occupato,piano,archivio,vendita,crea}:{
@@ -22,6 +25,7 @@ export function ConfrontoPreventiviDitte({richieste,residui,apri,occupato,piano,
   const [avviso,messaggio]=useState("");
   const [conferma,rivedi]=useState("");
   const [salvo,inCorso]=useState(false);
+  const [fissi,setFissi]=useState<Record<string,string>>({});
   const gruppi=new Map<string,Candidato[]>();
   for(const r of richieste){
     if(!r.offerta || r.contrattoId || r.offerta.contrattoId) continue;
@@ -49,6 +53,9 @@ export function ConfrontoPreventiviDitte({richieste,residui,apri,occupato,piano,
   }
   if(!confronti.length)return null;
   const colonne=[...new Map(confronti.flatMap(([,lista])=>[...lista].sort((a,b)=>a.prezzo-b.prezzo).map(({r})=>[r.dittaId,r.ditta] as const)))];
+  const leggiFisso=(id:string)=>fissi[id]?.trim()?parseAssignmentAmount(fissi[id],2):0;
+  const totali=new Map(totaliConfronto(confronti.map(([,lista])=>lista.map(({r,voce,prezzo})=>({dittaId:r.dittaId,quantita:voce.quantita,prezzo}))),
+    colonne.map(([id])=>id),Object.fromEntries(colonne.map(([id])=>[id,leggiFisso(id)??0]))).map(d=>[d.dittaId,d]));
   const bozze:BozzaRipartita[]=[];
   let costo=0,ricavo=0,coperto=true;
   for(const [id,quote] of selezioni){
@@ -69,7 +76,7 @@ export function ConfrontoPreventiviDitte({richieste,residui,apri,occupato,piano,
     if(!archivio)return;
     try{
       if(scrivi){
-        localStorage.setItem(archivio,JSON.stringify(quote));
+        localStorage.setItem(archivio,JSON.stringify({...quote,...Object.fromEntries(Object.entries(fissi).map(([id,v])=>[FISSO+id,v]))}));
         messaggio(t("Simulazione salvata su questo dispositivo."));
       }else{
         const dati=JSON.parse(localStorage.getItem(archivio)??"null");
@@ -80,7 +87,9 @@ export function ConfrontoPreventiviDitte({richieste,residui,apri,occupato,piano,
           if(typeof dati[k]==="string")recuperate[k]=dati[k];
         }
         aggiorna(recuperate);
-        messaggio(Object.keys(dati).length===Object.keys(recuperate).length?t("Simulazione ripristinata."):t("Alcune offerte sono cambiate. Verifica le quote ripristinate."));
+        const chiavi=Object.keys(dati);
+        setFissi(Object.fromEntries(chiavi.filter(k=>k.startsWith(FISSO)&&typeof dati[k]==="string").map(k=>[k.slice(FISSO.length),dati[k]])));
+        messaggio(chiavi.filter(k=>!k.startsWith(FISSO)).length===Object.keys(recuperate).length?t("Simulazione ripristinata."):t("Alcune offerte sono cambiate. Verifica le quote ripristinate."));
       }
     }catch{messaggio(t("Archivio locale non disponibile."));}
   }
@@ -151,6 +160,23 @@ export function ConfrontoPreventiviDitte({richieste,residui,apri,occupato,piano,
               </td>)}
             </tr>;
           })}</tbody>
+          {colonne.length>1&&<tfoot className="bg-muted/40"><tr className="border-t align-top">
+            <th className="sticky left-0 min-w-48 max-w-72 bg-muted p-3 font-medium">{t("Totale a parità di voci")}
+              <p className="text-xs font-normal text-muted-foreground">{t("Stesse voci e stesse quantità, costi fissi compresi. IVA esclusa.")}</p></th>
+            {colonne.map(([id,nome])=>{
+              const d=totali.get(id)!,male=leggiFisso(id)==null;
+              return <td key={id} className="space-y-1 border-l p-3">
+                <label className="flex flex-wrap items-center gap-1 text-xs">{t("Costi fissi fuori voce")}
+                  <Input className="h-8 w-24 text-right" inputMode="decimal" placeholder="0,00" aria-label={t("Costi fissi fuori voce")+" · "+nome} aria-invalid={male} value={fissi[id]??""}
+                    onChange={e=>{setFissi({...fissi,[id]:e.target.value});messaggio("");}}/></label>
+                {male?<p role="alert" className="text-xs text-destructive">{t("Questo importo non si legge: scrivilo come 150,00.")}</p>:<>
+                  <strong className={"block tabular-nums "+(d.differenza===0?"text-emerald-700":"")}>{formatCurrency(d.totale)}</strong>
+                  <span className="block text-xs">{d.differenza==null
+                    ?[t("Parziale, non confrontabile"),d.mancanti>0&&t("voci senza prezzo: {n}",{n:d.mancanti}),d.ridotte>0&&t("voci con quantità ridotta: {n}",{n:d.ridotte})].filter(Boolean).join(" · ")
+                    :d.differenza===0?t("Totale più basso"):t("{importo} in più",{importo:formatCurrency(d.differenza)})}</span></>}
+              </td>;
+            })}
+          </tr></tfoot>}
         </table>
       </div>
       {invalido?<p role="alert" className="text-destructive">{t("Controlla le quote evidenziate. Non superare il residuo o la quantità offerta.")}</p>:bozze.length>0&&
@@ -159,6 +185,7 @@ export function ConfrontoPreventiviDitte({richieste,residui,apri,occupato,piano,
           {coperto&&<><span>{t("Venduto")} {formatCurrency(ricavo/100)}</span><strong>{t("Differenza prima degli altri costi")} {formatCurrency((ricavo-costo)/100)}</strong></>}
           <span>{t("IVA esclusa")}</span>
         </div>}
+      {Object.values(fissi).some(v=>v.trim())&&<p className="text-xs text-muted-foreground">{t("I costi fissi servono solo al confronto: nel contratto vanno aggiunti tra gli oneri o le voci.")}</p>}
       {duplicati&&<p role="alert">{t("Per creare le bozze insieme scegli una sola offerta per ditta.")}</p>}
       {crea&&!invalido&&!duplicati&&bozze.length>1&&(conferma!==firma?
         <Button onClick={()=>rivedi(firma)}>{t("Rivedi le bozze")} · {bozze.length}</Button>:

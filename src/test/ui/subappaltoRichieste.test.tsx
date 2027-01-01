@@ -9,6 +9,7 @@ import type { ContrattoFlusso } from "@/lib/subappaltatori/flussoCommessa";
 import type { OperazioneSubappalto, RichiestaDaLavorazioni } from "@/lib/subappaltatori/richiesteDaLavorazioni";
 
 const stubs = vi.hoisted(() => ({
+  quote: [] as unknown[],
   listino: { listino: new Map<string, number>(), stima: new Map<string, number>() },
   richieste: [] as RichiestaDaLavorazioni[],
   annullate: [] as RichiestaDaLavorazioni[],
@@ -37,7 +38,7 @@ vi.mock("@/components/orders/InviaRichiesteDialog", () => ({
 vi.mock("@/hooks/useVociPrevisteFasi", () => ({ useVociPrevisteFasi: () => ({ data: [{ id: "scavo", quantita: 10, unita: "m³" }, { id: "altra-fase", quantita: 9, unita: "m" }] }) }));
 vi.mock("@/hooks/useDatiAffidaContratto", () => ({ useDatiAffidaContratto: () => ({ data: { contratti: [] as ContrattoFlusso[] } }) }));
 vi.mock("@/hooks/useListinoDittaVoci", () => ({ useListinoDittaVoci: () => ({ prezzi: stubs.listino, inCorso: false, errore: false, riprova: vi.fn() }) }));
-vi.mock("@/hooks/useAffidamentiCommessa", () => ({ useAffidamentiCommessa: () => ({ data: [] as AffidamentoChiFaCosa[] }), }));
+vi.mock("@/hooks/useAffidamentiCommessa", () => ({ useAffidamentiCommessa: () => ({ data: stubs.quote as AffidamentoChiFaCosa[], refetch: vi.fn() }), }));
 vi.mock("@/components/orders/AffidaVociDialog", () => ({
   AffidaVociDialog: ({ voci }: { voci: { id: string }[] }) => <p>Ripartizione {voci.map(v => v.id).join(", ")}</p>,
 }));
@@ -83,6 +84,7 @@ const disegna = (apertura?: ComponentProps<typeof SubappaltoLavorazioni>["apertu
   render(<SubappaltoLavorazioni chiuse={chiuse} companyId="azienda" orderId="commessa" ambiti={[fase]} albero={[fase, voce]} apertura={apertura} />);
 
 beforeEach(() => {
+  stubs.quote = [];
   stubs.richieste = [];
   stubs.annullate = [];
   stubs.listino = { listino: new Map<string, number>(), stima: new Map<string, number>() };
@@ -207,8 +209,25 @@ it("quando un prezzo non si legge lo dice nella riga, non solo spegnendo il bott
 
 it("ripartisce tra ditte solo le voci della fase scelta", () => {
   disegna();
-  fireEvent.click(screen.getByRole("button", { name: "Ripartisci tra più ditte" }));
+  fireEvent.click(screen.getByRole("button", { name: "Assegna lavorazioni" }));
   expect(screen.getByText("Ripartizione scavo")).toBeVisible();
+});
+
+it("dalla singola voce si vede chi la fa e si assegna senza cambiare scheda", () => {
+  const apri = vi.fn();
+  const quota = { id: "q", voce_id: "scavo", subappaltatore_id: "d", quantita: 6, prezzo_unitario: 22, origine_prezzo: "manuale", comprende: "posa", stato: "bozza", ditta: { ragione_sociale: "Intonaci Alfa" } };
+  stubs.quote = [quota];
+  const vista = () => <SubappaltoLavorazioni companyId="azienda" orderId="commessa" ambiti={[voce]} albero={[fase, voce]} apri={apri} />;
+  const { rerender } = render(vista());
+  expect(screen.getByText("Intonaci Alfa 6 m³")).toBeVisible();
+  // Una voce sola: il pulsante è il suo, senza un doppione in alto.
+  expect(screen.queryByRole("button", { name: "Assegna lavorazioni" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^Assegna ditta: / }));
+  expect(screen.getByText("Ripartizione scavo")).toBeVisible();
+  expect(apri).not.toHaveBeenCalled();
+  stubs.quote = [{ ...quota, quantita: 10 }];
+  rerender(vista());
+  expect(screen.getByRole("button", { name: /^Modifica: / })).toBeVisible();
 });
 
 it("registra prezzi manuali senza inviare una richiesta", async()=>{
