@@ -157,12 +157,18 @@ async function esegui() {
         voce.pronta = ferme >= 2;
         voce.arrivo = new URL(pagina.url()).pathname;
         // Dopo un rimando c'è un istante vuoto: bianca è solo la pagina che resta tale.
-        // Una lettura per volta: se il rimando arriva a metà, un'attesa unica si interrompe e si misura proprio quell'istante.
+        // Si giudica la stessa lettura che ha chiuso l'attesa, e solo se due di fila sono piene: fra il testo del
+        // caricamento e quello della pagina d'arrivo Firefox ne dà una vuota.
+        const leggi = () => pagina.evaluate(() => document.body.innerText).catch(() => "");
         const daVuota = Date.now();
-        while (Date.now() - daVuota < 10_000 && await pagina.evaluate(() => document.body.innerText.trim().length).catch(() => 0) < 20) await pagina.waitForTimeout(150);
+        let testo = await leggi();
+        for (let piene = 0; piene < 2 && Date.now() - daVuota < 10_000;) {
+          await pagina.waitForTimeout(150);
+          testo = await leggi();
+          piene = testo.trim().length >= 20 ? piene + 1 : 0;
+        }
         voce.vuotaPer = Date.now() - daVuota;
         voce.arrivo = new URL(pagina.url()).pathname;
-        const testo = await pagina.evaluate(() => document.body.innerText);
         voce.lettere = testo.length;
         if (testo.trim().length < 20) difetti.push("pagina bianca");
         if (ROTTA.test(testo)) difetti.push(`schermata di errore: ${ROTTA.exec(testo)[0]}`);

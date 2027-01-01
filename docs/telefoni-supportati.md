@@ -51,3 +51,14 @@ I dati sono finti e vuoti e nessuna richiesta esce dalla macchina: si prova la f
 - `AdminLayout` ha ancora due alberi separati: nel superadmin la pagina riparte passando la soglia dei 768 px.
 - Con i caratteri ingranditi del browser `html` prende `data-testo-grande`: le scritte dei pulsanti vanno a capo.
 - Nell'app Android, mentre si scrive con la tastiera aperta, `html` prende `data-tastiera` e la barra in basso si toglie.
+
+## Stato al 1° gennaio 2027
+
+Controllo automatico in emulazione: 582 pagine, 19 larghezze (280–1280 px), testo al 100% e al 200%.
+Le correzioni sono nei componenti comuni, non per modello. Nessun telefono fisico è stato provato.
+
+Limiti noti:
+- circa 80 pagine, quasi tutte pubbliche, hanno animazioni e non si fermano entro 15 secondi: vengono misurate lo stesso;
+- nell'area amministrativa il passaggio dei 768 px rimonta ancora la pagina;
+- testo bianco sull'arancio del marchio sotto il rapporto di contrasto AA;
+- Magazzino e prima apertura del rapportino si spostano ancora durante il caricamento (CLS oltre 0,1 in laboratorio).
