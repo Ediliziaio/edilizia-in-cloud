@@ -1,3 +1,4 @@
+import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ElencoTelefono, RigaElenco, StatoRiga, note, type TonoStato } from "@/components/shared/ElencoTelefono";
 import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
@@ -1146,6 +1147,7 @@ export function OrderCommissionsOverview() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["orders-variable-compensations", effectiveCompany?.id] });
       await queryClient.invalidateQueries({ queryKey: ["compensation-beneficiaries", effectiveCompany?.id] });
+      refreshFinancialQueries(queryClient);
       toast.success(t("Compenso aggiunto"));
       setAddDialogOpen(false);
     },
@@ -1253,6 +1255,8 @@ export function OrderCommissionsOverview() {
     onSuccess: ({ count, paid }) => {
       queryClient.invalidateQueries({ queryKey: ["orders-commissions-overview", effectiveCompany?.id] });
       queryClient.invalidateQueries({ queryKey: ["orders-variable-compensations", effectiveCompany?.id] });
+      // Pagate e da pagare entrano anche in cassa, costi e scadenze.
+      refreshFinancialQueries(queryClient);
       setLiquidateTarget(null);
       toast.success(
         paid
