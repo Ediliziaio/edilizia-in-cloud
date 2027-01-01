@@ -169,7 +169,6 @@ export function iniziale(): Dati {
             "Visura camerale ordinaria": 990,
             "Visura camerale storica": 1290,
             "Visura catastale": 690,
-            "Estratto di mappa": 990,
             "Elaborato planimetrico": 1090,
             "Bilancio aziendale": 1090,
             "Certificato camerale": 2290,

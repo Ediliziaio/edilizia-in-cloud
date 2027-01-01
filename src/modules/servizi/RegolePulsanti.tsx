@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { sectorLabels } from "@/lib/companyUtils";
 import { campo, type Scheda } from "./modello";
-import { soglie, pagine, type Pulsante } from "./posizioni";
+import { paginePulsante as pagine, type Pulsante } from "./posizioni";
 
 type Regola = Pulsante & {
   id?: string;
@@ -43,7 +43,7 @@ async function rpc(azione: string, regola: Regola | null) {
     { azione, regola: regola ?? {} } as never,
   );
   if (error || !Array.isArray(data)) throw error ?? Error();
-  return data as Regola[];
+  return (data as Regola[]).filter((x) => Object.hasOwn(pagine, x.pagina));
 }
 export function RegolePulsanti({ schede }: { schede: Scheda[] }) {
   const [lista, setLista] = useState<Regola[]>([]);
@@ -267,7 +267,7 @@ export function RegolePulsanti({ schede }: { schede: Scheda[] }) {
                     onChange={(e) =>
                       modifica({
                         pagina: e.target.value,
-                        soglia: soglie[e.target.value]?.[1] ?? null,
+                        soglia: null,
                       })
                     }
                   >
@@ -275,25 +275,6 @@ export function RegolePulsanti({ schede }: { schede: Scheda[] }) {
                     {opzioni(pagine)}
                   </select>
                 </label>
-                {soglie[r.pagina] && (
-                  <label className="col-span-full">
-                    {soglie[r.pagina][0]}
-                    <Input
-                      type="number"
-                      min={1}
-                      max={soglie[r.pagina][2]}
-                      required
-                      value={r.soglia ?? ""}
-                      onChange={(e) =>
-                        modifica({
-                          soglia: e.target.value
-                            ? Number(e.target.value)
-                            : null,
-                        })
-                      }
-                    />
-                  </label>
-                )}
                 <label className="col-span-full">
                   Servizio
                   <select
@@ -344,8 +325,8 @@ export function RegolePulsanti({ schede }: { schede: Scheda[] }) {
                 <p className="mb-2 text-xs font-medium text-muted-foreground">
                   Anteprima · {pagine[r.pagina] || "Pagina aziendale"}
                 </p>
-                <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-background border border-orange-200 px-3 py-2 font-medium">
-                  <MousePointerClick className="size-4 shrink-0 text-orange-600" />
+                <span className="inline-flex max-w-full items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-800">
+                  <MousePointerClick className="size-3.5 shrink-0" />
                   <span className="truncate">
                     {r.titolo || "Testo del pulsante"}
                   </span>
