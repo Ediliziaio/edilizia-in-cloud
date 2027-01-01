@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { creaRicerca, type Archivio, type VoceArchivio } from "@/lib/guide/archivio";
-import { normalizza, type EsitoRicerca } from "@/lib/guide/ricerca";
+import { LIMITE, normalizza, type EsitoRicerca } from "@/lib/guide/ricerca";
 import { usePassaggi } from "./Risultati";
 import { useSceltaGuida } from "./useSceltaGuida";
 import { useDomandaRegistrata } from "./domandeRegistrate";
@@ -24,10 +24,10 @@ export function useRicercaGuide(archivio: Archivio | null | undefined, guide: Vo
   }, [cerca, archivio, guide]);
   const subito = useMemo<EsitoRicerca | undefined>(() => {
     if (!motore) return;
-    if (motore.negate.has(frase(domanda))) return { tipo: "nessuna", vicine: [], chiedi: "Questo lavoro si fa in una pagina che il tuo accesso non apre. Chiedi a chi gestisce gli utenti nella tua azienda." };
+    if (motore.negate.has(frase(domanda))) return { tipo: "nessuna", vicine: [], chiedi: LIMITE };
     return motore.indice.cerca(domanda);
   }, [motore, domanda]);
-  const esito = useSceltaGuida(subito, motore?.indice, domanda);
+  const esito = useSceltaGuida(subito, motore?.indice, domanda, archivio?.guide);
   const passaggi = usePassaggi(archivio, guide, esito?.tipo === "nessuna" && esito.chiedi ? "" : domanda);
   // Chi ha spento i conteggi nel pannello non lascia nemmeno la domanda.
   const segnaAperta = useDomandaRegistrata(esito, domanda, useMetricheGuide()?.leggi().attivo !== false);
