@@ -99,3 +99,22 @@ it("senza destinazione la chiamata resta quella di prima", async () => {
   await inviaDocumentoPersistente(input());
   expect(Object.keys(m.rpc.mock.calls[0][1])).not.toContain("p_destinazione");
 });
+
+it.each(["campo", "desktop"] as const)("archivia l'originale e prepara un percorso separato per l'AI da %s", async source => {
+  const file = new NodeFile(["foto originale"], "bolla.jpg", {type:"image/jpeg"}) as unknown as File;
+  const copia = new NodeFile(["ritaglio"], "scansione.jpg", {type:"image/jpeg"}) as unknown as File;
+  vi.stubGlobal("createImageBitmap", vi.fn());
+  const scanner = await import("@/lib/scanner/scansione");
+  const auto = vi.spyOn(scanner, "automatica").mockResolvedValue(copia);
+  try {
+    await inviaDocumentoPersistente({...input(),source,files:[file]});
+    expect(m.enqueue.mock.calls[0][0].payload.files[0]).toBe(file);
+    expect(m.upload.mock.calls[0][1]).toBe(file);
+    expect(m.upload.mock.calls[1][1]).toBe(copia);
+    expect(m.rpc.mock.calls[0][1].p_files[0]).toMatchObject({
+      path:"azienda/utente/operazione/1-originale.jpg",
+      prepared_path:"azienda/utente/operazione/1-lettura.jpg",
+      name:"bolla.jpg",prepared_name:"scansione.jpg",
+    });
+  } finally { auto.mockRestore(); }
+});

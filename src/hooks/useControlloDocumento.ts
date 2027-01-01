@@ -85,7 +85,7 @@ export function useControlliDocumento(obiettivo: ObiettivoControllo, abilitato =
           if(error&&!/already exists|duplicate/i.test(error.message)) throw error;
         };
         await carica(originalePath,new File([x.file],x.file.name,{type:mime}));
-        const {lettura}=await preparaDocumento(x.file).catch(e=>{
+        const {lettura}=await preparaDocumento(x.file, {}).catch(e=>{
           if(originalePath) return {lettura:new File([x.file!],x.file!.name,{type:mime})};
           throw e;
         });
@@ -97,7 +97,7 @@ export function useControlliDocumento(obiettivo: ObiettivoControllo, abilitato =
           try {pagine=(await task.promise).numPages;} finally {await task.destroy();}
         }
         let path=originalePath;
-        if(lettura!==x.file&&lettura.type!==mime){path=`${effectiveCompany.id}/controlli-fornitore/${hash}-lettura.${lettura.type==='image/png'?'png':'jpg'}`;await carica(path,lettura);}
+        if(lettura!==x.file&&(lettura.type!==mime||lettura.name!==x.file.name||lettura.size!==x.file.size)){path=`${effectiveCompany.id}/controlli-fornitore/${hash}-lettura.${lettura.type==='image/png'?'png':'jpg'}`;await carica(path,lettura);}
         datiFile={document_path:path,file_nome:x.file.name,pagine_attese:pagine,originale_path:path!==originalePath?originalePath:undefined,originale_mime:path!==originalePath?mime:undefined};
       }
       const { data, error } = await supabase.functions.invoke("verify-purchase-order", {

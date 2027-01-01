@@ -61,10 +61,10 @@ function motivoPdfNonAperto(e: unknown): string {
   return "Il file non è disponibile, o non hai il permesso di aprirlo.";
 }
 
-function isPdf(a: Attachment): boolean {
+function documentoLeggibile(a: Attachment): boolean {
   const f = (a.filename || "").toLowerCase();
   const m = (a.mime || "").toLowerCase();
-  return f.endsWith(".pdf") || m.includes("pdf");
+  return /\.(pdf|jpe?g|png|webp)$/.test(f) || m.includes("pdf") || /^image\/(jpeg|png|webp)$/.test(m);
 }
 
 export function DocumentoEstrattoPanel({ emailId, attachments }: { emailId: string; attachments: Attachment[] }) {
@@ -72,9 +72,9 @@ export function DocumentoEstrattoPanel({ emailId, attachments }: { emailId: stri
   const canConfirm = useNativeEmailAction("email_operativa.10");
   const estrai = useEstraiAllegato();
   const { data: drafts } = useDocumentiEstrattiPerEmail(emailId);
-  const pdfAttachments = useMemo(() => attachments.map((a, i) => ({ a, i })).filter(({ a }) => isPdf(a)), [attachments]);
+  const allegatiLeggibili = useMemo(() => attachments.map((a, i) => ({ a, i })).filter(({ a }) => documentoLeggibile(a)), [attachments]);
 
-  if (pdfAttachments.length === 0) return null;
+  if (allegatiLeggibili.length === 0) return null;
 
   const draftByPath = new Map<string, DocumentoEstratto>();
   for (const d of drafts ?? []) if (d.pdf_storage_path) draftByPath.set(d.pdf_storage_path, d);
@@ -83,7 +83,7 @@ export function DocumentoEstrattoPanel({ emailId, attachments }: { emailId: stri
     <div className="px-3 pb-3 space-y-2">
       <StatoCodaAllegati />
       <div className="flex flex-wrap gap-2">
-        {pdfAttachments.map(({ a, i }) => {
+        {allegatiLeggibili.map(({ a, i }) => {
           const existing = a.storage_path ? draftByPath.get(a.storage_path) : undefined;
           const busy = estrai.isPending && estrai.variables?.attachment_index === i;
           return (
@@ -97,7 +97,7 @@ export function DocumentoEstrattoPanel({ emailId, attachments }: { emailId: stri
             >
               {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ScanText className="h-3.5 w-3.5" />}
               {existing ? t("Ri-estrai") : t("Estrai dati")}
-              <span className="max-w-[120px] truncate text-muted-foreground">{a.filename || `pdf-${i + 1}`}</span>
+              <span className="max-w-[120px] truncate text-muted-foreground">{a.filename || `documento-${i + 1}`}</span>
             </Button>
           );
         })}
@@ -326,9 +326,9 @@ export function DraftCard({ draft, emailId }: { draft: DocumentoEstratto; emailI
         {bucketPdf && percorsoPdf && (
           <Button size="sm" variant="outline" className="h-8 gap-1 text-xs"
                   onClick={() => void apriFileRiservato(bucketPdf, percorsoPdf).catch((e: unknown) =>
-                    toast.error(t("Non riesco ad aprire il PDF"), { description: t(motivoPdfNonAperto(e)) }))}>
+                    toast.error(t("Non riesco ad aprire il documento"), { description: t(motivoPdfNonAperto(e)) }))}>
             <FileText className="h-3.5 w-3.5" />
-            {t("Apri PDF")}
+            {t("Apri originale")}
           </Button>
         )}
         {isDdt && (

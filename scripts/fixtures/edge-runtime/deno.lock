@@ -8,6 +8,7 @@
     "jsr:@supabase/functions-js@*": "2.106.2",
     "npm:@supabase/supabase-js@2.106.2": "2.106.2",
     "npm:fontkit@2.0.4": "2.0.4",
+    "npm:jpeg-js@0.4.4": "0.4.4",
     "npm:jspdf@4.2.1": "4.2.1",
     "npm:openai@^4.52.5": "4.104.0_zod@4.4.3",
     "npm:pako@1.0.11": "1.0.11",
@@ -529,6 +530,9 @@
     },
     "is-fullwidth-code-point@3.0.0": {
       "integrity": "sha512-zymm5+u+sCsSWyD9qNaejV3DFvhCKclKdizYaJUuHA83RLjb7nSuGnddCHGv0hk+KY7BMAlsWeK4Ueg6EV6XQg=="
+    },
+    "jpeg-js@0.4.4": {
+      "integrity": "sha512-WZzeDOEtTOBK4Mdsar0IqEU5sMr3vSV2RqkAIzUEV2BHnUfKGyswWFPFwK5EeDo93K3FohSHbLAjj0s1Wzd+dg=="
     },
     "jspdf@4.2.1": {
       "integrity": "sha512-YyAXyvnmjTbR4bHQRLzex3CuINCDlQnBqoSYyjJwTP2x9jDLuKDzy7aKUl0hgx3uhcl7xzg32agn5vlie6HIlQ==",
