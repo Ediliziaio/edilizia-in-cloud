@@ -26,9 +26,10 @@
 // la pagina. Avvisa gli admin e chi ha il permesso «Sicurezza cantiere»:
 // campanella `sicurezza_scadenza` + email.
 //
-// Anti-doppione: niente nuova notifica per lo stesso documento/utente se già
-// inviata negli ultimi 7 giorni. Di scaduto si avvisa solo il recente (30
-// giorni): gli arretrati vecchi si guardano in elenco, non a suon di notifiche.
+// Anti-doppione — personale e mezzi: al massimo tre avvisi per scadenza (entra
+// in scadenza, ultima settimana, scaduta), vedi avvisiScadenza.ts. Documenti
+// dell'azienda e sicurezza: non prima di 7 giorni dall'ultimo. Di scaduto si
+// avvisa solo il recente (30 giorni): gli arretrati si guardano in elenco.
 // Nessun JWT utente (verify_jwt=false): l'auth è il cron-secret. Risposta
 // rapida a pg_net (withMetricsRapida): il lavoro finisce sotto waitUntil.
 // ============================================================================
@@ -40,6 +41,7 @@ import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 // mentre la funzione non è mai arrivata a leggere un documento: gli avvisi di
 // scadenza dei documenti del personale non sono mai partiti.
 import { type EventoScadenza, eventoScadenzaDocumentoAzienda, eventoScadenzaMezzo, eventoScadenzaSicurezza } from "./eventiScadenze.ts";
+import { type AvvisoMandato, giaAvvisato, perPersonaECosa, scadutoDaTroppo } from "./avvisiScadenza.ts";
 import { cronSecretValido } from "../_shared/cronAuth.ts";
 import { sostituzioniDocumenti } from "../_shared/documentiSostituiti.ts";
 import { serveConMetricheRapida } from "../_shared/withMetricsRapida.ts";
@@ -95,6 +97,26 @@ function escHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+/**
+ * Gli avvisi già mandati per queste scadenze, di sempre. A blocchi e a pagine: la lettura si ferma a mille righe, e
+ * un avviso rimasto fuori ripartirebbe. Se la lettura fallisce si lancia: meglio un giorno senza che tutti doppi.
+ */
+async function avvisiMandati(admin: SupabaseClient, tipi: string[], ids: string[]): Promise<Map<string, AvvisoMandato[]>> {
+  const unici = [...new Set(ids)];
+  const righe: AvvisoMandato[] = [];
+  for (let i = 0; i < unici.length; i += 100) {
+    for (let da = 0; ; da += 1000) {
+      const { data, error } = await admin.from("notifications")
+        .select("user_id, entity_id, title, body, created_at")
+        .in("type", tipi).in("entity_id", unici.slice(i, i + 100)).order("id").range(da, da + 999);
+      if (error) throw new Error("Avvisi già mandati non letti: " + error.message);
+      righe.push(...((data ?? []) as AvvisoMandato[]));
+      if ((data ?? []).length < 1000) break;
+    }
+  }
+  return perPersonaECosa(righe);
+}
+
 // ── Personale ────────────────────────────────────────────────────────────────
 
 /**
@@ -143,6 +165,7 @@ async function controllaPersonale(admin: SupabaseClient): Promise<Esito> {
   const sostituzioni = sostituzioniDocumenti(tutti);
   const docs = tutti.filter((d) => {
     if (sostituzioni.get(d.id)?.certa) return false;
+    if (scadutoDaTroppo(d.data_scadenza, today)) return false;
     const sc = new Date(d.data_scadenza + "T00:00:00Z").getTime();
     return sc <= todayMs + (d.alert_giorni_prima ?? 30) * 864e5;
   });
@@ -155,24 +178,22 @@ async function controllaPersonale(admin: SupabaseClient): Promise<Esito> {
   const byCompany = new Map<string, Doc[]>();
   for (const d of docs) { (byCompany.get(d.company_id) ?? byCompany.set(d.company_id, []).get(d.company_id)!).push(d); }
 
-  // Notifiche hr_scadenza già create negli ultimi 7 giorni (anti-doppione).
-  const since = new Date(Date.now() - 7 * 864e5).toISOString();
-  const { data: recentNotif } = await admin
-    .from("notifications").select("user_id, entity_id")
-    .in("type", ["hr_scadenza", "hr_scadenza_mia"]).gte("created_at", since).in("entity_id", docs.map((d) => d.id));
-  const alreadySent = new Set<string>(((recentNotif ?? []) as Array<{ user_id: string; entity_id: string }>).map((n) => `${n.user_id}|${n.entity_id}`));
+  const mandati = await avvisiMandati(admin, ["hr_scadenza", "hr_scadenza_mia"], docs.map((d) => d.id));
+  const loSa = (utente: string, d: Doc) => giaAvvisato(mandati.get(`${utente}|${d.id}`) ?? [], {
+    scaduto: d.data_scadenza < today, dataScadenza: d.data_scadenza, traguardi: [fmtDate(d.data_scadenza)], oggi: today,
+  });
 
   let notified = 0, companiesProcessed = 0, emailsSent = 0;
 
   // Anche alla persona (26/11/2026, piano campo completo 1.6): la sua visita medica, il suo corso. Prima
-  // lo sapeva solo l'ufficio, e lei lo vedeva solo aprendo la Home. Stesso anti-doppione (7 giorni);
+  // lo sapeva solo l'ufficio, e lei lo vedeva solo aprendo la Home. Stesso anti-doppione;
   // di scaduto solo l'ultima settimana. Il testo segue i modelli di lib/campo/lingua/notifiche.ts, così
   // l'operaio lo legge nella sua lingua.
   const notificheMie: Record<string, unknown>[] = [];
   for (const d of docs) {
     const prof = Array.isArray(d.hr_profili) ? d.hr_profili[0] : d.hr_profili;
     const uid = prof?.user_id;
-    if (!uid || alreadySent.has(`${uid}|${d.id}`)) continue;
+    if (!uid || loSa(uid, d)) continue;
     const sc = new Date(d.data_scadenza + "T00:00:00Z").getTime();
     const scaduto = sc < todayMs;
     if (scaduto && todayMs - sc > 7 * 864e5) continue;
@@ -201,7 +222,7 @@ async function controllaPersonale(admin: SupabaseClient): Promise<Esito> {
 
     const notifRows: Record<string, unknown>[] = [];
     const perAdminNew = new Map<string, Doc[]>(); // admin.id → docs nuovi (per email)
-    const newDocIds = new Set<string>(); // docs alla PRIMA segnalazione → evento automazione
+    const newDocIds = new Set<string>(); // docs con un avviso nuovo → evento automazione
 
     for (const d of companyDocs) {
       const prof = Array.isArray(d.hr_profili) ? d.hr_profili[0] : d.hr_profili;
@@ -212,7 +233,7 @@ async function controllaPersonale(admin: SupabaseClient): Promise<Esito> {
       const titolo = scaduto ? `${cat} scaduto — ${nomeDip}` : `${cat} in scadenza — ${nomeDip}`;
       const body = `${d.titolo ? d.titolo + " · " : ""}${scaduto ? "scaduto il" : "scade il"} ${fmtDate(d.data_scadenza)}`;
       for (const a of admins) {
-        if (alreadySent.has(`${a.id}|${d.id}`)) continue;
+        if (loSa(a.id, d)) continue;
         notifRows.push({
           company_id: companyId, user_id: a.id, type: "hr_scadenza",
           title: titolo, body, entity_type: "hr_documento", entity_id: d.id,
@@ -230,7 +251,7 @@ async function controllaPersonale(admin: SupabaseClient): Promise<Esito> {
     }
 
     // Evento per le AUTOMAZIONI (trigger "Documento del personale in scadenza"):
-    // un evento per documento alla prima segnalazione (stesso anti-doppione
+    // un evento per documento a ogni avviso nuovo (stesso anti-doppione
     // delle notifiche), così i flussi possono es. mandare email al team per il
     // DURC in scadenza. Payload con chiavi piatte per il filtro categoria e
     // chiavi puntate per le variabili {{documento.X}}/{{dipendente.nome}}.
@@ -299,15 +320,24 @@ type ScadenzaMezzo = {
   contatore_unita: string; stato: "scaduto" | "in_scadenza";
 };
 
+/** «a 59.000 km»: sta nel testo dell'avviso, e dal testo si riconosce la scadenza già detta. */
+function traguardoContatore(s: ScadenzaMezzo): string | null {
+  return s.contatore_scadenza != null ? `a ${fmtNum(Number(s.contatore_scadenza))} ${s.contatore_unita}` : null;
+}
+function traguardiMezzo(s: ScadenzaMezzo): string[] {
+  return [s.data_scadenza ? fmtDate(s.data_scadenza) : null, traguardoContatore(s)].filter((t): t is string => t != null);
+}
+
 /** "scade il 04/10/2026", "scadenza passata il 21/09/2026", "a 59.000 km (ora 58.500)". */
 function quandoMezzo(s: ScadenzaMezzo): string {
   const parti: string[] = [];
   if (s.data_scadenza) {
     parti.push(`${s.stato === "scaduto" ? "scadenza passata il" : "scade il"} ${fmtDate(s.data_scadenza)}`);
   }
-  if (s.contatore_scadenza != null) {
+  const contatore = traguardoContatore(s);
+  if (contatore) {
     const ora = s.contatore_attuale != null ? ` (ora ${fmtNum(Number(s.contatore_attuale))})` : "";
-    parti.push(`a ${fmtNum(Number(s.contatore_scadenza))} ${s.contatore_unita}${ora}`);
+    parti.push(`${contatore}${ora}`);
   }
   return parti.join(" o ");
 }
@@ -325,7 +355,8 @@ async function controllaMezzi(admin: SupabaseClient): Promise<Esito> {
     console.error("[hr-check-scadenze] mezzi_scadenze:", error.message);
     return NESSUNO;
   }
-  const scadenze = (data ?? []) as ScadenzaMezzo[];
+  const oggi = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date());
+  const scadenze = ((data ?? []) as ScadenzaMezzo[]).filter((s) => !scadutoDaTroppo(s.data_scadenza, oggi));
   if (!scadenze.length) return NESSUNO;
 
   const companyIds = [...new Set(scadenze.map((s) => s.company_id))];
@@ -352,12 +383,10 @@ async function controllaMezzi(admin: SupabaseClient): Promise<Esito> {
   for (const p of profili) if (adminUserIds.has(p.id)) destinatari.get(p.company_id)?.add(p.id);
   for (const r of (staffRows ?? []) as Array<{ user_id: string; company_id: string }>) destinatari.get(r.company_id)?.add(r.user_id);
 
-  const since = new Date(Date.now() - 7 * 864e5).toISOString();
-  const { data: recenti } = await admin
-    .from("notifications").select("user_id, entity_id")
-    .eq("type", "mezzo_scadenza").gte("created_at", since)
-    .in("entity_id", scadenze.map((s) => s.riferimento_id));
-  const giaInviate = new Set(((recenti ?? []) as Array<{ user_id: string; entity_id: string }>).map((n) => `${n.user_id}|${n.entity_id}`));
+  const mandati = await avvisiMandati(admin, ["mezzo_scadenza"], scadenze.map((s) => s.riferimento_id));
+  const loSa = (utente: string, s: ScadenzaMezzo) => giaAvvisato(mandati.get(`${utente}|${s.riferimento_id}`) ?? [], {
+    scaduto: s.stato === "scaduto", dataScadenza: s.data_scadenza, traguardi: traguardiMezzo(s), oggi,
+  });
 
   let notified = 0, companies = 0, emails = 0;
 
@@ -368,14 +397,14 @@ async function controllaMezzi(admin: SupabaseClient): Promise<Esito> {
     const sue = scadenze.filter((s) => s.company_id === cid);
     const righe: Record<string, unknown>[] = [];
     const nuovePerUtente = new Map<string, ScadenzaMezzo[]>();
-    const nuove = new Map<string, ScadenzaMezzo>(); // prima segnalazione → evento automazione
+    const nuove = new Map<string, ScadenzaMezzo>(); // avviso nuovo → evento automazione
 
     for (const s of sue) {
       const cosa = CAT_MEZZO[s.categoria] ?? "Documento";
       const title = `${s.stato === "scaduto" ? "Scadenza passata" : "In scadenza"}: ${cosa.toLowerCase()} · ${nomeMezzo(s)}`;
       const body = `${s.titolo ? s.titolo + " · " : ""}${quandoMezzo(s)}`;
       for (const u of utenti) {
-        if (giaInviate.has(`${u}|${s.riferimento_id}`)) continue;
+        if (loSa(u, s)) continue;
         righe.push({
           company_id: cid, user_id: u, type: "mezzo_scadenza", title, body,
           entity_type: "mezzo", entity_id: s.riferimento_id, action_url: `/azienda/mezzi/${s.mezzo_id}`,
