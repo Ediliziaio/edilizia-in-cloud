@@ -318,6 +318,7 @@ export function OrdersMonthlyChart({
         <div className="absolute inset-0">
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 320, height: 150 }}>
           <ComposedChart
+            style={{ maxWidth: "100%" }}
             data={data}
             margin={{ top: 18, right: 4, left: 0, bottom: mesiSottoLeBarre ? 2 : 0 }}
             accessibilityLayer
