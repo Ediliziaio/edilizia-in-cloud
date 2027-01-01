@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Storico settimanale": "Historiku javor",
+  "Contratto meno costi e impegni": "Kontrata minus kostot dhe angazhimet",
+  "Rischio di perdita": "Rrezik humbjeje",
+  "Oltre il budget": "Mbi buxhetin",
+  "Margine sui consumi": "Marzhi sipas konsumit",
+  "Costo finale": "Kostoja përfundimtare",
+  "Ritardo incassi": "Vonesa e arkëtimeve",
+  "Proiezione al ritmo attuale, con budget e impegni come minimo": "Me ritmin aktual, me buxhetin dhe angazhimet si kufij minimalë",
+  "Esclusi incassi scaduti o senza data": "Përjashtohen arkëtimet e vonuara ose pa datë",
   "Margine stimato sul lavoro eseguito": "Marzhi i vlerësuar për punën e kryer",
   "DDT da verificare · importi non sommati": "Fletëdorëzime për verifikim · shumat nuk janë shtuar",
   "punti percentuali": "pikë përqindjeje",

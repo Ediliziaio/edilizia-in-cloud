@@ -58,6 +58,7 @@ export function riconcilia(o: Ordine, { saldi, righe, consegne, quote }: Fonti) 
   const articoli = righe.filter(r => r.purchase_order_id === o.id);
   if (!articoli.length || !Number.isFinite(o.registrato) || o.registrato < 0 ||
       articoli.reduce((s, r) => s + cent(r.line_total), 0) !== cent(o.ordinato)) return null;
+  let anticipo = 0;
   let provvisorio = 0, residuo = 0, fatturato = false, utilizzato = false;
   const documenti = new Set<string>();
   for (const r of articoli) {
@@ -88,6 +89,18 @@ export function riconcilia(o: Ordine, { saldi, righe, consegne, quote }: Fonti) 
       fatturati += n;
     }
     if (!pari(consegnati, s.consegnati)) return null;
+    // Solo una riga e un unico prezzo documentato: il valore già fatturato
+    // per i pezzi ancora presenti in cantiere resta fuori dal consumo.
+    if (fatturati > s.usati + 1e-7) {
+      if (articoli.length !== 1 || s.rientrati || o.registrato <= 0 ||
+          quote.filter(x => ingressi.some(i => i.riga_id === x.ddt_riga)).length !== 1 ||
+          cent(o.registrato) !== cent(r.line_total * fatturati / r.quantity) ||
+          fatturati > r.quantity || s.usati < 0 || s.consegnati > r.quantity) return null;
+      anticipo = cent(o.registrato) - cent(r.line_total * s.usati / r.quantity);
+      residuo = cent(r.line_total) - cent(r.line_total * s.usati / r.quantity);
+      fatturato = utilizzato = true;
+      continue;
+    }
     // Calcolo provvisorio al prezzo della singola riga. L'importo reale è unico per ODA.
     const d = consumoAcquisto({ quantita: r.quantity, ordinato: r.line_total, usati: s.usati,
       consegnati: s.consegnati, rientrati: 0, fatturati: Number(fatturati.toFixed(6)), registrato: fatturati > 0 ? o.registrato : 0 });
@@ -99,5 +112,5 @@ export function riconcilia(o: Ordine, { saldi, righe, consegne, quote }: Fonti) 
   }
   if (!utilizzato || fatturato !== (o.registrato > 0) || o.fatture.some(f => !documenti.has(f.id)) ||
       o.costiDiretti.some(id => !documenti.has(id))) return null;
-  return { consumato: (cent(o.registrato) + provvisorio) / 100, provvisorio: provvisorio / 100, residuo: residuo / 100 };
+  return { consumato: (cent(o.registrato) + provvisorio - anticipo) / 100, provvisorio: provvisorio / 100, residuo: residuo / 100 };
 }
