@@ -50,7 +50,7 @@ describe("scadenze di personale e mezzi: niente avvisi ripetuti", () => {
 
   it("tagliando a chilometri, senza data: uno quando si avvicina, uno quando è passato, e da capo col prossimo", () => {
     const m = (title: string, body: string): AvvisoMandato => ({ user_id: "u", entity_id: "d", title, body, created_at: "2026-10-01T07:34:00Z" });
-    const s = (scaduto: boolean, km: string) => ({ scaduto, dataScadenza: null, traguardi: [`a ${km} km`], oggi: "2027-01-01" });
+    const s = (scaduto: boolean, km: string): Parameters<typeof giaAvvisato>[1] => ({ scaduto, dataScadenza: null, traguardi: [`a ${km} km`], oggi: "2027-01-01" });
     const vicino = m("In scadenza: tagliando · Ducato", "a 59.000 km (ora 58.500)");
     expect(giaAvvisato([], s(false, "59.000"))).toBe(false);
     expect(giaAvvisato([vicino], s(false, "59.000"))).toBe(true);
