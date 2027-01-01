@@ -318,10 +318,10 @@ export const IVA_VENDITA: Array<{ valore: IvaVendita; etichetta: string; aiuto: 
   { valore: "10", etichetta: "10%", aiuto: "Abitazione non di lusso venduta dall'impresa che l'ha costruita o ristrutturata." },
   { valore: "4", etichetta: "4% — prima casa", aiuto: "Solo se l'acquirente ha dichiarato i requisiti «prima casa»." },
   { valore: "22", etichetta: "22%", aiuto: "Abitazione di lusso (A/1, A/8, A/9) o immobile non abitativo." },
-  { valore: "esente", etichetta: "Esente", aiuto: "Art. 10 n. 8-bis DPR 633/72: vendita dopo 5 anni dalla fine dei lavori, senza opzione per l'IVA." },
+  { valore: "esente", etichetta: "Esente", aiuto: "Vendita dopo 5 anni dalla fine dei lavori, senza opzione per l'IVA." },
 ];
 
-function causaleIvaVendita(iva: IvaVendita, data: DataOperazione): string {
+export function causaleIvaVendita(iva: IvaVendita, data: DataOperazione): string {
   switch (iva) {
     case "10": return dicituraAllaData("aliquota_10_abitazione_non_prima_casa", data, (n) => `IVA 10% — ${n}`, "IVA 10%");
     case "4": return dicituraAllaData("aliquota_4_prima_casa", data, (n) => `IVA 4% — agevolazione «prima casa», ${n}`, "IVA 4% — agevolazione «prima casa»");

@@ -149,12 +149,14 @@ Deno.serve(async (req) => {
       ...(cinema ? { modello } : {}),
     };
     let id = "";
-    const salva = async (stato: string, polling?: string) => {
+    const salva = async (stato: string, polling?: string, saldo = false) => {
       if (cinema && stato === "fallito") {
         const rimborso = await servizio.rpc("annulla_clip_cinema", {
           clip: id,
         });
-        return esito(rimborso.error ? "incerto" : "fallito");
+        return esito(
+          rimborso.error ? "incerto" : saldo ? "saldo_provider" : "fallito",
+        );
       }
       const r = await tabella().update({
         stato,
@@ -235,29 +237,55 @@ Deno.serve(async (req) => {
         typeof input.richiesta !== "string"
       ) return esito("configurazione");
 
-      const inserita = await servizio.rpc("prenota_clip_cinema", {
-        azienda,
-        utente: user.id,
-        documento: plan.data.id,
-        revisione: input.versione,
-        motore: modello,
-        prezzo,
-        richiesta: input.richiesta,
-      });
-      if (inserita.error || !inserita.data) {
-        return esito(
-          inserita.error?.code === "23505"
-            ? "prenotato"
-            : inserita.error?.message === "saldo"
-            ? "saldo"
-            : "configurazione",
-        );
+      if (input.reinvio === true) {
+        if (!provaTour) return esito("configurazione");
+        // Solo un rifiuto prima della presa in carico. Aggiornamento atomico anche con due schede.
+        const retry = await tabella().update({
+          stato: "invio",
+          reinvio_demo_at: new Date().toISOString(),
+        }).match({
+          ...filtro,
+          chiave: input.richiesta,
+          crediti: 0,
+          stato: "fallito",
+        })
+          .is("polling", null).is("reinvio_demo_at", null).select("id")
+          .maybeSingle();
+        if (!retry.data) return esito("prenotato");
+        id = retry.data.id;
+      } else {
+        const inserita = await servizio.rpc("prenota_clip_cinema", {
+          azienda,
+          utente: user.id,
+          documento: plan.data.id,
+          revisione: input.versione,
+          motore: modello,
+          prezzo,
+          richiesta: input.richiesta,
+        });
+        if (inserita.error || !inserita.data) {
+          return esito(
+            inserita.error?.code === "23505"
+              ? "prenotato"
+              : inserita.error?.message === "saldo"
+              ? "saldo"
+              : "configurazione",
+          );
+        }
+        id = inserita.data;
       }
-      id = inserita.data;
       try {
         const invio = await contatta(api, JSON.stringify(payload));
         if (!invio.ok) {
-          return await salva(invio.status >= 500 ? "incerto" : "fallito");
+          console.warn("Video HTTP", invio.status);
+          const rifiuto = [400, 401, 402, 403, 413, 422, 429].includes(
+            invio.status,
+          );
+          return await salva(
+            rifiuto ? "fallito" : "incerto",
+            undefined,
+            invio.status === 402 && input.tour === true,
+          );
         }
         return await salva(
           "attesa",
@@ -280,7 +308,13 @@ Deno.serve(async (req) => {
     if (r.error) return esito("configurazione");
     if (!r.data) return esito("assente");
     if (cinema) id = r.data.id;
-    if (r.data.stato === "fallito") return esito("fallito");
+    if (r.data.stato === "fallito") {
+      return esito(
+        provaTour && r.data.polling === null && r.data.reinvio_demo_at === null
+          ? "rifiutato"
+          : "fallito",
+      );
+    }
     if (!r.data.polling) {
       return esito(r.data.stato === "invio" ? "incerto" : r.data.stato);
     }

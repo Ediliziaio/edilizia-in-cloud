@@ -14,6 +14,7 @@ vi.mock("@/components/planimetrie/tred/montaggioTour", () => ({
   montaTour: async () => new Blob(["montaggio"]),
 }));
 vi.mock("@/components/planimetrie/regiaAutomatica", () => ({
+  scegliVista: () => ({telecamera:{posizione:[1,1.5,1],guarda:[1,1.5,1],fov:64}}),
   RenderRespinto: class extends Error {},
   inquadra: async (s: unknown) => ({
     s,
@@ -73,6 +74,12 @@ it("collauda consenso e ripresa dopo interruzione per tre ambienti", async () =>
   fireEvent.click(screen.getByText("Genera render automatici"));
   await waitFor(() => expect(foto).toHaveBeenCalledTimes(3));
   expect(await screen.findByText("Anima e monta il tour")).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: /Monta senza crediti · 0 clip e 3 foto fisse/ }));
+  await screen.findByText(/Scarica Tour/);
+  expect(video).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Completa in 3D senza crediti" }));
+  await screen.findByText(/Scarica Tour/);
+  expect(video).not.toHaveBeenCalled();
   fireEvent.click(screen.getByLabelText(/Confermo geometria/));
   fireEvent.click(screen.getByText("Anima e monta il tour"));
   await screen.findByText(/Scarica Tour/);

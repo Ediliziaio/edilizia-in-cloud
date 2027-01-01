@@ -8,7 +8,7 @@ export function pilotaEstere(id?: string | null) {
 export const operazioni = {
   servizi: "Servizi generici imponibili in Italia",
   spediti: "Beni spediti da un altro Stato UE in Italia, senza posa",
-  italia: "Beni già in Italia, art. 17 comma 2",
+  italia: "Beni già in Italia da non residenti",
   dogana: "Importazione con bolletta doganale",
   dubbio: "Altri casi o dubbi · verifica con il commercialista",
 };

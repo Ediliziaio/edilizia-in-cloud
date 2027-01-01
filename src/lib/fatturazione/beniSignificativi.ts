@@ -1,3 +1,4 @@
+import { normaAllaData, type DataOperazione } from "../../../shared/fiscale/riferimentiNormativiIva";
 /**
  * Beni significativi nelle fatture di manutenzione con IVA al 10% (24/09/2026).
  *
@@ -47,7 +48,7 @@ export function ripartoBeniSignificativi(i: Pick<InterventoBeniSignificativi, "v
 }
 
 /** Le righe da aggiungere alla fattura: una al 10% e, se serve, una al 22%. */
-export function righeBeniSignificativi(i: InterventoBeniSignificativi, primoNumero: number): RigaDocumento[] {
+export function righeBeniSignificativi(i: InterventoBeniSignificativi, primoNumero: number, data: DataOperazione = new Date()): RigaDocumento[] {
   const r = ripartoBeniSignificativi(i);
   const riga = (n: number, descrizione: string, importo: number, aliquota: string): RigaDocumento => ({
     id: crypto.randomUUID(),
@@ -66,7 +67,7 @@ export function righeBeniSignificativi(i: InterventoBeniSignificativi, primoNume
     riga(
       primoNumero,
       `${i.intervento.trim()}. Beni significativi forniti: ${i.beni.trim()}, valore ${euro(due(i.valoreBeni))} ` +
-        "(art. 7 c. 1 lett. b L. 488/1999, DM 29/12/1999)",
+        `(${normaAllaData("beni_significativi", data, "breve") ?? "Beni significativi"}, DM 29/12/1999)`,
       r.imponibile10,
       "10",
     ),
@@ -212,7 +213,7 @@ export function righeConBeniSignificativi(p: {
     }
     out.push(riga(n++, `valore bene significativo (dm 29/12/1999) ${scritto(conto.valoreBeni)}`, 0, "10"));
     if (q10 > 0) out.push(riga(n++, `${beni} bene significativo`, q10, "10"));
-    if (q22 > 0) out.push(riga(n++, `${beni} — quota residua beni significativi`, q22, "22"));
+    if (q22 > 0) out.push(riga(n, `${beni} — quota residua beni significativi`, q22, "22"));
     return out;
   };
   const totaleCon = (nuove: RigaDocumento[]) =>
@@ -242,20 +243,31 @@ export function righeConBeniSignificativi(p: {
 }
 
 /** La frase che la fattura deve riportare (art. 7 c. 1 lett. b L. 488/1999). */
-export function fraseValoreBeniSignificativi(valoreBeni: number): string {
+export function fraseValoreBeniSignificativi(valoreBeni: number, data: DataOperazione = new Date()): string {
   // Con la virgola dei decimali e il punto delle migliaia, come si scrive in Italia
   // (fino al 31/10/2026 usciva «€ 13608.52»).
   const importo = new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }).format(due(valoreBeni));
-  return `Ai fini dell'art. 7 comma 1 lett. b) L. 488/1999 e DM 29/12/1999 il valore complessivo dei beni significativi è pari a € ${importo}`;
+  const norma = normaAllaData("beni_significativi", data);
+  const fonte = norma ? `dell'${norma} e DM 29/12/1999` : "del DM 29/12/1999";
+  return `Ai fini ${fonte} il valore complessivo dei beni significativi è pari a € ${importo}`;
+}
+
+// Solo una riga standard intera, mai note personalizzate. Riconosce anche
+// la forma precedente al Testo unico quando si aggiorna una bozza del 2026.
+function fraseBeniAutomatica(testo: string): boolean {
+  if (typeof testo !== "string") return false;
+  const match = testo.match(/valore complessivo dei beni significativi è pari a € ([\d.]+,\d{2})$/);
+  if (!match) return false;
+  const valore = Number(match[1].replaceAll(".", "").replace(",", "."));
+  return Number.isFinite(valore) && ["2026-12-31", "2027-01-01", ""].some(
+    data => fraseValoreBeniSignificativi(valore, data) === testo,
+  );
 }
 
 /** Aggiunge la frase alle note, una volta sola (sostituisce il valore se già c'è). */
-export function noteConValoreBeni(note: string | null | undefined, valoreBeni: number): string {
-  const frase = fraseValoreBeniSignificativi(valoreBeni);
+export function noteConValoreBeni(note: string | null | undefined, valoreBeni: number, data: DataOperazione = new Date()): string {
   const attuale = (note ?? "").trimEnd();
-  const esistente = /Ai fini dell'art\. 7 comma 1 lett\. b\)[^\n]*valore complessivo dei beni significativi[^\n]*/;
-  if (esistente.test(attuale)) return attuale.replace(esistente, frase) + "\n";
-  return attuale ? `${attuale}\n${frase}\n` : `${frase}\n`;
+  return causaliConValoreBeni(attuale ? attuale.split(/\r?\n/) : [], valoreBeni, data).join("\n") + "\n";
 }
 
 /**
@@ -263,11 +275,17 @@ export function noteConValoreBeni(note: string | null | undefined, valoreBeni: n
  * (le note del documento restano sul PDF). La frase del valore dei beni sta qui,
  * una volta sola; se c'era già con un altro valore, si aggiorna.
  */
-export function causaliConValoreBeni(causali: readonly string[] | null | undefined, valoreBeni: number): string[] {
-  const frase = fraseValoreBeniSignificativi(valoreBeni);
-  const attuali = [...(causali ?? [])];
-  const i = attuali.findIndex((c) => /valore complessivo dei beni significativi/i.test(c));
-  if (i >= 0) attuali[i] = frase;
-  else attuali.push(frase);
-  return attuali;
+export function causaliConValoreBeni(causali: readonly string[] | null | undefined, valoreBeni: number, data: DataOperazione = new Date()): string[] {
+  const frase = fraseValoreBeniSignificativi(valoreBeni, data);
+  const risultato: string[] = [];
+  let inserita = false;
+  for (const testo of causali ?? []) {
+    if (!fraseBeniAutomatica(testo)) risultato.push(testo);
+    else if (!inserita) {
+      risultato.push(frase);
+      inserita = true;
+    }
+  }
+  if (!inserita) risultato.push(frase);
+  return risultato;
 }

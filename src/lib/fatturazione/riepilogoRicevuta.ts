@@ -36,7 +36,7 @@ export interface AliquotaLeggibile {
 
 /** Le nature IVA più frequenti, per dire «Reverse charge» invece di «N6.3». */
 const NATURE: Record<string, string> = {
-  N1: "Escluse art. 15", N2: "Non soggette", N2_1: "Non soggette (art. 7)", N2_2: "Non soggette",
+  N1: "Escluse dalla base imponibile", N2: "Non soggette", N2_1: "Non soggette per territorialità", N2_2: "Non soggette",
   N3: "Non imponibili", N3_1: "Non imponibili (esportazioni)", N3_2: "Non imponibili (cessioni intra UE)",
   N3_3: "Non imponibili (San Marino)", N3_4: "Non imponibili (operazioni assimilate)", N3_5: "Non imponibili (dichiarazione d'intento)",
   N3_6: "Non imponibili (altre)", N4: "Esenti", N5: "Regime del margine",

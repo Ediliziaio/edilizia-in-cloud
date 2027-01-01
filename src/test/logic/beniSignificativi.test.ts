@@ -124,10 +124,23 @@ describe("frase del valore dei beni", () => {
 });
 
 describe("causale con il valore dei beni (arriva nell'XML)", () => {
+  it("sostituisce la dicitura 2026 e le ripetizioni del 2027 lasciando intatte le note libere", () => {
+    const libera = "Verificare il valore complessivo dei beni significativi con il cliente.";
+    const vecchia = noteConValoreBeni(libera, 1000, "2026-12-31");
+    const nuova = noteConValoreBeni(vecchia, 2000, "2027-01-01");
+    const ripetuta = nuova + nuova.split("\n")[1] + "\n";
+    const aggiornata = noteConValoreBeni(ripetuta, 2500, "2027-01-02");
+    expect(aggiornata).toBe(noteConValoreBeni(libera, 2500, "2027-01-02"));
+    expect(aggiornata).toContain("art. 35, comma 4");
+    expect(aggiornata).not.toContain("488/1999");
+    expect(causaliConValoreBeni([libera], 2500, "2027-01-02")[0]).toBe(libera);
+  });
+
   it("una volta sola, e si aggiorna se cambia il valore", () => {
-    const a = causaliConValoreBeni(["Detrazione 50%"], 13608.52);
+    const a = causaliConValoreBeni(["Detrazione 50%"], 13608.52, "2026-12-31");
     expect(a).toEqual(["Detrazione 50%", "Ai fini dell'art. 7 comma 1 lett. b) L. 488/1999 e DM 29/12/1999 il valore complessivo dei beni significativi è pari a € 13.608,52"]);
-    const b = causaliConValoreBeni(a, 9000);
+    const b = causaliConValoreBeni(a, 9000, "2027-01-01");
+    expect(b[1]).toContain("art. 35, comma 4, D.Lgs. 10/2026");
     expect(b).toHaveLength(2);
     expect(b[1]).toContain("€ 9.000,00");
     expect(causaliConValoreBeni(undefined, 100)).toHaveLength(1);

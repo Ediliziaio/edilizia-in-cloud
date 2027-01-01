@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = new PGlite();
 const company = "11111111-1111-4111-a111-111111111111";
@@ -20,6 +20,12 @@ const migration = leggi("20261019082105_emissione_bozza_data_corrente.sql");
 const migrationData = leggi("20290728120000_documento_emetti_in_data.sql");
 
 beforeAll(async () => {
+  // Le fatture FPR .../26 e il passaggio novembre-dicembre appartengono allo stesso scenario.
+  // Fissiamo solo la data del processo WASM, senza alterare funzioni SQL o timer dei test.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-01T12:00:00+01:00"));
+  await db.exec("set time zone 'Europe/Rome'");
+  expect(await today()).toBe("2026-12-01");
   await db.exec(`create role anon; create role authenticated; create schema auth;
     create function auth.uid() returns uuid language sql as
       $$select nullif(current_setting('test.uid',true),'')::uuid$$;
@@ -58,17 +64,31 @@ beforeAll(async () => {
   await db.exec(migration);
   await db.exec(migrationData);
 }, 30000);
-afterAll(() => db.close());
+afterAll(async () => {
+  vi.useRealTimers();
+  await db.close();
+});
 beforeEach(async () => {
-  await db.exec(`reset role; truncate documenti_fiscali,anagrafica_azienda;
+  await db.exec(`reset role; set time zone 'Europe/Rome'; truncate documenti_fiscali,anagrafica_azienda;
     set test.uid='${user}'; set test.company='${company}'; set test.billing='yes';
     insert into anagrafica_azienda(company_id,anno_corrente_fattura,formato_numero)
       values('${company}',extract(year from now() at time zone 'Europe/Rome'),'{prefisso} {n}/{yy}');
     insert into documenti_fiscali(company_id,numero,numero_progressivo,anno,data_emissione,stato)
-      values('${company}','FPR 73/26',73,extract(year from now() at time zone 'Europe/Rome'),current_date-17,'inviata_sdi'),
-        ('${company}','FPR 5/26',5,extract(year from now() at time zone 'Europe/Rome'),current_date-3,'inviata_sdi');
+      values('${company}','FPR 73/'||to_char(current_date,'YY'),73,extract(year from current_date),greatest(date_trunc('year',current_date)::date,current_date-17),'inviata_sdi'),
+        ('${company}','FPR 5/'||to_char(current_date,'YY'),5,extract(year from current_date),greatest(date_trunc('year',current_date)::date,current_date-3),'inviata_sdi');
   `);
 });
+
+// Il caso di fine mese appartiene interamente a novembre 2026. Gli offset
+// rispetto a oggi mescolavano due serie nei primi giorni di gennaio.
+async function novembre2026() {
+  await db.exec(`update documenti_fiscali set anno=2026, numero='FPR '||numero_progressivo||'/26',
+    data_emissione=case when numero_progressivo=73 then date '2026-11-13' else date '2026-11-27' end;
+    update anagrafica_azienda set anno_corrente_fattura=2026;`);
+  const id = await draft();
+  await db.query("update documenti_fiscali set anno=2026, data_emissione='2026-11-23' where id=$1", [id]);
+  return id;
+}
 
 async function draft(offset = -7) {
   return (await db.query<{id: string}>(`insert into documenti_fiscali(company_id,anno,data_emissione,data_scadenza)
@@ -81,9 +101,12 @@ const today = async () => (await db.query<{d: string}>("select (now() at time zo
 
 describe("Bozza → data di oggi e progressivo all'emissione", () => {
   it("riproduce il blocco BIEMME, poi emette la 74 senza alterare la FPR 5", async () => {
-    const id = await draft();
+    const id = await novembre2026();
     await expect(db.query("select documento_emetti($1)", [id])).rejects.toThrow("numero successivo");
     expect(await counter()).toBe(73);
+    // La serie corrente ha anch'essa 73 numeri assegnati. Il test di
+    // ripartenza da 1 è distinto da quello di aggiornamento della bozza.
+    await db.exec("update anagrafica_azienda set anno_corrente_fattura=extract(year from current_date)");
     const previous = (await db.query("select * from documenti_fiscali where numero_progressivo=5")).rows;
     const before = await get(id);
     await db.exec("set role authenticated");
@@ -114,6 +137,19 @@ describe("Bozza → data di oggi e progressivo all'emissione", () => {
     const result = (await emit(id)).rows[0].r;
     expect(result.anno).toBe(Number((await today()).slice(0,4)));
     expect(result.numero_progressivo).toBe(74);
+  });
+
+  it("a mezzanotte italiana del 1º gennaio una bozza del 2026 apre la serie 2027", async () => {
+    const id = await draft();
+    try {
+      vi.setSystemTime(new Date("2027-01-01T00:01:00+01:00"));
+      expect(await today()).toBe("2027-01-01");
+      expect(await counter()).toBe(73);
+      expect((await emit(id)).rows[0].r).toMatchObject({ anno: 2027, numero_progressivo: 1, numero: "FPR 1/27" });
+      expect(await counter()).toBe(1);
+    } finally {
+      vi.setSystemTime(new Date("2026-12-01T12:00:00+01:00"));
+    }
   });
 
   it("il cambio anno del contatore avviene solo quando si emette", async () => {
@@ -150,7 +186,7 @@ describe("Bozza → data di oggi e progressivo all'emissione", () => {
   });
 
   it("non ridata un recupero già numerato né disabilita la cronologia", async () => {
-    const id = await draft(-7);
+    const id = await novembre2026();
     await db.query("update documenti_fiscali set numero='FPR 74/26',numero_progressivo=74 where id=$1",[id]);
     const before = await get(id); await expect(emit(id)).rejects.toThrow("numero successivo");
     expect(await get(id)).toEqual(before); expect(await counter()).toBe(73);
@@ -194,14 +230,33 @@ describe("Emissione con una data scelta (fatture di fine mese, 01/12/2026)", () 
   const emitData = (id: string, data: string | null) =>
     db.query<{r: {numero: string; numero_progressivo: number}}>("select documento_emetti_in_data($1,$2) as r", [id, data]);
 
-  it("il 1º dicembre si emette la fattura datata 30/11, col numero di adesso", async () => {
-    const id = await draft(-1);
+  it("la fattura datata 30/11 continua la serie di novembre", async () => {
+    const id = await novembre2026();
     await db.exec("set role authenticated");
-    const ieri = (await db.query<{d: string}>("select (current_date-1)::text d")).rows[0].d;
-    const r = (await emitData(id, ieri)).rows[0].r;
+    const fineMese = "2026-11-30";
+    const r = (await emitData(id, fineMese)).rows[0].r;
     expect(r.numero_progressivo).toBe(74);
-    expect((await db.query<{d: string}>("select data_emissione::text d from documenti_fiscali where id=$1",[id])).rows[0].d).toBe(ieri);
+    expect((await db.query<{d: string}>("select data_emissione::text d from documenti_fiscali where id=$1",[id])).rows[0].d).toBe(fineMese);
     expect((await get(id)).stato).toBe("emessa");
+  });
+
+  it("il 31 dicembre mantiene il progressivo dell'anno chiuso e non consuma il contatore nuovo", async () => {
+    const id = await novembre2026();
+    const primaDiGennaio = await draft();
+    const secondaDiGennaio = await draft();
+    const orologio = new Date();
+    try {
+      vi.setSystemTime(new Date("2027-01-01T00:01:00+01:00"));
+      expect(await today()).toBe("2027-01-01");
+      expect((await emit(primaDiGennaio)).rows[0].r.numero).toBe("FPR 1/27");
+      expect((await emit(secondaDiGennaio)).rows[0].r.numero).toBe("FPR 2/27");
+      const result = (await emitData(id, "2026-12-31")).rows[0].r;
+      expect(result).toMatchObject({ numero: "FPR 74/26", numero_progressivo: 74 });
+      expect((await get(id)).anno).toBe(2026);
+      expect(await counter()).toBe(2);
+    } finally {
+      vi.setSystemTime(orologio);
+    }
   });
 
   it("senza data vale oggi, come l'emissione di sempre", async () => {
@@ -219,11 +274,8 @@ describe("Emissione con una data scelta (fatture di fine mese, 01/12/2026)", () 
   });
 
   it("la cronologia resta un vincolo: una data precedente a una fattura già emessa con numero più basso è rifiutata", async () => {
-    // La FPR 73 è di 17 giorni fa e la FPR 5 di 3 giorni fa: una 74 datata
-    // 10 giorni fa verrebbe prima della 5, che ha numero più basso.
-    const id = await draft();
-    const dieciGiorniFa = (await db.query<{d: string}>("select (current_date-10)::text d")).rows[0].d;
-    await expect(emitData(id, dieciGiorniFa)).rejects.toThrow("non può avere una data");
+    const id = await novembre2026();
+    await expect(emitData(id, "2026-11-20")).rejects.toThrow("non può avere una data");
     expect(await counter()).toBe(73);
   });
 

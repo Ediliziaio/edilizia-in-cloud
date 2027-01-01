@@ -84,3 +84,16 @@ it("un lettore legge il report senza comandi; senza le funzioni nuove si prepara
   expect(report.getAllByText(/Totale senza fasce di ritardo/)).toHaveLength(2);
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+it("esporta gli importi del periodo, IVA e confronto annuale", async () => {
+  const csv = vi.spyOn(await import("@/components/shared/import-wizard/scaricaRighe"), "scaricaCsv").mockImplementation(() => {});
+  try {
+    apri();
+    await screen.findByRole("article");
+    fireEvent.click(screen.getByRole("button", { name: "Numeri in CSV" }));
+    expect(csv).toHaveBeenCalledWith("numeri-impresa-alfa-2026-11-01-2026-11-30.csv",
+      expect.stringContaining("Impresa Alfa;2026-11-01;2026-11-30;Fatturato;3;1000;100;1100;4000;-75"));
+  } finally {
+    csv.mockRestore();
+  }
+});

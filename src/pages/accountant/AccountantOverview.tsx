@@ -101,7 +101,7 @@ export default function AccountantOverview() {
         {righe.length === 0 ? <p className="rounded-xl border bg-card p-4 text-sm">Nessun cliente con questi filtri.</p> : (
           // Tabella da computer, schede sul telefono: stessi dati, stesso markup.
           <div className="min-w-0 rounded-xl border bg-card md:overflow-x-auto print:overflow-visible">
-            <table className="w-full text-sm max-md:block">
+            <table className="w-full text-sm max-md:block max-md:[&_td]:whitespace-normal max-md:[&_th]:whitespace-normal max-md:[&_tr]:break-words">
               <caption className="sr-only">Numeri dei clienti dal {dataBreve(dal)} al {dataBreve(al)}</caption>
               <thead className="border-b bg-muted/40 text-xs text-muted-foreground max-md:hidden"><tr>
                 <th scope="col" className="px-3 py-2 text-left font-medium">Cliente ({righe.length === tutte.length ? righe.length : `${righe.length} di ${tutte.length}`})</th>

@@ -44,13 +44,13 @@ function RigaVoce({ v, colleghi, oggi, mostraCliente, selezione }: { v: VoceScad
             v.superata && "Non risulta più nel calendario dell’azienda", v.nota,
           ].filter(Boolean).join(" · ")}</p>}
         </div>
-        <div className="flex w-full min-w-0 items-center gap-1 sm:w-auto sm:gap-1.5">
-          <Scelta aria-label={`Incaricato: ${chi}`} disabled={fermo} value={v.assegnata_a ?? ""} onChange={(e) => void cambia({ assegnata_a: e.target.value || null }).catch(() => {})} className="h-8 w-36 flex-1 text-xs sm:flex-none">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap max-sm:[&>button]:size-10">
+          <Scelta aria-label={`Incaricato: ${chi}`} disabled={fermo} value={v.assegnata_a ?? ""} onChange={(e) => void cambia({ assegnata_a: e.target.value || null }).catch(() => {})} className="h-10 w-full flex-none text-xs sm:h-8 sm:w-36">
             <option value="">{responsabile ?? "Nessun incaricato"}</option>
             {uscito && <option value={v.assegnata_a!}>Persona uscita</option>}
             {colleghi.incaricabili.map((c) => <option key={c.user_id} value={c.user_id}>{c.nome}</option>)}
           </Scelta>
-          <Scelta aria-label={`Stato: ${chi}`} disabled={fermo || v.statoDaAzienda} value={v.stato} onChange={(e) => void cambia({ stato: e.target.value }).catch(() => {})} className="h-8 w-28 flex-1 text-xs sm:flex-none">
+          <Scelta aria-label={`Stato: ${chi}`} disabled={fermo || v.statoDaAzienda} value={v.stato} onChange={(e) => void cambia({ stato: e.target.value }).catch(() => {})} className="h-10 w-28 flex-1 text-xs sm:h-8 sm:flex-none">
             {STATI_SCADENZA.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </Scelta>
           {colleghi.puoScrivere && <>

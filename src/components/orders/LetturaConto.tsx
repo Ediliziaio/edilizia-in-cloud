@@ -1,7 +1,7 @@
 import type { useLetturaConto } from "@/hooks/useLetturaConto";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export type Lettura = ReturnType<typeof useLetturaConto> & { ambitoEconomico?: string };
+export type Lettura = ReturnType<typeof useLetturaConto> & { ambitoEconomico?: string; foto?: import("@/hooks/useFotografiaConto").Fotografia };
 
 export function AttesaConto({ lettura }: { lettura: Lettura }) {
   const t = useT();

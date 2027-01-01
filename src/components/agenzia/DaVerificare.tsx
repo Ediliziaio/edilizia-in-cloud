@@ -34,25 +34,31 @@ export function DaVerificare({ voci, apri, seguito, referente, destra, nota }: {
                   {apri(s, `${s.grave ? "Urgente: " : ""}${s.titolo}`, cn("text-left font-semibold underline-offset-2 hover:underline", s.grave ? GRAVE : AVVISO))}
                   <span className="text-xs text-muted-foreground">{s.cliente}</span>
                 </div>
-                <p className="mt-0.5 text-xs">{s.osservato}{s.confronto && <span className="text-muted-foreground"> · {s.confronto}</span>}</p>
-                {i < PRIME && <p className="mt-0.5 text-xs text-muted-foreground">Possibile causa: {s.spiegazione}. Prima escludere: {s.escludere}.</p>}
-                <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
-                  <span><span className="text-muted-foreground">Chi:</span> {referente ? <>{referente(s) ?? <span className={AVVISO}>nessun referente</span>} <span className="text-muted-foreground">· intervento: {s.responsabile}</span></> : s.responsabile}</span>
-                  <span><span className="text-muted-foreground">Cosa:</span> {s.azione}</span>
-                  <span className="rounded bg-muted px-1.5 text-[11px] text-muted-foreground">{TIPO[s.tipo]}</span>
-                </p>
-                {seguito && <div className="mt-1 text-xs">{seguito(s)}</div>}
+                <p className="my-1 text-xs">{s.azione}</p>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                  {seguito && <div>{seguito(s)}</div>}
+                  {referente && <span className="text-muted-foreground">{referente(s) ?? "Senza referente"}</span>}
+                </div>
+                <details className="text-xs text-muted-foreground">
+                  <summary className="cursor-pointer py-1 hover:text-foreground">Dati e controlli</summary>
+                  <div className="space-y-1 pb-1">
+                    <p className="font-medium text-foreground">{s.osservato}{s.confronto && ` · ${s.confronto}`}</p>
+                    <p>{s.spiegazione}</p>
+                    <p>{s.escludere}</p>
+                    <p>{TIPO[s.tipo]} · Intervento di {s.responsabile}</p>
+                  </div>
+                </details>
               </div>
             </li>
           ))}
         </ol>
         {voci.length > PRIME && (
           <button type="button" aria-expanded={tutte} onClick={() => setTutte((t) => !t)} className="flex min-h-10 w-full items-center justify-center gap-1 border-t text-xs font-medium text-primary hover:bg-muted/50 lg:min-h-8">
-            {tutte ? "Solo le prime tre" : `Vedi tutte (${voci.length})`} <ChevronDown aria-hidden="true" className={cn("size-3.5 transition-transform", tutte && "rotate-180")} />
+            {tutte ? "Solo le prime tre" : `Vedi tutte (${voci.length})`} <ChevronDown aria-hidden="true" className={cn("size-3.5 motion-safe:transition-transform", tutte && "rotate-180")} />
           </button>
         )}
       </>}
-      <p className="border-t px-3 py-1.5 text-[11px] text-muted-foreground sm:px-4"><Link to="/agenzia/regole" className="underline-offset-2 hover:underline max-lg:inline-flex max-lg:min-h-9 max-lg:items-center">Come si decide cosa segnalare: regole e soglie</Link></p>
+      <p className="border-t px-3 py-1.5 text-[11px] text-muted-foreground sm:px-4"><Link to="/agenzia/regole" className="underline-offset-2 hover:underline max-lg:inline-flex max-lg:min-h-9 max-lg:items-center">Regole e soglie delle segnalazioni</Link></p>
     </Riquadro>
   );
 }

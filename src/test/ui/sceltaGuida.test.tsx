@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useSceltaGuida } from "@/components/guide/useSceltaGuida";
-import type { creaRicerca, EsitoRicerca, GuidaIndicizzata } from "@/lib/guide/ricerca";
+import { LIMITE, type creaRicerca, type EsitoRicerca, type GuidaIndicizzata } from "@/lib/guide/ricerca";
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke } } }));
@@ -66,12 +66,26 @@ it("la pagina che ricrea il motore a ogni disegno riceve la scelta e poi sta fer
   expect(invoke).toHaveBeenCalledTimes(1);
 });
 
-it("una guida che non si può più aprire non compare, anche se era stata scelta", async () => {
+it("se la guida più adatta non si può più aprire lo dice, e mostra solo le altre scelte aperte", async () => {
   invoke.mockResolvedValue({ data: { scelte: [2, 1] }, error: null });
   let ammesse = [a, b, c];
   const { result, rerender } = renderHook(() => useSceltaGuida({ ...incerto }, { candidate: () => ammesse, trova: (id: string) => ammesse.find(g => g.id === id) } as unknown as typeof motore, "permesso tolto"));
   await aspetta(900);
   expect(result.current).toEqual({ tipo: "scegli", guide: [c, b, a] });
   ammesse = [a, b]; rerender();
+  expect(result.current).toEqual({ tipo: "nessuna", vicine: [b], chiedi: LIMITE });
+});
+
+it("cerca in tutto l'archivio: la pagina chiusa si dice, e non si propone una guida sbagliata", async () => {
+  const candidate = vi.fn((_d: string, _n: number, tutte?: GuidaIndicizzata[]) => tutte ?? [a, b]);
+  const limitato = { candidate, trova: (id: string) => [a, b].find(g => g.id === id) } as unknown as typeof motore;
+  const tutte = [a, b, c];
+  invoke.mockResolvedValueOnce({ data: { scelte: [2] }, error: null }).mockResolvedValueOnce({ data: { scelte: [1, 2] }, error: null });
+  const { result, rerender } = renderHook(({ d }) => useSceltaGuida(incerto, limitato, d, tutte), { initialProps: { d: "la pagina chiusa" } });
+  await aspetta(900);
+  expect(result.current).toEqual({ tipo: "nessuna", vicine: [], chiedi: LIMITE });
+  // Se la più adatta si apre, quella chiusa sparisce e basta.
+  rerender({ d: "la pagina aperta" });
+  await aspetta(900);
   expect(result.current).toEqual({ tipo: "scegli", guide: [b, a] });
 });

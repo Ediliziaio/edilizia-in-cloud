@@ -16,11 +16,12 @@ export const TITOLO_CONTRATTO_MENO_COSTI = "Contratto (imponibile) meno i costi 
 
 /** Costi e ordini provengono da letture distinte. Mai sottrarre una quota
  * finché il dettaglio degli acquisti non quadra con il totale della vista. */
-export function costiRegistrati(costi: number, acquisti: number, riparto?: { impegno: number; registrato: number }) {
+export function costiRegistrati(costi: number, acquisti: number, riparto?: { impegno: number; registrato: number; rientri?: number }) {
   if (!riparto) return null;
-  const { impegno, registrato } = riparto;
-  if (![costi, acquisti, impegno, registrato].every(Number.isFinite) || impegno < 0 ||
-    Math.round(acquisti * 100) !== Math.round(impegno * 100) + Math.round(registrato * 100)) return null;
+  // La vista ha già dedotto i rientri. Li usiamo solo per il confronto.
+  const { impegno, registrato, rientri = 0 } = riparto;
+  if (![costi, acquisti, impegno, registrato, rientri].every(Number.isFinite) || impegno < 0 || rientri < 0 ||
+    Math.round(acquisti * 100) !== Math.round(impegno * 100) + Math.round(registrato * 100) - Math.round(rientri * 100)) return null;
   const cent = Math.round(costi * 100) - Math.round(impegno * 100);
   return cent >= 0 ? cent / 100 : null;
 }

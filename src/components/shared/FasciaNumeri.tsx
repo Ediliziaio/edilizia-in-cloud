@@ -35,12 +35,21 @@ function useRigaSola() {
       bordi();
     };
     misura();
-    const larghezza = new ResizeObserver(misura), testo = new MutationObserver(misura);
+    // Cambiare il numero di colonne modifica l’altezza osservata. Misuriamo solo
+    // quando cambia la larghezza e fuori dalla consegna di ResizeObserver.
+    let frame = 0, ultimaLarghezza = -1;
+    const larghezza = new ResizeObserver(([entry]) => {
+      if (!entry || entry.contentRect.width === ultimaLarghezza) return;
+      ultimaLarghezza = entry.contentRect.width;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(misura);
+    });
+    const testo = new MutationObserver(misura);
     larghezza.observe(fascia);
     testo.observe(riga, { childList: true, characterData: true, subtree: true });
     riga.addEventListener("scroll", bordi, { passive: true });
     void document.fonts?.ready.then(misura);
-    return () => { larghezza.disconnect(); testo.disconnect(); riga.removeEventListener("scroll", bordi); };
+    return () => { cancelAnimationFrame(frame); larghezza.disconnect(); testo.disconnect(); riga.removeEventListener("scroll", bordi); };
   }, []);
   return voci;
 }

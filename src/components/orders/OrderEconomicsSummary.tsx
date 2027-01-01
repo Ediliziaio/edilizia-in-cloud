@@ -140,7 +140,7 @@ export function OrderEconomicsSummary({
     isPending: basePending,
     isError: baseError,
     employees,
-  } = useOrderEconomicsBase(orderId, totalAmount, items, true, letturaConto?.ambitoEconomico);
+  } = useOrderEconomicsBase(orderId, totalAmount, items, true, letturaConto?.ambitoEconomico, letturaConto?.foto);
   const previsto = useCostoPrevistoCommessa(orderId, true);
   const direttiPerTipo = useCostiDirettiPerTipo(orderId, true);
   // La voce di un costo la decide il suo conto (scelta dell'azienda, poi di serie), non più solo il fornitore.
@@ -156,7 +156,9 @@ export function OrderEconomicsSummary({
     queryFn: () => leggiSalIncluso(orderId, scarto),
   });
   const salIncluso = maturato.isEnabled ? maturato.data ?? 0 : 0;
-  const { data: daFatturare, isError: merceNonLetta, refetch: rileggiMerce } = useMerceDaFatturare(orderId, letturaConto?.ambitoEconomico);
+  const { data: merceCache, isError: erroreMerce, refetch: rileggiMerce } = useMerceDaFatturare(letturaConto?.foto ? undefined : orderId, letturaConto?.ambitoEconomico);
+  const daFatturare = letturaConto?.foto?.merce ?? merceCache;
+  const merceNonLetta = !letturaConto?.foto && erroreMerce;
   const { effectiveCompany, user } = useAuth();
   const aziendaId = effectiveCompany?.id;
   const puoLeggereBudget = !permessi.isLoading && permessi.canViewMargins && permessi.canViewCosts &&
@@ -203,7 +205,7 @@ export function OrderEconomicsSummary({
   const budgetIncompleto = previsto.isError || previsto.senzaFaseIncompleto || previsto.lavorazioniSenzaPrevisto > 0 || !previsto.costo;
   // Previsione a fine lavori: gli ODA aperti già dentro il consuntivo e i
   // subappalti a contratto non ancora maturati, tenuti fuori dal maturato.
-  const impegniOda = useImpegniAcquisti(orderId, !!permessi.canViewCosts, letturaConto?.ambitoEconomico);
+  const impegniOda = useImpegniAcquisti(orderId, !!permessi.canViewCosts, letturaConto?.ambitoEconomico, letturaConto?.foto?.acquisti);
   const ordiniPerVoce = useMemo(() => dividiAcquisti(impegniOda.data?.dettaglio ?? [], actual.purchases), [impegniOda.data, actual.purchases]);
   const calcolaConto = useMemo(() => (acquisti: number, perVoce: Partial<Record<VoceConto, number>>) => contoEconomicoCommessa({
     ricavi: actual.revenue,
@@ -286,7 +288,10 @@ export function OrderEconomicsSummary({
       ...(terzi("professionisti").length > 0 ? { professionisti: terzi("professionisti") } : {}),
     };
   }, [costoSquadre, actual.purchases, actual.warehouseMaterials, conto.righe, direttiPerVoce.data, ordiniPerVoce, t]);
-  const quadroPagamenti = useQuadroPagamenti(orderId);
+  const quadroCache = useQuadroPagamenti(orderId, !letturaConto?.foto);
+  const quadroPagamenti = letturaConto?.foto
+    ? { data: letturaConto.foto.quadro, isSuccess: true, isError: false, isLoading: false }
+    : quadroCache;
   const subappaltiDaMaturare = useMemo(() => residuoSubappaltiNetto(quadroPagamenti.data?.uscite ?? []), [quadroPagamenti.data]);
   const ricaviPrevisione = useMemo(() => ({
     budget: actual.baseRevenue,

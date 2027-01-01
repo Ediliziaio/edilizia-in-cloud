@@ -846,6 +846,7 @@ export function CreaFatturaDialog({
   const clausoleAttive = clausoleApplicabili(
     [...clausoleCatalogo, ...clausoleAziendaAttive, ...clausoleMie.map((c) => c.id)], { ritenutaGiaTolta },
   );
+  const dataFattura = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
   const testoClausola = (id: string) => {
     if (clausola(id)?.effetto === "trattenuta") {
       const t = composta.trattenute.find((x) => x.id === id);
@@ -854,7 +855,7 @@ export function CreaFatturaDialog({
     return testiClausole[id]
       ?? clausoleMie.find((c) => c.id === id)?.testo
       ?? clausoleDAzienda.find((c) => c.id === id)?.testo
-      ?? (clausola(id) ? testoClausolaAllaData(clausola(id)!) : "");
+      ?? (clausola(id) ? testoClausolaAllaData(clausola(id)!, dataFattura) : "");
   };
   const toggleClausolaAzienda = (id: string) =>
     setAziendaTolte((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
@@ -1041,7 +1042,7 @@ export function CreaFatturaDialog({
     ...[...clausoleAttive].sort((a, b) => ordine(a) - ordine(b)).map((id) => testoClausola(id).trim()).filter(Boolean),
   ];
   // IVA 10% con beni significativi: il loro valore va scritto in fattura (art. 1 c. 19 L. 205/2017).
-  const causaleArr = (iva10 && valoreBeniNum > 0 ? causaliConValoreBeni(causaleBase, valoreBeniNum) : causaleBase).map((c) => conRigheVuote(c));
+  const causaleArr = (iva10 && valoreBeniNum > 0 ? causaliConValoreBeni(causaleBase, valoreBeniNum, dataFattura) : causaleBase).map((c) => conRigheVuote(c));
   // I beni significativi hanno il 10% solo fino al valore del resto della prestazione.
   const imponibileDieci = previewRighe.filter((r) => r.aliquota_iva === "10" && !r.natura_iva).reduce((t, r) => t + r.imponibile, 0);
   const beniOltreLimite = iva10 && valoreBeniNum > 0 && valoreBeniNum > imponibileDieci - valoreBeniNum;
@@ -1119,7 +1120,7 @@ export function CreaFatturaDialog({
   const documentoAnteprima = {
     ...datiDocumento,
     numero: "Bozza",
-    data_emissione: new Date().toLocaleDateString("en-CA"),
+    data_emissione: dataFattura,
     cliente_snapshot: datiDocumento.cliente_snapshot ?? {
       ragione_sociale: customerName,
       tipo_cliente: profilo === "pa" ? "PA" : profilo === "impresa" ? "B2B" : "B2C",

@@ -9,6 +9,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { numeriIlleggibili, numeroDelCampo } from "@/lib/fatturazione/numeriIlleggibili";
 import { formatCurrency } from "@/lib/formatters";
 import { numeroScritto } from "@/lib/parseDecimalIT";
+import { etichettaNaturaIva } from "@/lib/fatturazione/etichetteIva";
 import { CAUSALI_RITENUTA, TIPI_CASSA_PREVIDENZIALE, NATURE_IVA } from "@/types/fatturazione";
 import type { EditorState } from "./useEditorState";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -105,7 +106,7 @@ export function EditorContributiRitenuteSection({ state, dispatch, disabled }: P
                     <Label className="text-[10px] text-muted-foreground">{t("IVA del contributo cassa")}</Label>
                     <Select value={state.cassa_aliquota_iva ?? "22"} onValueChange={v => setField("cassa_aliquota_iva", v)} disabled={disabled}>
                       <SelectTrigger className="h-7 text-xs" aria-label={t("IVA del contributo cassa")}><SelectValue /></SelectTrigger>
-                      <SelectContent>{["22","10","5","4"].map(v => <SelectItem key={v} value={v}>{v}%</SelectItem>)}{Object.entries(NATURE_IVA).map(([k,v]) => <SelectItem key={k} value={k}>0% · {k.replace("_", ".")} · {v}</SelectItem>)}</SelectContent>
+                      <SelectContent>{["22","10","5","4"].map(v => <SelectItem key={v} value={v}>{v}%</SelectItem>)}{Object.keys(NATURE_IVA).map((k) => <SelectItem key={k} value={k}>0% · {etichettaNaturaIva(k, state.data_emissione)}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                   <div className="flex items-center gap-2">

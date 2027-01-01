@@ -4,10 +4,11 @@
  */
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ChevronsUpDown, LogOut, PanelLeft, Search, Settings } from "lucide-react";
+import { ChevronsUpDown, LogOut, PanelLeft, Search, Settings, X } from "lucide-react";
 import { CorniceMenu, GruppoMenu, RiquadroProfilo, TestataMenu, VoceMenu } from "@/components/layouts/MenuArea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { SheetDescription } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarMenu, useSidebar } from "@/components/ui/sidebar";
@@ -29,7 +30,7 @@ function SceltaCliente({ firm }: { firm: AccountantFirmRow }) {
   return (
     <Popover open={aperto} onOpenChange={(v) => { setAperto(v); setCerca(""); }}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" aria-label="Vai a un cliente" title="Vai a un cliente" className="h-11 w-full min-w-0 justify-start gap-2 rounded-xl border border-sidebar-border/70 bg-sidebar-background/70 overflow-hidden px-[3px] text-sidebar-foreground shadow-sm transition-all hover:bg-sidebar-accent/70">
+        <Button type="button" variant="ghost" aria-label="Vai a un cliente" title="Vai a un cliente" className="h-11 w-full min-w-0 justify-start gap-2 rounded-xl border border-sidebar-border/70 bg-sidebar-background/70 overflow-hidden px-[3px] text-sidebar-foreground shadow-sm transition-colors hover:bg-sidebar-accent/70">
           <Avatar className="h-8 w-8 shrink-0 rounded-lg border border-sidebar-border bg-sidebar-background"><AvatarFallback className="rounded-lg bg-sidebar-primary/10 text-[11px] font-bold text-sidebar-primary">{iniziali(firm.name)}</AvatarFallback></Avatar>
           <span className="menu-sfuma min-w-0 flex-1 text-left">
             <span className="block truncate text-sm font-semibold leading-tight">{firm.name}</span>
@@ -61,7 +62,7 @@ function SceltaCliente({ firm }: { firm: AccountantFirmRow }) {
 export function StudioSidebar({ firm, conti, onEsci }: { firm: AccountantFirmRow; conti: ContiMenu; onEsci: () => void }) {
   const { user, profile } = useAuth();
   const { pathname } = useLocation();
-  const { setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
   const qui = doveSonoStudio(pathname);
   const [chiuse, setChiuse] = useState<ReadonlySet<string>>(new Set());
   const areaQui = qui?.area?.id;
@@ -79,7 +80,16 @@ export function StudioSidebar({ firm, conti, onEsci }: { firm: AccountantFirmRow
   return (
     <Sidebar className="border-r print:hidden" pagina={pathname}>
       <CorniceMenu>
-        <TestataMenu a="/commercialista" nome="Edilizia in Cloud, cruscotto dello studio"><SceltaCliente firm={firm} /></TestataMenu>
+        <TestataMenu a="/commercialista" nome="Edilizia in Cloud, cruscotto dello studio" onClick={() => setOpenMobile(false)}>
+          {isMobile && <>
+            <SheetDescription className="sr-only">Scegli un cliente o apri una sezione dello studio.</SheetDescription>
+            <Button type="button" aria-label="Chiudi il menu dello studio" variant="ghost" size="icon"
+              className="absolute right-2 top-1 size-11" onClick={() => setOpenMobile(false)}>
+              <X aria-hidden="true" className="size-5" />
+            </Button>
+          </>}
+          <SceltaCliente firm={firm} />
+        </TestataMenu>
         <SidebarContent>
           <nav aria-label="Menu dello studio" className="flex shrink-0 flex-col gap-1">
             <SidebarGroup className="px-3 py-2"><SidebarGroupContent><SidebarMenu>{voci(VOCI_IN_ALTO)}</SidebarMenu></SidebarGroupContent></SidebarGroup>
@@ -106,10 +116,10 @@ export function StudioBarraTelefono({ inbox }: { inbox: number }) {
   const { pathname } = useLocation();
   const { openMobile, setOpenMobile } = useSidebar();
   const qui = doveSonoStudio(pathname)?.voce.to;
-  const classe = (attiva: boolean) => cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[10px] leading-none", attiva ? "font-semibold text-blue-600 dark:text-blue-300" : "font-medium text-muted-foreground");
-  const tondo = (attiva: boolean) => cn("relative flex h-8 w-12 items-center justify-center rounded-2xl", attiva && "bg-blue-100/90 dark:bg-blue-950");
+  const classe = (attiva: boolean) => cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[10px] leading-none", attiva ? "font-semibold text-[var(--testo-titolo)]" : "font-medium text-muted-foreground");
+  const tondo = (attiva: boolean) => cn("relative flex h-8 w-12 items-center justify-center rounded-2xl transition-colors", attiva && "bg-[var(--scelta-fondo)] text-[var(--scelta-testo)]");
   return (
-    <nav aria-label="Navigazione dello studio" className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 md:hidden print:hidden" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 12px)" }}>
+    <nav aria-label="Navigazione dello studio" className="studio-mobile pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 md:hidden print:hidden" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 12px)" }}>
       <div className="pointer-events-auto flex h-16 items-stretch rounded-[28px] border border-border/40 bg-background/80 shadow-lg shadow-black/10 backdrop-blur-xl">
         {IN_BASSO.map(({ to, label, icon: Icona }) => (
           <Link key={to} to={to} aria-current={qui === to ? "page" : undefined} className={classe(qui === to)}>

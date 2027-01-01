@@ -21,6 +21,27 @@ describe("calendario", () => {
 
 describe("scadenzario", () => {
   const unisci = (righe: RigaScadenza[], c = [cliente("a", { responsabile: "capo" })]) => unisciScadenze(c, righe, "2026-12-10", "2026-12-20");
+  it("dal cruscotto apre solo la data e il titolo selezionati", () => {
+    const voci = unisci([
+      riga({ id: "prima", scadenza: "2026-12-14", titolo: "Controllo" }),
+      riga({ id: "giusta", scadenza: "2026-12-15", titolo: "Controllo" }),
+      riga({ id: "simile", scadenza: "2026-12-15", titolo: "Controllo IVA" }),
+    ]);
+    const filtri = { data: "2026-12-15", titolo: "Controllo", stato: "", cerca: "", tipo: "", cliente: "", chi: "" };
+    expect(filtraScadenze(voci, filtri).map(v => v.id)).toEqual(["giusta"]);
+  });
+  it("oggi include solo le attività aperte della giornata e rispetta l’incaricato", () => {
+    const voci = unisci([
+      riga({ id: "ieri", scadenza: "2026-12-14" }),
+      riga({ id: "mia", scadenza: "2026-12-15", stato: "in_corso", assegnata_a: "io" }),
+      riga({ id: "altra", scadenza: "2026-12-15" }),
+      riga({ id: "chiusa", scadenza: "2026-12-15", stato: "fatto" }),
+      riga({ id: "esclusa", scadenza: "2026-12-15", stato: "non_dovuto" }),
+    ]);
+    const filtri = { oggi: "2026-12-15", stato: "oggi", cerca: "", tipo: "", cliente: "", chi: "", io: "io" };
+    expect(filtraScadenze(voci, filtri).map(v => v.id).sort()).toEqual(["altra", "mia"]);
+    expect(filtraScadenze(voci, { ...filtri, chi: "io" }).map(v => v.id)).toEqual(["mia"]);
+  });
   it("lo stato segnato dallo studio si posa sulla data calcolata, senza raddoppiarla", () => {
     const v = unisci([riga({ id: "s1", chiave: "iva:2026-12-16", stato: "fatto", chiusa_da: "Anna" })]);
     expect(v).toHaveLength(1);

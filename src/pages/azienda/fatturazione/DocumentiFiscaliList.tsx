@@ -814,7 +814,7 @@ function DocumentiFiscaliListInner() {
                     {!esterna && pilotaEstere(effectiveCompany?.id) && <DropdownMenuItem onClick={() => navigate("/azienda/documenti/fatture-ricevute?estere=1")}>Fatture estere · Carica e prepara bozze</DropdownMenuItem>}
                     <DropdownMenuItem disabled={billing.scoped&&!billing.create} onClick={() => navigate("/azienda/documenti/nuovo?tipo=integrazione_servizi_estero")}>{tr("Autofattura servizi esteri (TD17)")}</DropdownMenuItem>
                     <DropdownMenuItem disabled={billing.scoped&&!billing.create} onClick={() => navigate("/azienda/documenti/nuovo?tipo=integrazione_beni_ue")}>{tr("Integrazione beni UE (TD18)")}</DropdownMenuItem>
-                    <DropdownMenuItem disabled={billing.scoped&&!billing.create} onClick={() => navigate("/azienda/documenti/nuovo?tipo=integrazione_beni_extra_ue")}>{tr("Integrazione art. 17 c.2 (TD19)")}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={billing.scoped&&!billing.create} onClick={() => navigate("/azienda/documenti/nuovo?tipo=integrazione_beni_extra_ue")}>{tr("Integrazione beni già in Italia (TD19)")}</DropdownMenuItem>
                     <DropdownMenuItem disabled={billing.scoped&&!billing.create} onClick={() => navigate("/azienda/documenti/nuovo?tipo=autofattura")}>{tr("Autofattura (TD20)")}</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>

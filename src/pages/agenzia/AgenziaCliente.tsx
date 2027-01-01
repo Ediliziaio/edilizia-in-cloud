@@ -1,3 +1,6 @@
+import { Mensile } from "@/components/portali/Mensile";
+import { Lettura, Annota } from "@/components/portali/Lettura";
+import { marketing } from "@/lib/portali/lettura";
 /** /agenzia/clienti/:companyId — il report di un cliente coi numeri di adesso: si commenta, si stampa, si salva nello storico. */
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -60,6 +63,7 @@ export default function AgenziaCliente() {
     if (!r.ok) return;
     toast.success(`Report di ${nomePeriodo(dal, al)} salvato`, { action: { label: "Apri", onClick: () => navigate(`/agenzia/report/${r.esito}`) } });
   }
+  const aggiungi = (testo:string) => setCommenti(c=>({...c,[chiave]:[c[chiave] ?? ultimo?.commento,testo].filter(Boolean).join("\n")}));
   const daSalvare = commento.trim() !== (ultimo?.commento ?? "").trim();
 
   return (
@@ -71,9 +75,12 @@ export default function AgenziaCliente() {
       </div>
 
       <section className="rounded-xl border bg-card p-3 sm:p-4 print:hidden">
+        {dati.data?.cliente && <Lettura key={chiave} righe={marketing(dati.data)} spazio={7999-commento.length} aggiungi={aggiungi} />}
         <label htmlFor="report-commento" className="text-sm font-semibold">Commento per il cliente</label>
         <Textarea id="report-commento" rows={3} maxLength={8000} className="mt-2" value={commento} placeholder="Cosa è andato bene, cosa cambiamo il prossimo mese" onChange={(e) => setCommenti((c) => ({ ...c, [chiave]: e.target.value }))} />
         <p className="mt-1 text-xs text-muted-foreground">{daSalvare && commento.trim() ? "Finisce nella stampa. Per ritrovarlo, salva il report nello storico." : ultimo ? `Salvato il ${dataBreve(giornoIso(new Date(ultimo.salvato_il)))}.` : "Finisce in cima al report."}</p>
+        <Mensile key={companyId} azienda={companyId} />
+        <Annota key={chiave+al} dal={dal} al={al} aggiungi={aggiungi} spazio={7999-commento.length} />
       </section>
 
       {dati.isError ? <Errore errore={dati.error} riprova={dati.refetch} /> : !dati.data?.cliente ? <Attesa>Caricamento dei numeri…</Attesa>
