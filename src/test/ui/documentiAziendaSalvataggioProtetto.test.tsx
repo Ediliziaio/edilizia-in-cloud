@@ -152,11 +152,15 @@ it("rinnovo: il file scelto si legge e riempie data, scadenza e numero; si salva
 it("rinnovo: quello scritto a mano vince sul file, e annullando il file esce dall’archivio", async () => {
   state.leggi.mockResolvedValue({ ...LETTURA_VUOTA, data_scadenza: "2027-04-09", numero: "N-2" });
   apri("rinnovo");
-  fireEvent.change(screen.getByLabelText("Nuova scadenza"), { target: { value: "2028-01-01" } });
+  // Se la data coincide con quella suggerita, React non registra una modifica manuale.
+  const campo = screen.getByLabelText<HTMLInputElement>("Nuova scadenza");
+  const manuale = campo.value === "2028-01-01" ? "2028-01-02" : "2028-01-01";
+  fireEvent.change(campo, { target: { value: manuale } });
+  expect(campo).toHaveValue(manuale);
   scegliNelRinnovo();
   await waitFor(() => expect(screen.getByLabelText("Numero nuovo")).toHaveValue("N-2"));
   expect(screen.getByText("Non letta: ho messo oggi.")).toBeInTheDocument();
-  expect(screen.getByLabelText("Nuova scadenza")).toHaveValue("2028-01-01");
+  expect(screen.getByLabelText("Nuova scadenza")).toHaveValue(manuale);
   fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
   await waitFor(() => expect(state.togli).toHaveBeenCalledWith("demo/nuovo.pdf"));
 });
