@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fraseValiditaChiusura, giorniDiValidita, testoValiditaCondizioni } from "@/lib/preventivi/validitaOfferta";
 import { gruppoPreventivo, riepilogoPreventivi, scadenzaPreventivo, valoreProposto } from "@/lib/quotes/riepilogoPreventivi";
-import { mapClassicoStato, type UnifiedStato } from "@/lib/preventivi/statoUnificato";
+import { eScaduto, mapClassicoStato, type UnifiedStato } from "@/lib/preventivi/statoUnificato";
 import { QUOTE_STATUS_CONFIG } from "@/lib/quoteStatus";
 import { etichettaTipoPreventivo, linkPreventivo } from "@/lib/preventivi/linkPreventivo";
 
@@ -54,10 +54,16 @@ describe("scadenza in elenco (scadenzaPreventivo): giorni di calendario, non blo
     expect(scadenzaPreventivo(q(new Date(2026, 9, 1, 12, 0)), adesso)).toEqual({ testo: "Scaduto da 5 giorni", urgente: true });
   });
 
-  it("accettato, rifiutato, scaduto o senza data: nessuna scadenza da dire", () => {
-    for (const stato of ["accettata", "convertita", "rifiutata", "scaduta"]) expect(scadenzaPreventivo(q(new Date(2026, 9, 9), stato), adesso)).toBeNull();
+  it("accettato, rifiutato o senza data: nessuna scadenza da dire", () => {
+    for (const stato of ["accettata", "convertita", "rifiutata"]) expect(scadenzaPreventivo(q(new Date(2026, 9, 9), stato), adesso)).toBeNull();
     expect(scadenzaPreventivo({ id: "q", status: "inviata", total: 1, created_at: "2026-09-01", expires_at: null }, adesso)).toBeNull();
     expect(scadenzaPreventivo({ id: "q", status: "inviata", total: 1, created_at: "2026-09-01", expires_at: "boh" }, adesso)).toBeNull();
+  });
+
+  it("segnato scaduto: lo dice sempre, anche senza data o con una data rimessa avanti", () => {
+    expect(scadenzaPreventivo(q(new Date(2026, 9, 1, 12, 0), "scaduta"), adesso)).toEqual({ testo: "Scaduto da 5 giorni", urgente: true });
+    expect(scadenzaPreventivo(q(new Date(2026, 9, 9), "scaduta"), adesso)).toEqual({ testo: "Scaduto", urgente: true });
+    expect(scadenzaPreventivo({ id: "q", status: "scaduta", total: 1, created_at: "2026-09-01", expires_at: null }, adesso)).toEqual({ testo: "Scaduto", urgente: true });
   });
 });
 
@@ -82,12 +88,12 @@ describe("stati: un solo vocabolario", () => {
     }
   });
 
-  it("la scheda dell'opportunità raggruppa come l'elenco: vinto → accettati, perso → chiusi, il resto aperti", () => {
+  it("la scheda dell'opportunità raggruppa come l'elenco: vinto → accettati, perso → chiusi, il resto (scaduti compresi) aperti", () => {
     const aperti = new Set<UnifiedStato>(["bozza", "in_corso", "altro"]);
     for (const stato of Object.keys(VISTA)) {
       const gruppo = gruppoPreventivo(stato);
       const unificato = mapClassicoStato(stato);
-      expect(gruppo, stato).toBe(aperti.has(unificato) ? "aperti" : unificato === "vinto" ? "accettati" : "chiusi");
+      expect(gruppo, stato).toBe(aperti.has(unificato) || eScaduto(stato) ? "aperti" : unificato === "vinto" ? "accettati" : "chiusi");
     }
     // Maiuscole e vuoti: come prima.
     expect(gruppoPreventivo("ACCETTATA")).toBe("accettati");

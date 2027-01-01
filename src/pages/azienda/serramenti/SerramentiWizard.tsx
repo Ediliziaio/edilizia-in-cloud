@@ -36,6 +36,8 @@ import { useTemplatePdf, useAziendaPerPdf } from "@/lib/serramenti/queries";
 import { PdfDatiSalvatiGuard } from "@/components/preventivatore/PdfDatiSalvatiGuard";
 import { AnteprimaPdfLive } from "@/components/serramenti/AnteprimaPdfLive";
 import { Eye, ChevronDown, Copy, GitBranch } from "lucide-react";
+import { MotivoPersoDialog } from "@/components/marketing/preventivi/MotivoPerso";
+import { salvaMotivoPerdita, type Perdita } from "@/lib/preventivi/motivoPerdita";
 import { STATI_LABEL, TRANSIZIONI_STATO } from "@/lib/serramenti/statoLabels";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -192,14 +194,19 @@ export default function SerramentiWizard() {
 
   /** Cambia lo stato del preventivo via mutation immediata (no debounce:
    *  azione utente esplicita, feedback subito visibile). */
-  const handleChangeStato = async (next: SrStatoProgetto) => {
+  const [perdendo, setPerdendo] = useState(false);
+  const handleChangeStato = async (next: SrStatoProgetto, perdita?: Perdita) => {
     if (!id) return;
+    if (next === "rifiutato" && !perdita) { setPerdendo(true); return; }
     try {
       // Patch immediata via update (bypass autosave debounce per UX snappy).
       await updateMut.mutateAsync({ stato: next });
       setLastSavedAt(new Date());
       const label = STATI_LABEL[next].label;
       toast.success(tr("Stato → {label}", { label: tr(label) }));
+      setPerdendo(false);
+      if (perdita && detail) await salvaMotivoPerdita(detail.progetto.company_id, { tipo: "serramenti", id }, perdita)
+        .catch(() => toast.warning(tr("Segnato come perso, ma il motivo non si è salvato.")));
     } catch (e) {
       toast.error(tr("Impossibile cambiare stato"), {
         description: e instanceof Error ? e.message : tr("Errore sconosciuto"),
@@ -776,6 +783,7 @@ export default function SerramentiWizard() {
   ) : null;
 
   const statoSr = <>
+    {perdendo && <MotivoPersoDialog occupato={updateMut.isPending} onAnnulla={() => setPerdendo(false)} onConferma={(perdita) => void handleChangeStato("rifiutato", perdita)} />}
               {/* Status badge azionabile: click → dropdown con transizioni
                   consentite. Le azioni cambiano in base allo stato corrente
                   (es. da "consegnato" → Accettato/Rifiutato/In valutazione). */}

@@ -1,3 +1,5 @@
+import { leggiMotiviPerdita } from "@/lib/preventivi/motivoPerdita";
+import { eScaduto, mapClassicoStato } from "@/lib/preventivi/statoUnificato";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { conCostiDalleRighe } from "@/lib/preventivi/costiDaRighe";
@@ -133,7 +135,12 @@ async function fetchQuotes(companyId: string, fromDate: string, toDate: string |
       .is("deleted_at", null);
     if (toDate) q = q.lte("created_at", toDate);
     q = q.order("created_at", { ascending: false }).order("id");
-    const righe = await leggiReport<CommercialQuoteRow>((da, a) => q.range(da, a));
+    const [lette, perdite] = await Promise.all([leggiReport<CommercialQuoteRow>((da, a) => q.range(da, a)), leggiMotiviPerdita(companyId)]);
+    // Il motivo scritto dall'ufficio vale se è ancora perso e il cliente non ne ha dato uno.
+    const righe = lette.map((r) => {
+      const ufficio = perdite.get(r.id);
+      return r.refused_reason || !ufficio || mapClassicoStato(r.status) !== "perso" || eScaduto(r.status) ? r : { ...r, refused_reason: ufficio.motivo };
+    });
     // Il costo che manca in testata si somma dalle righe, solo per chi vede i margini: il report non mostra altro.
     return conMargini ? conCostiDalleRighe(supabase, companyId, righe) : righe;
 }
