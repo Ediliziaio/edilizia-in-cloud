@@ -1,0 +1,233 @@
+{
+  "azienda": "11111111-1111-4111-8111-000000000001",
+  "periodo": "2025-03",
+  "versione": "1",
+  "fonte": "Esempio sintetico",
+  "cassa": 5000,
+  "paghe": [
+    {
+      "persona": "11111111-1111-4111-8111-000000000002",
+      "rapporto": "R1",
+      "tipo": "ordinaria",
+      "busta": "11111111-1111-4111-8111-000000000003",
+      "documento": "11111111-1111-4111-8111-000000000004",
+      "sostituiti": [],
+      "regola": "V1",
+      "netto": 150000,
+      "lordo": 200000,
+      "precedente": 150000,
+      "contributi": 45000,
+      "dipendente": 15000,
+      "irpef": 35000,
+      "ore": 15200,
+      "assenze": 800,
+      "extra": 0,
+      "ratei": 1500,
+      "tfr": 11000,
+      "indiretti": 12000,
+      "altriCosti": 12500,
+      "quote": [
+        {
+          "conto": "LAB",
+          "ref": "SALDO",
+          "cent": 150000,
+          "tipo": "saldo"
+        }
+      ]
+    }
+  ],
+  "regole": [
+    {
+      "versione": "V1",
+      "ccnl": "TEST",
+      "livello": "L1",
+      "territorio": "Lab",
+      "cassa": "LAB",
+      "dal": "2025-01",
+      "al": "2025-12",
+      "fonte": "Laboratorio",
+      "validatore": "Test"
+    }
+  ],
+  "eventi": [
+    {
+      "id": "1/SALDO",
+      "conto": "LAB",
+      "riferimento": "SALDO",
+      "importo": 150000,
+      "esito": "addebitato",
+      "data": "2025-03-26"
+    }
+  ],
+  "tributi": [
+    {
+      "id": "11111111-1111-4111-8111-000000000008",
+      "modello": "F1",
+      "versione": "1",
+      "debito": 35000,
+      "credito": 35000
+    }
+  ],
+  "denunce": [
+    {
+      "ente": "INPS",
+      "id": "INPS",
+      "versione": "1"
+    },
+    {
+      "ente": "Cassa",
+      "id": "Cassa",
+      "versione": "1"
+    }
+  ],
+  "ricevute": [
+    {
+      "ente": "F24",
+      "id": "F1",
+      "versione": "1",
+      "protocollo": "TEST01",
+      "data": "2025-04-04",
+      "esito": "accolta",
+      "fonte": "Ricevuta sintetica"
+    },
+    {
+      "ente": "INPS",
+      "id": "INPS",
+      "versione": "1",
+      "protocollo": "TEST01",
+      "data": "2025-04-04",
+      "esito": "accolta",
+      "fonte": "Ricevuta sintetica"
+    },
+    {
+      "ente": "Cassa",
+      "id": "Cassa",
+      "versione": "1",
+      "protocollo": "TEST01",
+      "data": "2025-04-04",
+      "esito": "accolta",
+      "fonte": "Ricevuta sintetica"
+    }
+  ],
+  "conti": [
+    {
+      "id": "11111111-1111-4111-8111-000000000011",
+      "valuta": "EUR",
+      "mastri": [
+        "11111111-1111-4111-8111-000000000021"
+      ],
+      "estratto": 100000,
+      "fonte": "Estratto laboratorio"
+    },
+    {
+      "id": "11111111-1111-4111-8111-000000000012",
+      "valuta": "EUR",
+      "mastri": [
+        "11111111-1111-4111-8111-000000000022"
+      ],
+      "estratto": 100000,
+      "fonte": "Estratto laboratorio"
+    }
+  ],
+  "cantieri": [
+    {
+      "ordine": "11111111-1111-4111-8111-000000000031",
+      "mut": "M1",
+      "cuc": "C1",
+      "impresa": "Test",
+      "cassa": "LAB",
+      "attestazione": "Demo",
+      "ricavi": 300000,
+      "budget": 150000,
+      "altriCosti": 30000
+    },
+    {
+      "ordine": "11111111-1111-4111-8111-000000000032",
+      "mut": "M2",
+      "cuc": "C2",
+      "impresa": "Test",
+      "cassa": "LAB",
+      "attestazione": "Demo",
+      "ricavi": 300000,
+      "budget": 150000,
+      "altriCosti": 30000
+    }
+  ],
+  "ore": [
+    {
+      "ordine": "11111111-1111-4111-8111-000000000031",
+      "persona": "11111111-1111-4111-8111-000000000002",
+      "dichiarate": 8000
+    },
+    {
+      "ordine": "11111111-1111-4111-8111-000000000032",
+      "persona": "11111111-1111-4111-8111-000000000002",
+      "dichiarate": 7200
+    }
+  ],
+  "debiti": [
+    {
+      "voce": "TFR",
+      "conto": "11111111-1111-4111-8111-000000000040",
+      "iniziale": 0,
+      "competenza": 11000,
+      "regolato": 11000,
+      "finale": 0,
+      "fonte": "Esempio"
+    },
+    {
+      "voce": "Ratei",
+      "conto": "11111111-1111-4111-8111-000000000041",
+      "iniziale": 0,
+      "competenza": 1500,
+      "regolato": 1500,
+      "finale": 0,
+      "fonte": "Esempio"
+    },
+    {
+      "voce": "Contributi",
+      "conto": "11111111-1111-4111-8111-000000000042",
+      "iniziale": 0,
+      "competenza": 55000,
+      "regolato": 55000,
+      "finale": 0,
+      "fonte": "Esempio"
+    },
+    {
+      "voce": "Cassa",
+      "conto": "11111111-1111-4111-8111-000000000043",
+      "iniziale": 0,
+      "competenza": 5000,
+      "regolato": 5000,
+      "finale": 0,
+      "fonte": "Esempio"
+    },
+    {
+      "voce": "Netti",
+      "conto": "11111111-1111-4111-8111-000000000044",
+      "iniziale": 0,
+      "competenza": 150000,
+      "regolato": 150000,
+      "finale": 0,
+      "fonte": "Esempio"
+    },
+    {
+      "voce": "IRPEF",
+      "conto": "11111111-1111-4111-8111-000000000045",
+      "iniziale": 0,
+      "competenza": 35000,
+      "regolato": 35000,
+      "finale": 0,
+      "fonte": "Esempio"
+    },
+    {
+      "voce": "F24",
+      "conto": "11111111-1111-4111-8111-000000000046",
+      "iniziale": 0,
+      "competenza": 0,
+      "regolato": 0,
+      "finale": 0,
+      "fonte": "Esempio"
+    }
+  ]
+}

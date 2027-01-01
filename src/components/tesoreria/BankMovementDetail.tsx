@@ -1,3 +1,4 @@
+import { useVerificaBancaria } from "./VerificaBancaria";
 import { AvvisiAbbinamento } from "@/components/tesoreria/AvvisiAbbinamento";
 import { coincideImporto } from "@/lib/finance/reconciliationAnalysis";
 import { useCandidatiBanca } from "./useCandidatiBanca";
@@ -88,12 +89,14 @@ export function BankMovementDetail({
   id,
   onClose,
   initialSection,
+  onSuccessivo,
   onRiconciliaSimili,
 }: {
   company: string;
   id: string;
   onClose: () => void;
   initialSection?: BankDetailSection;
+  onSuccessivo?: () => void;
   /** «Fai lo stesso per i simili»: apre la conferma in blocco con questi movimenti. Senza, l'avviso non compare. */
   onRiconciliaSimili?: (ids: string[]) => void;
 }) {
@@ -157,11 +160,12 @@ export function BankMovementDetail({
           </div>
         ) : (
           <Detail
-            key={id}
+            key={company+":"+id}
             movement={q.data}
             company={company}
             onDirtyChange={setDirty}
             initialSection={initialSection}
+            onSuccessivo={onSuccessivo}
             onRiconciliaSimili={apriSimili}
           />
         )}
@@ -233,12 +237,14 @@ function Detail({
   company,
   onDirtyChange,
   initialSection,
+  onSuccessivo,
   onRiconciliaSimili,
 }: {
   movement: BankMovement;
   company: string;
   onDirtyChange: (dirty: boolean) => void;
   initialSection?: BankDetailSection;
+  onSuccessivo?: () => void;
   onRiconciliaSimili?: (ids: string[]) => void;
 }) {
   const tr = useT();
@@ -261,6 +267,7 @@ function Detail({
   });
   const [contextDirty, setContextDirty] = useState(false);
   // Bozza dei selettori «Fatture e scadenze» / «Pagamenti già registrati»: scelte e quote scritte.
+  const [avanza,setAvanza]=useState(false);
   const [pickerDirty, setPickerDirty] = useState(false);
   const [dividi, setDividi] = useState(false);
   // «dividi» (28/11/2026): anche «Dividi in quote» chiude il selettore, e con lui la bozza.
@@ -363,6 +370,8 @@ function Detail({
       />
     </dd>
   );
+  const ultimaQuota = m.links.financial.filter(f=>f.id && f.split && f.matched_at)
+    .sort((a,b)=>Date.parse(b.matched_at!)-Date.parse(a.matched_at!))[0];
   const noteCambiata = note !== savedAnnotation.note;
   // L'ODA letto nella causale si collega con un clic, per l'intero importo, tenendo gli altri collegamenti.
   const collegaOda = (odaId: string): void =>
@@ -535,6 +544,9 @@ function Detail({
                 </Button>
               )}
           </div>
+              {write && ultimaQuota && <Button type="button" variant="outline" disabled={busy} onClick={()=>setRemove(ultimaQuota)}>
+                {tr("Rivedi e annulla ultima quota")} · {monetaryQuota(ultimaQuota.amount)}
+              </Button>}
           <dl aria-label={tr("Quota abbinata")} className="commessa-payment-summary grid grid-cols-3 gap-2">
             {([["Importo", Math.abs(m.amount)], ["Abbinato", pos ? pos.netto : m.links.matched], ["Da abbinare", m.links.remaining]] as const).map(([nome, valore]) => (
               <div key={nome} className="min-w-0 rounded-lg border p-3">
@@ -573,7 +585,9 @@ function Detail({
                 )}
               </div>
               {mode === "new" && (
-                <FinancialPicker key="new" company={company} movement={m} onDirtyChange={setPickerDirty} onDone={() => { setPickerDirty(false); setMode(null); refresh(); cercaSimili(); }} />
+                <>
+                {onSuccessivo && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={avanza} onChange={e=>setAvanza(e.target.checked)}/>{tr("Dopo la conferma apri il prossimo movimento")}</label>}
+                <FinancialPicker key={m.id} company={company} movement={m} onDirtyChange={setPickerDirty} onDone={(completo) => { setPickerDirty(false); setMode(null); refresh(); if(completo && avanza && onSuccessivo && !noteCambiata && category===savedAnnotation.category && !contextDirty) onSuccessivo(); else cercaSimili(); }} /></>
               )}
               {mode === "existing" && (
                 <ExistingPicker key="existing" company={company} movement={m} onDirtyChange={setPickerDirty} onDone={() => { setPickerDirty(false); setMode(null); refresh(); }} />
@@ -807,7 +821,7 @@ function FinancialPicker({
 }: {
   company: string;
   movement: BankMovement;
-  onDone: () => void;
+  onDone: (completo:boolean) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const t = useT();
@@ -816,11 +830,18 @@ function FinancialPicker({
   // Il ref chiude la porta subito: due clic nello stesso istante vedono ancora busy=false.
   const inVolo = useRef(false);
   const [incerto, setIncerto] = useState(false);
-  async function confirm(rows: RigaRipartizione[], note: string) {
+  const verifica = useVerificaBancaria(m);
+  async function confirm(rows: RigaRipartizione[], note: string, titoli: string[]) {
     if (inVolo.current || incerto) return;
+    const serve = rows.some(r => r.tipo !== "prova_fattura");
+    const prova = serve ? await verifica.chiedi(rows.map((r, i) => {
+      return titoli[i] + " · " + r.importo.toLocaleString("it-IT", {style:"currency",currency:"EUR"});
+    }).join(" + ")) : null;
+    if (serve && !prova) return;
     inVolo.current = true;
     setBusy(true);
     let committed = false;
+    let completo = false;
     try {
       const result = await bankRpc<{
         esterne?: {
@@ -830,7 +851,8 @@ function FinancialPicker({
           importo: number;
           numero: string;
         }[];
-      }>("bank_conferma_ripartizione", {
+      }>(prova ? "tes_conferma_verificata" : "bank_conferma_ripartizione", {
+        ...prova,
         p_company: company,
         p_tx: m.id,
         p_rows: rows,
@@ -838,6 +860,7 @@ function FinancialPicker({
       });
       committed = true;
       const failed = await syncBankExternalPayments([{ id: m.id, booking_date: m.booking_date, result }]);
+      completo = !failed.length && rows.reduce((tot, r) => tot + Math.round(r.importo * 100), 0) === Math.round(m.links.remaining * 100);
       toast.success(rows.every((r) => r.tipo === "prova_fattura") ? t("Prove bancarie collegate: nessun nuovo incasso") : t("Abbinamenti e pagamenti registrati"));
       if (failed.length)
         toast.warning(
@@ -860,7 +883,7 @@ function FinancialPicker({
     } finally {
       inVolo.current = false;
       setBusy(false);
-      if (committed) onDone();
+      if (committed) onDone(completo);
     }
   }
   return (
@@ -882,7 +905,9 @@ function FinancialPicker({
           {t("Esito incerto. Verifica gli abbinamenti prima di riprovare.")}
         </div>
       )}
+      {verifica.dialogo}
       <RipartizioneMovimento
+        contesto={{company,m}}
         resto={m.links.remaining}
         candidati={(query.data ?? []) as CandidatoRipartizione[]}
         caricando={query.isFetching}
@@ -892,7 +917,7 @@ function FinancialPicker({
         etichettaDocumenti={
           m.transaction_type === "credit" ? "fatture" : "scadenze"
         }
-        onConferma={(r, n) => void confirm(r, n)}
+        onConferma={(r, n, titoli) => void confirm(r, n, titoli)}
         onModificata={onDirtyChange}
         altre={altre}
         avvisi={(scelti) => <AvvisiAbbinamento company={company} movimento={m} documenti={scelti} />}

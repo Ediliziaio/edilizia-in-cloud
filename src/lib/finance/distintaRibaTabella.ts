@@ -142,7 +142,7 @@ function migliore(a: Candidata | null, col: number, rango: number | null): Candi
   return !a || rango < a.rango ? { col, rango } : a;
 }
 
-function colonneDellaRiga(riga: CellaDocumento[]): Omit<IntestazioneTabella, "riga"> | null {
+function colonneDellaRiga(riga: CellaDocumento[], entrata: boolean): Omit<IntestazioneTabella, "riga"> | null {
   let importo: Candidata | null = null;
   let fornitore: Candidata | null = null;
   let numero: Candidata | null = null;
@@ -150,7 +150,10 @@ function colonneDellaRiga(riga: CellaDocumento[]): Omit<IntestazioneTabella, "ri
     const testo = normalizza(riga[i]);
     if (!testo) continue;
     importo = migliore(importo, i + 1, rangoImporto(testo));
-    fornitore = migliore(fornitore, i + 1, rangoFornitore(testo));
+    const ruolo = entrata
+      ? (/^(debitore|cliente|ordinante)( |$)/.test(testo) ? 0 : null)
+      : rangoFornitore(testo);
+    fornitore = migliore(fornitore, i + 1, ruolo);
     numero = migliore(numero, i + 1, rangoNumero(testo));
   }
   // Senza importo non c'è tabella; e una riga che ha solo l'importo è un totale,
@@ -208,14 +211,14 @@ function testoCella(cella: CellaDocumento): string | null {
  * Non lancia: un foglio che non si riconosce torna con `motivo` scritto, perché
  * «file non leggibile» senza il perché fa riprovare a caso.
  */
-export function leggiEffettiDaGriglia(griglia: GrigliaDocumento): LetturaTabella {
+export function leggiEffettiDaGriglia(griglia: GrigliaDocumento, entrata = false): LetturaTabella {
   const righe = griglia ?? [];
   if (!righe.length) {
     return { intestazione: null, effetti: [], scartate: 0, rigaTotale: null, motivo: "Il foglio è vuoto." };
   }
   const limite = Math.min(righe.length, RIGHE_INTESTAZIONE_DA_CERCARE);
   for (let i = 0; i < limite; i++) {
-    const colonne = colonneDellaRiga(righe[i] ?? []);
+    const colonne = colonneDellaRiga(righe[i] ?? [], entrata);
     if (!colonne) continue;
     const intestazione: IntestazioneTabella = { riga: i + 1, ...colonne };
     const effetti: EffettoLetto[] = [];

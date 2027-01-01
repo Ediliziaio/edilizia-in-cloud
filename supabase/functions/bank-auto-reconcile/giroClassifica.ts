@@ -59,7 +59,7 @@ export interface EsitoLotto {
 
 export type ChiamaClassifica = (
   limite: number,
-) => PromiseLike<{ data: EsitoLotto | null; error: { message: string } | null }>;
+) => PromiseLike<{ data: EsitoLotto | null; error: { message: string; code?: string } | null }>;
 
 export interface RiepilogoClassifica {
   analizzati: number;
@@ -80,7 +80,7 @@ export async function classificaALotti(
   chiama: ChiamaClassifica,
   opzioni: { lotto?: number; tetto?: number; tempoScaduto?: () => boolean } = {},
 ): Promise<RiepilogoClassifica> {
-  const lotto = Math.max(1, Math.floor(opzioni.lotto ?? LOTTO_CLASSIFICA));
+  let lotto = Math.max(1, Math.floor(opzioni.lotto ?? LOTTO_CLASSIFICA));
   const tetto = Math.max(lotto, Math.floor(opzioni.tetto ?? TETTO_MOVIMENTI_AZIENDA));
   const riepilogo: RiepilogoClassifica = { analizzati: 0, cambiati: 0, per_esito: {}, chiamate: 0 };
   while (riepilogo.analizzati < tetto) {
@@ -92,6 +92,12 @@ export async function classificaALotti(
     const { data, error } = await chiama(limite);
     riepilogo.chiamate += 1;
     if (error) {
+      // Riprova solo una classificazione annullata da PostgreSQL per timeout.
+      // Nessun nuovo tentativo dopo un esito di rete incerto o una cancellazione esplicita.
+      if (limite > 1 && error.code === "57014" && /statement timeout/i.test(error.message)) {
+        lotto = Math.floor(limite / 2);
+        continue;
+      }
       riepilogo.errore = error.message;
       break;
     }

@@ -79,7 +79,9 @@ export function effettiDalTesto(testo: string): EffettoLetto[] {
     // «123», «808/A», «FTV/00862», «1/1476»: la sigla davanti fa parte del
     // numero, e tagliarla cambia fattura.
     const numero = prima.match(/\b([A-Za-z]{1,6}\/\d{1,10}(?:\/[A-Za-z0-9]{1,6})?|\d{1,10}(?:\/[A-Za-z0-9]{1,6})?)\b/)?.[1] ?? null;
-    const fornitore = prima.replace(/\s{2,}/g, " ").slice(0, 200) || null;
+    // Il numero in prima colonna non fa parte della ragione sociale.
+    const nome = numero && prima.split(/\s+/,1)[0] === numero ? prima.slice(numero.length).trim() : prima;
+    const fornitore = nome.replace(/\s{2,}/g, " ").slice(0, 200) || null;
     effetti.push({ numero, fornitore, importo, riga: i + 1 });
   });
   return effetti;

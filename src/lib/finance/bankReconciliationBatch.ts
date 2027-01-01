@@ -3,6 +3,7 @@ import type { CandidatoRipartizione } from "@/components/tesoreria/RipartizioneM
 import { leggiImporto } from "./reconciliationAnalysis";
 export interface BankProposal extends CandidatoRipartizione {
   forte?: boolean;
+  verificato?: boolean;
   incongruenze?: string[];
   data?: string | null;
   controparte?: string | null;
@@ -36,7 +37,7 @@ export function strongProposal(
   candidates: BankProposal[],
   claims: Map<string, number>,
 ) {
-  const strong = candidates.filter((c) => c.forte && !c.incongruenze?.length);
+  const strong = candidates.filter((c) => c.verificato === true && c.forte && !c.incongruenze?.length);
   if (strong.length !== 1 || claims.get(strong[0].key)! > 1) return null;
   return strong[0];
 }
@@ -46,6 +47,15 @@ export function proposalClaims(proposals: Record<string, BankProposal[]>) {
     for (const c of rows.filter((c) => c.forte))
       claims.set(c.key, (claims.get(c.key) ?? 0) + 1);
   return claims;
+}
+export function verificaLotto(d: BankDraft) {
+  if (d.mode !== "documents") return null;
+  const righe = Object.values(d.rows);
+  const c = righe[0]?.candidate;
+  if (righe.length !== 1 || !c?.verificato || !c.forte || c.incongruenze?.length ||
+      draftDifference(d) !== 0 || cents(c.residuo) !== cents(d.movement.links.remaining))
+    return "Apri il singolo movimento per verificare la prova e le quote";
+  return null;
 }
 export function draftProblem(d: BankDraft, all: BankDraft[]): string | null {
   if (

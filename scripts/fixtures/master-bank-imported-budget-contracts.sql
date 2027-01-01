@@ -79,7 +79,16 @@ BEGIN
     OR (SELECT sum(amount) FROM public.prima_nota_entries WHERE invoice_id=i AND auto_source='invoice_payment')<>300 THEN
    RAISE EXCEPTION 'EIC_MASTER_BANK_OVERPAY_PARTIAL_EFFECT';END IF;
   tx:=('ae110000-0000-4000-a000-'||lpad((101+(n-20)*3)::text,12,'0'))::uuid;
-  r:=public.tesoreria_conferma_alternativa(c,tx,jsonb_build_array(jsonb_build_object('tipo','invoice','id',i,'importo',200)),NULL);
+  BEGIN
+    r:=public.tesoreria_conferma_alternativa(c,tx,jsonb_build_array(jsonb_build_object('tipo','invoice','id',i,'importo',200)),NULL);
+    RAISE EXCEPTION 'EIC_MASTER_BANK_UNATTESTED_ACCEPTED';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'Apri il movimento in Tesoreria%' THEN RAISE; END IF;
+  END;
+  IF EXISTS(SELECT 1 FROM public.bank_reconciliations WHERE transaction_id=tx) THEN
+    RAISE EXCEPTION 'EIC_MASTER_BANK_UNATTESTED_PARTIAL_EFFECT';
+  END IF;
+  r:=public.tes_conferma_verificata(c,tx,jsonb_build_array(jsonb_build_object('tipo','invoice','id',i,'importo',200)),NULL, 'contabile','LAB-2026','Riga 2 fattura sintetica',200);
   SELECT id INTO STRICT rec FROM public.bank_reconciliations WHERE transaction_id=tx AND invoice_id=i AND unmatched_at IS NULL;
   bank_tx:=tx;
   PERFORM public.registra_incasso_importato_idempotente(c,i,('ae110000-0000-4000-a000-'||lpad((n+210)::text,12,'0'))::uuid,500,'2026-01-03','cash');

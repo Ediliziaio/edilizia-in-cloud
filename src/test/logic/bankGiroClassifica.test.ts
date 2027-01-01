@@ -114,3 +114,24 @@ it("separa conferme effettive, errori e sospensioni dalle proposte", () => {
   expect(riepilogoConferme([{confermati:[{},{}],errori:[{}]}, {fermata:"permessi"}, {attiva:false}]))
     .toEqual({abbinati:2,errori:1,sospese:1});
 });
+
+it("riduce il lotto solo dopo un timeout SQL certo senza contare due volte i movimenti", async () => {
+  const chiamate: number[] = [];
+  const risultato = await classificaALotti(async limite => {
+    chiamate.push(limite);
+    if (limite > 1) return {data:null,error:{code:"57014",message:"canceling statement due to statement timeout"}};
+    return {data:{analizzati:1,cambiati:1,per_esito:{proposta:1}},error:null};
+  }, {lotto:5,tetto:5});
+  expect(chiamate).toEqual([5,2,1,1,1,1,1]);
+  expect(risultato).toMatchObject({ analizzati:5, cambiati:5, per_esito:{proposta:5}, fermato:"tetto" });
+});
+
+it("rispetta la cancellazione manuale e ferma anche il lotto minimo in timeout", async () => {
+  for (const motivo of ["user request","statement timeout"]) {
+    const risultato = await classificaALotti(async () => ({
+      data:null,error:{code:"57014",message:"canceling statement due to "+motivo},
+    }),{lotto:5,tetto:5});
+    expect(risultato.chiamate).toBe(motivo==="user request"?1:3);
+    expect(risultato.errore).toContain(motivo);
+  }
+});

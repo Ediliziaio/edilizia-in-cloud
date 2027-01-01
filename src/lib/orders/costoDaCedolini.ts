@@ -13,7 +13,7 @@ import { laborAmount } from "./laborEconomics";
 type Valore = number | string | null | undefined;
 export interface PresenzaRegistrata { employee_id?: string | null; ore?: Valore; costo?: Valore }
 export interface RapportinoOre { data_lavoro: string; presenze_registrate: unknown }
-export interface CedolinoMese { employee_id: string; anno: number; mese: number; lordo: Valore; contributi_datore: Valore; ore_lavorate: Valore }
+export interface CedolinoMese { mensilita?: string | null; employee_id: string; anno: number; mese: number; lordo: Valore; contributi_datore: Valore; ore_lavorate: Valore }
 export interface PersonaCosto { id: string; ore: number | null; costo: number | null }
 
 export interface MeseCosto {
@@ -45,7 +45,7 @@ export interface PersonaDaCedolino {
 
 const cent = (n: number) => Math.round(n * 100) / 100;
 
-function personaDaCedolino(p: PersonaCosto, rapportini: RapportinoOre[], cedolini: CedolinoMese[]): PersonaDaCedolino {
+function personaDaCedolino(p: PersonaCosto, rapportini: RapportinoOre[], cedolini: CedolinoMese[], oreTotali: Map<string, number>): PersonaDaCedolino {
   const perMese = new Map<string, { ore: number; costo: number }>();
   for (const r of rapportini) {
     if (!Array.isArray(r.presenze_registrate)) continue;
@@ -63,13 +63,18 @@ function personaDaCedolino(p: PersonaCosto, rapportini: RapportinoOre[], cedolin
   }
   const mesi = [...perMese.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([mese, v]): MeseCosto => {
     const base: Omit<MeseCosto, "coperto" | "motivo"> = { mese, oreCommessa: cent(v.ore), costoRegistrato: cent(v.costo), oreMese: null, costoMese: null, orario: null, costo: null, oltreIlCedolino: false };
-    const trovati = cedolini.filter((c) => c.employee_id === p.id && `${c.anno}-${String(c.mese).padStart(2, "0")}` === mese);
+    const trovati = cedolini.filter((c) => c.employee_id === p.id && (!c.mensilita || c.mensilita === "ordinaria") && `${c.anno}-${String(c.mese).padStart(2, "0")}` === mese);
     if (trovati.length !== 1) return { ...base, coperto: false, motivo: trovati.length ? "Più cedolini nello stesso mese" : "Manca il cedolino" };
     const oreMese = laborAmount(trovati[0].ore_lavorate);
     const lordo = laborAmount(trovati[0].lordo);
     if (oreMese == null || oreMese <= 0) return { ...base, coperto: false, motivo: "Il cedolino non ha le ore" };
     if (lordo == null || lordo <= 0) return { ...base, coperto: false, motivo: "Il cedolino non ha il lordo" };
-    const costoMese = cent(lordo + (laborAmount(trovati[0].contributi_datore) ?? 0));
+    const contributi = laborAmount(trovati[0].contributi_datore);
+    if (contributi == null) return { ...base, oreMese, coperto: false, motivo: "Contributi del datore mancanti" };
+    const oreAzienda = Math.max(v.ore, oreTotali.get(p.id + "/" + mese) ?? 0);
+    if (cent(oreAzienda) > cent(oreMese)) return { ...base, oreMese, coperto:false, oltreIlCedolino:true,
+      motivo:"Ore complessive dei cantieri superiori al cedolino" };
+    const costoMese = cent(lordo + contributi);
     const orario = costoMese / oreMese;
     return { ...base, oreMese, costoMese, orario: cent(orario), costo: cent(v.ore * orario), coperto: true, motivo: null, oltreIlCedolino: v.ore > oreMese };
   });
@@ -87,8 +92,18 @@ function personaDaCedolino(p: PersonaCosto, rapportini: RapportinoOre[], cedolin
   };
 }
 
-export function costoDaCedolini(input: { persone: PersonaCosto[]; rapportini: RapportinoOre[]; cedolini: CedolinoMese[] }) {
-  const persone = input.persone.map((p) => personaDaCedolino(p, input.rapportini, input.cedolini));
+export function costoDaCedolini(input: { rapportiniAzienda?: RapportinoOre[]; persone: PersonaCosto[]; rapportini: RapportinoOre[]; cedolini: CedolinoMese[] }) {
+  const oreTotali = new Map<string, number>();
+  for (const r of input.rapportiniAzienda ?? input.rapportini) {
+    if (!Array.isArray(r.presenze_registrate) || !r.data_lavoro) continue;
+    for (const voce of r.presenze_registrate) {
+      const ore = laborAmount(voce?.ore);
+      if (!voce?.employee_id || ore == null || ore <= 0) continue;
+      const key = voce.employee_id + "/" + r.data_lavoro.slice(0,7);
+      oreTotali.set(key, (oreTotali.get(key) ?? 0) + ore);
+    }
+  }
+  const persone = input.persone.map((p) => personaDaCedolino(p, input.rapportini, input.cedolini, oreTotali));
   const somma = (f: (p: PersonaDaCedolino) => number) => cent(persone.reduce((s, p) => s + f(p), 0));
   const oreCoperte = somma((p) => p.oreCoperte);
   return {

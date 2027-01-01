@@ -1,3 +1,4 @@
+import { effetti, useVerificaBancaria } from "./VerificaBancaria";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, CircleHelp, Loader2, Sparkles } from "lucide-react";
@@ -53,6 +54,7 @@ export interface EsitoMovimentoDati {
   mancanti?: string[];
   differenza?: number;
   nota?: string | null;
+  verificato?: boolean;
   candidati?: CandidatoEsito[];
   ripartizione_da_completare?: boolean;
   calcolato_at?: string | null;
@@ -204,7 +206,7 @@ export function RigaEsitoMovimento({ company, movement: m, esito, puoScrivere, o
   // Il database ricontrolla tutto e rifiuta se l'esito non è più quello (messaggio mostrato così com'è).
   // Si confermano da qui gli incassi e i giroconti: un'uscita «certa» passa dalla conferma delle alternative.
   const confermaClic = puoScrivere && !esito.scartato_at && esito.esito === "automatico"
-    && (esito.natura === "giroconto" || (esito.natura === "documento" && Number(m.amount) > 0));
+    && (esito.natura === "giroconto" || (esito.natura === "documento" && esito.verificato === true && Number(m.amount) > 0));
   async function confermaEsito() {
     if (inCorso) return;
     setInCorso(true);
@@ -324,6 +326,7 @@ export function AlternativeEsito({ company, movement: m, esito, puoAbbinare, onA
 }) {
   const t = useT();
   const [inCorso, setInCorso] = useState<string | null>(null);
+  const verifica = useVerificaBancaria(m);
   const candidati = esito.scartato_at || esito.natura === "gia_riconciliato" ? [] : esito.candidati ?? [];
   const controlli = useAvvisiAbbinamento(company, m, candidati.flatMap((c) => c.righe.map((r) => ({
     key: `${c.chiave}|${r.tipo}:${r.id}`, tipo: r.tipo, id: r.id, titolo: r.titolo, controparte: r.controparte ?? "", motivi: c.motivi,
@@ -331,12 +334,15 @@ export function AlternativeEsito({ company, movement: m, esito, puoAbbinare, onA
   if (!candidati.length) return null;
   async function conferma(c: CandidatoEsito) {
     if (inCorso) return;
+    const serve = c.righe.some(r => !r.tipo.startsWith("prova_")) || c.forza === "debole" || effetti(m);
+    const prova = serve ? await verifica.chiedi(c.righe.map(r => r.titolo + " · " + valuta(r.quota)).join(" + ")) : null;
+    if (serve && !prova) return;
     setInCorso(c.chiave);
     let salvato = false;
     try {
       const righe = c.righe.map((r) => ({ tipo: r.tipo, id: r.id, importo: Math.round(Number(r.quota) * 100) / 100 }));
       const result = await bankRpc<{ esterne?: { invoice_id: string; provider: string; saldata: boolean; importo: number; numero: string }[] }>(
-        "tesoreria_conferma_alternativa", { p_company: company, p_tx: m.id, p_rows: righe, p_note: null },
+        prova ? "tes_conferma_verificata" : "tesoreria_conferma_alternativa", { ...prova, p_company: company, p_tx: m.id, p_rows: righe, p_note: null },
       );
       salvato = true;
       const falliti = await syncBankExternalPayments([{ id: m.id, booking_date: m.booking_date, result }]);
@@ -358,10 +364,15 @@ export function AlternativeEsito({ company, movement: m, esito, puoAbbinare, onA
       <p className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
         <Sparkles className="h-3 w-3 text-primary" />{candidati.length === 1 ? t("Proposta") : t("{n} alternative", { n: candidati.length })}
       </p>
+      {verifica.dialogo}
+      {candidati.some(c => c.forza === "debole") && <p className="rounded-md bg-muted p-2 text-sm">{effetti(m)
+        ? t("Da identificare. Confronta gli effetti sulla distinta prima di scegliere la fattura.")
+        : t("Da identificare. L’importo da solo non identifica il documento. La fattura resta aperta.")}</p>}
       <ul className="divide-y rounded-lg border bg-card">
         {candidati.map((c) => {
           const totale = c.righe.reduce((s, r) => s + Number(r.quota), 0);
-          const ok = puoAbbinare && confermabile(c) && totale <= m.links.remaining + 0.004;
+          const controllare = c.forza === "debole" || effetti(m) || c.righe.some(r => !r.tipo.startsWith("prova_"));
+          const ok = puoAbbinare && esito.esito !== "conflitto" && !c.conflitti?.length && confermabile(c) && totale <= m.links.remaining + 0.004;
           return (
             <li key={c.chiave} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5">
               <div className="min-w-0 flex-1 max-sm:order-first max-sm:basis-full">
@@ -379,8 +390,8 @@ export function AlternativeEsito({ company, movement: m, esito, puoAbbinare, onA
               <span className="shrink-0 tabular-nums">{valuta(totale)}</span>
               {ok ? (
                 <Button size="sm" className="h-7" variant={c.forza === "forte" ? "default" : "outline"} disabled={!!inCorso} onClick={() => void conferma(c)}
-                  aria-label={t("Conferma {titoli}", { titoli: c.righe.map((r) => r.titolo).join(" + ") })}>
-                  {inCorso === c.chiave && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{t("Conferma")}
+                  aria-label={t(controllare ? "Verifica {titoli}" : "Conferma {titoli}", { titoli: c.righe.map((r) => r.titolo).join(" + ") })}>
+                  {inCorso === c.chiave && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{t(controllare ? "Verifica" : "Conferma")}
                 </Button>
               ) : (
                 <span className="shrink-0 text-xs text-muted-foreground" title={t("Questa alternativa si collega da «Collega»")}>{t("a mano")}</span>

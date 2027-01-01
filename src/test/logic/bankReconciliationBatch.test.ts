@@ -16,7 +16,7 @@ const c = (key = "documento:1", residuo = 100): BankProposal => ({
   tipo: "documento",
   titolo: "FT-2026-101",
   residuo,
-  forte: true,
+  forte: true, verificato: true,
   motivi: ["Importo e identità"],
   incongruenze: [],
 });
@@ -107,4 +107,8 @@ describe("lotto bancario", () => {
     d.rows["documento:1"].candidate.tipo = "scadenza";
     expect(draftProblem(d, [d])).toContain("fattura interna");
   });
+});
+
+it("una proposta forte ma senza riscontro del server non entra nella selezione", () => {
+  expect(strongProposal([{...c(),verificato:undefined,appresa:true}],new Map())).toBeNull();
 });

@@ -1,3 +1,5 @@
+import { VerificaUscita } from "@/components/tesoreria/VerificaUscita";
+import type { Prova } from "@/components/tesoreria/VerificaBancaria";
 import { usePaymentsAuthorization } from "@/hooks/usePaymentsAuthorization";
 import { usePaymentCommandRpc } from "@/hooks/usePaymentCommandRpc";
 import { ExpenseBankActions } from "./ExpenseBankActions";
@@ -5,7 +7,7 @@ import { ExpenseBankLink, ExpenseSalLinks } from "./ExpensePaymentLinks";
 import { TogliPagamentoCosto } from "./TogliPagamentoCosto";
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useExpensePaymentDetail, usePagamentiBancaProposti } from '@/hooks/useExpensePaymentDetail';
+import { useExpensePaymentDetail, type MovimentoBancaProposto, usePagamentiBancaProposti } from '@/hooks/useExpensePaymentDetail';
 import { ExpensePaymentSummary } from './ExpensePaymentSummary';
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { DialogContentOperativo as DialogContent } from "@/components/orders/generali/design/ContestoOperativo";
@@ -108,9 +110,9 @@ export function ExpensePaymentDialog({ costId, onClose, importoProposto, apriInR
   // In banca c'è già? Va collegato, non riscritto: altrimenti il pagamento risulta due volte.
   const proposti = usePagamentiBancaProposti(costId, permissions.canViewTesoreria || permissions.canManagePayments || permissions.isAdmin);
   const collega = useMutation({
-    mutationFn: async (m: { transaction_id: string; righe: { tipo: string; id: string; importo: number }[] }) => {
-      const { error } = await paymentRpc('bank_conferma_ripartizione', {
-        p_company: d!.company_id, p_tx: m.transaction_id,
+    mutationFn: async (m: MovimentoBancaProposto & { verifica: Prova }) => {
+      const { error } = await paymentRpc('tes_conferma_verificata', {
+        ...m.verifica, p_company: d!.company_id, p_tx: m.transaction_id,
         p_rows: m.righe.map(r => ({ tipo: r.tipo, id: r.id, importo: r.importo })),
         p_note: 'Collegato dal pagamento della fattura',
       } as never);
@@ -139,7 +141,7 @@ export function ExpensePaymentDialog({ costId, onClose, importoProposto, apriInR
                 {m.causale && <p className="truncate text-xs text-muted-foreground" title={m.causale}>{m.causale}</p>}
               </div>
               {proposti.data?.puo_collegare && !permissions.solaLettura && (!payments.scoped||payments.link)
-                ? <Button size="sm" variant="outline" disabled={collega.isPending || pay.isPending} onClick={() => collega.mutate(m)}>{collega.isPending && collega.variables?.transaction_id === m.transaction_id ? t("Collego…") : m.prova ? t("Conferma con questo") : t("Collega")}</Button>
+                ? <VerificaUscita movimento={m} disabilitato={collega.isPending || pay.isPending} testo={collega.isPending ? t("Collego…") : t("Collega")} collega={verifica => collega.mutate({ ...m, verifica })} />
                 : <span className="text-xs text-muted-foreground">{t("Da collegare in Tesoreria")}</span>}
             </li>)}
           </ul>

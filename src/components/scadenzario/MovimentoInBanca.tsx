@@ -1,3 +1,5 @@
+import { VerificaUscita } from "@/components/tesoreria/VerificaUscita";
+import type { Prova } from "@/components/tesoreria/VerificaBancaria";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Landmark } from "lucide-react";
 import { toast } from "sonner";
@@ -22,9 +24,9 @@ export function MovimentoInBanca({ companyId, costId, distinta, puoCollegare, on
   const qc = useQueryClient();
   const proposti = usePagamentiBancaProposti(costId, !distinta);
   const collega = useMutation({
-    mutationFn: async (m: MovimentoBancaProposto) => {
-      const { error } = await supabase.rpc("bank_conferma_ripartizione" as never, {
-        p_company: companyId, p_tx: m.transaction_id,
+    mutationFn: async (m: MovimentoBancaProposto & { verifica: Prova }) => {
+      const { error } = await supabase.rpc("tes_conferma_verificata" as never, {
+        ...m.verifica, p_company: companyId, p_tx: m.transaction_id,
         p_rows: m.righe.map((r) => ({ tipo: r.tipo, id: r.id, importo: r.importo })),
         p_note: "Collegato dalle scadenze da pagare",
       } as never);
@@ -39,11 +41,12 @@ export function MovimentoInBanca({ companyId, costId, distinta, puoCollegare, on
   </Riga>;
   if (!costId) return null;
   if (proposti.isLoading) return <p role="status" className="px-3 pb-2 text-xs text-muted-foreground">{t("Cerco in banca…")}</p>;
+  if ((proposti.data?.candidati.length ?? 0) > 1) return <p className="p-3 text-sm">{t("Più movimenti possibili. Confrontali in Tesoreria prima di collegare.")}</p>;
   const m = proposti.data?.candidati[0];
   if (!m) return <p className="px-3 pb-2 text-xs text-muted-foreground">{proposti.isError ? t("Non riesco a cercare in banca.") : t("Nessun movimento simile in banca.")}</p>;
   return <Riga testo={`${t("In banca c'è già")}: ${dataIt(m.data)}${m.causale ? ` · ${m.causale}` : ""}`} importo={formatCurrency(m.importo)}>
     {puoCollegare && proposti.data?.puo_collegare
-      ? <Button type="button" size="sm" variant="outline" className="h-8 shrink-0 text-xs max-sm:h-10" disabled={collega.isPending} onClick={() => collega.mutate(m)}>{collega.isPending ? t("Collego…") : t("Collega")}</Button>
+      ? <VerificaUscita movimento={m} disabilitato={collega.isPending} testo={collega.isPending ? t("Collego…") : t("Collega")} collega={verifica => collega.mutate({ ...m, verifica })} />
       : null}
   </Riga>;
 }

@@ -54,7 +54,7 @@ const c = {
   tipo: "documento",
   titolo: "FT-2026-001",
   residuo: 100,
-  forte: true,
+  forte: true, verificato: true,
   punteggio: 100,
   motivi: ["Numero documento nella causale", "Controparte corrispondente"],
   incongruenze: [] as string[],

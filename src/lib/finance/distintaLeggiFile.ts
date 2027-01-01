@@ -90,13 +90,13 @@ export interface LetturaDocumento {
  * addebiti non si sa ancora di quale si tratta.
  */
 export async function leggiEffettiDaFile(
-  file: File, companyId: string, movimentoId: string | null, t: Traduci,
+  file: File, companyId: string, movimentoId: string | null, t: Traduci, verso: "credit" | "debit" = "debit",
 ): Promise<LetturaDocumento> {
   if (file.size > MAX_FILE) throw new Error(t("Il file supera i 18 MB."));
   const basso = file.name.toLowerCase();
 
   if (basso.endsWith(".xlsx") || basso.endsWith(".xlsm") || basso.endsWith(".xls")) {
-    const lettura = leggiEffettiDaGriglia(await grigliaDaExcel(file));
+    const lettura = leggiEffettiDaGriglia(await grigliaDaExcel(file), verso === "credit");
     if (lettura.motivo) throw new Error(lettura.motivo);
     return {
       effetti: lettura.effetti, via: "excel",
@@ -104,9 +104,9 @@ export async function leggiEffettiDaFile(
     };
   }
   if (basso.endsWith(".csv") || basso.endsWith(".txt") || basso.endsWith(".tsv")) {
-    const lettura = leggiEffettiDaGriglia(grigliaDaCsv(await file.text()));
+    const lettura = leggiEffettiDaGriglia(grigliaDaCsv(await file.text()), verso === "credit");
     if (lettura.motivo) throw new Error(lettura.motivo);
-    return { effetti: lettura.effetti, via: "csv", avviso: null };
+    return { effetti: lettura.effetti, via: "csv", avviso: lettura.scartate > 0 ? t("{n} righe senza importo non sono state lette.", { n: String(lettura.scartate) }) : null };
   }
   // PDF e immagini: prima il testo dentro il PDF, la visione solo se è una
   // scansione. Decide la funzione edge, e lo dice.
@@ -115,6 +115,7 @@ export async function leggiEffettiDaFile(
     body: {
       company_id: companyId,
       movimento_id: movimentoId,
+      verso,
       file_name: file.name,
       mime_type: file.type || "application/pdf",
       document_base64: b64,

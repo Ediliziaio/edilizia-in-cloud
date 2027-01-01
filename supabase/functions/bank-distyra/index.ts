@@ -21,7 +21,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { verificaPermessoAzienda } from "../_shared/permessoAzienda.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
-import { contoDistyra, DistyraError, erroreDaRiprovare, erroreDistyra, improntaMovimento, intestazioniPsu } from "../_shared/distyra.ts";
+import { riscontriDistyra, contoDistyra, DistyraError, erroreDaRiprovare, erroreDistyra, improntaMovimento, intestazioniPsu } from "../_shared/distyra.ts";
 import { arricchisciMaiArricchiti, avvisaQuotaDistyra } from "../_shared/distyraArricchimento.ts";
 import { abbinaRiemessi, GIORNI_RIEMISSIONE, puoEssereRiemesso, type MovimentoSalvato } from "../_shared/distyraRiemessi.ts";
 import { notificaInterna } from "../_shared/notificaInterna.ts";
@@ -142,11 +142,7 @@ function mappaMovimento(t: Record<string, any>, companyId: string, accountId: st
     throw new Error("Movimento con importo o segno mancante o ambiguo.");
   const uscita = verso === "DBIT";
   const importo = Math.abs(Number(t.amount));
-  const causale = Array.isArray(t.remittance_information)
-    ? t.remittance_information.filter(Boolean).join(" ").trim() || null
-    : testo(t.remittance_information);
-  const controparte = testo(t.counterparty_name);
-  const ibanControparte = testo(t.counterparty_iban);
+  const { nome: controparte, iban: ibanControparte, riferimento: rifPagamento, descrizione } = riscontriDistyra(t, uscita);
   return {
     company_id: companyId,
     account_id: accountId,
@@ -159,12 +155,12 @@ function mappaMovimento(t: Record<string, any>, companyId: string, accountId: st
     value_date: t.value_date ?? null,
     amount: uscita ? -importo : importo,
     currency: testo(t.currency) ?? "EUR",
-    description: causale ?? testo(t.descriptor),
+    description: descrizione,
     creditor_name: uscita ? controparte : null,
     debtor_name: uscita ? null : controparte,
     creditor_iban: uscita ? ibanControparte : null,
     debtor_iban: uscita ? null : ibanControparte,
-    reference: testo(t.reference_number) ?? testo(t.structured_reference),
+    reference: rifPagamento,
     transaction_type: uscita ? "debit" : "credit",
     status: statoMovimento(t.status),
     // Nei metadati resta tutta la riga; `enrichment` lo aggiunge dopo distyraArricchimento.ts.

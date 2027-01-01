@@ -300,6 +300,12 @@ describe("popup e registro dei movimenti", () => {
     expect(screen.getByText(/Abbinati .*120,00.* restano .*380,00/)).toBeInTheDocument();
   });
 
+  const provaContabile = () => {
+    fireEvent.change(screen.getByLabelText("Riferimento contabile"), {target:{value:"RIF-4001"}});
+    fireEvent.change(screen.getByLabelText("Prova verificata"), {target:{value:"Fattura A riga 1"}});
+    fireEvent.click(screen.getByLabelText(/Ho verificato controparte/));
+    fireEvent.click(screen.getByRole("button",{name:"Registra abbinamento"}));
+  };
   it("errore alla conferma: le quote restano, si riprova senza reinserirle, e una sola conferma per volta", async () => {
     const tx = nuovoTx();
     let falla = true;
@@ -307,7 +313,7 @@ describe("popup e registro dei movimenti", () => {
     mock.rpc.mockImplementation(async (name: string) => {
       if (name === "bank_movimento_dettaglio") return structuredClone(tx);
       if (name === "bank_candidati_movimento") return [cand("a", 300)];
-      if (name === "bank_conferma_ripartizione") {
+      if (name === "tes_conferma_verificata") {
         conferme++;
         if (falla) throw new Error("Connessione persa");
         return {};
@@ -319,12 +325,14 @@ describe("popup e registro dei movimenti", () => {
     const conferma = screen.getByRole("button", { name: "Conferma" });
     fireEvent.click(conferma);
     fireEvent.click(conferma);
+    provaContabile();
     await waitFor(() => expect(mock.toast.error).toHaveBeenCalledWith("Connessione persa"));
     expect(conferme).toBe(1);
     expect(screen.getByLabelText("Importo per Fattura A")).toHaveValue("250,00");
     falla = false;
     await waitFor(() => expect(screen.getByRole("button", { name: "Conferma" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Conferma" }));
+    provaContabile();
     await waitFor(() => expect(mock.toast.success).toHaveBeenCalled());
     expect(conferme).toBe(2);
     // Dopo la conferma riuscita il selettore si chiude e la bozza è azzerata.
@@ -341,7 +349,7 @@ describe("popup e registro dei movimenti", () => {
         return copia;
       }
       if (name === "bank_candidati_movimento") return [cand("a", 300)];
-      if (name === "bank_conferma_ripartizione") {
+      if (name === "tes_conferma_verificata") {
         conferme++;
         throw new Error("Failed to fetch");
       }
@@ -350,6 +358,7 @@ describe("popup e registro dei movimenti", () => {
     fireEvent.click(await apriCollega(tx));
     fireEvent.change(screen.getByLabelText("Importo per Fattura A"), { target: { value: "250,00" } });
     fireEvent.click(screen.getByRole("button", { name: "Conferma" }));
+    provaContabile();
     await screen.findByRole("alert");
     expect(mock.toast.warning).not.toHaveBeenCalledWith(expect.stringMatching(/conferma era già arrivata/));
     expect(screen.getByLabelText("Importo per Fattura A")).toHaveValue("250,00");
@@ -361,7 +370,7 @@ describe("popup e registro dei movimenti", () => {
   // una proposta forte si offrono nella conferma in blocco. Solo un avviso: niente si conferma da sé.
   it.each([false, true])("dopo una conferma a mano offre i movimenti simili senza perdere modifiche (nota da salvare: %s)", async (conNota) => {
     const tx = nuovoTx();
-    const forte = { ...cand("z", 1000), forte: true, incongruenze: [] as string[] };
+    const forte = { ...cand("z", 1000), forte: true, verificato: true, incongruenze: [] as string[] };
     mock.rpc.mockImplementation(async (name: string, args: { p_tx?: string; p_ids?: string[] }) => {
       if (name === "bank_movimento_dettaglio") {
         const copia = structuredClone(tx);
@@ -369,7 +378,7 @@ describe("popup e registro dei movimenti", () => {
         return copia;
       }
       if (name === "bank_candidati_movimento") return [cand("a", 300)];
-      if (name === "bank_conferma_ripartizione") return {};
+      if (name === "tes_conferma_verificata") return {};
       if (name === "bank_movimenti_simili") return ["s1", "s2"];
       if (name === "bank_proposte_lotto")
         return Object.fromEntries((args.p_ids ?? []).map((id) => [id, id === "s1" ? [forte] : [cand("y", 10)]]));
@@ -378,6 +387,7 @@ describe("popup e registro dei movimenti", () => {
     fireEvent.click(await apriCollega(tx));
     fireEvent.change(screen.getByLabelText("Importo per Fattura A"), { target: { value: "250,00" } });
     fireEvent.click(screen.getByRole("button", { name: "Conferma" }));
+    provaContabile();
     // s2 non ha una proposta forte: resta fuori dal conteggio.
     expect(await screen.findByText("C'è un movimento simile: riconciliarlo allo stesso modo?")).toBeInTheDocument();
     expect(mock.rpc).toHaveBeenCalledWith("bank_movimenti_simili", { p_company: "company", p_tx: "tx" });
@@ -402,12 +412,13 @@ describe("popup e registro dei movimenti", () => {
     mock.rpc.mockImplementation(async (name: string) => {
       if (name === "bank_movimento_dettaglio") return structuredClone(tx);
       if (name === "bank_candidati_movimento") return [cand("a", 300)];
-      if (name === "bank_conferma_ripartizione") return {};
+      if (name === "tes_conferma_verificata") return {};
       return [];
     });
     fireEvent.click(await apriCollega(tx));
     fireEvent.change(screen.getByLabelText("Importo per Fattura A"), { target: { value: "250,00" } });
     fireEvent.click(screen.getByRole("button", { name: "Conferma" }));
+    provaContabile();
     await waitFor(() => expect(mock.rpc).toHaveBeenCalledWith("bank_movimenti_simili", expect.anything()));
     expect(mock.rpc.mock.calls.some(([n]) => n === "bank_proposte_lotto")).toBe(false);
     expect(screen.queryByText(/movimenti? simil/)).not.toBeInTheDocument();
@@ -581,7 +592,7 @@ describe("popup e registro dei movimenti", () => {
 
 describe("proposta accanto al movimento", () => {
   const riga = { ...movement, links: { ...movement.links, remaining: 1000 } };
-  const forte = { key: "doc:z", tipo: "documento", id: "z", titolo: "Fattura Z", controparte: "Cliente Test", residuo: 1000, forte: true, incongruenze: [] as string[] };
+  const forte = { key: "doc:z", tipo: "documento", id: "z", titolo: "Fattura Z", controparte: "Cliente Test", residuo: 1000, forte: true, verificato: true, incongruenze: [] as string[] };
   async function cerca(proposte: unknown[]) {
     mock.load.mockResolvedValue({ rows: [riga], count: 1, totals: [{ currency: "EUR", n: 1, income: 1000, expenses: 0, net: 1000 }] });
     mock.rpc.mockImplementation(async (name: string) => name === "bank_proposte_lotto" ? { tx: proposte } : name === "bank_conferma_lotto" ? { items: [] } : []);

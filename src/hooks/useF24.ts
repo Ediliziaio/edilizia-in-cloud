@@ -19,6 +19,7 @@ export interface F24Entry {
   stato: "da_pagare" | "pagato" | "annullato";
   data_scadenza: string | null;
   data_pagamento: string | null;
+  origine_prima_nota?: string | null;
   note: string | null;
   pdf_url: string | null;
   created_at: string;
@@ -91,7 +92,7 @@ export function useF24(anno?: number) {
         supabase
           .from("f24_entries")
           .select(
-            "id, company_id, anno, mese, tributo_code, tributo_descrizione, importo, stato, data_scadenza, data_pagamento, note, pdf_url, created_at",
+            "id, company_id, anno, mese, tributo_code, tributo_descrizione, importo, stato, data_scadenza, data_pagamento, origine_prima_nota, note, pdf_url, created_at",
           )
           .eq("company_id", companyId!)
           .eq("anno", annoCorrente)
@@ -172,7 +173,7 @@ export function useF24(anno?: number) {
   });
 
   /** Cambia una registrazione che non è già cambiata altrove: `da` è lo stato in cui la si sta guardando. */
-  const cambia = async (id: string, da: F24Entry["stato"], campi: Partial<F24Entry>) => {
+  const cambia = async (id: string, da: F24Entry["stato"], campi: Partial<Omit<F24Entry, "origine_prima_nota">>) => {
     if (!companyId || !canEdit) throw Error("Modifica non autorizzata");
     const { data, error } = await supabase
       .from("f24_entries")

@@ -88,7 +88,7 @@ beforeEach(() => {
   mocks.rpc.mockImplementation(async (name: string) => {
     if (name === "bank_movimento_dettaglio") return structuredClone(movement);
     if (name === "bank_candidati_movimento") return structuredClone(candidates);
-    if (name === "bank_conferma_ripartizione") {
+    if (name === "tes_conferma_verificata") {
       if (mocks.fail) throw new Error("Quota non valida");
       return {
         esterne: [
@@ -120,7 +120,7 @@ describe("fatture native e importate: un unico pagamento bancario", () => {
     expect(await screen.findByText("FT-001")).toBeInTheDocument();
     expect(screen.getByText("FPR-002")).toBeInTheDocument();
     expect(
-      mocks.rpc.mock.calls.some((c) => c[0] === "bank_conferma_ripartizione"),
+      mocks.rpc.mock.calls.some((c) => c[0] === "tes_conferma_verificata"),
     ).toBe(false);
   });
   it("conferma due quote atomiche e aggiorna anche Fatture in Cloud per la quota importata", async () => {
@@ -139,8 +139,13 @@ describe("fatture native e importate: un unico pagamento bancario", () => {
     );
     fireEvent.click(screen.getByRole("checkbox", { name: "Scegli FPR-002" }));
     fireEvent.click(screen.getByRole("button", { name: /^Conferma$/ }));
+    fireEvent.change(screen.getByLabelText("Riferimento contabile"), {target:{value:"RIF-4001"}});
+    fireEvent.change(screen.getByLabelText("Prova verificata"), {target:{value:"Contabile riga 1"}});
+    fireEvent.click(screen.getByLabelText(/Ho verificato controparte/));
+    fireEvent.click(screen.getByRole("button",{name:"Registra abbinamento"}));
     await waitFor(() =>
-      expect(mocks.rpc).toHaveBeenCalledWith("bank_conferma_ripartizione", {
+      expect(mocks.rpc).toHaveBeenCalledWith("tes_conferma_verificata", {
+    p_fonte:"contabile",p_riferimento:"RIF-4001",p_dettaglio:"Contabile riga 1",p_residuo:1000,
         p_company: "azienda",
         p_tx: "tx",
         p_rows: [
@@ -177,15 +182,19 @@ describe("fatture native e importate: un unico pagamento bancario", () => {
       await screen.findByRole("checkbox", { name: "Scegli FT-001" }),
     );
     fireEvent.click(screen.getByRole("button", { name: /^Conferma$/ }));
+    fireEvent.change(screen.getByLabelText("Riferimento contabile"), {target:{value:"RIF-4001"}});
+    fireEvent.change(screen.getByLabelText("Prova verificata"), {target:{value:"Contabile riga 1"}});
+    fireEvent.click(screen.getByLabelText(/Ho verificato controparte/));
+    fireEvent.click(screen.getByRole("button",{name:"Registra abbinamento"}));
     await waitFor(() =>
       expect(mocks.rpc).toHaveBeenCalledWith(
-        "bank_conferma_ripartizione",
+        "tes_conferma_verificata",
         expect.anything(),
       ),
     );
-    expect(
-      screen.getByRole("checkbox", { name: "Scegli FT-001" }),
-    ).toBeChecked();
+    // Dopo la chiusura del dialogo la tendina di ricerca è chiusa, la quota resta modificabile.
+    expect(await screen.findByLabelText("Importo per FT-001")).toHaveValue("400,00");
+    expect(screen.getByRole("button", { name: "Rimuovi FT-001" })).toBeEnabled();
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 });

@@ -176,7 +176,12 @@ export function useSituazioneContabile({ companyId, anno, scritture, conti, puoS
     chiave: "sbilancio", gruppo: "quadrare", urgente: true, titolo: t("Il bilancio non pareggia di {importo}", { importo: euro(Math.abs(sbilancio)) }),
     spiega: t("Un conto ha la natura sbagliata nel piano dei conti."), azione: { etichetta: daFare, vai: { vista: "conti" } },
   });
-  if (banca.data && banca.data.conti.length > 0 && Math.abs(banca.data.differenza) >= 1) voci.push({
+  if (banca.data && banca.data.differenza === null && (banca.data.conti.length || banca.data.contabile !== 0)) voci.push({
+    chiave: "banca", gruppo:"quadrare", titolo:t("Saldo alla data da verificare"),
+    spiega:t("Controlla la copertura degli estratti e la valuta dei conti."),
+    azione:{etichetta:t("Vai alla Tesoreria"),to:"/azienda/tesoreria"},
+  });
+  if (banca.data && banca.data.conti.length > 0 && Math.abs(banca.data.differenza) >= 0.01) voci.push({
     chiave: "banca", gruppo: "quadrare", titolo: t("La banca non torna di {importo}", { importo: euro(Math.abs(banca.data.differenza)) }),
     spiega: t("In contabilità {contabile}, sui conti correnti {banca}.", { contabile: euro(banca.data.contabile), banca: euro(banca.data.banca) }),
     azione: { etichetta: t("Vai alla Tesoreria"), to: "/azienda/tesoreria" },

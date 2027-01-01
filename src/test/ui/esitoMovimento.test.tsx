@@ -19,15 +19,21 @@ const esito: EsitoMovimentoDati = {
 beforeEach(() => { vi.clearAllMocks(); mock.rpc.mockResolvedValue({}); });
 
 describe("esito del motore nel popup del movimento", () => {
-  it("conferma un'alternativa con la conferma di sempre, passando la quota come importo", async () => {
+  it("verifica anche una scadenza e permette di indicare una distinta non rilevata", async () => {
     const fatto = vi.fn();
     render(<QueryClientProvider client={new QueryClient()}><AlternativeEsito company="c" movement={movimento} esito={esito} puoAbbinare onAbbinato={fatto} /></QueryClientProvider>);
     expect(screen.getByText("2 alternative")).toBeInTheDocument();
     // Il giroconto non si conferma da qui: è un movimento, non una fattura o una scadenza.
     expect(screen.getByText("a mano")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Conferma Manodopera e ponteggio" }));
+    fireEvent.click(screen.getByRole("button", { name: "Verifica Manodopera e ponteggio" }));
+    fireEvent.click(screen.getByRole("button", { name: "Usa una distinta Ri.Ba." }));
+    fireEvent.change(screen.getByLabelText("Numero distinta"), {target:{value:"54321"}});
+    fireEvent.change(screen.getByLabelText("Prova verificata"), {target:{value:"Riga 2 documento 12/A"}});
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", {name:"Registra abbinamento"}));
     await waitFor(() => expect(fatto).toHaveBeenCalled());
-    expect(mock.rpc).toHaveBeenCalledWith("tesoreria_conferma_alternativa", {
+    expect(mock.rpc).toHaveBeenCalledWith("tes_conferma_verificata", {
+      p_fonte:"distinta", p_riferimento:"54321", p_dettaglio:"Riga 2 documento 12/A", p_residuo:7800,
       p_company: "c", p_tx: "tx", p_rows: [{ tipo: "scadenza", id: "s1", importo: 7800 }], p_note: null,
     });
   });
@@ -83,7 +89,7 @@ describe("errore di «Senza fattura» detto chiaro", () => {
 describe("conferma con un clic degli esiti unici e verificati", () => {
   it("compare solo per fattura o giroconto «automatico» e chiama tesoreria_conferma_esito", async () => {
     const cambiato = vi.fn();
-    const pronto: EsitoMovimentoDati = { ...esito, esito: "automatico", natura: "documento" };
+    const pronto: EsitoMovimentoDati = { ...esito, esito: "automatico", verificato:true, natura: "documento" };
     // un incasso: le uscite «certe» non si confermano da qui (revisione finale, punto 3)
     const incasso = { ...(movimento as object), amount: 7800 } as never;
     const { rerender } = render(<RigaEsitoMovimento company="c" movement={incasso} esito={pronto} puoScrivere onCambiato={cambiato} />);
@@ -102,11 +108,35 @@ describe("conferma con un clic degli esiti unici e verificati", () => {
 });
 
 describe("conferma con un clic: solo incassi e giroconti", () => {
-  const certo: EsitoMovimentoDati = { esito: "automatico", natura: "documento", motivi: [], mancanti: [], conflitti: [], candidati: [] };
+  const certo: EsitoMovimentoDati = { esito: "automatico", verificato:true, natura: "documento", motivi: [], mancanti: [], conflitti: [], candidati: [] };
   it("su un'uscita «certa» il pulsante non c'è; su un incasso sì", () => {
     const { rerender } = render(<RigaEsitoMovimento company="c" movement={{ id: "u", amount: -300, currency: "EUR", links: { remaining: 300 } } as never} esito={certo} puoScrivere onCambiato={() => undefined} />);
     expect(screen.queryByRole("button", { name: "Conferma" })).toBeNull();
     rerender(<RigaEsitoMovimento company="c" movement={{ id: "i", amount: 300, currency: "EUR", links: { remaining: 300 } } as never} esito={certo} puoScrivere onCambiato={() => undefined} />);
     expect(screen.getByRole("button", { name: "Conferma" })).toBeInTheDocument();
   });
+});
+
+it("due sole coincidenze di importo non offrono la conferma immediata", () => {
+  const candidati = ["12/A","12/B"].map(id => ({
+    chiave: id, forza: "debole" as const, motivi: ["Solo l'importo coincide"],
+    righe: [{ tipo: "invoice" as const, id, titolo: id, quota: 732, residuo: 732 }],
+  }));
+  const m = { id:"x", transaction_type:"credit", amount:732, description:"Accredito effetti distinta 12345", links:{remaining:732} } as never;
+  render(<QueryClientProvider client={new QueryClient()}><AlternativeEsito company="c" movement={m} esito={{...esito, esito:"da_gestire", natura:"anticipo_fatture", candidati}} puoAbbinare onAbbinato={vi.fn()} /></QueryClientProvider>);
+  expect(screen.queryAllByRole("button",{name:/^Conferma/})).toHaveLength(0);
+  expect(screen.getAllByText(/distinta/i).length).toBeGreaterThan(0);
+});
+
+it("richiede la distinta e lascia in attesa senza scritture se si annulla", async () => {
+  const movimento = { id:"x", transaction_type:"credit", amount:732, description:"Accredito effetti distinta 12345", links:{remaining:732} } as never;
+  const dati: EsitoMovimentoDati = { ...esito, esito:"da_gestire", natura:"anticipo_fatture", candidati:[
+    { chiave:"x", forza:"debole", motivi:["Solo l'importo coincide"], righe:[{ tipo:"invoice", id:"a", titolo:"12/A", quota:732, residuo:732 }] },
+  ] };
+  render(<QueryClientProvider client={new QueryClient()}><AlternativeEsito company="c" movement={movimento} esito={dati} puoAbbinare onAbbinato={vi.fn()} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button",{name:"Verifica 12/A"}));
+  expect(screen.getByLabelText("Numero distinta")).toHaveValue("");
+  expect(screen.getByRole("button",{name:"Registra abbinamento"})).toBeDisabled();
+  fireEvent.click(screen.getByRole("button",{name:"Lascia in attesa"}));
+  expect(mock.rpc.mock.calls.some(([nome]) => nome.includes("conferma"))).toBe(false);
 });
