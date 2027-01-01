@@ -129,12 +129,13 @@ export function AvvisiPerEvento({
     }
   };
 
-  const cambia = (g: GruppoAvvisi, canale: Canale, acceso: boolean) =>
+  const cambia = (g: GruppoAvvisi, canale: Canale, acceso: boolean) => {
     void scrivi({
       [`${g.id}:${canale}`]: acceso,
       // Il telefono da solo non basta: un avviso che non entra nell'app non suona.
       ...(canale === "push" && acceso && canaliDi(g).includes("app") && !valore(g, "app") ? { [`${g.id}:app`]: true } : {}),
     });
+  };
 
   // Finché le preferenze non sono arrivate il pulsante dice «Disattiva tutto» (e sta fermo): non sappiamo ancora com'è.
   const tuttoSpento = !!prefs && gruppi.every((g) => canaliDi(g).every((canale) => !valore(g, canale)));
