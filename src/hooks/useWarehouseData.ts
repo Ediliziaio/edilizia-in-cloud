@@ -26,13 +26,13 @@ const PAGE_SIZE = 50;
 /** Merce che non è più da aspettare: non è urgente né in ritardo (come isItemOverdue e i riquadri). */
 const ARRIVATA = '("in_magazzino","in_cantiere","installato")';
 
-export function useWarehouseData(canViewCosts = false) {
+export function useWarehouseData(canViewCosts = false, vistaIniziale: ViewMode = "stock") {
   const { effectiveCompany } = useAuth();
   const queryClient = useQueryClient();
   const companyId = effectiveCompany?.id;
 
   // View and filter states
-  const [viewMode, setViewMode] = useState<ViewMode>("stock");
+  const [viewMode, setViewMode] = useState<ViewMode>(vistaIniziale);
   // I filtri stanno nell'indirizzo e si ricordano (26/11/2026): aprendo un articolo e
   // tornando all'elenco, la ricerca è ancora lì. Fuori restano la vista, il
   // raggruppamento e la scelta del magazzino: sono modi di guardare e una preselezione

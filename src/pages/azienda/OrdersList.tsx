@@ -84,6 +84,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs } from "@/components/ui/tabs";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { seguiLuce } from "@/lib/luceVetro";
+import { FiltriInUso } from "@/components/shared/FiltriInUso";
 import { RicercaElenco } from "@/components/shared/RicercaElenco";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -2064,6 +2065,34 @@ function OrdersListInner() {
 
       <div className="space-y-2 md:space-y-3">
           {vistaCompatta ? !isMobile && barraTablet : filtriCommesse}
+          {hasAnyFilter && <FiltriInUso azzera={clearAllFilters} filtri={[
+            !!searchQuery && [searchQuery, () => setSearchQuery("")],
+            statusFilter !== "all" && [(pipelineSelezionata?.fasi ?? statuses).find(s => s.id === statusFilter)?.name || t("Stato"), () => setStatusFilter("all")],
+            hideCompleted && [t("Senza completate"), () => setHideCompleted(false)],
+            controlFocus !== "all" && [t(ORDER_FOCUS_LABELS[controlFocus]), () => setControlFocus("all")],
+            yearFilter !== "corrente" && [yearFilter === "all" ? t("Tutti gli anni") : t("Anno") + " " + yearFilter, () => setYearFilter("corrente")],
+            isYearCorrente && scopeGroup !== "all" && [scopeGroup === "previous" ? t("Pregresso") : String(currentYear), () => setScopeGroup("all")],
+            monthFilter !== "all" && [t("Mese") + " " + (month + 1), () => handleMonthChange("all")],
+            monthFilter === "all" && !!(contractDateRange.from || contractDateRange.to) && [t("Contratto"), () => setContractDateRange({from:undefined,to:undefined})],
+            !!(warehouseDateRange.from || warehouseDateRange.to) && [t("Data arrivo"), () => setWarehouseDateRange({from:undefined,to:undefined})],
+            !!(expectedDateRange.from || expectedDateRange.to) && [t("Data posa"), () => setExpectedDateRange({from:undefined,to:undefined})],
+            paymentFilter !== "all" && [paymentFilter === "pending" ? t("Da incassare") : paymentFilter === "paid" ? t("Saldato") : t("Rate scadute"), () => setPaymentFilter("all")],
+            generaliFilter !== "all" && [generaliFilter === "solo" ? t("Solo generali") : t("Senza generale"), () => setGeneraliFilter("all")],
+            customerFilter !== "all" && [uniqueCustomers.find(c => c.id === customerFilter)?.name || t("Cliente"), () => setCustomerFilter("all")],
+            supplierFilter !== "all" && [uniqueSuppliers.find(s => s.id === supplierFilter)?.name || t("Fornitore"), () => setSupplierFilter("all")],
+            laborFilter !== "all" && [t("Personale"), () => setLaborFilter("all")],
+            salespersonFilter !== "all" && [t("Commerciale"), () => setSalespersonFilter("all")],
+            !!(amountMin || amountMax) && [t("Importo") + " " + (amountMin || "0") + " – " + (amountMax || "∞"), () => { setAmountMin(""); setAmountMax(""); }],
+            !!sidebarFilters.orderSearch && [sidebarFilters.orderSearch, () => setSidebarFilters({...sidebarFilters, orderSearch: ""})],
+            !!(sidebarFilters.dateFrom || sidebarFilters.dateTo) && [t("Data commessa"), () => setSidebarFilters({...sidebarFilters, dateFrom: "", dateTo: ""})],
+            !!(sidebarFilters.createdFrom || sidebarFilters.createdTo) && [t("Data creazione"), () => setSidebarFilters({...sidebarFilters, createdFrom: "", createdTo: ""})],
+            sidebarFilters.includeStatuses.length > 0 && [t("Stato commessa") + " (" + sidebarFilters.includeStatuses.length + ")", () => setSidebarFilters({...sidebarFilters, includeStatuses: []})],
+            sidebarFilters.excludeStatuses.length > 0 && [t("Escludi stati") + " (" + sidebarFilters.excludeStatuses.length + ")", () => setSidebarFilters({...sidebarFilters, excludeStatuses: []})],
+            sidebarFilters.paymentStatus !== "all" && [t("Stato pagamento"), () => setSidebarFilters({...sidebarFilters, paymentStatus: "all"})],
+            !!(sidebarFilters.amountMin || sidebarFilters.amountMax) && [t("Importo") + " " + (sidebarFilters.amountMin || "0") + " – " + (sidebarFilters.amountMax || "∞"), () => setSidebarFilters({...sidebarFilters, amountMin: "", amountMax: ""})],
+            !!sidebarFilters.salespersonId && [uniqueSalespeople.find(s => s.id === sidebarFilters.salespersonId)?.name || t("Commerciale"), () => setSidebarFilters({...sidebarFilters, salespersonId: ""})],
+            sidebarFilters.laborIds.length > 0 && [t("Personale") + " (" + sidebarFilters.laborIds.length + ")", () => setSidebarFilters({...sidebarFilters, laborIds: []})],
+          ]} />}
 
           {viewMode === "pipeline" && pipelineRefreshError && !archivioTabella.errore && (
             <div role="alert" className="text-sm text-amber-800">

@@ -2,7 +2,7 @@
 // magazzino scritto sulla commessa. Prima, con un magazzino solo, l'elenco era vuoto mentre il contatore diceva 24.
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
@@ -40,6 +40,8 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "az" }, user: { id: "u" } }) }));
 vi.mock("@/hooks/useWarehouses", () => ({ useWarehouses: () => ({ warehouses: m.magazzini, altriDepositi: m.altriDepositi, senzaAssegnazioni: m.senzaAssegnazioni }) }));
+import { OperativitaMateriali } from "@/components/orders/OperativitaMateriali";
+import { FiltriInUso } from "@/components/shared/FiltriInUso";
 import { useWarehouseData } from "@/hooks/useWarehouseData";
 
 const apri = () => {
@@ -54,6 +56,32 @@ const REGOLA_APERTE = "or current_status_id.is.null,current_status_id.neq.chiusa
 
 describe("articoli delle commesse nella pagina Magazzino", () => {
   beforeEach(() => { m.letture.length = 0; m.avvisi.length = 0; m.merce = []; m.magazzini = [{ id: "m1" }]; m.altriDepositi = false; m.senzaAssegnazioni = false; });
+
+  it("apre solo la merce della commessa e usa lo stato di ordini e bolle", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter>
+      <OperativitaMateriali azienda="az" ordine="c1" />
+    </MemoryRouter></QueryClientProvider>);
+    const link = await screen.findByRole("link", { name: "Da ordinare 0" });
+    expect(link).toHaveAttribute("href", "/azienda/magazzino?ordine=c1&stato=da_ordinare&rapido=all");
+    expect(screen.getByRole("link", { name: "In ritardo 0" })).toHaveAttribute("href", "/azienda/magazzino?ordine=c1&stato=all&rapido=overdue");
+    expect(screen.queryByRole("button", { name: "Marginalità" })).toBeNull();
+    expect(elenco()).toHaveLength(2);
+    expect(elenco().every(l => l.filtri.includes("eq order_id c1"))).toBe(true);
+    expect(elenco()[0].filtri).toContain("eq status da_ordinare");
+    expect(elenco()[1].filtri.some(f => f.includes("work_start_date.lt."))).toBe(true);
+  });
+
+  it("rimuove un solo filtro e mantiene la commessa", () => {
+    const azzera = vi.fn(), commessa = vi.fn(), stato = vi.fn();
+    render(<FiltriInUso azzera={azzera} filtri={[["C1", commessa], false, ["Ordinato", stato]]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Rimuovi Ordinato" }));
+    expect(stato).toHaveBeenCalledOnce();
+    expect(commessa).not.toHaveBeenCalled();
+    expect(azzera).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Azzera filtri" }));
+    expect(azzera).toHaveBeenCalledOnce();
+  });
 
   it("elenco e lista della spesa leggono lo stato vero, mai quello scritto sulla riga", async () => {
     apri();

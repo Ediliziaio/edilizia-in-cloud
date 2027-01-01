@@ -80,6 +80,7 @@ import {OrderCustomerChange} from '@/components/orders/OrderCustomerChange';
 import {useCompanyCustomers} from '@/hooks/useCompanyCustomers';
 import {withMinimumOrderCustomer} from '@/lib/orders/minimumCustomerContext';
 import { toast } from "sonner";
+import { OperativitaMateriali } from "@/components/orders/OperativitaMateriali";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QuoteCard } from "@/components/marketing/preventivi/ui/builderUI";
@@ -2183,6 +2184,8 @@ function OrderDetailInner() {
             <div id="materiali-workspace" className="commessa-subnav-sticky scroll-mt-24 space-y-2">
               <OrderWorkspaceNav senzaDescrizione label={t("Viste dei materiali")} views={MATERIALI_VIEWS} value={activeMaterialiView} onChange={materialiView => navigateTo({ tab: "articoli", materialiView })} counts={{ articoli: displayItems.length, offerte: conteggioOfferte, acquisti: conteggiViste?.ordiniAcquisto, bolle: bolleCommessa?.length }} />
             </div>
+            {activeTab === "articoli" && activeMaterialiView === "articoli" && companyId && id && permissions.canViewWarehouse && !permissions.isLoading &&
+              <OperativitaMateriali azienda={companyId} ordine={id} apriConto={puoAprireConto ? () => setContoAperto(id) : undefined} />}
             <DocumentiInPopup orderId={id!}>
             <OrderViewTransition viewKey={activeMaterialiView} descrizione={t(MATERIALI_VIEWS.find(v => v.value === activeMaterialiView)?.description ?? "")}>
             {activeMaterialiView === "articoli" && <>
