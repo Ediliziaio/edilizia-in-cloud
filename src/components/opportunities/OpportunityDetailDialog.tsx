@@ -1,6 +1,7 @@
 import { appuntiConChiamate, type Telefonata } from "./appuntiChiamate";
 import { firmaNota } from "@/lib/marketing/autoreNota";
 import { queryKeys } from "@/lib/queryKeys";
+import { eScaduto } from "@/lib/preventivi/statoUnificato";
 import { gruppoPreventivo } from "@/lib/quotes/riepilogoPreventivi";
 import { regioneDaProvincia } from "@/lib/geo/provinceRegioni";
 import { commercialValueVisible } from '@/lib/commercial/access';
@@ -547,7 +548,9 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
         .eq("company_id",companyId!).eq("opportunity_id",opportunity.id).eq("contact_id",opportunity.contact_id)
         .is("deleted_at",null).order("expires_at",{ascending:true,nullsFirst:false}).order("created_at",{ascending:false});
       if(error)throw error;
-      return data?.find(q=>gruppoPreventivo(q.status)==="aperti") ?? null;
+      // Prima un'offerta ancora valida: una scaduta è aperta, ma viene dopo.
+      const aperte=data?.filter(q=>gruppoPreventivo(q.status)==="aperti") ?? [];
+      return aperte.find(q=>!eScaduto(q.status)) ?? aperte[0] ?? null;
     }
   });
   const [avvisoChiusura, setAvvisoChiusura] = useState("");

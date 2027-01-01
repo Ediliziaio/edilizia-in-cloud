@@ -9,6 +9,8 @@
  * nel cestino, recuperabile 30 giorni; i computi, che il cestino non l'hanno, si eliminano
  * definitivamente dopo la conferma. Prima nessuno poteva togliere un computo creato per sbaglio.
  */
+import { MotivoPersoDialog } from "./MotivoPerso";
+import { salvaMotivoPerdita, type Perdita } from "@/lib/preventivi/motivoPerdita";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -110,7 +112,9 @@ export function righeDaSegnarePerse(rows: UnifiedRow[]): UnifiedRow[] {
   return rows.filter((r) => STATO_PERSO[r.tipo] && r.stato_unif !== "vinto" && r.stato_unif !== "perso");
 }
 
-export async function segnaComePersi(rows: UnifiedRow[], companyId: string): Promise<{ aggiornati: number; errors: string[] }> {
+export async function segnaComePersi(rows: UnifiedRow[], companyId: string, perdita?: Perdita): Promise<{ aggiornati: number; errors: string[]; senzaMotivo: number }> {
+  const tipoDi = new Map(rows.map((r) => [r.id, r.tipo]));
+  const segnati: string[] = [];
   const gruppi = new Map<string, { colonna: string; valore: string; ids: string[] }>();
   for (const r of righeDaSegnarePerse(rows)) {
     const regola = STATO_PERSO[r.tipo]!;
@@ -132,9 +136,18 @@ export async function segnaComePersi(rows: UnifiedRow[], companyId: string): Pro
       .in("id", g.ids)
       .select("id");
     if (error) errors.push(`${tbl}: ${error.message}`);
-    else aggiornati += data?.length ?? 0;
+    else {
+      aggiornati += data?.length ?? 0;
+      segnati.push(...((data ?? []) as Array<{ id: string }>).map((r) => r.id));
+    }
   }
-  return { aggiornati, errors };
+  // A lotti piccoli: il motivo è una scrittura per preventivo, perché ogni mestiere ha la sua colonna.
+  let senzaMotivo = 0;
+  for (let i = 0; perdita && i < segnati.length; i += 10) {
+    const esiti = await Promise.allSettled(segnati.slice(i, i + 10).map((id) => salvaMotivoPerdita(companyId, { tipo: tipoDi.get(id)!, id }, perdita)));
+    senzaMotivo += esiti.filter((e) => e.status === "rejected").length;
+  }
+  return { aggiornati, errors, senzaMotivo };
 }
 
 /**
@@ -186,14 +199,15 @@ export function UnifiedBulkToolbar({ selectedRows, companyId, onClear, onDone, p
   const nPersi = daSegnare.length;
   const vintiEsclusi = selectedRows.filter((r) => r.stato_unif === "vinto").length;
 
-  const runPersi = async () => {
+  const runPersi = async (perdita: Perdita) => {
     if (!companyId) { toast.error(tr("Azienda non disponibile")); setConfermaPersi(false); return; }
     setWorking(true);
     try {
-      const { aggiornati, errors } = await segnaComePersi(daSegnare, companyId);
+      const { aggiornati, errors, senzaMotivo } = await segnaComePersi(daSegnare, companyId, perdita);
       if (errors.length) toast.error(tr(errors.length === 1 ? "Non sono riuscito a segnarne uno. {n} segnati come persi." : "Non sono riuscito a segnarne alcuni. {n} segnati come persi.", { n: aggiornati }));
       else if (aggiornati === 0) toast.warning(tr("Nessun preventivo cambiato (permessi insufficienti o già persi)"));
       else toast.success(tr(aggiornati === 1 ? "{n} preventivo segnato come perso: li trovi nella scheda «Persi»" : "{n} preventivi segnati come persi: li trovi nella scheda «Persi»", { n: aggiornati }));
+      if (senzaMotivo) toast.warning(tr("Motivo non salvato su {n} preventivi.", { n: senzaMotivo }));
       onDone();
     } catch (e) {
       toast.error(tr("Non sono riuscito a segnarli come persi: {errore}", { errore: (e as Error).message }));
@@ -272,21 +286,8 @@ export function UnifiedBulkToolbar({ selectedRows, companyId, onClear, onDone, p
         )}
       </div>
 
-      <AlertDialog open={confermaPersi} onOpenChange={setConfermaPersi}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{tr(nPersi === 1 ? "Segna come persi {n} preventivo" : "Segna come persi {n} preventivi", { n: nPersi })}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {tr(nPersi === 1 ? "Esce dalla trattativa e va nella scheda «Persi»: resta consultabile e non si cancella niente." : "Escono dalla trattativa e vanno nella scheda «Persi»: restano consultabili e non si cancella niente.")}
-              {vintiEsclusi > 0 && <> {tr(vintiEsclusi === 1 ? "Il preventivo vinto selezionato resta com'è: è un contratto." : "I {n} preventivi vinti selezionati restano come sono: è un contratto.", { n: vintiEsclusi })}</>}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tr("Indietro")}</AlertDialogCancel>
-            <AlertDialogAction onClick={runPersi}>{tr("Segna come persi")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {confermaPersi && <MotivoPersoDialog quanti={nPersi} occupato={working} onAnnulla={() => setConfermaPersi(false)} onConferma={(perdita) => void runPersi(perdita)}
+        nota={vintiEsclusi > 0 ? tr(vintiEsclusi === 1 ? "Il preventivo vinto selezionato resta com'è: è un contratto." : "I {n} preventivi vinti selezionati restano come sono: è un contratto.", { n: vintiEsclusi }) : undefined} />}
 
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>

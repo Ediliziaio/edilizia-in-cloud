@@ -40,6 +40,10 @@ export function mapClassicoStato(s: string | null | undefined): UnifiedStato {
   }
 }
 
+/** Validità passata senza risposta. La vista del database lo mette fra i persi, ma nessuno ha detto di no: chi conta
+ *  le perdite o la conversione lo tiene a parte. */
+export const eScaduto = (s: string | null | undefined) => normalizzaStatoPreventivo(s) === "scaduta";
+
 /**
  * Lo stato di un preventivo di modulo che ha il suo documento di firma (18/12/2026): comanda quello, come nella
  * pagina del preventivo. Prima l'elenco leggeva solo il progetto e diceva «Bozza» di un'offerta inviata o scaduta.

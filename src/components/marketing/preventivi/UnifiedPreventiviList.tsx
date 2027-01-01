@@ -67,6 +67,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { PreventiviPipeline } from "./PreventiviPipeline";
 import type { SpostamentoPreventivo } from "@/lib/preventivi/spostamentoPipeline";
 import { conFirmaDigitale, NOME_VINTA } from "@/lib/preventivi/contrattoFirmato";
+import type { Perdita } from "@/lib/preventivi/motivoPerdita";
 import { salvaSpostamentoPreventivo } from "@/lib/preventivi/salvaSpostamentoPipeline";
 import { BottoneGrafici } from "@/components/shared/BottoneGrafici";
 import { useGraficiRicordati } from "@/hooks/useGraficiRicordati";
@@ -1044,16 +1045,18 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
     return rows;
   }, [fasiSalvate, canEditPreventivi, puoModificareFv, firme, firmeFv, firmeFvIgnote, computoData, quotesData, serramentiData, fvData, ristrutturazioneData, bagniData, tettiData, climatizzazioneData, elettricoData, termoidraulicoData, pavimentiData, piscineData, commercialeNameById]);
   /** Stessa mossa della pipeline: usata dalla pipeline e dal popup del preventivo. */
-  const spostaPreventivo = async (riga: UnifiedRow, destinazione: UnifiedStato, piano?: SpostamentoPreventivo) => {
+  const spostaPreventivo = async (riga: UnifiedRow, destinazione: UnifiedStato, piano?: SpostamentoPreventivo, perdita?: Perdita) => {
     if (!companyId || !canEditPreventivi) throw new Error(tr("Spostamento non disponibile"));
-    try { await salvaSpostamentoPreventivo(companyId, riga, destinazione, piano); }
+    let motivoSalvato: boolean;
+    try { motivoSalvato = await salvaSpostamentoPreventivo(companyId, riga, destinazione, piano, perdita); }
     catch (error) {
       toast.error(tr("Spostamento non riuscito"), { description: error instanceof Error ? tr(error.message) : tr("Lo stato è cambiato o non hai i permessi. Aggiorna l’elenco.") });
       void queryClient.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith("unified-prev") });
       throw error;
     }
-    await queryClient.invalidateQueries({ predicate: q => q.queryKey[0] === "module-quote" || String(q.queryKey[0]).startsWith("unified-prev") });
-    toast.success(tr("Preventivo spostato in {fase}", { fase: tr(STATO_UNIF_LABEL[destinazione].label) }));
+    await queryClient.invalidateQueries({ predicate: q => ["module-quote", "preventivi-fasi"].includes(String(q.queryKey[0])) || String(q.queryKey[0]).startsWith("unified-prev") });
+    if (!motivoSalvato) toast.warning(tr("Segnato come perso, ma il motivo non si è salvato."));
+    else toast.success(tr("Preventivo spostato in {fase}", { fase: tr(STATO_UNIF_LABEL[destinazione].label) }));
   };
   const perNominativo = useMemo(() => {
     const gruppi = new Map<string, UnifiedRow[]>();
