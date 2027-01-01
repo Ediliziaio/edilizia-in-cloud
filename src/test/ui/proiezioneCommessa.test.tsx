@@ -46,3 +46,17 @@ it("conserva le prove tra schede e azzera solo quella attiva",()=>{
   apri("Cassa");
   expect(screen.getByLabelText(/Ritardo incassi/)).toHaveValue("31");
 });
+it("lascia visibili rischio e simulazione con la previsione chiusa",()=>{
+  render(<ProiezioneCommessa {...props} maturato={<span>Margine maturato</span>} azioni={<button>Aggiorna</button>}/>);
+  const toggle = screen.getByRole("button",{name:/Previsione a fine lavori/});
+  expect(toggle).toHaveAttribute("aria-expanded","false");
+  expect(screen.getByText("Rischio di perdita")).toBeVisible();
+  expect(screen.getByText("Margine maturato")).not.toBeVisible();
+  expect(screen.getByRole("button",{name:"Simulazione"})).toBeVisible();
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded","true");
+  expect(screen.getByText("Margine maturato")).toBeVisible();
+  expect(screen.getByRole("button",{name:"Aggiorna"})).toBeVisible();
+  fireEvent.click(toggle);
+  expect(screen.getByText("Margine maturato")).not.toBeVisible();
+});

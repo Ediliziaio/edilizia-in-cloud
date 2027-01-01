@@ -252,8 +252,52 @@ function Numeri(props: Props & {
     ? "grid-cols-1 sm:grid-cols-[6.5rem_repeat(3,minmax(0,1fr))]"
     : perRiga === 2 ? "grid-cols-2 sm:grid-cols-[6.5rem_repeat(2,minmax(0,1fr))]" : "grid-cols-1 sm:grid-cols-[6.5rem_minmax(0,1fr)]";
 
+  const andamento = props.andamento && verifiche && !mostraCassa;
+  const maturato = andamento && (
+      <ImportiClienteCommessa importi={props.suUnaRiga ? importi : { contratto: null, sal: null }}>
+        {stima != null && <RiquadroNumero icona={TrendingUp} label={t("Margine stimato sul lavoro eseguito")}
+          tono={toneMargine(stima, daVerificare || quality.status !== "ready")} value={formatCurrency(stima)} aside={t("Senza IVA")}>
+          <NotaRiquadro>{t("Contratto")} {formatCurrency(actual.revenue)} × {percentualeSincera(props.avanzamentoPct!)}% − {t("Costi registrati")} {formatCurrency(registrati!)}</NotaRiquadro>
+        </RiquadroNumero>}
+      </ImportiClienteCommessa>
+  );
+  const azioni = andamento && (
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs max-sm:w-full">
+        {!!aggiornatoIl && <time className="mr-auto px-1 text-muted-foreground" dateTime={new Date(aggiornatoIl).toISOString()}>{t("Ultimo aggiornamento")} · {new Date(aggiornatoIl).toLocaleString(intlCampo(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</time>}
+        {conImpegni && <Button type="button" size="sm" variant="ghost" className="h-auto min-h-9 max-w-full whitespace-normal text-xs sm:hidden" onClick={props.onOpenOrders ?? props.onOpenEconomics}>{t("Ordini aperti · imponibile {importo}", { importo: formatCurrency(impegno) })}</Button>}
+        <Button type="button" size="sm" variant="outline" className="h-9 text-xs sm:hidden" onClick={props.onOpenStatement ?? props.onOpenEconomics}><Table2 aria-hidden="true" />{t("Conto economico")}</Button>
+        <Button type="button" size="sm" variant="ghost" className="h-9 text-xs" onClick={() => void props.letturaConto?.aggiorna()}><RefreshCw aria-hidden="true" />{t("Aggiorna")}</Button>
+      </div>
+  );
+  const dettagli = andamento && verifiche && (
+    <section aria-label={t("Importi")} className="border-t text-xs">
+      {props.proiezione && props.letturaConto?.foto && realeReady && registrati != null ?
+        <ProiezioneCommessa maturato={maturato} azioni={azioni} {...props.proiezione} key={props.letturaConto.ambitoEconomico + props.orderId}
+          ordine={props.orderId} ambito={props.letturaConto.ambitoEconomico ?? ""} foto={props.letturaConto.foto}
+          avanzamento={props.chiusa ? 100 : props.avanzamentoPct ?? null} ricavo={actual.revenue} registrati={registrati}
+          budget={budgetCompleto ? numeri.previsto?.costo ?? null : null}
+          saldo={saldo} consumi={!!props.leggiConsumi} parziale={!!daVerificare || quality.status !== "ready"} /> : <div className="space-y-2 pt-2">{maturato}{azioni}</div>}
+      {(daVerificare || quality.status !== "ready") && <p role="status" className="mt-1 text-amber-800 dark:text-amber-300">{t("Dati parziali")} · {quality.issues[0]?.label ?? t("Verifica SAL e costi")}</p>}
+      {!!props.letturaConto?.foto?.acquisti.rientri && <p className="mt-1 text-xs text-muted-foreground">
+        {t("Rientro in magazzino")} · −{formatCurrency(props.letturaConto.foto.acquisti.rientri)} · {t("Senza IVA")}
+      </p>}
+      {m && (m.bolle > 0 || m.bolleFuori > 0 || m.righeSenzaValore > 0) && <button type="button" className="block min-h-10 text-left underline" onClick={props.onOpenOrders}>
+        {t("DDT da verificare · importi non sommati")} · {m.righeSenzaValore ? "≥ " : ""}{formatCurrency(m.importo + m.importoFuori)}
+      </button>}
+      {props.leggiConsumi && !!impegni.data?.dettaglio?.length && <details className="mt-1 border-t text-xs" onToggle={e => mostraConsumi(e.currentTarget.open)}>
+        <summary className="cursor-pointer py-3">{t("Materiali")} · {t("Stima")} · {t("Consumo")} / {t("Da fatturare")} / {t("Residuo")}</summary>
+        {consumi && <ConsumiAcquisti orderId={props.orderId} ordini={impegni.data.dettaglio} />}
+      </details>}
+      {verifiche.esito?.controlli.map(c => <details key={c.codice} className="mt-1 border-t text-xs">
+        <summary className="cursor-pointer py-3">{t(c.frase, c.parametri)} · {c.importo == null ? t("Da verificare") : (c.importoStimato ? "≈ " : "") + formatCurrency(c.importo)}</summary>
+        <p>{t(c.spiegazione)}</p>
+        <button type="button" className="min-h-10 underline" onClick={props.onOpenStatement ?? props.onOpenEconomics}>{t("Conto economico")}</button>
+      </details>)}
+    </section>
+  );
+
   return (
-    <><PannelloNumeri label={t("Riepilogo economico commessa")} className="commessa-financial-overview" suUnaRiga={props.suUnaRiga}
+    <PannelloNumeri appendice={dettagli} label={t("Riepilogo economico commessa")} className="commessa-financial-overview" suUnaRiga={props.suUnaRiga}
       testata={(riduci) => <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-x-4">
         <h2 className="text-sm font-semibold">{t("La commessa in numeri")}</h2>
         {!mostraCassa && conImpegni && distinzioneDisponibile && <button type="button" onClick={props.onOpenOrders ?? props.onOpenCosts ?? props.onOpenEconomics}
@@ -363,46 +407,6 @@ function Numeri(props: Props & {
         </>}
       </div>
     </PannelloNumeri>
-    {props.andamento && verifiche && !mostraCassa && <PannelloNumeri label={t("Importi")} className="mt-2">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <div className={props.suUnaRiga ? "w-full" : "min-w-0 flex-1 basis-72"}>
-      <ImportiClienteCommessa importi={props.suUnaRiga ? importi : { contratto: null, sal: null }}>
-        {stima != null && <RiquadroNumero icona={TrendingUp} label={t("Margine stimato sul lavoro eseguito")}
-          tono={toneMargine(stima, daVerificare || quality.status !== "ready")} value={formatCurrency(stima)} aside={t("Senza IVA")}>
-          <NotaRiquadro>{t("Contratto")} {formatCurrency(actual.revenue)} × {percentualeSincera(props.avanzamentoPct!)}% − {t("Costi registrati")} {formatCurrency(registrati!)}</NotaRiquadro>
-        </RiquadroNumero>}
-      </ImportiClienteCommessa>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs max-sm:w-full">
-        {!!aggiornatoIl && <time className="mr-auto px-1 text-muted-foreground" dateTime={new Date(aggiornatoIl).toISOString()}>{t("Ultimo aggiornamento")} · {new Date(aggiornatoIl).toLocaleString(intlCampo(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</time>}
-        {conImpegni && <Button type="button" size="sm" variant="ghost" className="h-auto min-h-9 max-w-full whitespace-normal text-xs sm:hidden" onClick={props.onOpenOrders ?? props.onOpenEconomics}>{t("Ordini aperti · imponibile {importo}", { importo: formatCurrency(impegno) })}</Button>}
-        <Button type="button" size="sm" variant="outline" className="h-9 text-xs sm:hidden" onClick={props.onOpenStatement ?? props.onOpenEconomics}><Table2 aria-hidden="true" />{t("Conto economico")}</Button>
-        <Button type="button" size="sm" variant="ghost" className="h-9 text-xs" onClick={() => void props.letturaConto?.aggiorna()}><RefreshCw aria-hidden="true" />{t("Aggiorna")}</Button>
-      </div>
-      </div>
-      {(daVerificare || quality.status !== "ready") && <p role="status" className="mt-1 text-amber-800 dark:text-amber-300">{t("Dati parziali")} · {quality.issues[0]?.label ?? t("Verifica SAL e costi")}</p>}
-      {!!props.letturaConto?.foto?.acquisti.rientri && <p className="mt-1 text-xs text-muted-foreground">
-        {t("Rientro in magazzino")} · −{formatCurrency(props.letturaConto.foto.acquisti.rientri)} · {t("Senza IVA")}
-      </p>}
-      {m && (m.bolle > 0 || m.bolleFuori > 0 || m.righeSenzaValore > 0) && <button type="button" className="block min-h-10 text-left underline" onClick={props.onOpenOrders}>
-        {t("DDT da verificare · importi non sommati")} · {m.righeSenzaValore ? "≥ " : ""}{formatCurrency(m.importo + m.importoFuori)}
-      </button>}
-      {props.proiezione && props.letturaConto?.foto && realeReady && registrati != null &&
-        <ProiezioneCommessa {...props.proiezione} key={props.letturaConto.ambitoEconomico + props.orderId}
-          ordine={props.orderId} ambito={props.letturaConto.ambitoEconomico ?? ""} foto={props.letturaConto.foto}
-          avanzamento={props.chiusa ? 100 : props.avanzamentoPct ?? null} ricavo={actual.revenue} registrati={registrati}
-          budget={budgetCompleto ? numeri.previsto?.costo ?? null : null}
-          saldo={saldo} consumi={!!props.leggiConsumi} parziale={!!daVerificare || quality.status !== "ready"} />}
-      {props.leggiConsumi && !!impegni.data?.dettaglio?.length && <details className="mt-1 border-t text-xs" onToggle={e => mostraConsumi(e.currentTarget.open)}>
-        <summary className="cursor-pointer py-3">{t("Materiali")} · {t("Stima")} · {t("Consumo")} / {t("Da fatturare")} / {t("Residuo")}</summary>
-        {consumi && <ConsumiAcquisti orderId={props.orderId} ordini={impegni.data.dettaglio} />}
-      </details>}
-      {verifiche.esito?.controlli.map(c => <details key={c.codice} className="mt-1 border-t text-xs">
-        <summary className="cursor-pointer py-3">{t(c.frase, c.parametri)} · {c.importo == null ? t("Da verificare") : (c.importoStimato ? "≈ " : "") + formatCurrency(c.importo)}</summary>
-        <p>{t(c.spiegazione)}</p>
-        <button type="button" className="min-h-10 underline" onClick={props.onOpenStatement ?? props.onOpenEconomics}>{t("Conto economico")}</button>
-      </details>)}
-    </PannelloNumeri>}</>
   );
 }
 

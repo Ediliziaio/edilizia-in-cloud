@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Calculator, ChartNoAxesCombined, RotateCcw, SlidersHorizontal, TrendingUp, Wallet } from "lucide-react";
+import { Calculator, ChartNoAxesCombined, ChevronDown, RotateCcw, SlidersHorizontal, TrendingUp, Wallet } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,8 @@ export interface ContestoProiezione {
 }
 
 interface Props extends ContestoProiezione {
+  maturato?: ReactNode;
+  azioni?: ReactNode;
   ordine: string;
   ambito: string;
   foto: Fotografia;
@@ -117,37 +119,54 @@ export function ProiezioneCommessa(p: Props) {
     </Button>
   );
   const differenza = simulato != null && base != null ? Math.round((simulato - base) * 100) / 100 : null;
+  const [aperto, setAperto] = useState(false);
+  const id = useId();
   return <Dialog>
-    <div className="mt-2 flex flex-wrap items-center gap-2">
-      {stima && <div className="min-w-0 flex-1 basis-64">
-        <RiquadroNumero icona={ChartNoAxesCombined} label={t("Previsione a fine lavori")} value={`≈ ${euro(base)}`}
-          tono={tono(base)} aside={titoloMargine}>
-          <NotaRiquadro>
-            {stima.perdita && <><strong className={tono(base)}>{t("Rischio di perdita")}</strong> · </>}
-            {stima.sforamento && p.budget != null ? <>{t("Oltre il budget")} {euro(stima.costo - p.budget)}</> : <>{t("Costo finale")} {euro(stima.costo)}</>}
-            {parziale && <> · {t("Dati parziali")}</>}
-          </NotaRiquadro>
-        </RiquadroNumero>
-      </div>}
-      {stima?.margineConsumo != null && <div className="min-w-0 flex-1 basis-48">
-        <RiquadroNumero icona={Calculator} label={t("Margine sui consumi")} value={`≈ ${euro(stima.margineConsumo)}`} tono={tono(stima.margineConsumo)}>
-          <NotaRiquadro>{t("Senza IVA")}</NotaRiquadro>
-        </RiquadroNumero>
-      </div>}
-      {!!flussi?.fabbisogno && <div className="min-w-0 flex-1 basis-48">
-        <RiquadroNumero icona={Wallet} label={t("Fabbisogno")} value={euro(flussi.fabbisogno)} tono="text-amber-800 dark:text-amber-300">
-          <NotaRiquadro>{t("Cassa")} · 90 {t("giorni")}</NotaRiquadro>
-        </RiquadroNumero>
-      </div>}
-      {!stima && <div role="status" className="flex-1 text-xs text-muted-foreground">
-        {libere != null ? t("Verifica i dati economici") : stime.isPending || stime.isFetching ? t("Aggiornamento in corso…")
-          : <button type="button" className="underline" onClick={() => void stime.refetch()}>{t("Stime non disponibili. Previsione sospesa.")} {t("Riprova")}</button>}
-      </div>}
+    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-1.5">
+      <button type="button" aria-expanded={aperto} aria-controls={id} onClick={() => setAperto(!aperto)}
+        className="flex min-h-9 flex-1 flex-wrap items-center gap-x-2 gap-y-1 rounded-md text-start text-xs font-semibold text-[color:var(--blu)] hover:underline">
+        <span className="inline-flex items-center gap-1">
+          <ChevronDown aria-hidden className={aperto ? "size-4 rotate-180" : "size-4"} />
+          {t("Previsione a fine lavori")}
+        </span>
+        {stima?.perdita ? <strong className="rounded-md bg-red-50 px-2 py-1 text-[11px] text-red-700 dark:bg-red-950 dark:text-red-300">{t("Rischio di perdita")}</strong>
+          : stima?.sforamento ? <span className="text-amber-800 dark:text-amber-300">{t("Oltre il budget")}</span>
+          : !stima && !stime.isPending && !stime.isFetching ? <span>{t("Verifica i dati economici")}</span> : null}
+      </button>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className="h-8 gap-2 rounded-lg text-xs max-sm:w-full">
+        <Button type="button" variant="outline" size="sm" className="h-9 gap-2 rounded-lg text-xs">
           <SlidersHorizontal aria-hidden className="size-3.5" />{t("Simulazione")}
         </Button>
       </DialogTrigger>
+    </div>
+    <div id={id} hidden={!aperto}>
+      <div className="mt-2 grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
+        {p.maturato}
+        {stima && <div className="min-w-0">
+          <RiquadroNumero icona={ChartNoAxesCombined} label={t("Previsione a fine lavori")} value={`≈ ${euro(base)}`}
+            tono={tono(base)} aside={titoloMargine}>
+            <NotaRiquadro>
+              {stima.sforamento && p.budget != null ? <>{t("Oltre il budget")} {euro(stima.costo - p.budget)}</> : <>{t("Costo finale")} {euro(stima.costo)}</>}
+              {parziale && <> · {t("Dati parziali")}</>}
+            </NotaRiquadro>
+          </RiquadroNumero>
+        </div>}
+        {stima?.margineConsumo != null && <div className="min-w-0">
+          <RiquadroNumero icona={Calculator} label={t("Margine sui consumi")} value={`≈ ${euro(stima.margineConsumo)}`} tono={tono(stima.margineConsumo)}>
+            <NotaRiquadro>{t("Senza IVA")}</NotaRiquadro>
+          </RiquadroNumero>
+        </div>}
+        {!!flussi?.fabbisogno && <div className="min-w-0">
+          <RiquadroNumero icona={Wallet} label={t("Fabbisogno")} value={euro(flussi.fabbisogno)} tono="text-amber-800 dark:text-amber-300">
+            <NotaRiquadro>{t("Cassa")} · 90 {t("giorni")}</NotaRiquadro>
+          </RiquadroNumero>
+        </div>}
+        {!stima && <div role="status" className="flex-1 text-xs text-muted-foreground">
+          {libere != null ? t("Verifica i dati economici") : stime.isPending || stime.isFetching ? t("Aggiornamento in corso…")
+            : <button type="button" className="underline" onClick={() => void stime.refetch()}>{t("Stime non disponibili. Previsione sospesa.")} {t("Riprova")}</button>}
+        </div>}
+      </div>
+      {p.azioni}
     </div>
     <DialogContent className="sm:max-w-2xl" overlayClassName="bg-black/40">
       <DialogHeader className="text-start">
