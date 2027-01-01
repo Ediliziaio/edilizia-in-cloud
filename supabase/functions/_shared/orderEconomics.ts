@@ -162,7 +162,12 @@ export function assessOrderEconomicsQuality(input: {
   const employeesWithoutCost = employees.filter(employee => employee.unpriced ?? (finite(employee.total_cost) <= 0)).length;
   const laborWithoutBudget = employees.filter((employee) => employee.cost_preventivo !== undefined && finite(employee.cost_preventivo) <= 0).length;
   if (laborWithoutBudget > 0) {
-    issues.push({ code: "labor_without_budget", label: `${laborWithoutBudget} assegnazioni di manodopera senza costo previsto`, count: laborWithoutBudget });
+    // La lettura aggregata segnala il budget assente, non il numero di assegnazioni.
+    const aggregato = employees.some(employee => employee.unpriced !== undefined);
+    issues.push(aggregato
+      ? { code: "labor_without_budget", label: "Manodopera senza costo previsto" }
+      : { code: "labor_without_budget", count: laborWithoutBudget,
+          label: `${laborWithoutBudget} ${laborWithoutBudget === 1 ? "assegnazione" : "assegnazioni"} di manodopera senza costo previsto` });
   }
   if (employeesWithoutCost > 0) {
     issues.push({
