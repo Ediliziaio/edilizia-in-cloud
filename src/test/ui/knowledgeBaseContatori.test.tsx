@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { KnowledgeBaseTab } from "@/components/agenti/KnowledgeBaseTab";
 
@@ -33,6 +33,7 @@ function apri(cache?: "vuota" | "popolata") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   if (cache) client.setQueryData(["kb-docs-v2", "demo", "tutti", ""], cache === "vuota" ? [] : [documento]);
   render(<QueryClientProvider client={client}><KnowledgeBaseTab /></QueryClientProvider>);
+  return client;
 }
 
 function senzaTotali() {
@@ -86,4 +87,16 @@ it("durante la ricerca non anticipa che il filtro non abbia risultati", async ()
   senzaTotali();
   await waitFor(() => expect(screen.getByText("Nessun documento corrisponde ai filtri")).toBeInTheDocument());
   expect(screen.getAllByText("0")).toHaveLength(4);
+});
+
+it("conserva i contatori verificati fino alla risposta successiva", async () => {
+  let termina!: (risposta: unknown) => void;
+  leggi.mockResolvedValueOnce({ data: [documento] }).mockReturnValueOnce(new Promise(resolve => { termina = resolve; }));
+  const client = apri();
+  const titolo = await screen.findByText("Documenti trovati");
+  const rinnovo = client.invalidateQueries({ queryKey: ["kb-docs-v2"] });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+  expect(screen.getByText("Documenti trovati")).toBe(titolo);
+  await act(async () => { termina({ data: [] }); await rinnovo; });
+  expect(await screen.findByText("Nessun documento")).toBeInTheDocument();
 });

@@ -69,7 +69,7 @@ export function BinarioGiorni({ visibile=true, giorno, onGiorno, companyId, nelD
   const oggi = oggiRoma();
   const inizio = lunediDi(giorno);
   const giorni = useMemo(() => Array.from({ length: GIORNI_VISIBILI }, (_, n) => spostaGiorno(inizio, n)), [inizio]);
-  const preparate = useGiornatePreparate(companyId, giorni, nelDatabase);
+  const preparate = useGiornatePreparate(companyId, giorni, nelDatabase, false, "vista");
   const proposte = useProposteGiorni(automatico ? companyId : null, giorni[0], giorni[giorni.length - 1]);
   const lista = useRef<HTMLOListElement | null>(null);
   useEffect(() => {

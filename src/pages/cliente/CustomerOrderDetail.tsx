@@ -21,11 +21,12 @@ import { leggiRateCliente, prossimaRata, riepilogoCommesse } from "@/lib/cliente
 export default function CustomerOrderDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, profile, company } = useAuth();
+  const companyId = profile?.company_id ?? company?.id;
 
   // Fetch order details
   const { data: order, isLoading: orderLoading, isError: orderError, refetch: refetchOrder } = useQuery({
-    queryKey: ["customer-order", id],
+    queryKey: ["customer-order", id, companyId, user?.id],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("orders")
@@ -43,23 +44,25 @@ export default function CustomerOrderDetail() {
         `)
         .eq("id", id!)
         .eq("customer_id", user!.id)
+        .eq("company_id", companyId!)
+        .is("deleted_at", null)
         .maybeSingle();
       if (error) throw error;
       return data;
     },
-    enabled: !!id && !!user?.id,
+    enabled: !!id && !!user?.id && !!companyId,
     staleTime: 2 * 60 * 1000,
   });
 
   // Le rate con la regola della scheda commessa (piano rate o piano storico, varianti approvate,
   // fatture pagate in parte): saldo e prossimo pagamento sono il residuo vero.
-  const { data: risultatoRate, isPending: ratePending, isFetching: rateFetching, isPlaceholderData: ratePlaceholder, isError: rateError } = useQuery({
-    queryKey: ["customer-order-installments", user?.id, order?.id],
+  const { data: risultatoRate, isPending: ratePending, isFetching: rateFetching, isFetchedAfterMount: rateLette, isPlaceholderData: ratePlaceholder, isError: rateError } = useQuery({
+    queryKey: ["customer-order-installments", user?.id, order?.id, companyId],
     queryFn: () => leggiRateCliente(order!.id),
     enabled: !!order?.id && !!user?.id,
   });
   const rate = useMemo(() => risultatoRate?.rate ?? [], [risultatoRate?.rate]);
-  const rateIncerte = rateError || ratePending || rateFetching || ratePlaceholder || !risultatoRate || risultatoRate.pianiDaVerificare.some(p => p.order_id === order?.id);
+  const rateIncerte = rateError || ratePending || (rateFetching && !rateLette) || ratePlaceholder || !risultatoRate || risultatoRate.pianiDaVerificare.some(p => p.order_id === order?.id);
   const riepilogo = useMemo(() => {
     const { totale, pagato, residuo, finanziamento } = riepilogoCommesse(rate);
     return { totale, pagato, daPagare: residuo, finanziamento };

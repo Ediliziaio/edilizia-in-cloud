@@ -107,3 +107,17 @@ it("non deduce il totale della casella da una pagina piena", async () => {
   expect(await screen.findAllByText("Preventivo")).toHaveLength(100);
   expect(screen.getByRole("tab", { name: "Tutte" })).toBeTruthy();
 });
+
+it("mantiene il conteggio e la casella vuota fino all'arrivo del primo messaggio", async () => {
+  let termina!: (risposta: unknown) => void;
+  finto.leggi.mockResolvedValueOnce({ data: [] }).mockReturnValueOnce(new Promise(resolve => { termina = resolve; }));
+  const client = apri();
+  const avviso = await screen.findByText(vuoto);
+  const rinnovo = client.invalidateQueries({ queryKey: ["email-inbox"] });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+  expect(screen.getByText(vuoto)).toBe(avviso);
+  expect(screen.getByText("Tutte (0)")).toBeVisible();
+  await act(async () => { termina({ data: [email] }); await rinnovo; });
+  expect(await screen.findByText("Preventivo")).toBeVisible();
+  expect(screen.getByText("Tutte (1)")).toBeVisible();
+});

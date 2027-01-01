@@ -12,7 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-  Card, CardContent, CardHeader, CardTitle, CardDescription,
+  Card, CardContent, CardHeader, CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -65,7 +65,7 @@ export default function EmailTriagePage() {
   const { effectiveCompany } = useAuth();
   const [tab, setTab] = useState<FilterTab>("all");
 
-  const { data: emails, isPending, isError, isFetching, isPlaceholderData, refetch } = useQuery({
+  const { data: emails, isPending, isError, isFetching, isFetchedAfterMount, isPlaceholderData, refetch } = useQuery({
     queryKey: ["email-inbox", effectiveCompany?.id, tab],
     enabled: !!effectiveCompany?.id,
     refetchInterval: 60_000,
@@ -88,7 +88,8 @@ export default function EmailTriagePage() {
   });
 
   // Una categoria e una pagina piena non indicano il totale della casella.
-  const etichettaTutte = tab === "all" && !isError && !isFetching && !isPlaceholderData && emails && emails.length < LIMITE_EMAIL
+  const primaLettura = isFetching && !isFetchedAfterMount;
+  const etichettaTutte = tab === "all" && !isError && !primaLettura && !isPlaceholderData && emails && emails.length < LIMITE_EMAIL
     ? t("Tutte ({n})", { n: emails.length })
     : t("Tutte");
 
@@ -99,7 +100,7 @@ export default function EmailTriagePage() {
             <AlertCircle className="h-4 w-4 text-violet-600" />
             {t("Setup webhook (one-time)")}
           </CardTitle>
-          <CardDescription className="text-xs space-y-1">
+          <div className="text-xs space-y-1 text-muted-foreground">
             <p>
               {t("Per attivare l'ingest automatico, configura un servizio inbound email (Resend/Mailgun/Postmark) con webhook su")} <code className="bg-muted px-1 rounded">POST /functions/v1/email-triage-ai</code>{" "}
               {t("+ header")} <code className="bg-muted px-1 rounded">x-inbound-secret: $INBOUND_EMAIL_SECRET</code>.
@@ -107,7 +108,7 @@ export default function EmailTriagePage() {
             <p>
               {t("Aggiungi")} <code className="bg-muted px-1 rounded">inbound_email_address</code> {t("in companies con l'indirizzo a cui forwardare le email aziendali. Tu fai forward da Gmail/Outlook a quell'address.")}
             </p>
-          </CardDescription>
+          </div>
         </CardHeader>
       </Card>
   );
@@ -154,7 +155,7 @@ export default function EmailTriagePage() {
                 {t("Riprova")}
               </Button>
             </div>
-          ) : isPending || isPlaceholderData || (isFetching && emails.length === 0) ? (
+          ) : isPending || isPlaceholderData || (primaLettura && emails.length === 0) ? (
             <div role="status" className="p-4 space-y-2">
               <span className="sr-only">{t("Caricamento…")}</span>
               {Array.from({ length: 5 }).map((_, i) => (

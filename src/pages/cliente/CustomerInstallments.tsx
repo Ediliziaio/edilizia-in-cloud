@@ -49,7 +49,7 @@ export default function CustomerInstallments() {
   const companyId = profile?.company_id ?? company?.id ?? null;
   const [filter, setFilter] = useState<FilterKey>("all");
 
-  const { data: risultatoRate, isLoading, isFetching, isPlaceholderData, isError } = useQuery({
+  const { data: risultatoRate, isLoading, isFetching, isFetchedAfterMount, isPlaceholderData, isError } = useQuery({
     queryKey: ["customer-installments", companyId, user?.id],
     queryFn: async () => {
       if (!companyId) return {rate: [], pianiDaVerificare: []};
@@ -112,7 +112,7 @@ export default function CustomerInstallments() {
       .filter((g) => g.installments.length > 0);
   }, [orderGroups, filter]);
 
-  if (isLoading || isFetching || isPlaceholderData) {
+  if (isLoading || (isFetching && !isFetchedAfterMount) || isPlaceholderData) {
     return (
       <div className="flex items-center justify-center py-12">
         <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -120,7 +120,7 @@ export default function CustomerInstallments() {
     );
   }
 
-  if (isError) return <div role="alert" className="p-6">I pagamenti non sono disponibili. Riprova più tardi.</div>;
+  if (isError || !user?.id || !companyId || !risultatoRate) return <div role="alert" className="p-6">I pagamenti non sono disponibili. Riprova più tardi.</div>;
 
   if (installments.length === 0 && pianiIncerti.length > 0) return <div role="alert" className="p-6">Alcuni pagamenti sono da verificare. Contatta l'ufficio per conoscere gli importi.</div>;
 
