@@ -51,11 +51,14 @@ export function marginiCantieri({ righe, anno, aperti, finite, previsti, soglia 
   const conta = (r: OrdineMarginalitaRow): RigaMargine | null => {
     const ricavo = num(r.preventivo_totale);
     if (ricavo <= 0) return null;
-    const registrati = Math.max(0, num(r.consuntivo));
+    const provvigioni = Math.max(0, num(r.costo_provvigioni));
+    const lavoro = Math.max(0, num(r.consuntivo) - provvigioni);
     const previsto = finite.has(r.id) ? undefined : previsti.get(r.id);
     const completo = !!previsto && previsto.costo > 0 && !previsto.parziale;
-    const costo = completo ? Math.max(registrati, previsto.costo) : registrati;
-    if (costo <= 0) return null;
+    const delLavoro = completo ? Math.max(lavoro, previsto.costo) : lavoro;
+    // La provvigione da sola non è il costo del lavoro: senza altro, il margine non si dice.
+    if (delLavoro <= 0) return null;
+    const costo = delLavoro + provvigioni;
     return {
       id: r.id,
       nome: r.order_code || (r.description ?? "").trim() || r.cliente_nome || "—",
@@ -84,6 +87,7 @@ export function marginiCantieri({ righe, anno, aperti, finite, previsti, soglia 
     id: r.id,
     preventivo_totale: num(r.preventivo_totale),
     consuntivo: num(r.consuntivo),
+    costo_provvigioni: num(r.costo_provvigioni),
     margine: num(r.margine),
     margine_perc: num(r.margine_perc),
   })), anno, previsti, finite);
@@ -95,6 +99,6 @@ export function marginiCantieri({ righe, anno, aperti, finite, previsti, soglia 
     elenco,
     fasce,
     sottoSoglia,
-    senzaCosti: inCorso.filter((r) => num(r.consuntivo) <= 0).length,
+    senzaCosti: inCorso.filter((r) => num(r.consuntivo) - num(r.costo_provvigioni) <= 0).length,
   };
 }

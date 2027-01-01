@@ -1,3 +1,4 @@
+import { costiDelLavoro } from "@/lib/marginalita/fasceMargine";
 import { usePermissions } from "@/hooks/usePermissions";
 import { consultazioneNegata, proiezioneStipendi } from "@/lib/authorization/consultazioniAccess";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
@@ -226,10 +227,10 @@ export function useCompanyCostsData(requestedCompanyId: string | undefined, filt
     queryFn: async (): Promise<{ marginePerc: number; commessaMedia: number } | null> => {
       const cutoff = new Date();
       cutoff.setFullYear(cutoff.getFullYear() - 1);
-      const commesse = await leggiEconomiaAzienda<{ preventivo_totale: number | null; consuntivo: number | null }>(
-        companyId!, { dal: cutoff, colonne: "preventivo_totale, consuntivo" },
+      const commesse = await leggiEconomiaAzienda<{ preventivo_totale: number | null; consuntivo: number | null; costo_provvigioni?: number | null }>(
+        companyId!, { dal: cutoff, colonne: "preventivo_totale, consuntivo, costo_provvigioni" },
       );
-      const rows = commesse.filter((r) => Number(r.preventivo_totale) > 0 && Number(r.consuntivo) > 0);
+      const rows = commesse.filter((r) => Number(r.preventivo_totale) > 0 && costiDelLavoro(r) > 0);
       if (rows.length === 0) return null;
       const ricavi = rows.reduce((s, r) => s + (Number(r.preventivo_totale) || 0), 0);
       const costi = rows.reduce((s, r) => s + (Number(r.consuntivo) || 0), 0);
