@@ -39,7 +39,7 @@ export async function salvaPermessiUtente(
 export async function salvaAccessoMagazzinoCampo(
   userId: string,
   companyId: string,
-  livello: NonNullable<StaffPermissions["magazzino_campo"]>,
+  livello: StaffPermissions["magazzino_campo"],
 ): Promise<void> {
   const { data, error } = await supabase
     .from("staff_permissions")
