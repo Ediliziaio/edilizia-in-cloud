@@ -48,6 +48,7 @@ export async function databaseSal() {
     create table prima_nota_entries(id uuid primary key default gen_random_uuid(),company_id uuid,direction text,category text,description text,amount numeric,entry_date date,payment_method text,reference_number text,
       cost_id uuid,order_id uuid,supplier_id uuid,is_auto boolean,auto_source text,created_by uuid,scadenza_id uuid,bank_transaction_id uuid,payment_request_id uuid,payment_payload jsonb,reversal_of uuid,sal_sub_id uuid);
     create table sal_sub_pagamenti(company_id uuid,sal_id uuid,prima_nota_id uuid,importo numeric(14,2) check(importo>0),request_id uuid,payload jsonb,created_at timestamptz default now(),unique(company_id,request_id),primary key(sal_id,prima_nota_id));
+    create table subappalto_varianti_contratto(company_id uuid,contratto_id uuid,importo_prima numeric,importo_dopo numeric,oneri_prima numeric,oneri_dopo numeric,motivo text,created_by uuid);
     create table order_external_teams(order_id uuid,total_cost numeric,vat_rate numeric);
     insert into companies values('${az}'),('${altra}'); insert into profiles values('${utente}'),('${estraneo}'),('${lettore}');
     insert into orders values('${ordine}','${az}',null),('${ordine2}','${az}',null);
@@ -57,7 +58,7 @@ export async function databaseSal() {
   await db.exec(misure.slice(misure.indexOf('create table if not exists public.subappalto_quadri_lavori'), misure.indexOf('alter table public.subappalto_quadri_lavori enable')));
   for (const [f, n] of [[MISURE, 'subappalto_lavori_autorizza'], [MISURE, 'subappalto_quadro_registra'], [MISURE, 'subappalto_misura_registra'], [COERENTI, 'subappalto_misura_verifica'],
     [MISURE, 'subappalto_misura_annulla'], [CONTEST, 'subappalto_sal_misure_coerenti'], [CONTEST, 'subappalto_sal_contestazione_misure'], [CONTEST, 'subappalto_sal_da_misure'],
-    [ACCONTO, 'sal_sub_registra_con_garanzia'], [ACCONTO, 'sal_sub_protetto'], ['20281028001000_sal_sub_garanzia_atomica.sql', 'sal_sub_ritenuta_segue_stato'],
+    ['20281105320000_correzioni_revisione_subappalti.sql', 'subappalto_variante_registra'], [ACCONTO, 'sal_sub_registra_con_garanzia'], [ACCONTO, 'sal_sub_protetto'], ['20281028001000_sal_sub_garanzia_atomica.sql', 'sal_sub_ritenuta_segue_stato'],
     [AREA_D, 'sal_sub_acconto_contestato'], [AREA_D, 'subappalto_acconto_non_oltre'],
     [SPESE, 'spesa_pagamento_autorizza'], [SPESE, 'spesa_pagamento_totale'], [SPESE, 'spesa_pagamento_sincronizza'], [SPESE, 'registra_pagamento_costo'], [SPESE, 'registra_pagamento_sal_sub'],
     ['20281028060010_pagamenti_spese_collaudo_correzioni.sql', 'pagamenti_sal_candidati'], ['20290322132000_sal_subappalto_costo_maturato.sql', 'sal_sub_da_fatturare']]) await db.exec(funzione(f, n));

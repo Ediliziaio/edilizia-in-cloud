@@ -206,7 +206,8 @@ export function SALContabilita({
             return <button type="button" key={v} aria-pressed={stato===v}
               className="rounded-md border px-2.5 py-1.5 font-medium text-foreground hover:bg-muted aria-pressed:border-orange-200 dark:aria-pressed:border-orange-500/40 aria-pressed:bg-primary/10 aria-pressed:text-primary"
               onClick={()=>{setStato(stato===v?"tutti":v);setRicerca("")}}>
-              {t(label)} · {n}
+              {/* «Ricevuto» vale solo se li ha mandati tutti la ditta. */}
+              {v==="ricevuto"&&sal.some(x=>x.stato===v&&x.origine&&x.origine!=="ricevuto_dalla_ditta")?t("Da verificare"):t(label)} · {n}
             </button>
           })}
           {sal.length!==validi.length&&<span>{t("I SAL contestati sono esclusi dai totali.")}</span>}

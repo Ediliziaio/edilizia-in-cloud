@@ -1,5 +1,6 @@
 import { database, company, user } from './database.mjs';
 import { databaseCollaudo } from './collaudo-dati.mjs';
+import { preparaSal, rispondiSal } from './sal-locale.mjs';
 import { resolve } from 'node:path';
 export function locale() {
   return { name:'multi-subappaltatori-locale', async configureServer(server) {
@@ -7,7 +8,7 @@ export function locale() {
     await principale.query("select set_config('test.uid',$1,false)",[user]);
     server.httpServer?.once('close',()=>void principale.close());
     // Il collaudo usa un database suo, in memoria: si riparte da zero a ogni avvio o con «azzera».
-    let prova=null;
+    let prova=null, provaSal=null;
     server.middlewares.use('/api/multi-subappaltatori',async(req,res)=>{
       res.setHeader('Content-Type','application/json');
       try {
@@ -15,7 +16,12 @@ export function locale() {
         if(req.method!=='POST') throw new Error('Metodo non disponibile');
         let body=''; for await(const chunk of req) {body+=chunk;if(body.length>100000)throw new Error('Richiesta troppo grande');}
         const q=JSON.parse(body), args=q.args??{};
-        if(q.azzera){prova=null;res.end('{"data":true,"error":null}');return;}
+        if(q.sal&&!q.azzera){
+          if(q.attesa)await new Promise(r=>setTimeout(r,q.attesa));
+          const data=await rispondiSal(await (provaSal??=preparaSal()),q);
+          res.end(JSON.stringify({data,error:null}));return;
+        }
+        if(q.azzera){prova=null;provaSal=null;res.end('{"data":true,"error":null}');return;}
         const db = q.collaudo ? await (prova??=databaseCollaudo()) : principale;
         if(q.attesa)await new Promise(r=>setTimeout(r,q.attesa));
         let data;

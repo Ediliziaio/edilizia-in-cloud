@@ -92,6 +92,19 @@ try {
   ok([(await sal(id(54))).lordo, (await sal(id(55))).lordo], [3000, 2500]);
   ok(Number((await uno(`select (10000-sum(importo_lordo))::float8 v from sal_subappaltatori where contratto_id=$1`, [E])).v), 4500);
 
+  // Variante +1.000. In attesa non tocca il contratto: residuo 4.500 come sopra, e sull'impianto resta solo il 45%.
+  await no(() => misura(QE, VE, 0.46), '23514');
+  // Approvata: 11.000, nuova revisione del quadro con la sua voce, SAL già emessi invariati, residuo 5.500.
+  await uno(`select subappalto_variante_registra($1,$2,11000,0,'Opere aggiuntive approvate') r`, [az, E]);
+  const q2 = await uno(`select id,revisione,voci from subappalto_quadri_lavori where contratto_id=$1 order by revisione desc limit 1`, [E]);
+  ok([q2.revisione, q2.voci.map(v => Number(v.importo))], [2, [10000, 1000]]);
+  ok([(await sal(id(54))).lordo, (await sal(id(55))).lordo], [3000, 2500]);
+  const resta = () => uno(`select (c.importo_contrattuale-(select sum(importo_lordo) from sal_subappaltatori where contratto_id=c.id))::float8 v from contratti_subappalto c where id=$1`, [E]).then(x => x.v);
+  ok(await resta(), 5500);
+  await salMisure(E, id(72), [await misura(q2.id, q2.voci[1].id, 1)]);
+  ok([(await sal(id(72))).lordo, await resta()], [1000, 4500]);
+  await no(() => misura(q2.id, VE, 0.46), '23514'); // il già eseguito vale anche nella revisione nuova
+
   // ── Ditta senza accesso, due commesse, contratto senza quadro: lo prepara l'impresa ──
   const P = id(47), P2 = id(48);
   await db.exec('reset role'); await contratto(P, 1000); await contratto(P2, 500, { ordine: ordine2 }); await come(utente);

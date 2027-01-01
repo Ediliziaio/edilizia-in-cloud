@@ -661,6 +661,9 @@ export default function SubappaltatoreDetail() {
   const [salDialog, setSalDialog] = useState(false);
   const [salLavori, setSalLavori] = useState<ContrattoCompleto | null>(null);
   const [salControlloBase, setSalControlloBase] = useState(false);
+  // Il contratto sullo schermo adesso: se cambia mentre si controlla la base lavori, il SAL non si apre sull'altro.
+  const contrattoAttivo = useRef<string | undefined>(undefined);
+  useEffect(() => { contrattoAttivo.current = contratto?.id; }, [contratto?.id]);
   const [salVerbale, setSalVerbale] = useState<SALSubappaltatore | null>(null);
   const [salForm, setSalForm] = useState({
     numero_sal: '',
@@ -942,6 +945,7 @@ export default function SubappaltatoreDetail() {
     try {
       const {data,error}=await supabase.from('subappalto_quadri_lavori' as never).select('id').eq('company_id',companyId).eq('contratto_id',contratto.id).limit(1);
       if(error)throw error;
+      if(contrattoAttivo.current!==contratto.id){toast.warning(t("Verifica il contratto. Riapri il SAL dopo aver aggiornato la pagina."));return;}
       if(data?.length){
         const completo=contratti.find(c=>c.id===contratto.id);
         if(!completo)throw Error(t("Contratto non disponibile"));
