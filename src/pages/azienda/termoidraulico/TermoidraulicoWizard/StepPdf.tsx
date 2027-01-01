@@ -82,6 +82,7 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
   const template = useMemo(() => leggiModelloPreventivo<NonNullable<typeof templateAzienda>>("termoidraulico", progetto.modello_snapshot, progetto.company_id)?.template ?? templateAzienda, [progetto.modello_snapshot, progetto.company_id, templateAzienda]);
   const titoloModello = (template as typeof template & { pdf_cover_hero?: string | null })?.pdf_cover_hero?.trim() || template?.cover_title?.trim();
   const { downloadPDF, previewPDF, isGenerating } = useTermoidraulicoPDF();
+  const [scaricato, setScaricato] = useState(0);
 
   // Come mostrare il computo nel PDF — scelta PER QUESTO PREVENTIVO (non template).
   // Senza il wizard (le prove) le tiene il passo stesso.
@@ -205,7 +206,7 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
     progetto, computo, media, template: template ?? null, company: company ?? null,
     pdfOptions: opzioniEffettive(opzioni),
   };
-  const handleDownload = () => { void downloadPDF(payload); };
+  const handleDownload = () => { void downloadPDF(payload).then((r) => { if (r.ok) setScaricato((n) => n + 1); }); };
   const handlePreview = () => { void previewPDF(payload); };
 
   return (
@@ -525,6 +526,7 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
           validityDays={template?.default_validita_giorni ?? undefined}
           pdfDisponibile={!computoVuoto}
           onIndietro={onIndietro}
+          scaricato={scaricato}
           disabled={computoVuoto}
           disabledReason={t("Aggiungi voci al computo prima di inviare il preventivo.")}
           generaPdfBlob={async (destinazione) => {
