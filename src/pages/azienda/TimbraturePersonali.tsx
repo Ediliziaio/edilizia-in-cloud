@@ -85,15 +85,15 @@ export default function TimbraturePersonali() {
   const tr = useT();
   const companyId = useEffectiveCompanyId();
   const { role } = useAuth();
-  const { data: profilo, isLoading: loadingProfilo } = useMyHrProfilo();
-  const { data: timbratureOggi = [], isLoading: loadingOggi } = useMyTodayTimbrature(profilo?.id);
+  const { data: profilo, isPending: loadingProfilo, isError: erroreProfilo, refetch: rileggiProfilo } = useMyHrProfilo();
+  const { data: timbratureOggi = [], isPending: loadingOggi, isError: erroreOggi, refetch: rileggiOggi } = useMyTodayTimbrature(profilo?.id);
   const timbraMutation = useTimbra();
 
   const mesiRecenti = getMesiRecenti();
   const [meseSelezionato, setMeseSelezionato] = useState(mesiRecenti[0].value);
 
   // Storico mese (hook condiviso con «Il mio stato»: stessa chiave di cache)
-  const { data: storicoMese = [], isLoading: loadingStorico } = useMyTimbratureMese(profilo?.id, meseSelezionato);
+  const { data: storicoMese = [], isPending: loadingStorico, isError: erroreStorico, refetch: rileggiStorico } = useMyTimbratureMese(profilo?.id, meseSelezionato);
 
   // ── Guard ruolo: chi lavora in ufficio, venditori e call center ───────────────────
   if (role && !apreDatiPersonali(role)) {
@@ -109,6 +109,13 @@ export default function TimbraturePersonali() {
   }
 
   // ── Caricamento ────────────────────────────────────────────────────────
+  const erroreLettura = (rileggi: () => unknown) => (
+    <div role="alert" className="space-y-2">
+      <p>{tr("Errore nel caricamento della pagina")}</p>
+      <Button variant="outline" onClick={() => void rileggi()}>{tr("Riprova")}</Button>
+    </div>
+  );
+  if (erroreProfilo) return erroreLettura(rileggiProfilo);
   if (loadingProfilo) {
     return (
       <div className="p-6 space-y-4">
@@ -172,6 +179,7 @@ export default function TimbraturePersonali() {
       </div>
 
       {/* BLOCCO A — Timbratura oggi */}
+      {erroreOggi ? erroreLettura(rileggiOggi) : loadingOggi ? <Skeleton className="h-32 w-full" /> : (
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
@@ -196,11 +204,7 @@ export default function TimbraturePersonali() {
           )}
 
           {/* Timeline timbrature di oggi */}
-          {loadingOggi ? (
-            <div className="space-y-2">
-              {[1, 2].map(i => <Skeleton key={i} className="h-8 w-full" />)}
-            </div>
-          ) : timbratureOggi.length > 0 ? (
+          {timbratureOggi.length > 0 ? (
             <div className="space-y-1">
               {timbratureOggi.map((t) => {
                 const tipoLabel: Record<string, string> = {
@@ -286,6 +290,7 @@ export default function TimbraturePersonali() {
           </div>
         </CardContent>
       </Card>
+      )}
 
       {/* BLOCCO B + C — Storico e riepilogo mese */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -297,6 +302,7 @@ export default function TimbraturePersonali() {
               {tr("Riepilogo mese")}
             </CardTitle>
           </CardHeader>
+          {erroreStorico ? <CardContent>—</CardContent> : loadingStorico ? <Skeleton className="h-20 w-full" /> : (
           <CardContent className="space-y-3">
             <div className="flex justify-between items-center">
               <span className="text-sm text-muted-foreground">{tr("Ore lavorate")}</span>
@@ -319,6 +325,7 @@ export default function TimbraturePersonali() {
               </div>
             )}
           </CardContent>
+          )}
         </Card>
 
         {/* Storico timbrature */}
@@ -341,7 +348,7 @@ export default function TimbraturePersonali() {
             </div>
           </CardHeader>
           <CardContent>
-            {loadingStorico ? (
+            {erroreStorico ? erroreLettura(rileggiStorico) : loadingStorico ? (
               <div className="space-y-2">
                 {[1, 2, 3].map(i => <Skeleton key={i} className="h-10 w-full" />)}
               </div>
