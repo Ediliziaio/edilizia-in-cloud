@@ -1,3 +1,4 @@
+import { ManodoperaConto } from "./StimaManodopera";
 import { importiClienteCommessa, type BaseIvaCommessa } from "@/lib/orders/importiClienteCommessa";
 import { AttesaConto, VistaConto, type Lettura } from "./LetturaConto";
 import { costiRegistrati, maturatoMenoCosti } from "@/lib/orders/baseMargine";
@@ -643,9 +644,16 @@ export function OrderEconomicsSummary({
               manodopera: dettaglioPersonale && (
                 previsto.isError ? <p role="alert">Dettaglio operai non disponibile.</p> :
                 previsto.isLoading ? <Skeleton className="h-8" /> :
+                <>
+                {previsto.riconciliaPaghe && permessi.isAdmin && permessi.canViewMargins && permessi.canViewOrderAmounts &&
+                  <ManodoperaConto ordine={orderId} piano={previsto} ricavo={actual.revenue} costi={actual.costs}
+                    budget={budgetIncompleto ? null : previsto.costo} impegniExtra={subappaltiDaMaturare}
+                    merce={daFatturare} verificato={quality.canShowMargin && impegniOda.isSuccess && !merceNonLetta}
+                    registrati={registrati ?? null} sal={salConfermato ?? null} baseContratto={baseContratto} chiusa={lavoriTerminati} />}
                 <OperaiConto fonti={previsto.fonti} verifiche={verifiche} mostraCedolini={!!permessi.isAdmin}
                   totale={conto.righe.find(r => r.key === "manodopera")?.consuntivo ?? 0}
                   personale={direttiPerVoce.data?.manodopera ?? 0} />
+                </>
               ),
             } : undefined}
             perFase={previsto.fonti && dettaglioPersonale && permessi.canViewCosts && permessi.canViewOrderAmounts && permessi.canViewEmployees &&

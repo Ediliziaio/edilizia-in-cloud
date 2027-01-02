@@ -30,3 +30,19 @@ it("senza autorizzazione non mostra paghe già presenti in cache",()=>{
   const {container}=render(<StimaManodopera {...props} piano={{...props.piano,riconciliaPaghe:false}}/>);
   expect(container).toBeEmptyDOMElement();
 });
+it("a lavori conclusi mostra il confronto senza previsioni vuote e tiene chiusi i mesi",()=>{
+  const {container}=render(<StimaManodopera {...props} chiusa budget={null}/>);
+  expect(screen.getByText(/Effetto sul margine/).textContent).toContain("-16,00");
+  expect(screen.getByText(/176,00/)).toBeInTheDocument();
+  expect(container.textContent).not.toMatch(/residu|Stima parziale|a fine lavori|—|0 h alla tariffa/);
+  const mesi = screen.getByText("Rapportini mese per mese");
+  expect(mesi.closest("details")).not.toHaveAttribute("open");
+  mesi.click();
+  expect(mesi.closest("details")).toHaveAttribute("open");
+  expect(screen.getByRole("row", {name:/2027.*8 h.*208,00.*224,00.*16,00/})).toBeInTheDocument();
+});
+it("senza verifiche non pubblica un margine sul SAL",()=>{
+  render(<StimaManodopera {...props} verificato={false} chiusa/>);
+  expect(screen.queryByText(/Margine sul SAL/)).toBeNull();
+  expect(screen.getByText(/Effetto sul margine/)).toBeInTheDocument();
+});
