@@ -13,7 +13,7 @@ export default function ControlloDocumentoFornitore() {
      <p role="alert" data-guida-documento="avviso">{t("Controllo non disponibile per questa azienda.")}</p>
      <div className="flex flex-wrap gap-3">
        <Link data-guida-documento="acquisto" className="inline-flex min-h-11 items-center rounded-lg border px-3 font-medium" to="/azienda/ordini?tab=acquisto">{t("Ordini di acquisto")}</Link>
-       <Link data-guida-documento="offerte" className="inline-flex min-h-11 items-center rounded-lg border px-3 font-medium" to="/azienda/ordini?tab=offerte">{t("Richieste di offerta")}</Link>
+       <Link data-guida-documento="offerte" className="inline-flex min-h-11 items-center rounded-lg border px-3 font-medium" to="/azienda/ordini?tab=offerte">{t("Richieste d’offerta")}</Link>
      </div>
    </section>
  );

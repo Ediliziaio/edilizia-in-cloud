@@ -83,7 +83,12 @@ try {
         const card = page.getByRole("complementary");
         await card.getByText("Passo "+i+" di 3").waitFor();
         await page.locator("[data-silvio-luce]").waitFor();
-        const a=await card.boundingBox(), b=await page.locator("[data-silvio-luce]").boundingBox();
+        // Misura pannello ed evidenza nello stesso fotogramma, dopo il riposizionamento.
+        const [a,b]=await page.evaluate(async () => {
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          return ["aside[data-silvio-ui]", "[data-silvio-luce]"].map(selector =>
+            document.querySelector(selector)?.getBoundingClientRect().toJSON());
+        });
         assert.ok(a && b && (a.x+a.width<=b.x || a.x>=b.x+b.width || a.y+a.height<=b.y || a.y>=b.y+b.height),path+" "+width+" "+i);
         await card.getByText(i===3?"Fine":"Avanti",{exact:true}).click();
       }
