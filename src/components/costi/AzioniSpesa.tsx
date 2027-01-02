@@ -1,3 +1,4 @@
+import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { lazy, Suspense, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -190,7 +191,7 @@ export function AzioniSpesa({
             </>
           )}
           {salva.error && <p role="alert">{salva.error.message}</p>}
-          <button className="sr-btn sr-primario" onClick={() => salva.mutate()}>
+          <button className={"sr-btn sr-primario "+BOTTONE_NUOVO} onClick={() => salva.mutate()}>
             Salva modifiche
           </button>
         </fieldset>

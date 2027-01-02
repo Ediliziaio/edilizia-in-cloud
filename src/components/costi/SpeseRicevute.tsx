@@ -1,3 +1,11 @@
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { KpiMobili } from "@/components/mobile/FiltriMobile";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { AzioniSpesa } from "./AzioniSpesa";
 import { RimborsiCosti } from "./RimborsiCosti";
 import { useControlliSpese } from "./useControlliSpese";
@@ -9,7 +17,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { addMonths, format, startOfMonth } from "date-fns";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, CarFront, HardHat, Plus, ReceiptText } from "lucide-react";
+import { Search, SlidersHorizontal, ListChecks, ArrowLeft, WalletCards } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/contexts/AuthContext";
@@ -18,7 +26,7 @@ import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { euro } from "@/lib/campo/spese";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
-import { ambitoSpesa, centesimiSpesa, type VoceArchivio } from "@/lib/costi/speseRicevute";
+import { ambitoSpesa, type VoceArchivio } from "@/lib/costi/speseRicevute";
 import { AllegatiFattura } from "@/components/fatturazione/AllegatiFattura";
 import { SpeseCantiereUfficio } from "@/components/personale/SpeseCantiereUfficio";
 import { MonthPicker } from "./MonthPicker";
@@ -27,10 +35,10 @@ import type { EsitoSpesa } from "./NuovaSpesaRapida";
 import "./speseRicevute.css";
 
 const filtri = [
-  ["tutte", "Tutte", ReceiptText],
-  ["generale", "Spese generali", Building2],
-  ["commessa", "Commesse", HardHat],
-  ["mezzo", "Automezzi", CarFront],
+  ["tutte", "Tutte"],
+  ["generale", "Spese generali"],
+  ["commessa", "Commesse"],
+  ["mezzo", "Automezzi"],
 ] as const;
 type Filtro = (typeof filtri)[number][0];
 
@@ -251,6 +259,60 @@ export default function SpeseRicevute({
     p.canViewBilling && (
       <AllegatiFattura companyId={company} madre={{ costoId: id }} sola_lettura={!modifica} scegliTipo={false} />
     );
+  const telefono = useIsMobile();
+  const [posto, setPosto] = useState<HTMLDivElement | null>(null);
+  const indicatori = filtri.map(([id, nome]) => ({
+    label: t(nome),
+    valore: euro(totaleSpese(id === "tutte" ? righe : righe.filter((r) => ambitoSpesa(r) === id)) / 100),
+    attivo: filtro === id,
+    onClick: () => {
+      filtra(id);
+      mostra(30);
+    },
+  }));
+  const periodo = (
+    <MonthPicker
+      month={month}
+      onChange={(d) => {
+        onMonth(d);
+        azzera();
+        conferma(undefined);
+      }}
+    />
+  );
+  const confronto = (
+    <button
+      className="sr-confronto"
+      onClick={() => {
+        azzera();
+        conferma(undefined);
+        onMonth(addMonths(month, -1));
+      }}
+    >
+      <span>{t("Mese precedente")}</span>
+      <span>
+        {precedente.data
+          ? euro(totaleSpese(precedente.data) / 100) +
+            " (" +
+            (differenza > 0 ? "+" : "") +
+            euro(differenza / 100) +
+            ")"
+          : "—"}
+      </span>
+    </button>
+  );
+  const nFiltri = Object.values(f).filter(Boolean).length;
+  const inVerifica = vista === "verifica";
+  const verifica = () => {
+    limitaMese(false);
+    apri(inVerifica ? "elenco" : "verifica");
+  };
+  const comandi = approva && (
+    <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={verifica}>
+      {inVerifica ? <ArrowLeft /> : <ListChecks />}
+      {t(inVerifica ? "Torna all’archivio" : "Da verificare")}
+    </Button>
+  );
   return (
     <section className="spese-ricevute">
       {erroreScelte && (
@@ -280,38 +342,22 @@ export default function SpeseRicevute({
         />
       ) : (
         <>
-          <div className="sr-testa">
-            <div>
-              <h2>{t("Spese e ricevute")}</h2>
-              <p>{t("Uscite senza fattura e anticipi da verificare")}</p>
-            </div>
-            <div className="sr-gruppo">
-              {approva && (
-                <button
-                  className="sr-btn"
-                  aria-pressed={vista === "verifica"}
-                  onClick={() => {
-                    limitaMese(false);
-                    apri(vista === "verifica" ? "elenco" : "verifica");
-                  }}
-                >
-                  {t(vista === "verifica" ? "Torna all’archivio" : "Da verificare")}
-                </button>
-              )}
-              {modifica && user && (
-                <button
-                  className="sr-btn sr-primario"
-                  onClick={() => {
-                    conferma(undefined);
-                    apri("nuova");
-                  }}
-                >
-                  <Plus size={18} />
-                  {t("Nuova spesa")}
-                </button>
-              )}
-            </div>
-          </div>
+          <ComandiPagina
+            azioni={comandi}
+            nuovo={
+              modifica && user
+                ? {
+                    etichetta: t("Nuova spesa"),
+                    breve: t("Nuova"),
+                    onClick: () => {
+                      conferma(undefined);
+                      apri("nuova");
+                    },
+                  }
+                : undefined
+            }
+          />
+          {telefono && inVerifica && comandi}
           {esito && (
             <div role="status" className="sr-avviso">
               {t(
@@ -338,27 +384,6 @@ export default function SpeseRicevute({
             </>
           ) : (
             <>
-              <div className="sr-testa">
-                <MonthPicker
-                  month={month}
-                  onChange={(d) => {
-                    onMonth(d);
-                    azzera();
-                    conferma(undefined);
-                  }}
-                />
-                <input
-                  type="search"
-                  className="sr-cerca"
-                  aria-label={t("Cerca spesa")}
-                  placeholder={t("Cerca spesa, persona o commessa")}
-                  value={cerca}
-                  onChange={(e) => {
-                    cercaPer(e.target.value);
-                    mostra(30);
-                  }}
-                />
-              </div>
               {elenco.isError ? (
                 <button className="sr-btn" onClick={() => void elenco.refetch()}>
                   {t("Archivio non disponibile. Riprova")}
@@ -367,90 +392,37 @@ export default function SpeseRicevute({
                 <p role="status">{t("Caricamento spese…")}</p>
               ) : (
                 <>
-                  <div className="sr-totali">
-                    {filtri.map(([id, nome, Icona]) => (
-                      <button
-                        key={id}
-                        aria-pressed={id === filtro}
-                        onClick={() => {
-                          filtra(id);
-                          mostra(30);
-                        }}
-                      >
-                        <span>
-                          <Icona size={16} />
-                          {t(nome)}
-                        </span>
-                        <strong>
-                          {euro(
-                            righe.reduce(
-                              (n, r) => (id === "tutte" || ambitoSpesa(r) === id ? n + centesimiSpesa(r) : n),
-                              0,
-                            ) / 100,
-                          )}
-                        </strong>
-                      </button>
-                    ))}
-                  </div>
+                  {telefono ? (
+                    <>
+                      <div className="sr-periodo">
+                        {periodo}
+                        {confronto}
+                      </div>
+                      <KpiMobili voci={indicatori} />
+                    </>
+                  ) : (
+                    <OperationalSummary
+                      label={t("Spese e ricevute")}
+                      title={t("Riepilogo")}
+                      icon={WalletCards}
+                      destra={periodo}
+                    >
+                      {indicatori.map((i) => (
+                        <OperationalSummaryMetric
+                          key={i.label}
+                          label={i.label}
+                          value={i.valore}
+                          active={i.attivo}
+                          onClick={i.onClick}
+                        />
+                      ))}
+                    </OperationalSummary>
+                  )}
                   {files.isError && p.canViewBilling && (
                     <button className="sr-btn" onClick={() => void files.refetch()}>
                       Controllo allegati non disponibile. Riprova
                     </button>
                   )}
-                  <div className="sr-indici">
-                    <button
-                      onClick={() => {
-                        azzera();
-                        conferma(undefined);
-                        onMonth(addMonths(month, -1));
-                      }}
-                    >
-                      Mese precedente ·{" "}
-                      {precedente.data
-                        ? euro(totaleSpese(precedente.data) / 100) +
-                          " (" +
-                          (differenza > 0 ? "+" : "") +
-                          euro(differenza / 100) +
-                          ")"
-                        : "—"}
-                    </button>
-                    {(approva || proprio) && (
-                      <button aria-pressed={rimborsi} onClick={() => apriRimborsi(!rimborsi)}>
-                        {approva ? "Rimborsi" : "I miei anticipi"}
-                        {p.canViewTesoreria &&
-                        richieste.isSuccess &&
-                        !note.some((r) => r.pagata_con === "soldi_miei" && r.esito === "Stato non disponibile")
-                          ? " · " + euro(residuo / 100)
-                          : ""}
-                      </button>
-                    )}
-                    {approva && (
-                      <button
-                        onClick={() => {
-                          limitaMese(true);
-                          apri("verifica");
-                        }}
-                      >
-                        In verifica ·{" "}
-                        {richieste.isSuccess ? note.filter((a) => a.stato === "inviata").length : "—"}
-                      </button>
-                    )}
-                    {p.canViewBilling && (
-                      <button
-                        disabled={!files.isSuccess}
-                        aria-pressed={f.stato === "manca"}
-                        onClick={() => cambiaFiltro("stato", f.stato === "manca" ? "" : "manca")}
-                      >
-                        Senza allegato · {files.isSuccess ? righe.filter((r) => infoRiga(r).manca).length : "—"}
-                      </button>
-                    )}
-                    <button
-                      aria-pressed={f.stato === "simili"}
-                      onClick={() => cambiaFiltro("stato", f.stato === "simili" ? "" : "simili")}
-                    >
-                      Possibili doppioni · {doppi.size}
-                    </button>
-                  </div>
                   {rimborsi &&
                     (approva || proprio) &&
                     (richieste.isError ? (
@@ -468,82 +440,156 @@ export default function SpeseRicevute({
                         visibili={ids}
                       />
                     ))}
-                  <div className="sr-scheda">
-                    <div className="sr-testa">
-                      <strong>Totale filtrato · {euro(totaleSpese(trovate) / 100)}</strong>
-                      <div className="sr-gruppo">
-                        <button className="sr-btn" aria-expanded={extra} onClick={() => altri(!extra)}>
-                          Filtri
-                          {Object.values(f).some(Boolean) ? " · " + Object.values(f).filter(Boolean).length : ""}
-                        </button>
-                        <button className="sr-btn" onClick={azzera}>
-                          Azzera
-                        </button>
-                      </div>
+                  <BarraElenco
+                    label={t("Spese e ricevute")}
+                    destra={!telefono ? <div ref={setPosto} className="contents" /> : undefined}
+                    sotto={
+                      <>
+                        <div className="sr-indici">
+                          {!telefono && confronto}
+                          {(approva || proprio) && (
+                            <button aria-pressed={rimborsi} onClick={() => apriRimborsi(!rimborsi)}>
+                              {approva ? "Rimborsi" : "I miei anticipi"}
+                              {p.canViewTesoreria &&
+                              richieste.isSuccess &&
+                              !note.some(
+                                (r) => r.pagata_con === "soldi_miei" && r.esito === "Stato non disponibile",
+                              )
+                                ? " · " + euro(residuo / 100)
+                                : ""}
+                            </button>
+                          )}
+                          {approva && (
+                            <button
+                              onClick={() => {
+                                limitaMese(true);
+                                apri("verifica");
+                              }}
+                            >
+                              In verifica ·{" "}
+                              {richieste.isSuccess ? note.filter((a) => a.stato === "inviata").length : "—"}
+                            </button>
+                          )}
+                          {p.canViewBilling && (
+                            <button
+                              disabled={!files.isSuccess}
+                              aria-pressed={f.stato === "manca"}
+                              onClick={() => cambiaFiltro("stato", f.stato === "manca" ? "" : "manca")}
+                            >
+                              Senza allegato ·{" "}
+                              {files.isSuccess ? righe.filter((r) => infoRiga(r).manca).length : "—"}
+                            </button>
+                          )}
+                          <button
+                            aria-pressed={f.stato === "simili"}
+                            onClick={() => cambiaFiltro("stato", f.stato === "simili" ? "" : "simili")}
+                          >
+                            Possibili doppioni · {doppi.size}
+                          </button>
+                        </div>
+                        {extra && (
+                          <div className="sr-filtri">
+                            <label>
+                              Persona
+                              <select value={f.persona} onChange={(e) => cambiaFiltro("persona", e.target.value)}>
+                                <option value="">Tutte le persone</option>
+                                {opzioni(righe.map(persona))}
+                              </select>
+                            </label>
+                            <label>
+                              Categoria
+                              <select
+                                value={f.categoria}
+                                onChange={(e) => cambiaFiltro("categoria", e.target.value)}
+                              >
+                                <option value="">Tutte le categorie</option>
+                                {opzioni(righe.map((r) => r.category ?? ""))}
+                              </select>
+                            </label>
+                            <label>
+                              Commessa
+                              <select value={f.ordine} onChange={(e) => cambiaFiltro("ordine", e.target.value)}>
+                                <option value="">Tutte le commesse</option>
+                                {commesse.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.nome}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <label>
+                              Stato
+                              <select value={f.stato} onChange={(e) => cambiaFiltro("stato", e.target.value)}>
+                                <option value="">Tutti gli stati</option>
+                                <option value="pagata">Pagata</option>
+                                <option value="aperta">Da pagare</option>
+                                <option>Da rimborsare</option>
+                                <option>Rimborsata</option>
+                                <option value="simili">Possibili doppioni</option>
+                                <option value="manca">Senza allegato</option>
+                              </select>
+                            </label>
+                            <label>
+                              Dal
+                              <input
+                                type="date"
+                                min={dal}
+                                max={f.a || format(addMonths(month, 1).setDate(0), "yyyy-MM-dd")}
+                                value={f.da}
+                                onChange={(e) => cambiaFiltro("da", e.target.value)}
+                              />
+                            </label>
+                            <label>
+                              Al
+                              <input
+                                type="date"
+                                min={f.da || dal}
+                                max={format(addMonths(month, 1).setDate(0), "yyyy-MM-dd")}
+                                value={f.a}
+                                onChange={(e) => cambiaFiltro("a", e.target.value)}
+                              />
+                            </label>
+                          </div>
+                        )}
+                      </>
+                    }
+                  >
+                    <div className={RICERCA_ELENCO}>
+                      <Search
+                        aria-hidden
+                        className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                      />
+                      <Input
+                        type="search"
+                        className="h-8 pl-8 text-xs"
+                        aria-label={t("Cerca spesa")}
+                        placeholder={t("Cerca spesa, persona o commessa")}
+                        value={cerca}
+                        onChange={(e) => {
+                          cercaPer(e.target.value);
+                          mostra(30);
+                        }}
+                      />
                     </div>
-                    {extra && (
-                      <div className="sr-filtri">
-                        <label>
-                          Persona
-                          <select value={f.persona} onChange={(e) => cambiaFiltro("persona", e.target.value)}>
-                            <option value="">Tutte le persone</option>
-                            {opzioni(righe.map(persona))}
-                          </select>
-                        </label>
-                        <label>
-                          Categoria
-                          <select value={f.categoria} onChange={(e) => cambiaFiltro("categoria", e.target.value)}>
-                            <option value="">Tutte le categorie</option>
-                            {opzioni(righe.map((r) => r.category ?? ""))}
-                          </select>
-                        </label>
-                        <label>
-                          Commessa
-                          <select value={f.ordine} onChange={(e) => cambiaFiltro("ordine", e.target.value)}>
-                            <option value="">Tutte le commesse</option>
-                            {commesse.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.nome}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label>
-                          Stato
-                          <select value={f.stato} onChange={(e) => cambiaFiltro("stato", e.target.value)}>
-                            <option value="">Tutti gli stati</option>
-                            <option value="pagata">Pagata</option>
-                            <option value="aperta">Da pagare</option>
-                            <option>Da rimborsare</option>
-                            <option>Rimborsata</option>
-                            <option value="simili">Possibili doppioni</option>
-                            <option value="manca">Senza allegato</option>
-                          </select>
-                        </label>
-                        <label>
-                          Dal
-                          <input
-                            type="date"
-                            min={dal}
-                            max={f.a || format(addMonths(month, 1).setDate(0), "yyyy-MM-dd")}
-                            value={f.da}
-                            onChange={(e) => cambiaFiltro("da", e.target.value)}
-                          />
-                        </label>
-                        <label>
-                          Al
-                          <input
-                            type="date"
-                            min={f.da || dal}
-                            max={format(addMonths(month, 1).setDate(0), "yyyy-MM-dd")}
-                            value={f.a}
-                            onChange={(e) => cambiaFiltro("a", e.target.value)}
-                          />
-                        </label>
-                      </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className={BOTTONE_SECONDARIO}
+                      aria-expanded={extra}
+                      onClick={() => altri(!extra)}
+                    >
+                      <SlidersHorizontal />
+                      {t("Filtri")}
+                      {nFiltri > 0 ? " · " + nFiltri : ""}
+                    </Button>
+                    {(nFiltri > 0 || cerca || filtro !== "tutte") && (
+                      <Button size="sm" variant="ghost" className={BOTTONE_SECONDARIO} onClick={azzera}>
+                        {t("Azzera")}
+                      </Button>
                     )}
-
-                    <h3>
+                  </BarraElenco>
+                  <div className="sr-archivio">
+                    <h3 className="sr-only">
                       {t("Archivio del mese")} · {trovate.length}
                     </h3>
                     {!trovate.length && <p>{t("Nessuna spesa per questa selezione.")}</p>}
@@ -554,6 +600,7 @@ export default function SpeseRicevute({
                     )}
                     {!!trovate.length && (
                       <ArchivioSpese
+                        posto={posto}
                         righe={trovate}
                         limite={limite}
                         dove={dove}
@@ -586,7 +633,7 @@ export default function SpeseRicevute({
                             />
                             {documenti(r.id)}
                             <Link
-                              className="sr-apri-costo"
+                              className={"sr-apri-costo " + BOTTONE_NUOVO}
                               to={`/azienda/costi?tab=spese-variabili&costo=${r.id}`}
                             >
                               {t("Apri costo")}

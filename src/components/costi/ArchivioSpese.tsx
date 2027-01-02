@@ -1,3 +1,7 @@
+import { createPortal } from "react-dom";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Columns3, Download } from "lucide-react";
 import { MiniaturaSpesa, type InfoArchivio } from "./MiniaturaSpesa";
 import { esportaSpese } from "@/lib/costi/esportaSpese";
 import { toast } from "sonner";
@@ -31,6 +35,7 @@ const data = (iso: string) => iso.split("-").reverse().join("/");
 const iva = (r: VoceArchivio) => centesimiSpesa(r) - Math.round(r.amount * 100);
 
 export function ArchivioSpese({
+  posto,
   righe,
   limite,
   dove,
@@ -42,6 +47,7 @@ export function ArchivioSpese({
   chiave = "",
   infoRiga,
 }: {
+  posto?: HTMLDivElement | null;
   righe: VoceArchivio[];
   infoRiga?: (r: VoceArchivio) => InfoArchivio;
   chiave?: string;
@@ -143,12 +149,17 @@ export function ArchivioSpese({
     espandi(r.id);
   }
   const info = scelta && persone?.[scelta.id];
-  return (
-    <>
-      <div className="sr-toolbar">
-        {!mobile && (
-          <details>
-            <summary>Colonne</summary>
+  const azioni = (
+    <div className="sr-toolbar">
+      {!mobile && (
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs">
+              <Columns3 className="size-3.5" />
+              {t("Colonne")}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-80 max-h-[65dvh] overflow-auto">
             <div className="sr-config">
               {colonne.map((nome, i) => (
                 <div key={nome}>
@@ -179,14 +190,37 @@ export function ArchivioSpese({
                 </div>
               ))}
             </div>
-          </details>
-        )}
+          </PopoverContent>
+        </Popover>
+      )}
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-8 gap-1.5 px-2.5 text-xs"
+        onClick={() => void esporta("Excel")}
+      >
+        <Download className="size-3.5" />
+        Excel
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-8 gap-1.5 px-2.5 text-xs"
+        onClick={() => void esporta("PDF")}
+      >
+        <Download className="size-3.5" />
+        PDF
+      </Button>
+    </div>
+  );
+  return (
+    <>
+      <div className="sr-conteggio">
         <span>
-          {scelte.length ? scelte.length + " selezionate · " : "Tutte le righe filtrate · "}
-          {euro((scelte.length ? scelte : tutte).reduce((n, x) => n + centesimiSpesa(x.r), 0) / 100)}
+          {scelte.length ? scelte.length + " selezionate" : t("Archivio del mese") + " · " + tutte.length}{" "}
+          <b>{euro((scelte.length ? scelte : tutte).reduce((n, x) => n + centesimiSpesa(x.r), 0) / 100)}</b>
         </span>
-        <button onClick={() => void esporta("Excel")}>Excel ↓</button>
-        <button onClick={() => void esporta("PDF")}>PDF ↓</button>
+        {!mobile && posto ? createPortal(azioni, posto) : azioni}
       </div>
       {mobile ? (
         ordinate.map(({ r }) => (
@@ -215,7 +249,11 @@ export function ArchivioSpese({
           </div>
         ))
       ) : (
-        <Table className="sr-tabella" wrapperClassName="max-h-[60vh]" aria-label={t("Archivio del mese")}>
+        <Table
+          className="sr-tabella"
+          wrapperClassName="max-h-[60vh] rounded-xl border bg-card"
+          aria-label={t("Archivio del mese")}
+        >
           <TableHeader>
             <TableRow>
               <TableHead>
@@ -232,6 +270,7 @@ export function ArchivioSpese({
                 return (
                   <TableHead
                     key={nome}
+                    className={i >= 6 && i <= 8 ? "sr-num" : ""}
                     style={{ minWidth: config.larghezze[i] }}
                     scope="col"
                     aria-sort={ordine.indice === i ? (ordine.verso === 1 ? "ascending" : "descending") : undefined}
@@ -320,23 +359,27 @@ export function ArchivioSpese({
             }}
           >
             <DialogHeader>
-              <DialogTitle className="break-words pe-6">{scelta.name}</DialogTitle>
-              {tutte.length > 1 && (
-                <div className="sr-nav">
-                  <button disabled={pos <= 0} onClick={() => espandi(tutte[pos - 1].r.id)}>
-                    ← Precedente
-                  </button>
-                  <span>
-                    {pos + 1} / {tutte.length}
-                  </span>
-                  <button disabled={pos >= tutte.length - 1} onClick={() => espandi(tutte[pos + 1].r.id)}>
-                    Successiva →
-                  </button>
+              <div className="sr-popup-testa">
+                <div className="min-w-0">
+                  <DialogTitle className="break-words">{scelta.name}</DialogTitle>
+                  <DialogDescription>
+                    {data(giorno(scelta))} · {categoria(scelta)}
+                  </DialogDescription>
                 </div>
-              )}
-              <DialogDescription>
-                {data(giorno(scelta))} · {categoria(scelta)}
-              </DialogDescription>
+                {tutte.length > 1 && (
+                  <div className="sr-nav">
+                    <button disabled={pos <= 0} onClick={() => espandi(tutte[pos - 1].r.id)}>
+                      ← Precedente
+                    </button>
+                    <span>
+                      {pos + 1} / {tutte.length}
+                    </span>
+                    <button disabled={pos >= tutte.length - 1} onClick={() => espandi(tutte[pos + 1].r.id)}>
+                      Successiva →
+                    </button>
+                  </div>
+                )}
+              </div>
             </DialogHeader>
             <div className="sr-finestra">
               {foto?.(scelta)}

@@ -1,3 +1,4 @@
+import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { archivioBozze, type BozzaSpesa } from "@/lib/costi/bozzeSpesa";
 import { normalizzaSpesa } from "@/lib/costi/controlliSpese";
 import type { VoceArchivio } from "@/lib/costi/speseRicevute";
@@ -405,7 +406,7 @@ export function NuovaSpesaRapida({
           <button
             type="button"
             disabled={invio.isPending || lettura === "leggo"}
-            className="sr-btn sr-primario"
+            className={"sr-btn sr-primario "+BOTTONE_NUOVO}
             onClick={() => {
               avvisa("");
               invio.mutate();
