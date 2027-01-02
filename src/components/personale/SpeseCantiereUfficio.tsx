@@ -6,7 +6,7 @@
  * della sua nota spese del mese in Tesoreria: il rimborso si fa lì, col movimento della banca (24/11/2026).
  */
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import { Link } from "react-router-dom";
@@ -25,15 +25,18 @@ export function SpeseCantiereUfficio() {
   const qc = useQueryClient();
   const [tutte, setTutte] = useState(false);
 
-  const spese = useQuery({
-    queryKey: ["ufficio-spese-cantiere", companyId],
+  const pagina = 50;
+  const spese = useInfiniteQuery({
+    queryKey: ["ufficio-spese-cantiere", companyId, tutte],
     enabled: !!companyId,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("campo_spese").select(COLONNE_SPESA)
-        .eq("company_id", companyId!).neq("stato", "rimborsata")
-        .order("giorno", { ascending: false }).limit(200);
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => {
+      let richiesta = supabase.from("campo_spese").select(COLONNE_SPESA).eq("company_id", companyId!);
+      if (!tutte) richiesta = richiesta.eq("stato", "inviata");
+      const { data, error } = await richiesta.order("giorno", { ascending: false })
+        .order("id", { ascending: false }).range(pageParam, pageParam + pagina);
       if (error) throw error;
-      const righe = (data ?? []) as unknown as Spesa[];
+      const righe = (data ?? []).slice(0, pagina) as unknown as Spesa[];
       const ids = [...new Set(righe.map(r => r.user_id))];
       const ordini = [...new Set(righe.flatMap(r => [r.order_id, r.order_id_partenza]).filter((x): x is string => !!x))];
       const [persone, cantieri] = await Promise.all([
@@ -43,12 +46,13 @@ export function SpeseCantiereUfficio() {
       const nomi = new Map((persone.data ?? []).map((p: { id: string; first_name: string | null; last_name: string | null }) =>
         [p.id, [p.first_name, p.last_name].filter(Boolean).join(" ") || "Operaio"]));
       const codici = new Map((cantieri.data ?? []).map((o: { id: string; order_code: string | null }) => [o.id, o.order_code ?? ""]));
-      return righe.map(r => ({
+      return { altre: (data?.length ?? 0) > pagina, righe: righe.map(r => ({
         ...r, chi: nomi.get(r.user_id) ?? "Operaio",
         cantiere: r.order_id ? codici.get(r.order_id) ?? null : null,
         partenza: r.order_id_partenza ? codici.get(r.order_id_partenza) ?? null : null,
-      }));
+      })) };
     },
+    getNextPageParam: (ultima, pagine) => ultima.altre ? pagine.length * pagina : undefined,
   });
 
   const decidi = useMutation({
@@ -81,10 +85,8 @@ export function SpeseCantiereUfficio() {
     (finestra ?? window).location.assign(data.signedUrl);
   };
 
-  const righe = spese.data ?? [];
-  if (spese.isLoading || righe.length === 0) return null;
-  const totali = totaliSpese(righe);
-  const visibili = tutte ? righe : righe.filter(r => r.stato === "inviata");
+  const visibili = spese.data?.pages.flatMap(p => p.righe) ?? [];
+  const totali = totaliSpese(visibili);
 
   return (
     <Card>
@@ -93,19 +95,26 @@ export function SpeseCantiereUfficio() {
           <div>
             <h3 className="flex items-center gap-2 font-semibold"><Receipt className="size-4" aria-hidden="true" />Spese dal cantiere</h3>
             <p className="text-xs text-muted-foreground">
-              Da approvare {euro(totali.inAttesa)} · approvate da rimborsare {euro(totali.daRimborsare)}.
-              Approvata, la spesa va nei costi del cantiere e, se l’ha pagata l’operaio, nella sua nota spese del mese in Tesoreria.
+              Qui arrivano gli scontrini da Le mie spese. Dopo l’approvazione la spesa diventa un costo.
+              Se ha anticipato il dipendente, il rimborso si gestisce in Tesoreria → Note spese.
             </p>
           </div>
-          <Button variant="outline" size="sm" onClick={() => setTutte(v => !v)}>{tutte ? "Solo da approvare" : "Mostra anche le approvate"}</Button>
+          <Button variant="outline" size="sm" onClick={() => setTutte(v => !v)}>{tutte ? "Solo da approvare" : "Mostra tutti gli stati"}</Button>
         </div>
-        {visibili.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nessuna spesa da approvare.</p>
+        {spese.isLoading ? <p role="status">Caricamento spese…</p> : spese.isError && !visibili.length ? (
+          <Button variant="outline" onClick={() => void spese.refetch()}>Spese non disponibili. Riprova</Button>
+        ) : visibili.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{tutte ? "Nessuna spesa ricevuta." : "Nessuna spesa da approvare."}</p>
         ) : (
+          <>
+          <p className="text-sm font-medium">
+            {spese.hasNextPage && "Nelle righe visibili · "}Da approvare {euro(totali.inAttesa)}
+            {tutte && <> · Da rimborsare {euro(totali.daRimborsare)}</>}
+          </p>
           <ul className="divide-y">
             {visibili.map(s => (
               <li key={s.id} className="flex flex-wrap items-center gap-3 py-2.5">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-52 break-words">
                   <p className="text-sm font-semibold">
                     {s.chi} · {euro(Number(s.importo))} · {TIPI_SPESA.find(x => x.value === s.tipo)?.label ?? s.tipo}
                     <Badge variant="secondary" className="ms-2 text-[10px]">{STATI_SPESA[s.stato]}</Badge>
@@ -151,6 +160,10 @@ export function SpeseCantiereUfficio() {
               </li>
             ))}
           </ul>
+          {spese.hasNextPage && <Button variant="outline" disabled={spese.isFetching} onClick={() => void spese.fetchNextPage()}>
+            {spese.isFetchNextPageError ? "Riprova a caricare altre spese" : "Carica altre spese"}
+          </Button>}
+          </>
         )}
       </CardContent>
     </Card>

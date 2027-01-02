@@ -33,7 +33,7 @@ export function ScannerScontrino({
             }}
           />
         </label>
-        <div className="flex-1">
+        <div className="flex-1 empty:hidden">
           <ScattoGuidato disabled={disabled} acquisisci={acquisisci} />
         </div>
       </div>

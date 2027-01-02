@@ -53,14 +53,14 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
   }, [assegnazioni]);
 
 
-  const [tipo, setTipo] = useState<TipoSpesa>("carburante");
+  const [tipo, setTipo] = useState<TipoSpesa | null>(null);
   const [importoTesto, setImportoTesto] = useState("");
   const [orderId, setOrderId] = useState("");
   const [partenzaId, setPartenzaId] = useState("");
   const [minuti, setMinuti] = useState("");
   const [km, setKm] = useState("");
   const tentativo = useRef<{ id: string; chiave: string; foto: File | null } | null>(null);
-  const [pagataCon, setPagataCon] = useState<PagataCon>("soldi_miei");
+  const [pagataCon, setPagataCon] = useState<PagataCon | null>(null);
   const [nota, setNota] = useState("");
   const oggi = format(new Date(), "yyyy-MM-dd");
   const [giorno, setGiorno] = useState(oggi);
@@ -69,7 +69,7 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
   const scanner = useScannerScontrino(oggi, dati => {
     const m = modificati.current;
     if (!m.has("importo")) setImportoTesto(dati?.importo ? dati.importo.toFixed(2).replace(".", ",") : "");
-    if (!m.has("tipo")) setTipo(dati?.tipo ?? "carburante");
+    if (!m.has("tipo")) setTipo(dati?.tipo ?? null);
     if (!m.has("giorno")) setGiorno(dati?.giorno ?? oggi);
     if (!m.has("nota")) setNota(dati?.esercente ?? "");
   });
@@ -102,6 +102,7 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
     mutationFn: async (): Promise<"inviata" | "in_coda"> => {
       if (!companyId || !user?.id) throw new Error(t("Azienda non disponibile, riprova tra un istante"));
       if (!importo) throw new Error(t("Scrivi l'importo dello scontrino"));
+      if (!tipo || !pagataCon) throw new Error(t("Scegli categoria e pagamento"));
       if (!spostamento) throw new Error(t("Verifica durata e chilometri dello spostamento."));
       const dati = {
         company_id: companyId, user_id: user.id, order_id: cantiereScelto || null,
@@ -142,7 +143,7 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
     onSuccess: (esito) => {
       toast.success(esito === "in_coda" ? t("Sei senza rete: la spesa parte da sola appena torna il segnale.") : t("Spesa inviata all'ufficio"));
       modificati.current.clear(); scanner.rimuovi();
-      setPartenzaId(""); setMinuti(""); setKm(""); tentativo.current = null;
+      setPagataCon(null); setOrderId(""); setPartenzaId(""); setMinuti(""); setKm(""); tentativo.current = null;
       void qc.invalidateQueries({ queryKey: ["campo-mie-spese"] });
     },
     onError: (e: unknown) => toast.error(e instanceof Error && e.message ? e.message : t("Non sono riuscito a inviare. Riprova.")),
@@ -150,19 +151,23 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
 
   const togli = useMutation({
     mutationFn: async (s: Spesa) => {
-      const { error } = await supabase.from("campo_spese").delete().eq("id", s.id).eq("stato", "inviata");
+      const { data, error } = await supabase.from("campo_spese").delete().eq("id", s.id).eq("stato", "inviata").select("id").maybeSingle();
       if (error) throw error;
+      if (data?.id !== s.id) {
+        void qc.invalidateQueries({ queryKey: ["campo-mie-spese"] });
+        throw new Error(t("Spesa già aggiornata"));
+      }
       if (s.foto_path) await supabase.storage.from("campo-spese").remove([s.foto_path]);
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["campo-mie-spese"] }),
-    onError: () => toast.error(t("Non sono riuscito a togliere la spesa.")),
+    onError: () => toast.error(t("Impossibile ritirare la spesa. Verifica lo stato aggiornato.")),
   });
 
   return (
     <div className="mx-auto max-w-3xl space-y-3">
       <div>
         <h1 className="text-lg font-bold tracking-tight">{t("Le mie spese")}</h1>
-        <p className="mt-0.5 text-xs text-muted-foreground">{t("Fai la foto allo scontrino e scrivi quanto hai speso: l'ufficio ti risponde qui.")}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{t("Scatta o scegli una foto. L’ufficio riceverà la richiesta in Personale → Ferie, permessi e spese.")}</p>
       </div>
 
       <section className={cn(RIQUADRO, "space-y-3")} aria-label={t("Nuova spesa")}>
@@ -170,7 +175,7 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
           <label className={casellaCaricamento("relative flex size-24 shrink-0 flex-col items-center justify-center gap-1 overflow-hidden text-xs font-semibold")}>
             <input type="file" accept="image/*" capture="environment" disabled={invia.isPending} aria-label={t("Foto dello scontrino")} className="sr-only"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void scanner.scegli(f); e.target.value = ""; }} />
-            {foto ? <AnteprimaScontrino file={foto} /> : <><Camera className="size-6" aria-hidden="true" />{t("Scontrino")}</>}
+            {foto ? <AnteprimaScontrino file={foto} /> : <><Camera className="size-6" aria-hidden="true" />{t("Scatta foto")}</>}
           </label>
           <div className="min-w-0 flex-1 space-y-1">
             <label htmlFor="importo-spesa" className="text-xs font-semibold text-muted-foreground">{t("Importo")}</label>
@@ -178,7 +183,7 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
               <span className="text-lg font-bold text-muted-foreground" aria-hidden="true">€</span>
               <input id="importo-spesa" inputMode="decimal" autoComplete="off" value={importoTesto}
                 onChange={(e) => { modificati.current.add("importo"); setImportoTesto(e.target.value); }} placeholder="0,00"
-                className="min-w-0 flex-1 bg-transparent px-2 text-2xl font-bold outline-none" />
+                className="w-full min-w-0 flex-1 bg-transparent px-2 text-2xl font-bold outline-none" />
             </div>
             {foto && (
               <button type="button" disabled={invia.isPending} onClick={scanner.rimuovi} className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-muted-foreground">
@@ -188,6 +193,7 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
           </div>
         </div>
 
+        {importoTesto.trim() && !importo && <p role="alert" className="text-sm text-destructive">{t("Verifica l’importo. Usa ad esempio 12,50.")}</p>}
         <ScannerScontrino scanner={scanner} disabled={invia.isPending} />
         {lettura !== "no" && (
           <p role="status" className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
@@ -199,9 +205,10 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
         <label className="flex items-center justify-between gap-3 text-xs font-semibold text-muted-foreground">
           {t("Data dello scontrino")}
           <input type="date" value={giorno} max={oggi} onChange={(e) => { modificati.current.add("giorno"); setGiorno(e.target.value || oggi); }}
-            className="min-h-11 rounded-xl border bg-background px-3 text-sm text-foreground" />
+            className="min-h-11 min-w-0 max-w-[60%] rounded-xl border bg-background px-2 text-base text-foreground" />
         </label>
 
+        <p className="text-sm font-semibold">{t("Che spesa è")}</p>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Che spesa è")}>
           {TIPI_SPESA.map(x => (
             <button key={x.value} type="button" aria-pressed={tipo === x.value} onClick={() => { modificati.current.add("tipo"); setTipo(x.value); }}
@@ -209,6 +216,7 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
           ))}
         </div>
 
+        {cantieri.length > 0 && <p className="break-words text-sm font-semibold">{t("Per quale cantiere")} · {cantieri.find(c => c.id === cantiereScelto)?.codice || t("Nessun cantiere indicato")}</p>}
         {cantieri.length > 1 && (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Per quale cantiere")}>
             {cantieri.map(c => (
@@ -243,6 +251,7 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
           {!spostamento && <p role="alert" className="mt-2 text-xs text-destructive">{t("Verifica durata e chilometri dello spostamento.")}</p>}
         </details>
 
+        <p className="text-sm font-semibold">{t("Come hai pagato")}</p>
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("Come hai pagato")}>
           {([["soldi_miei", "Con i miei soldi"], ["carta_aziendale", "Con la carta dell'azienda"]] as const).map(([v, l]) => (
             <button key={v} type="button" role="radio" aria-checked={pagataCon === v} onClick={() => setPagataCon(v)}
@@ -250,14 +259,17 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
           ))}
         </div>
 
+        {pagataCon && <p className="text-sm text-muted-foreground" role="status">
+          {pagataCon === "soldi_miei" ? t("Se approvata, la spesa entra nella tua nota spese per il rimborso.") : t("La spesa è a carico dell’azienda. Non è previsto un rimborso personale.")}
+        </p>}
         <input value={nota} onChange={(e) => { modificati.current.add("nota"); setNota(e.target.value.slice(0, 500)); }} aria-label={t("Nota (facoltativa)")}
           placeholder={t("Nota (facoltativa)")} className="min-h-11 w-full rounded-xl border bg-background px-3 text-sm" />
 
-        <div className="max-md:sticky max-md:bottom-[calc(env(safe-area-inset-bottom)-1.25rem)] max-md:z-30 max-md:rounded-2xl max-md:bg-background">
-          <button type="button" onClick={() => invia.mutate()} disabled={!importo || !spostamento || lettura === "leggo" || invia.isPending}
+        <div>
+          <button type="button" onClick={() => invia.mutate()} disabled={!tipo || !pagataCon || !importo || !spostamento || lettura === "leggo" || invia.isPending}
             className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-base font-bold text-primary-foreground disabled:opacity-50">
             {invia.isPending && <Loader2 className="size-5 animate-spin" aria-hidden="true" />}
-            {importo ? t("Invia {importo} all'ufficio", { importo: euro(importo) }) : t("Invia all'ufficio")}
+            {importo && !tipo ? t("Scegli la categoria") : importo && !pagataCon ? t("Scegli come hai pagato") : importo ? t("Invia {importo} all'ufficio", { importo: euro(importo) }) : t("Invia all'ufficio")}
           </button>
         </div>
       </section>
@@ -273,6 +285,8 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
         <h2 className={TITOLO_RIQUADRO}>{t("Spese inviate")}</h2>
         {elenco.isLoading ? (
           <p className="py-4 text-sm text-muted-foreground"><Loader2 className="me-2 inline size-4 animate-spin" aria-hidden="true" />{t("Caricamento…")}</p>
+        ) : elenco.isError ? (
+          <button type="button" className={PILL} onClick={() => void elenco.refetch()}>{t("Spese non disponibili. Riprova")}</button>
         ) : spese.length === 0 ? (
           <p className="py-4 text-sm text-muted-foreground">{t("Nessuna spesa inviata")}</p>
         ) : (

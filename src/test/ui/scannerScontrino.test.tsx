@@ -144,3 +144,16 @@ it("una sola lettura della foto condivisa anche in StrictMode, senza invio", asy
   expect(screen.getByPlaceholderText("0,00")).toHaveValue("");
   expect(m.insert).not.toHaveBeenCalled();
 });
+
+it("un importo da solo non sceglie carburante o rimborso personale", async () => {
+  m.invoke.mockResolvedValueOnce({ data: { importo: "12,50" } });
+  render(<QueryClientProvider client={new QueryClient()}><CampoSpese condivisa={foto} /></QueryClientProvider>);
+  await screen.findByDisplayValue("12,50");
+  expect(screen.getByRole("button", { name: "Scegli la categoria" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Pasto" }));
+  expect(screen.getByRole("button", { name: "Scegli come hai pagato" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("radio", { name: /carta dell'azienda/ }));
+  expect(screen.getByRole("button", { name: /Invia 12,50/ })).toBeEnabled();
+  expect(screen.getByText(/Non è previsto un rimborso/)).toBeVisible();
+  expect(m.insert).not.toHaveBeenCalled();
+});

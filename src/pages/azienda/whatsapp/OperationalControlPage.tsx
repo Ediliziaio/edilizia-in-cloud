@@ -565,7 +565,7 @@ function OperationalQueue({ companyId, canale, scope, canManageQueue }: {
               <div className="mt-3 space-y-3 text-xs text-muted-foreground">
                 <RoutingRule label={t("Rapportini")} text={t("audio/testo di fine giornata -> rapportino da approvare.")} />
                 <RoutingRule label={t("Bolle")} text={t("Originale in Documenti in ingresso, lettura delle righe in background.")} />
-                <RoutingRule label={t("Scontrini")} text={t("Foto archiviata. Chi ha pagato e commessa determinano la pratica da verificare.")} />
+                <RoutingRule label={t("Scontrini")} text={t("Dopo la conferma, gli scontrini degli operai vanno in Magazzino → Merce presa in negozio. Quelli di ufficio e amministratori vanno in Prima nota.")} />
                 <RoutingRule label={t("Foto")} text={t("immagini cantiere -> diario commessa se il cantiere è chiaro.")} />
                 <RoutingRule label={t("Sicurezza")} text={t("incidenti o rischi -> priorità alta e escalation.")} />
               </div>

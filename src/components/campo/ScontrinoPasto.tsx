@@ -87,6 +87,7 @@ export function ScontrinoPasto({ companyId, profiloId }: { companyId: string; pr
           <X className="size-4" aria-hidden="true" />
         </button>
       </div>
+      <p className="text-sm text-muted-foreground">{t("La ricevuta va in Paghe per la verifica del buono pasto. Non inviarla anche da Le mie spese.")}</p>
       <div className="grid grid-cols-2 gap-2">
         <label className="space-y-1 text-sm font-medium">
           <span>{t("Giorno")}</span>
