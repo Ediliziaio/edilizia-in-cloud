@@ -3,6 +3,14 @@
   "short_name": "Campo",
   "description": "App cantiere per operai e subappaltatori",
   "start_url": "/campo",
+  "share_target": {
+    "action": "/campo/ricevi",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [{ "name": "documenti", "accept": ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/bmp", "application/pdf"] }]
+    }
+  },
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#020617",

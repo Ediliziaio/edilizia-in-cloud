@@ -121,7 +121,8 @@ export function useFotoCantiere(orderId?: string, opzioni?: { soloInvio?: boolea
       files,
       descrizione,
       nomeCantiere,
-    }: { files: ArrayLike<File>; descrizione?: string; nomeCantiere?: string }) => {
+      ricevute = false,
+    }: { files: ArrayLike<File>; ricevute?: boolean; descrizione?: string; nomeCantiere?: string }) => {
       const immagini = Array.from(files).filter((f) => {
         if (f.type.startsWith('image/')) return true;
         toast.error(`${f.name}: solo immagini supportate`);
@@ -131,7 +132,7 @@ export function useFotoCantiere(orderId?: string, opzioni?: { soloInvio?: boolea
 
       // Una sola lettura del GPS per l'intera infornata: chiederla per ogni
       // foto costa secondi e batteria, e la posizione è la stessa.
-      const geo = await getGeoPosition();
+      const geo = ricevute ? null : await getGeoPosition();
       const scattataIl = new Date();
       const operaio = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || undefined;
 

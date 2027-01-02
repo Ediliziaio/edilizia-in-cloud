@@ -28,6 +28,7 @@ const CampoTimbratura     = lazy(() => import("@/pages/campo/CampoTimbratura"));
 const CampoSquadra        = lazy(() => import("@/pages/campo/CampoSquadra"));
 const CampoVerbale        = lazy(() => import("@/pages/campo/CampoVerbale"));
 const CampoMagazzino      = lazy(() => import("@/pages/campo/CampoMagazzino"));
+const CampoCondividi = lazy(() => import("@/pages/campo/CampoCondividi"));
 const CampoDDT = lazy(() => import("@/pages/campo/CampoDDT"));
 const CampoMerce          = lazy(() => import("@/pages/campo/CampoMerce"));
 const CampoArrivoPosizioni = lazy(() => import("@/pages/campo/CampoArrivoPosizioni"));
@@ -116,6 +117,7 @@ export default function CampoRoutesContainer() {
           <Route path="sicurezza" element={<CampoChecklistSicurezza />} />
           <Route path="rapportino-vocale" element={<CampoRapportinoVoce />} />
 
+          <Route path="condividi" element={<CampoCondividi />} />
           <Route path="ddt" element={<CampoDDT />} />
           {/* L'attrezzo appena inquadrato col QR: dove sta, e cosa se ne fa. */}
           <Route path="chat" element={<CampoChat />} />

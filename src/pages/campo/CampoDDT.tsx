@@ -75,10 +75,10 @@ function FotoBollaInCoda({ voce }: { voce: SyncItem }) {
   </ul>;
 }
 
-export default function CampoDDT() {
+export default function CampoDDT({ condivisi }: { condivisi?: File[] }) {
   const { user, profile, effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id ?? profile?.company_id;
-  return <CampoDDTEditor key={`${companyId}:${user?.id}`} companyId={companyId} />;
+  return <CampoDDTEditor key={`${companyId}:${user?.id}`} companyId={companyId} condivisi={condivisi} />;
 }
 
 /**
@@ -86,7 +86,7 @@ export default function CampoDDT() {
  * alla pagina generale e la scheda «Bolle» a un'altra lista: due posti per la stessa cosa. Col cantiere fisso
  * non si chiede dove va la merce né quale cantiere, e l'elenco mostra solo i documenti di quel cantiere.
  */
-export function CampoDDTEditor({ companyId, cantiereFisso }: { companyId?: string | null; cantiereFisso?: string }) {
+export function CampoDDTEditor({ companyId, cantiereFisso, condivisi }: { condivisi?: File[]; companyId?: string | null; cantiereFisso?: string }) {
   const t = useT();
   const confermaQualita = useConfermaQualitaFoto();
   const vistaAttiva = useRef(true);
@@ -338,6 +338,13 @@ export function CampoDDTEditor({ companyId, cantiereFisso }: { companyId?: strin
       setPreparando(null);
     }
   };
+
+  const importa = useRef(aggiungi);
+  useEffect(() => {
+    let attivo = true;
+    if (condivisi) queueMicrotask(() => { if (attivo) void importa.current(condivisi); });
+    return () => { attivo = false; };
+  }, [condivisi]);
 
   const spostaPagina = (indice: number, passo: -1 | 1) => {
     if (blocco.current) return;

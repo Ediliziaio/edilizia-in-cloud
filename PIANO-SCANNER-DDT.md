@@ -43,3 +43,21 @@ Per ripetere localmente con Deno, Poppler e Tesseract italiano, indicare cartell
 deno test --no-lock --node-modules-dir=none scripts/scanner/scanner_test.ts
 python3 scripts/scanner/benchmark.py /percorso/cartella
 ```
+
+## Scontrini e condivisione dal telefono
+
+### Flussi implementati nel ramo scanner-spese-condivisione
+
+1. **Galleria e fotocamera.** In Campo → Le mie spese e nello scontrino del pranzo si può scegliere la foto ricevuta su WhatsApp, usare la fotocamera oppure lo scatto guidato quando disponibile. Le spese avviano la lettura alla scelta, il pranzo su richiesta. Regola foto permette di rivedere il ritaglio e tornare alla pagina intera. Il file per l’ufficio è una copia compressa dell’intera foto. Il ritaglio serve alla lettura. Una nuova scelta annulla la precedente, i campi toccati dall’utente restano suoi.
+2. **Condividi → Campo.** La PWA installata registra un Web Share Target dove supportato. Prima aprire Campo con il proprio account e lasciare aggiornare il service worker. Se Campo manca nel menu, salvare la foto in galleria e aprirla dal modulo. La condivisione nativa delle app iOS e Android richiede un’integrazione separata. Il nuovo percorso web è riservato ai ruoli di campo previsti dalle rotte.
+3. **Destinazione.** L’utente sceglie bolla (foto e PDF), spesa (una foto, personale interno) o foto di cantiere (immagini, cantiere assegnato). La scelta della spesa avvia l’AI. La bolla segue le preferenze aziendali. Gli invii restano espliciti. Le foto di cantiere condivise riportano la data di caricamento senza aggiungere le coordinate del destinatario. In caso di successo parziale si ritentano solo le mancanti.
+4. **WhatsApp aziendale.** Classificare sull’immagine intera. Preparare una copia per l’OCR di scontrini, rapportini e altri documenti JPEG riconosciuti. Mantenere invariati l’originale, le foto generiche e i PDF. DDT accodati ed email usano già il preparatore JPEG. Se il foglio è incerto, troppo piccolo, con EXIF o oltre i limiti del decoder, mantenere il JPEG iniziale. Nessun nuovo invio verso chat o email.
+5. **Isolamento.** Solo il POST di navigazione verso /campo/ricevi è intercettato. Entro 18 MB complessivi e 12 file. Il worker mantiene al massimo tre consegne in memoria per due minuti, ciascuna recuperabile una volta tramite identificatore casuale nel frammento URL. La chiusura del worker, il cambio di account e il ricaricamento possono richiedere una nuova condivisione. Nessuna cache dei documenti ricevuti. Dopo la scelta restano le regole ordinarie dei moduli, incluse le code offline.
+
+### Collaudo ripetibile e rilascio
+
+- Eseguire `node scripts/test-campo-share.mjs` per simulare il POST multipart su localhost con Chromium e verificare che al server non arrivino allegati. Dopo la build ripetere con `node scripts/test-campo-share.mjs --dist` per caricare il worker generato. Eseguire `node scripts/prova-scanner-ddt.mjs --ocr` per il confronto geometrico su Chromium e WebKit.
+- Eseguire `npx --no-install vitest run campoCondividi scannerScontrino campoScontrinoPasto campoDdtPersistente whatsappPdfScansione regolaFoto scattoGuidato scannerBolle`. Le API esterne sono simulate. Verificare anche la build con il manifest, il worker e il modulo di ricezione.
+- Prima della diffusione verificare su dispositivi fisici PWA già installata e installazione nuova, uscita e rientro, file da WhatsApp e da File, foto lunghe, HEIC, pieghe, scontrini termici sbiaditi e assenza di rete. Controllare che manchino scritture prima della conferma. Usare un numero e un’azienda di prova per il percorso WhatsApp effettivo.
+- Misurare su documenti autorizzati gli errori su importo, data, esercente, righe e unità con e senza correzione, ritagli incompleti, tempo e costo. Bloccare l’estensione in caso di tagli o peggioramento. Per fatture e preventivi predisporre anteprima e verifica dei permessi specifici prima di proporre la destinazione. Nessuna registrazione contabile automatica.
+- Per ritirare la condivisione rimuovere prima il target dal manifest, mantenendo il ricevitore durante l’aggiornamento delle installazioni. Le funzioni Galleria e fotocamera restano indipendenti.

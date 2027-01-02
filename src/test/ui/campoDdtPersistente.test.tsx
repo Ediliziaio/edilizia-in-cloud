@@ -385,3 +385,11 @@ it("solo la foto non tocca l'ufficio, che dal telefono tiene il suo interruttore
   apri();
   expect(screen.getByRole("switch", { name: "Leggi con l'AI" })).toBeInTheDocument();
 });
+
+it("prepara le pagine condivise in ordine senza inviare la bolla", async () => {
+  const files = ["fronte", "retro"].map(nome => new File([nome], nome + ".jpg", {type:"image/jpeg"}));
+  render(<MemoryRouter initialEntries={["/campo/condividi"]}><CampoDDT condivisi={files} /></MemoryRouter>);
+  expect(await screen.findByText("1. fronte.jpg")).toBeVisible();
+  expect(screen.getByText("2. retro.jpg")).toBeVisible();
+  expect(m.enqueue).not.toHaveBeenCalled();
+});

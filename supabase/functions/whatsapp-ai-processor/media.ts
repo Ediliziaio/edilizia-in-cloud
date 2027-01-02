@@ -21,6 +21,7 @@ import { precallCheck } from "../_shared/ai-provider/billing.ts";
 export class CreditoTrascrizioneEsaurito extends Error {
   constructor(public messaggio: string) { super(messaggio); this.name = "CreditoTrascrizioneEsaurito"; }
 }
+import { preparaJpeg } from "../_shared/scannerJpeg.ts";
 import { bytesToBase64 } from "../_shared/base64.ts";
 import { normalizzaDdtLetto, testoDdtPerAssistente, type DdtLetto } from "../_shared/ddtLetto.ts";
 import { tipoDocumento } from "../_shared/documentoInGingresso.ts";
@@ -284,7 +285,7 @@ export async function leggiFotoOperativa(
     const { heicInJpeg } = await import("../_shared/conversioneHeic.ts");
     bytesFoto = new Uint8Array(await heicInJpeg(bytesFoto)); mimeFoto = "image/jpeg";
   }
-  const immagine = `data:${mimeFoto};base64,${bytesToBase64(bytesFoto)}`;
+  let immagine = `data:${mimeFoto};base64,${bytesToBase64(bytesFoto)}`;
 
   let descrizione = "";
   const descrivi = async () => {
@@ -325,6 +326,11 @@ export async function leggiFotoOperativa(
     return didascalia
       ? `[Foto — cosa si vede]: ${descrizione || "immagine poco chiara"}\n\nTesto dell'utente: ${didascalia}`
       : "[Allegato WhatsApp da smistare]";
+  }
+  // Classifica sull'intera foto. Solo il lettore di documenti usa la copia corretta.
+  if (tipoFoto !== "foto" && mimeFoto === "image/jpeg") {
+    const copia = await preparaJpeg(bytesFoto);
+    if (copia !== bytesFoto) immagine = `data:image/jpeg;base64,${bytesToBase64(copia)}`;
   }
   if (tipoFoto === "rapportino") {
     try {
