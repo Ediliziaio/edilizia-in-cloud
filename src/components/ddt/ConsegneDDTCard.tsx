@@ -1055,6 +1055,8 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                                   <UniformSelect
                                     className={input}
                                     value={valore}
+                                    aria-invalid={mancaArticolo(r) || undefined}
+                                    aria-describedby={mancaArticolo(r) ? `${r.id}-errore-articolo` : undefined}
                                     disabled={!catalogo.isSuccess || articoloFisso || (dest === "magazzino" && !wid)}
                                     title={articoloFisso ? t("È l'articolo della riga d'ordine") : undefined}
                                     onChange={(e) =>
@@ -1075,6 +1077,14 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                                       </option>
                                     ))}
                                   </UniformSelect>
+                                  {/* Dice dove intervenire prima del clic su Conferma; non blocca, decide il database. */}
+                                  {mancaArticolo(r) && (
+                                    <p role="alert" id={`${r.id}-errore-articolo`} className="text-xs text-destructive">
+                                      {dest === "cantiere"
+                                        ? t("Scegli l’articolo della commessa, oppure «Crea nuovo articolo dalla bolla».")
+                                        : t("Scegli l’articolo di magazzino, oppure «Crea nuovo articolo dalla bolla».")}
+                                    </p>
+                                  )}
                                   {!valore && articoloAltrove(r, s) && (
                                     <span className="block text-muted-foreground">{t("L’articolo di questa riga d’ordine è in un altro magazzino: scegli quel magazzino, o un articolo che c’è già qui.")}</span>
                                   )}

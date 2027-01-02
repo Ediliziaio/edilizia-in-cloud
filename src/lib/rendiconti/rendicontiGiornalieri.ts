@@ -422,10 +422,13 @@ export const puoCopiare = (stato: StatoRendiconto, nRighe: number) => stato === 
 
 /** Unità scritta nella riga ≠ unità della voce scelta (ora ≠ giornata, mq ≠ pz): la quantità va riscritta. */
 // Stesse equivalenze di private.unita_normale per le ore del rendiconto.
+// In più le scritture che arrivano dai listini importati («h.», «gg»): senza, 8 ore diventavano 1.
+const UNITA_ORE = new Set(["ora", "ore", "h", "hh", "nore", "nr ore", "ora/e", "oreuomo", "ore uomo", "h uomo"]);
+const UNITA_GIORNATE = new Set(["giornata", "giornate", "giorno", "giorni", "gg", "g", "uomo_giorno", "uomo/giorno", "uomogiorno", "ug"]);
 const unitaLavoro = (s: string) => {
-  const u = s.trim().toLowerCase();
-  if (u === "h" || u === "ore") return "ora";
-  return u === "uomo_giorno" ? "giornata" : u;
+  const u = s.toLowerCase().replace(/\./g, "").trim();
+  if (UNITA_ORE.has(u)) return "ora";
+  return UNITA_GIORNATE.has(u) ? "giornata" : u;
 };
 
 export const avvisoUnitaVoce = (unitaRiga: string, unitaVoce: string | null | undefined) =>

@@ -23,59 +23,59 @@ import type { FunzionalitaPageConfig } from "./_template/types";
 const config: FunzionalitaPageConfig = {
   slug: "ritenute-garanzia",
   definizione:
-    "Ritenute di Garanzia di Edilizia in Cloud è il modulo per imprese edili in appalti pubblici e subappalti: ritenuta dello 0,5% sui SAL prevista dalla Legge 296/2006, ritenuta INPS del 4%, scadenze di svincolo tracciate e controllo del DURC sempre valido.",
+    "Gestisci le ritenute di garanzia negli appalti pubblici: tieni traccia dello 0,50%, delle scadenze di svincolo e della documentazione DURC.",
   vertical: "Ritenute di Garanzia",
   productName: "Modulo Ritenute di Garanzia Edilizia in Cloud",
   audience:
-    "Imprese edili appaltatrici e subappaltatrici di lavori pubblici e privati che gestiscono ritenute 0,5% Legge 296/2006, ritenuta 4% INPS subappalto art. 17 ter D.P.R. 633/72, scadenze svincolo, DURC e archivio documentale conforme",
+    "Imprese edili, appaltatori e subappaltatori che gestiscono ritenute di garanzia, svincoli e documentazione DURC.",
   audienceShort: "imprese appalti pubblici e subappalti",
 
   seo: {
     title:
       "Software Ritenute di Garanzia Edilizia",
     description:
-      "Ritenute di garanzia 0,5% (L. 296/2006) e 4% INPS subappalto (art. 17-ter DPR 633/72): scadenze di svincolo automatiche, controllo DURC e archivio a norma.",
+      "Ritenute di garanzia dello 0,50% negli appalti pubblici: monitora importi trattenuti, scadenze di svincolo e documentazione DURC.",
     keywords:
-      "ritenute garanzia edilizia, software ritenute 0,5% L 296/2006, ritenuta 4% INPS subappalto, art 17 ter DPR 633/72, software appalti pubblici edilizia, gestione ritenute SAL, svincolo ritenute software, DURC software, gestione subappalti pubblici, archivio ritenute conforme",
+      "ritenute di garanzia edilizia, ritenuta 0,50% appalti pubblici, ritenute SAL, svincolo ritenute, documentazione DURC, subappalti pubblici",
     ogImage: "https://www.ediliziaincloud.com/og/og-default.png",
   },
 
   heroBadge: "Funzionalità · Ritenute di Garanzia",
   heroH1Lead: "Ritenute di garanzia gestite",
   heroH1Highlight: "senza svincoli persi",
-  heroH1Tail: "e DURC sempre validi",
+  heroH1Tail: "e scadenze DURC sotto controllo",
   heroSubheadline:
-    "Modulo dedicato alle imprese edili che operano in appalti pubblici e subappalti: ritenuta 0,5% Legge 296/2006 su SAL, ritenuta 4% INPS art. 17 ter D.P.R. 633/72, scadenze di svincolo tracciate, controllo automatico DURC committenti e subappaltatori, archivio documentale conforme. Recuperi ritenute dimenticate e dormi tranquillo sui controlli.",
+    "Tieni traccia delle somme trattenute, delle scadenze di svincolo e della documentazione DURC. Negli appalti pubblici, l’art. 11, comma 6, del D.Lgs. 36/2023 distingue la ritenuta di garanzia dello 0,50% dall’intervento della stazione appaltante in caso di inadempienza contributiva.",
   heroPrimaryCta: "Prova gratis 31 giorni",
   heroSecondaryCta: "Tutte le funzionalità",
   heroSecondaryCtaTo: "/funzionalita",
 
   reassurancePoints: [
     "Avvio assistito con import storico ritenute",
-    "Calcolo automatico 0,5% e 4% su ogni SAL",
+    "Tracciamento delle ritenute sui SAL pubblici",
     "Notifiche scadenze svincolo automatiche",
   ],
   proofPoints: [
-    "Conformità L. 296/2006 e art. 17 ter D.P.R. 633/72",
-    "Controllo DURC integrato",
+    "Ritenuta di garanzia negli appalti pubblici",
+    "Documentazione DURC per commessa",
     "Archivio documentale 10 anni",
   ],
 
   objectiveRow: [
-    ["Obiettivo", "Recuperare ritenute mai svincolate e azzerare rischi DURC"],
+    ["Obiettivo", "Monitorare le ritenute da svincolare e le scadenze DURC"],
     ["Momento chiave", "Emissione SAL, scadenza svincolo, controllo DURC"],
-    ["Risultato", "Liquidità recuperata, conformità appalti pubblici, zero contestazioni"],
+    ["Risultato", "Importi trattenuti e stato dello svincolo visibili"],
   ],
 
   betaH2:
     "Oltre 150 aziende scelgono Edilizia in Cloud per collegare ufficio e cantiere.",
   betaBody:
-    "Attiviamo il modulo Ritenute con tempi concordati: importiamo lo storico SAL e ritenute applicate, configuriamo aliquote 0,5% L. 296/2006 e 4% INPS subappalto, pianifichiamo le scadenze svincolo, integriamo controllo DURC committenti/subappaltatori, predisponiamo l'archivio documentale conforme. 4 sessioni 1-a-1 fino al primo svincolo recuperato.",
+    "Con l’avvio assistito puoi ricostruire lo storico dei SAL e delle ritenute, organizzare i riferimenti DURC e impostare le scadenze da monitorare.",
 
   speedH2:
     "Su 100 cantieri pubblici, l'impresa media non recupera 0,5-1,5% del valore appaltato per ritenute mai svincolate. Su un appalto da 500k€ sono 2.500-7.500€.",
   speedSubheadline:
-    "La ritenuta 0,5% L. 296/2006 va trattenuta dal committente e svincolata al saldo finale dietro DURC valido. Senza un sistema di tracking, gli svincoli si perdono nei meandri amministrativi del committente pubblico. Edilizia in Cloud trasforma ogni ritenuta in un timer attivo che parte alla scadenza.",
+    "Negli appalti pubblici la ritenuta dello 0,50% si calcola sull’importo netto progressivo delle prestazioni. Lo svincolo avviene solo in sede di liquidazione finale, dopo il collaudo o la verifica di conformità approvati dalla stazione appaltante e previo rilascio del DURC.",
   speedStats: [
     { value: 100, suffix: "%", label: "ritenute tracciate dal SAL allo svincolo" },
     { value: 1, prefix: "+", suffix: "%", label: "valore appaltato recuperato in svincoli" },
@@ -89,19 +89,19 @@ const config: FunzionalitaPageConfig = {
     {
       icon: PercentCircle,
       title: "Ritenute di Garanzia",
-      text: "Ritenute 0,5% L. 296/2006 e 4% INPS subappalto, scadenze svincolo, DURC.",
+      text: "Ritenuta dello 0,50% negli appalti pubblici e scadenze di svincolo.",
       to: "/funzionalita/ritenute-garanzia",
     },
     {
       icon: HardHat,
       title: "Gestione Subappalti",
-      text: "Anagrafiche subappaltatori, ritenute INPS art. 17 ter, DURC mensili.",
+      text: "Anagrafiche, contratti e documentazione dei subappaltatori.",
       to: "/funzionalita/gestione-subappalti",
     },
     {
       icon: Receipt,
       title: "Fatturazione Elettronica SDI",
-      text: "Fatture SAL con ritenute correttamente applicate, codici natura conformi.",
+      text: "Documenti dei SAL e tracciamento delle ritenute.",
       to: "/funzionalita/fatturazione-elettronica",
     },
     {
@@ -125,13 +125,13 @@ const config: FunzionalitaPageConfig = {
   ],
   familyBonusTitle: "Una piattaforma. Dal SAL alla ritenuta svincolata.",
   familyBonusText:
-    "Quando emetti un SAL su appalto pubblico, il sistema applica automaticamente la ritenuta 0,5%, la registra nel cassetto ritenute, pianifica la scadenza svincolo al saldo finale, controlla il DURC del committente. Quando arriva il momento dello svincolo, ricevi alert con il dossier già pronto. Niente passaggi manuali.",
+    "Per ciascun SAL, tieni a vista l’importo della ritenuta, la documentazione e lo stato dello svincolo, da verificare prima della liquidazione finale.",
 
   painKicker: "Il problema vero",
   painH2:
     "0,5% trattenuto su ogni SAL. Anni di SAL. Un faldone Excel mai aggiornato. Quanti svincoli stai perdendo?",
   painSubheadline:
-    "La ritenuta 0,5% L. 296/2006 si applica su ogni SAL di appalto pubblico, va svincolata al saldo finale con DURC valido. Su un appalto da 800k€ in 3 anni con 12 SAL, sono 4.000€ di ritenute. Senza un sistema, il 30-50% non viene mai svincolato perché nessuno tiene il conto.",
+    "Su un importo netto progressivo di 800.000 euro, lo 0,50% corrisponde a 4.000 euro di ritenute complessive prima dello svincolo. L’importo effettivo dipende dalle prestazioni contabilizzate.",
   painPoints: [
     {
       icon: AlertTriangle,
@@ -140,32 +140,32 @@ const config: FunzionalitaPageConfig = {
     },
     {
       icon: Gavel,
-      title: "Ritenuta 4% INPS subappalto sbagliata",
-      text: "Art. 17 ter D.P.R. 633/72 impone reverse charge sui subappalti edili. Più ritenuta INPS 4% se il subappaltatore non presenta DURC. Errori frequenti: codici natura sbagliati, ritenute non versate, contestazioni Agenzia Entrate fino a 50% in più dell'imposta.",
+      title: "Ritenuta di garanzia e irregolarità contributiva sono distinte",
+      text: "Quando il DURC attesta un’inadempienza contributiva, la stazione appaltante trattiene dal certificato di pagamento l’importo corrispondente e lo versa agli enti competenti. Non si applica un’aliquota INPS fissa per il solo fatto che manchi il DURC.",
     },
     {
       icon: FileText,
       title: "DURC scaduti scoperti dal committente",
-      text: "Committente pubblico controlla DURC mensilmente. Se scade durante l'appalto, blocca SAL e pagamenti. Senza tracking automatico DURC subappaltatori e tuo, scopri il problema quando il SAL non viene pagato. Cantiere fermo, cassa in panne.",
+      text: "Tieni visibili le scadenze e i documenti mancanti, così l’ufficio può verificare la regolarità contributiva prima di procedere con i passaggi successivi.",
     },
     {
       icon: Database,
       title: "Documentazione svincolo introvabile",
-      text: "Per chiedere svincolo serve: DURC valido al momento dello svincolo, dichiarazione regolarità contributiva, copia fatture SAL, conformità art. 30 D.Lgs 50/2016. Senza archivio strutturato, ogni svincolo è 1-2 giorni di ricerca tra cartelle e PEC.",
+      text: "Per lo svincolo in liquidazione finale verifica il collaudo o la conformità approvati dalla stazione appaltante e il rilascio del DURC. Tenere uniti i documenti della commessa semplifica il controllo.",
     },
   ],
 
   baKicker: "Prima e dopo Edilizia in Cloud",
   baH2: "Stessi appalti, stessi committenti, stessi subappaltatori. Cambia il numero di svincoli recuperati e la conformità.",
   baSubheadline:
-    "Edilizia in Cloud non sostituisce il commercialista né l'ufficio gare: toglie il caos amministrativo che oggi divora liquidità in svincoli persi e contestazioni DURC. Risultato: 100% delle ritenute tracciate, scadenze svincolo automatiche, DURC sempre validi.",
+    "Edilizia in Cloud non sostituisce il commercialista né l’ufficio gare: aiuta a consultare le ritenute registrate, le scadenze previste e la documentazione della commessa.",
   baAreas: [
     {
       title: "Applicazione ritenuta su SAL pubblico",
       before:
         "Segreteria emette SAL, si dimentica di applicare 0,5%, fattura passa al cliente intera. Cliente trattiene comunque 0,5% al pagamento, contabilità non riconcilia, contenzioso interno con commercialista.",
       after:
-        "SAL emesso con calcolo automatico ritenuta 0,5% in base a tipologia appalto pubblico. Codice natura corretto, registrazione cassetto ritenute, scadenza svincolo già pianificata.",
+        "Tieni a vista la ritenuta dello 0,50% applicabile e lo stato della documentazione sul SAL pubblico.",
     },
     {
       title: "Tracciamento ritenute attive",
@@ -179,7 +179,7 @@ const config: FunzionalitaPageConfig = {
       before:
         "Subappaltatore manda DURC via email all'inizio del cantiere. Nessuno controlla scadenza mensile. DURC scade, SAL bloccato dal committente, cantiere fermo, scopri tutto in ritardo.",
       after:
-        "Sistema controlla automaticamente DURC subappaltatori ogni mese, alert al titolare 30/15/7 giorni prima scadenza, blocco automatico pagamento subappalto se DURC non valido.",
+        "L’ufficio segue lo stato dei documenti e le scadenze da verificare prima di procedere.",
     },
     {
       title: "Richiesta svincolo a fine appalto",
@@ -193,17 +193,17 @@ const config: FunzionalitaPageConfig = {
   mechanismKicker: "Come funziona",
   mechanismH2: "Tre passaggi dal SAL pubblico alla ritenuta svincolata.",
   mechanismSubheadline:
-    "Il modulo Ritenute è progettato per imprese che operano su 5-50 cantieri pubblici/anno: applicazione automatica aliquote, tracking scadenze svincolo, controllo DURC integrato, archivio documentale conforme. Tutto senza data entry duplicato.",
+    "Consulta i SAL e le ritenute registrate, le scadenze di svincolo e la documentazione DURC associata alla commessa.",
   mechanismSteps: [
     {
       icon: PercentCircle,
-      title: "SAL emesso = ritenuta calcolata e registrata",
-      text: "Per ogni SAL su appalto pubblico, il sistema applica automaticamente ritenuta 0,5% L. 296/2006. Per subappalti edili applica art. 17 ter e ritenuta INPS 4% se DURC subappaltatore mancante. Codici natura corretti, registrazione cassetto.",
+      title: "Registra la ritenuta di garanzia",
+      text: "Negli appalti pubblici, la ritenuta dello 0,50% sull’importo netto progressivo è distinta dalla trattenuta per un’inadempienza contributiva risultante dal DURC.",
     },
     {
       icon: Bell,
-      title: "Scadenze svincolo + controllo DURC mensile",
-      text: "Sistema pianifica scadenza svincolo al saldo finale, controlla DURC committenti e subappaltatori ogni mese, alert prima delle scadenze, blocca pagamenti su subappalti con DURC scaduto.",
+      title: "Svincoli e documentazione DURC",
+      text: "Tieni separati lo stato dello svincolo e le verifiche di regolarità contributiva, in modo da sapere cosa manca prima della liquidazione.",
     },
     {
       icon: BookCheck,
@@ -214,24 +214,24 @@ const config: FunzionalitaPageConfig = {
   mechanismCta: "Apri il cassetto ritenute",
 
   commercialKicker: "Perché conviene davvero",
-  commercialH2: "Liquidità recuperata, conformità garantita, zero blocchi DURC.",
+  commercialH2: "Ritenute, svincoli e documentazione in un unico quadro.",
   commercialBody:
     marketingMessages.savingsDetail,
   commercialLevers: [
     {
       icon: Euro,
       title: "Liquidità recuperata su svincoli",
-      text: "Le ritenute 0,5% L. 296/2006 mai svincolate sono denaro tuo bloccato presso committenti pubblici. Sistema le tracking dal SAL allo svincolo, sollecita automaticamente alla scadenza, recupera in media 0,5-1% del fatturato pubblico annuo.",
+      text: "Segui gli importi trattenuti e le scadenze dal SAL alla liquidazione finale, senza perdere di vista le ritenute ancora da svincolare.",
     },
     {
       icon: ShieldCheck,
-      title: "Conformità appalti pubblici garantita",
-      text: "L. 296/2006, art. 17 ter D.P.R. 633/72, art. 30 D.Lgs 50/2016 (DURC), reverse charge edilizia. Tutto applicato correttamente al primo colpo. Niente contestazioni Agenzia Entrate, niente sanzioni 30-50% imposta.",
+      title: "Riferimenti chiari per gli appalti pubblici",
+      text: "L’art. 11, comma 6, del D.Lgs. 36/2023 distingue la ritenuta di garanzia dello 0,50% dalla trattenuta per l’importo dell’inadempienza contributiva accertata.",
     },
     {
       icon: Timer,
-      title: "Cantieri pubblici senza blocchi DURC",
-      text: "DURC tuoi e di subappaltatori controllati mensilmente in automatico. Alert prima della scadenza, rinnovo programmato. Cantieri pubblici non si fermano mai per DURC scaduto, SAL pagati alle scadenze contrattuali.",
+      title: "Scadenze DURC sotto controllo",
+      text: "Tieni a vista i documenti e le scadenze, senza confondere un documento da aggiornare con un’inadempienza contributiva accertata.",
     },
     {
       icon: Sparkles,
@@ -247,8 +247,8 @@ const config: FunzionalitaPageConfig = {
   integrationPillars: [
     {
       icon: PercentCircle,
-      title: "Calcolo automatico aliquote ritenute",
-      text: "0,5% L. 296/2006 su appalti pubblici, 4% INPS art. 17 ter su subappalti edili senza DURC, ritenuta acconto IRPEF su lavoratori autonomi. Aliquote aggiornate, codici natura corretti.",
+      title: "Ritenuta di garanzia sugli appalti pubblici",
+      text: "Lo 0,50% si calcola sull’importo netto progressivo delle prestazioni. La trattenuta per l’inadempienza contributiva segue una regola distinta.",
     },
     {
       icon: Calendar,
@@ -257,8 +257,8 @@ const config: FunzionalitaPageConfig = {
     },
     {
       icon: ShieldCheck,
-      title: "Controllo DURC integrato",
-      text: "Verifica mensile DURC tuoi e subappaltatori via cassetto previdenziale. Alert prima scadenza, blocco automatico pagamento subappalti con DURC non valido, prova conformità per committente.",
+      title: "Documentazione DURC per commessa",
+      text: "Organizza i DURC disponibili e controlla le scadenze rilevanti per la commessa.",
     },
     {
       icon: Archive,
@@ -269,14 +269,14 @@ const config: FunzionalitaPageConfig = {
   resultStats: [
     { value: 100, suffix: "%", label: "ritenute tracciate dal SAL allo svincolo" },
     { value: 1, prefix: "+", suffix: "%", label: "fatturato pubblico recuperato in svincoli" },
-    { value: 100, suffix: "%", label: "DURC controllati senza blocchi cantiere" },
+    { value: 100, suffix: "%", label: "scadenze da verificare per tempo" },
   ],
   resultsCta: "Apri il cassetto ritenute",
 
   roiKicker: "Calcola il tuo ROI",
   roiH2: "Quanto vale recuperare 0,5% di valore ogni cantiere pubblico chiuso?",
   roiSubheadline:
-    "Sposta i cursori sulla tua realtà: numero di cantieri pubblici aperti all'anno e valore medio cantiere. La stima parte dallo 0,5% di ritenute recuperate (L. 296/2006) che oggi non rivendichi al saldo finale.",
+    "Indica il numero e il valore medio dei cantieri pubblici per stimare l’importo teorico delle ritenute di garanzia allo 0,50%.",
   roi: {
     input1Label: "Cantieri pubblici/anno aperti",
     input1Default: 8,
@@ -289,33 +289,33 @@ const config: FunzionalitaPageConfig = {
     input2Max: 10000000,
     input2Step: 10000,
     input2Suffix: " €",
-    outputLabel: "Liquidità recuperata stimata/anno",
+    outputLabel: "Ritenute di garanzia stimate / anno",
     computeOutput: (a, b) => Math.round(a * b * 0.005),
     computeSecondary: (a, b) => [
       { label: "Volume appalti pubblici/anno", value: `${(a * b).toLocaleString("it-IT")} €` },
       { label: "Ritenute trattenute totali/anno", value: `${Math.round(a * b * 0.005).toLocaleString("it-IT")} €` },
-      { label: "Riduzione blocchi DURC cantiere", value: "100%" },
+      { label: "Aliquota indicativa", value: "0,50%" },
     ],
     closingPitch:
-      "Stima conservativa al 0,5% di ritenute oggi non svincolate. Aggiungi i blocchi DURC evitati e la conformità garantita su contestazioni Agenzia Entrate: il ROI reale è multiplo.",
+      "Stima illustrativa basata sullo 0,50% dell’importo netto delle prestazioni ipotizzate. Non rappresenta uno svincolo già ottenuto.",
   },
 
   salesKicker: "Impatto operativo",
   salesH2: "Non un tool fiscale generico. Un sistema costruito per chi vive di appalti pubblici.",
   salesBody:
-    "Edilizia in Cloud parla la lingua dell'edilizia pubblica: L. 296/2006, art. 17 ter, DURC, art. 30 Codice Appalti. Le 4 dimensioni operative che cambiano dal primo cantiere pubblico aperto.",
+    "Tieni separati ritenute, scadenze di svincolo, regolarità contributiva e documentazione di commessa.",
   salesImpact: [
     {
       title: "Cassetto ritenute live, non Excel",
       text: "Vedi in dashboard quanto è trattenuto da chi, su quale cantiere, con quale scadenza svincolo. Stop alla rincorsa di ritenute mai svincolate perché 'non ce le ricordavamo'.",
     },
     {
-      title: "Subappalti conformi al primo giro",
-      text: "Reverse charge art. 17 ter applicato correttamente su ogni fattura subappaltatore, ritenuta INPS 4% se DURC mancante. Niente contestazioni Agenzia Entrate, niente sanzioni 30-50%.",
+      title: "Documenti dei subappalti ordinati",
+      text: "Consulta anagrafiche e documentazione dei subappaltatori. Il trattamento IVA delle fatture è distinto dalla regolarità contributiva e dipende dall’operazione.",
     },
     {
       title: "Cantieri pubblici sempre aperti",
-      text: "DURC tuoi e dei subappaltatori sempre validi grazie al monitoraggio automatico. Cantieri non si fermano mai per blocco DURC, SAL pagati alle scadenze contrattuali.",
+      text: "Tieni a vista la documentazione DURC tua e dei subappaltatori per gestire le verifiche prima delle scadenze.",
     },
     {
       title: "Documentazione audit-ready",
@@ -327,19 +327,19 @@ const config: FunzionalitaPageConfig = {
   featureH2: "Funzioni concrete per chi opera in appalti pubblici, non slogan fiscali generici.",
   featureRows: [
     {
-      label: "Ritenuta 0,5% L. 296/2006 automatica su SAL pubblici",
+      label: "Ritenuta dello 0,50% negli appalti pubblici",
       value:
-        "Riconoscimento automatico appalti pubblici, applicazione aliquota 0,5% su SAL, codici natura corretti, registrazione cassetto ritenute, scadenza svincolo pianificata al saldo finale.",
+        "La percentuale si applica all’importo netto progressivo delle prestazioni. Tieni a vista l’importo trattenuto e lo stato dello svincolo.",
     },
     {
-      label: "Reverse charge art. 17 ter D.P.R. 633/72 subappalti",
+      label: "Inadempienza contributiva negli appalti pubblici",
       value:
-        "Fatture subappalto edile con codice natura N6.7 reverse charge, ritenuta INPS 4% se DURC subappaltatore mancante. Conformità garantita contro contestazioni Agenzia Entrate.",
+        "Se dal DURC risulta un’inadempienza contributiva, la stazione appaltante trattiene l’importo corrispondente e lo versa agli enti competenti. La trattenuta non è un’aliquota fissa.",
     },
     {
-      label: "Controllo DURC mensile committenti e subappaltatori",
+      label: "Documentazione DURC di impresa e subappaltatori",
       value:
-        "Verifica automatica via cassetto previdenziale INPS-INAIL-Cassa Edile. Alert 30/15/7 giorni prima scadenza, blocco automatico pagamento subappalti con DURC non valido.",
+        "Consulta i documenti e le relative scadenze per organizzare le verifiche di commessa.",
     },
     {
       label: "Cassetto ritenute live per cantiere",
@@ -349,17 +349,17 @@ const config: FunzionalitaPageConfig = {
     {
       label: "Dossier svincolo pronto in 30 minuti",
       value:
-        "Alla scadenza svincolo: dossier con fatture SAL, DURC valido al momento, dichiarazione conformità contributiva ex art. 30 D.Lgs 50/2016. Invio PEC committente tracciato.",
+        "Riunisci i documenti del SAL e verifica la disponibilità di DURC e collaudo o verifica di conformità per la liquidazione finale.",
     },
     {
-      label: "Conformità art. 30 D.Lgs 50/2016 (Codice Appalti)",
+      label: "Regolarità contributiva negli appalti pubblici",
       value:
         "Verifica regolarità contributiva con scadenze legali, archivio decennale fatture SAL, contratti subappalto, autorizzazioni. Pronto per audit committente o gara successiva.",
     },
     {
       label: "Reportistica fiscale per commercialista",
       value:
-        "Export mensile ritenute attive e passive, fatture reverse charge, ritenute INPS subappalto. Formato Excel/CSV pronto per registri IVA, dichiarazione 770, modelli F24.",
+        "Consulta le ritenute registrate e condividi il riepilogo con chi segue la contabilità.",
     },
   ],
 
@@ -374,12 +374,12 @@ const config: FunzionalitaPageConfig = {
     {
       title: "DURC subappaltatore scade venerdì",
       text:
-        "Mercoledì sistema notifica titolare e ufficio gare: DURC ditta subappalto X scade in 2 giorni. Pagamento SAL bloccato automatico, contattato subappaltatore per rinnovo. SAL pagato lunedì con DURC nuovo, cantiere mai fermo.",
+        "L’ufficio vede che il DURC è in scadenza, chiede al subappaltatore di aggiornarlo e verifica lo stato prima di proseguire.",
     },
     {
-      title: "Ispezione Agenzia Entrate su reverse charge",
+      title: "Controllo sulla documentazione di subappalto",
       text:
-        "Funzionario chiede prova applicazione art. 17 ter su 30 fatture subappalto 2023. Apri cassetto ritenute, esporti report con codici natura, importi, DURC subappaltatori al momento. Ispezione chiude senza rilievi.",
+        "Durante una verifica, l’ufficio può risalire ai documenti del subappalto e ricostruire separatamente ritenute e documentazione contributiva.",
     },
   ],
 
@@ -392,16 +392,16 @@ const config: FunzionalitaPageConfig = {
   faqH2: "Quello che un titolare di impresa che lavora su appalti pubblici vuole sapere prima di decidere.",
   faqs: [
     {
-      q: "La ritenuta 0,5% L. 296/2006 si applica sempre? Posso essere esonerato?",
-      a: "La ritenuta 0,5% si applica sui SAL di appalti pubblici di lavori. L'esonero è possibile presentando garanzia fideiussoria sostitutiva. Il sistema calcola automaticamente ritenuta o gestisce esonero garantendo aggiornamento garanzia. Conformità Codice Appalti D.Lgs 50/2016 garantita.",
+      q: "Come funziona la ritenuta dello 0,50% negli appalti pubblici?",
+      a: "L’art. 11, comma 6, del D.Lgs. 36/2023 prevede una ritenuta dello 0,50% sull’importo netto progressivo delle prestazioni. Si svincola solo in sede di liquidazione finale, dopo l’approvazione del collaudo o della verifica di conformità da parte della stazione appaltante, previo rilascio del DURC.",
     },
     {
-      q: "Come funziona la ritenuta 4% INPS sui subappalti edili?",
-      a: "Art. 17 ter D.P.R. 633/72 applica reverse charge edilizia. La ritenuta INPS 4% si applica solo se il subappaltatore non presenta DURC valido. Il sistema controlla DURC mensilmente: se valido, niente ritenuta INPS; se mancante, ritenuta automatica con versamento mensile programmato.",
+      q: "Cosa succede se dal DURC risulta un’inadempienza contributiva?",
+      a: "Negli appalti pubblici, la stazione appaltante trattiene dal certificato di pagamento l’importo dell’inadempienza risultante dal DURC e lo versa agli enti competenti. È una misura distinta dalla ritenuta di garanzia dello 0,50%. Un DURC mancante non fa scattare una trattenuta INPS fissa.",
     },
     {
-      q: "Il sistema controlla davvero il DURC ogni mese in automatico?",
-      a: "Sì. Integrazione con cassetto previdenziale INPS-INAIL-Cassa Edile via API ufficiali. Verifica mensile DURC tuoi e di tutti i subappaltatori attivi. Alert ai responsabili 30/15/7 giorni prima scadenza, log storico DURC per ogni cantiere.",
+      q: "Come si segue la documentazione DURC?",
+      a: "Tieni a vista la documentazione disponibile e le relative scadenze. Le verifiche ufficiali restano distinte dal monitoraggio documentale nel gestionale.",
     },
     {
       q: "Posso recuperare ritenute di cantieri chiusi anni fa?",
@@ -409,7 +409,7 @@ const config: FunzionalitaPageConfig = {
     },
     {
       q: "Si integra con il mio gestionale fiscale per registri IVA e 770?",
-      a: "Sì. Export mensile in formato Excel/CSV/XML compatibile con i principali gestionali fiscali italiani: TeamSystem, Zucchetti, Wolters Kluwer, Datev Koinos, Buffetti. Ritenute attive e passive, reverse charge subappalti, ritenute INPS pronte per dichiarazione 770 e modelli F24.",
+      a: "Consulta le ritenute registrate e condividi il riepilogo con il commercialista per i controlli contabili.",
     },
     {
       q: "Quanto costa il modulo? È compreso o è add-on?",
@@ -425,12 +425,12 @@ const config: FunzionalitaPageConfig = {
     {
       to: "/funzionalita/gestione-subappalti",
       title: "Gestione Subappalti",
-      text: "Anagrafiche subappaltatori, DURC, contratti, ritenute INPS art. 17 ter.",
+      text: "Anagrafiche, DURC e contratti dei subappaltatori.",
     },
     {
       to: "/funzionalita/fatturazione-elettronica",
       title: "Fatturazione Elettronica SDI",
-      text: "Fatture SAL con ritenute applicate, codici natura conformi reverse charge.",
+      text: "Documenti dei SAL e tracciamento delle ritenute.",
     },
     {
       to: "/funzionalita/tesoreria",
@@ -471,7 +471,7 @@ const config: FunzionalitaPageConfig = {
 
   finalCtaH2: "Smetti di lasciare denaro presso committenti pubblici. Inizia a recuperare ogni svincolo.",
   finalCtaBody:
-    "31 giorni gratuiti per portare il modulo Ritenute di Garanzia dentro la tua impresa: avvio assistito, import storico SAL e ritenute, calcolo automatico 0,5% e 4% INPS, controllo DURC mensile, archivio decennale conforme. Onboarding 1-a-1, cancelli quando vuoi.",
+    "31 giorni gratuiti per portare il modulo Ritenute di Garanzia dentro la tua impresa: avvio assistito, storico SAL, scadenze di svincolo e documentazione DURC.",
   finalCtaButton: "Prova gratis 31 giorni",
   finalCtaMicrocopy: "Avvio assistito · Import storico incluso · Cancelli quando vuoi",
 
