@@ -117,7 +117,7 @@ export async function syncOperationId(item: SyncItem): Promise<string> {
 }
 
 export type CampoSyncResult = {
-  tipo: "prelievo" | "reso" | "rapportino" | "avanzamento" | "rilievo";
+  tipo: "prelievo" | "reso" | "rapportino" | "avanzamento" | "rilievo" | "spesa";
   companyId: string;
   userId: string;
   orderId: string;

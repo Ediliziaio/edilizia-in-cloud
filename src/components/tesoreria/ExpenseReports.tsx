@@ -11,7 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Receipt, Plus, Trash2, CheckCircle2, XCircle, Clock, Send, type LucideIcon } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { refreshExpenseQueries } from "@/lib/orders/financialRefresh";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -58,6 +59,7 @@ export default function ExpenseReports(props: Props) {
 
 function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
   const t = useT();
+  const client = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [newReport, setNewReport] = useState({ title: "", description: "", period_from: "", period_to: "", employee_name: "" });
@@ -127,7 +129,7 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
   const reports = lista.data ?? [];
   const loading = lista.isLoading;
   const loadError = lista.isError ? (lista.error?.message || t("Impossibile caricare le note spese")) : null;
-  const loadReports = lista.refetch;
+  const loadReports = () => refreshExpenseQueries(client);
 
   async function handleCreate() {
     if (!newReport.title.trim()) { toast.error(t("Inserisci il titolo della nota spese")); return; }
@@ -341,7 +343,7 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
         <Card className="border-destructive/30">
           <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-destructive">{loadError}</p>
-            <Button variant="outline" size="sm" onClick={() => loadReports()}>{t("Riprova")}</Button>
+            <Button variant="outline" size="sm" onClick={() => void lista.refetch()}>{t("Riprova")}</Button>
           </CardContent>
         </Card>
       )}

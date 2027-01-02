@@ -176,12 +176,13 @@ export async function processCampoOffline(item: SyncItem) {
       if (error && !esiste) throw new Error(error.message);
     }
     const { error } = await supabase.from("campo_spese").insert({ ...spesa.riga, foto_path: spesa.foto?.path ?? null } as never);
-    if (!error) return;
-    if (error.code === "23505") {
-      const { data: giaInviata } = await supabase.from("campo_spese").select("id").eq("id", spesa.riga.id).maybeSingle();
-      if (giaInviata) return;
+    if (error) {
+      if (error.code !== "23505") throw databaseError(error);
+      const { data: giaInviata } = await supabase.from("campo_spese").select("id").eq("id", spesa.riga.id)
+        .eq("company_id", spesa.company_id).eq("user_id", spesa.user_id).maybeSingle();
+      if (giaInviata?.id !== spesa.riga.id) throw databaseError(error);
     }
-    throw databaseError(error);
+    return { tipo: "spesa" as const, companyId: spesa.company_id, userId: spesa.user_id, orderId: spesa.riga.order_id ?? "" };
   }
   if (item.type === "checklist") {
     const idChecklist = typeof payload.id === "string" ? payload.id : await syncOperationId(item);

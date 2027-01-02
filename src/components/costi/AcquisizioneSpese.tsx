@@ -1,6 +1,6 @@
 import { useCallback, useState, type ComponentProps } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
+import { refreshExpenseQueries, refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { toast } from "sonner";
 import { archivioBozze, type BozzaSpesa } from "@/lib/costi/bozzeSpesa";
 import { NuovaSpesaRapida } from "./NuovaSpesaRapida";
@@ -136,8 +136,7 @@ export function AcquisizioneSpese(props: ComponentProps<typeof NuovaSpesaRapida>
                 return;
               }
               refreshFinancialQueries(client);
-              void client.invalidateQueries({ queryKey: ["campo-mie-spese"] });
-              void client.invalidateQueries({ queryKey: ["ufficio-spese-cantiere"] });
+              if (esito.personale) void refreshExpenseQueries(client);
               toast.success(esito.personale ? "Anticipo inviato" : "Spesa registrata");
               scegli(coda[0]);
               metti(coda.slice(1));

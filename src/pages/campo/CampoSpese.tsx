@@ -1,3 +1,4 @@
+import { refreshExpenseQueries } from "@/lib/orders/financialRefresh";
 /**
  * Le mie spese (24/11/2026, richiesta del founder): carburante, pedaggio, parcheggio…
  * Foto dello scontrino (facoltativa, come ogni foto), importo, tipo e cantiere: un invio. L'ufficio la approva
@@ -144,7 +145,7 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
       toast.success(esito === "in_coda" ? t("Sei senza rete: la spesa parte da sola appena torna il segnale.") : t("Spesa inviata all'ufficio"));
       modificati.current.clear(); scanner.rimuovi();
       setPagataCon(null); setOrderId(""); setPartenzaId(""); setMinuti(""); setKm(""); tentativo.current = null;
-      void qc.invalidateQueries({ queryKey: ["campo-mie-spese"] });
+      if (esito !== "in_coda") void refreshExpenseQueries(qc);
     },
     onError: (e: unknown) => toast.error(e instanceof Error && e.message ? e.message : t("Non sono riuscito a inviare. Riprova.")),
   });
@@ -159,7 +160,7 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
       }
       if (s.foto_path) await supabase.storage.from("campo-spese").remove([s.foto_path]);
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["campo-mie-spese"] }),
+    onSuccess: () => void refreshExpenseQueries(qc),
     onError: () => toast.error(t("Impossibile ritirare la spesa. Verifica lo stato aggiornato.")),
   });
 

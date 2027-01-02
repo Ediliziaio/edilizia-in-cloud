@@ -22,7 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { puoModificareCosti } from "@/lib/permessi/modificaSegueVisibilita";
-import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
+import { refreshExpenseQueries, refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { euro } from "@/lib/campo/spese";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
@@ -250,7 +250,8 @@ export default function SpeseRicevute({
     apri("elenco");
     onMonth(startOfMonth(new Date(s.data + "T12:00:00")));
     espandi(undefined);
-    for (const k of ["ufficio-spese-cantiere", "campo-mie-spese", "fattura-allegati", "fattura-allegati-conteggi"])
+    if (s.personale) void refreshExpenseQueries(client);
+    for (const k of ["fattura-allegati", "fattura-allegati-conteggi"])
       void client.invalidateQueries({ queryKey: [k] });
     refreshFinancialQueries(client);
   }

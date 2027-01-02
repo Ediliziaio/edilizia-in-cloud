@@ -5,7 +5,7 @@
  * Approvata, la spesa diventa da sola un costo (sul cantiere, se c'è) e, se l'ha pagata l'operaio, una voce
  * della sua nota spese del mese in Tesoreria: il rimborso si fa lì, col movimento della banca (24/11/2026).
  */
-import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
+import { refreshExpenseQueries, refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useState } from "react";
 import { useMutation, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -68,13 +68,12 @@ export function SpeseCantiereUfficio({ periodo }: { periodo?: { dal: string; al:
       if (!data) throw new Error("Spesa già aggiornata o non modificabile. L’elenco verrà ricaricato.");
       return companyId;
     },
-    onSuccess: (savedCompanyId, v) => {
+    onSuccess: (_savedCompanyId, v) => {
       toast.success(v.stato === "approvata"
         ? (v.s.pagata_con === "soldi_miei" ? "Approvata: costo registrato e voce aggiunta alla nota spese del mese" : "Approvata: costo registrato")
         : v.stato === "rimborsata" ? "Segnata come rimborsata" : "Spesa non approvata");
-      void qc.invalidateQueries({ queryKey: ["ufficio-spese-cantiere", savedCompanyId] });
       if (v.stato === "approvata") refreshFinancialQueries(qc);
-      void qc.invalidateQueries({ queryKey: ["campo-mie-spese"] });
+      void refreshExpenseQueries(qc);
     },
     onError: (error, { s }) => {
       toast.error(error.message);
