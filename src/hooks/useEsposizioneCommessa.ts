@@ -116,7 +116,7 @@ export function useEsposizioneCommessa({
           .eq("order_id", orderId!),
         supabase
           .from("order_salespeople")
-          .select("commission_amount, deduction_amount, is_paid, paid_date, created_at")
+          .select("id, commission_amount, deduction_amount, is_paid, paid_date, created_at, pagamenti:provvigioni_pagamenti(id, importo, data)")
           .eq("order_id", orderId!),
         allPaymentRows((from, to) => supabase.from("prima_nota_entries")
           .select("id, cost_id, installment_id, direction, amount, entry_date").eq("company_id", companyId!)

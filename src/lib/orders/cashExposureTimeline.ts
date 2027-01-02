@@ -1,4 +1,5 @@
 import { calculateStoredCommissionNet } from "@/lib/commissions";
+import { dividiPerPagamento, type PagamentoProvvigione } from "@/lib/orders/pagamentiProvvigione";
 
 /** Che cosa ha mosso i soldi: la chiave, non la frase (la traduce chi la mostra). */
 export type VoceCassa = "rata" | "incasso" | "costo" | "manodopera" | "ditta" | "provvigione";
@@ -13,12 +14,13 @@ interface ProvvigioneCassa {
   deduction_amount: number | null;
   is_paid: boolean | null;
   paid_date: string | null;
+  pagamenti?: PagamentoProvvigione[] | null;
 }
 
 export function cassaProvvigioni(provvigioni: readonly ProvvigioneCassa[]) {
   const eventi: DatedCashEvent[] = [];
   let daPagare = 0;
-  for (const voce of provvigioni) {
+  for (const voce of dividiPerPagamento(provvigioni)) {
     const importo = calculateStoredCommissionNet(voce.commission_amount, voce.deduction_amount);
     if (importo <= 0) continue;
     if (!voce.is_paid) daPagare += importo;

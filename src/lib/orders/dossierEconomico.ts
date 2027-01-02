@@ -15,6 +15,7 @@ import { costiPerDestinazione } from "./quoteCostoCommessa";
  * Una lettura sola, al click: nessun peso sulla pagina.
  */
 import { calculateStoredCommissionNet } from "@/lib/commissions";
+import { dividiPerPagamento } from "@/lib/orders/pagamentiProvvigione";
 import { canonicalOrderEconomics, ORDER_ECONOMICS_COLUMNS } from "@/lib/orders/economics";
 import { economiaFasi, type AssegnazioneFase, type EconomiaFase, type RigaContrattoFase } from "@/lib/orders/economiaFasi";
 import { contoEconomicoCommessa, type ConsuntivoCommessa, type ContoEconomico } from "@/lib/orders/contoEconomicoCommessa";
@@ -99,7 +100,7 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
     allPaymentRows<CostoRiga & { order_work_phase_id?: string | null }>((da,a) => db.from("company_costs").select(campiCosto).contains("allocations", JSON.stringify([{ order_id: orderId }])).filter("annullato_il","is","null").order("id").range(da,a)),
     conUscite && !opzioni.quadroAttuale ? db.rpc("commessa_quadro_pagamenti", { p_order_id: orderId }) : Promise.resolve({ data: null, error: null }),
     righe<Record<string, unknown>>(db.from("order_employees").select("total_cost, is_paid, paid_date").eq("order_id", orderId)).catch(manca("manodopera")),
-    righe<Record<string, unknown>>(db.from("order_salespeople").select("commission_amount, deduction_amount, is_paid, paid_date").eq("order_id", orderId)).catch(manca("provvigioni")),
+    righe<Record<string, unknown>>(db.from("order_salespeople").select("id, commission_amount, deduction_amount, is_paid, paid_date, pagamenti:provvigioni_pagamenti(id, importo, data)").eq("order_id", orderId)).catch(manca("provvigioni")),
   ]);
   if (ordine.error) throw ordine.error;
   if (marg.error) throw marg.error;
@@ -222,11 +223,11 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
       ...personePagate
         .filter((r) => r.is_paid === true && typeof r.paid_date === "string" && n(r.total_cost) > 0)
         .map((r) => ({ data: r.paid_date as string, importo: n(r.total_cost), voce: "manodopera" as const })),
-      ...commercialiPagati
+      ...dividiPerPagamento(commercialiPagati as unknown as Parameters<typeof dividiPerPagamento>[0][number][])
         .filter((r) => r.is_paid === true && typeof r.paid_date === "string")
         .map((r) => ({
           data: r.paid_date as string,
-          importo: calculateStoredCommissionNet(r.commission_amount as number | null, r.deduction_amount as number | null),
+          importo: calculateStoredCommissionNet(r.commission_amount, r.deduction_amount),
           voce: "provvigione" as const,
         }))
         .filter((r) => r.importo > 0),

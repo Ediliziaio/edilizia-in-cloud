@@ -640,6 +640,8 @@ export default function CompanyDetail() {
             phone: data.phone,
             commission_type: data.commission_type,
             commission_value: data.commission_value,
+            quando_si_paga: data.quando_si_paga,
+            rapporto: data.rapporto,
             is_active: data.is_active,
           });
         }}

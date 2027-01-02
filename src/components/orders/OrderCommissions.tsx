@@ -13,6 +13,9 @@ import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { calculateCommissionGross, calculateStoredCommissionNet, type CompensationMode } from "@/lib/commissions";
 import { useCommercialiCommessa, type OrderSalesperson } from "@/hooks/useCommercialiCommessa";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { QUANDO_SI_PAGA, siSegnaPagata, situazioneProvvigione, type QuandoSiPaga } from "@/lib/orders/pagamentiProvvigione";
+import { useProvvigioniMaturate } from "@/hooks/useProvvigioniMaturate";
+import { PagamentiProvvigione } from "./PagamentiProvvigione";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -63,10 +66,11 @@ interface Bozza {
   valore: string;
   decurtazione: string;
   prevista: string | null;
+  quando: string;
 }
 
 type Modifica = Partial<Pick<OrderSalesperson,
-  "commission_type" | "commission_value" | "deduction_amount" | "is_paid" | "paid_date" | "payment_expected_date">>;
+  "commission_type" | "commission_value" | "deduction_amount" | "is_paid" | "paid_date" | "payment_expected_date" | "quando_si_paga">>;
 
 const testoNumero = (n: number | null | undefined) => String(n ?? 0).replace(".", ",");
 const giorno = (d: Date) => format(d, "yyyy-MM-dd");
@@ -106,6 +110,7 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
 
   const [daPagare, setDaPagare] = useState<OrderSalesperson | null>(null);
   const [dataPagamento, setDataPagamento] = useState<Date>(new Date());
+  const [importoPagamento, setImportoPagamento] = useState("");
   const [inModifica, setInModifica] = useState<string | null>(null);
   const [aggiungi, setAggiungi] = useState(false);
   const [venditoreId, setVenditoreId] = useState("");
@@ -163,6 +168,18 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
     void queryClient.invalidateQueries({ queryKey: ["orders-commissions-overview"] });
     refreshFinancialQueries(queryClient);
   };
+
+  const maturate = useProvvigioniMaturate(effectiveCompany?.id, orderId, orderSalespeople.some((sp) => !!sp.quando_si_paga && sp.quando_si_paga !== "contratto"));
+
+  const paga = useMutation({
+    mutationFn: async ({ id, importo, data }: { id: string; importo: number; data: string }) => {
+      const { error } = await supabase.from("provvigioni_pagamenti")
+        .insert({ company_id: effectiveCompany!.id, order_salesperson_id: id, importo, data });
+      if (error) throw error;
+    },
+    onSuccess: () => { ricarica(); setDaPagare(null); toast.success(t("Pagamento registrato")); },
+    onError: () => toast.error(t("Errore"), { description: t("Impossibile registrare il pagamento.") }),
+  });
 
   // Si manda solo ciò che cambia: riscrivere tipo e valore farebbe ricalcolare l'importo anche segnando un pagamento.
   const aggiorna = useMutation({
@@ -230,11 +247,15 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
   };
 
   const netto = (sp: OrderSalesperson) => calculateStoredCommissionNet(sp.commission_amount, sp.deduction_amount);
+  const situazione = (sp: OrderSalesperson) => situazioneProvvigione(sp, maturate.quota(sp));
   const totale = orderSalespeople.reduce((somma, sp) => somma + netto(sp), 0);
-  const totaleDaPagare = orderSalespeople.reduce((somma, sp) => somma + (sp.is_paid ? 0 : netto(sp)), 0);
+  const totaleDaPagare = orderSalespeople.reduce((somma, sp) => somma + situazione(sp).resta, 0);
 
   const valore = bozza ? leggi(bozza.valore) : null;
   const decurtazione = bozza ? leggi(bozza.decurtazione) : null;
+  const pagamento = leggi(importoPagamento);
+  const inPagamento = daPagare && situazione(daPagare);
+  const pagamentoValido = !!inPagamento && pagamento !== null && pagamento > 0 && pagamento <= inPagamento.resta;
   const percentualeAlta = bozza?.tipo !== "fixed" && (valore ?? 0) > 100;
   const bozzaValida = valore !== null && decurtazione !== null && !percentualeAlta;
 
@@ -299,10 +320,27 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
                 <span className="font-medium text-foreground">{nome(daPagare)} · {formatCurrency(netto(daPagare))}</span>
               </p>
             )}
+            {inPagamento && (
+              <div className="w-full space-y-1.5">
+                <Label htmlFor="importo-provvigione" className="text-xs">{t("Importo pagato")}</Label>
+                <Input id="importo-provvigione" inputMode="decimal" value={importoPagamento} aria-invalid={!pagamentoValido}
+                  onChange={(e) => setImportoPagamento(e.target.value)} />
+                <p className={cn("text-xs", pagamentoValido ? "text-muted-foreground" : "text-destructive")}>
+                  {pagamentoValido ? t("Da pagare {importo}. Puoi pagarla anche in più volte.", { importo: formatCurrency(inPagamento.resta) })
+                    : t("Scrivi un importo fino a {importo}.", { importo: formatCurrency(inPagamento.resta) })}
+                </p>
+                {pagamentoValido && pagamento > inPagamento.pagabile && (
+                  <p role="alert" className="text-xs text-orange-800 dark:text-orange-300">
+                    {t("Maturati finora {importo}: il resto è un anticipo.", { importo: formatCurrency(inPagamento.pagabile) })}
+                  </p>
+                )}
+              </div>
+            )}
             <Calendar
               mode="single"
               selected={dataPagamento}
               onSelect={(date) => date && setDataPagamento(date)}
+              disabled={(date) => date > new Date()}
               autoFocus
               className="pointer-events-auto p-3"
             />
@@ -310,8 +348,12 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
           <DialogFooter>
             <Button variant="outline" onClick={() => setDaPagare(null)}>{t("Annulla")}</Button>
             <Button
-              disabled={aggiorna.isPending}
-              onClick={() => daPagare && aggiorna.mutate({ id: daPagare.id, is_paid: true, paid_date: giorno(dataPagamento) })}
+              disabled={aggiorna.isPending || paga.isPending || !pagamentoValido}
+              onClick={() => {
+                if (!daPagare || !inPagamento || !pagamentoValido || pagamento === null) return;
+                if (siSegnaPagata(daPagare.commission_type, pagamento, inPagamento.resta)) aggiorna.mutate({ id: daPagare.id, is_paid: true, paid_date: giorno(dataPagamento) });
+                else paga.mutate({ id: daPagare.id, importo: pagamento, data: giorno(dataPagamento) });
+              }}
             >
               {t("Conferma pagamento")}
             </Button>
@@ -331,6 +373,9 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
     const movimenti = movimentiPerVenditore.get(sp.id) ?? [];
     const soloFisso = sp.salesperson.compensation_mode === "fixed_only";
     const daImpostare = !soloFisso && !sp.is_paid && Number(sp.commission_value) === 0;
+    const { pagato, resta, maturato, pagabile } = situazione(sp);
+    const pagamenti = sp.pagamenti ?? [];
+    const conRegola = !!sp.quando_si_paga && sp.quando_si_paga !== "contratto";
     const inRitardo = !sp.is_paid && !!sp.payment_expected_date && sp.payment_expected_date < giorno(new Date());
     // Una provvigione pagata resta la cifra versata: se poi il venduto cambia, lo si dice.
     const adesso = sp.is_paid && sp.commission_type === "percentage_sold"
@@ -353,6 +398,13 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
                 {t("Col venduto di adesso sarebbe {importo}. Per ricalcolarla, annulla il pagamento.", { importo: formatCurrency(adesso) })}
               </p>
             )}
+            {conRegola && !sp.is_paid && (
+              <p className="text-sm text-muted-foreground">
+                {t(QUANDO_SI_PAGA[sp.quando_si_paga as QuandoSiPaga] ?? "")} · {maturate.quota(sp) === undefined
+                  ? t(maturate.nonLetta ? "Maturato non disponibile" : "Caricamento…")
+                  : t("Maturati {importo}", { importo: formatCurrency(maturato) })}
+              </p>
+            )}
             {!sp.is_paid && sp.payment_expected_date && (
               <p className={cn("text-sm", inRitardo ? "text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>
                 {t("Pagamento previsto il {data}", { data: dataLunga(sp.payment_expected_date) })}
@@ -364,14 +416,16 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
             <p className="text-lg font-semibold tabular-nums">{formatCurrency(netto(sp))}</p>
             <p className={cn("flex items-center justify-end gap-1 text-xs", sp.is_paid ? "text-green-700" : "text-muted-foreground")}>
               {sp.is_paid && <Check className="h-3 w-3" />}
-              {sp.is_paid ? (sp.paid_date ? t("Pagata il {data}", { data: dataLunga(sp.paid_date) }) : t("Pagata")) : t("Da pagare")}
+              {sp.is_paid ? (sp.paid_date ? t("Pagata il {data}", { data: dataLunga(sp.paid_date) }) : t("Pagata"))
+                : pagato > 0 ? (resta > 0 ? t("Pagati {pagato} · restano {resta}", { pagato: formatCurrency(pagato), resta: formatCurrency(resta) }) : t("Pagata finora"))
+                : t(conRegola && pagabile <= 0 ? "Da maturare" : "Da pagare")}
             </p>
           </div>
 
           {!readOnly && (
             <div className="flex items-center gap-1 max-sm:w-full max-sm:justify-end">
-              {!sp.is_paid && netto(sp) > 0 && (
-                <Button variant="outline" size="sm" onClick={() => { setDataPagamento(new Date()); setDaPagare(sp); }}>
+              {resta > 0 && (
+                <Button variant="outline" size="sm" onClick={() => { setDataPagamento(new Date()); setImportoPagamento(testoNumero(pagabile > 0 ? pagabile : resta)); setDaPagare(sp); }}>
                   {t("Segna pagata")}
                 </Button>
               )}
@@ -386,24 +440,33 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
                     setBozza({
                       tipo: sp.commission_type, valore: testoNumero(sp.commission_value),
                       decurtazione: testoNumero(sp.deduction_amount), prevista: sp.payment_expected_date,
+                      quando: sp.quando_si_paga || "contratto",
                     });
                     setInModifica(sp.id);
                   }}>
                     <Pencil className="mr-2 h-4 w-4" />{t("Modifica")}
                   </DropdownMenuItem>
-                  {sp.is_paid && (
+                  {/* Pagata in più volte: si annulla un pagamento alla volta, dall'elenco sotto. */}
+                  {sp.is_paid && pagamenti.length <= 1 && (
                     <DropdownMenuItem onSelect={() => aggiorna.mutate({ id: sp.id, is_paid: false, paid_date: null })}>
                       <Undo2 className="mr-2 h-4 w-4" />{t("Annulla pagamento")}
                     </DropdownMenuItem>
                   )}
-                  <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void chiediRimozione(sp)}>
-                    <Trash2 className="mr-2 h-4 w-4" />{t("Rimuovi")}
-                  </DropdownMenuItem>
+                  {/* Pagata non si toglie: sparirebbero anche cifra e data. Prima si annulla il pagamento. */}
+                  {pagato === 0 && !sp.is_paid && (
+                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void chiediRimozione(sp)}>
+                      <Trash2 className="mr-2 h-4 w-4" />{t("Rimuovi")}
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
           )}
         </div>
+
+        {(pagamenti.length > 1 || (!sp.is_paid && pagamenti.length > 0)) && (
+          <div className="mt-2"><PagamentiProvvigione pagamenti={pagamenti} readOnly={readOnly} onTolto={ricarica} /></div>
+        )}
 
         {!readOnly && inModifica === sp.id && bozza && (
           <form className="mt-3 space-y-3 rounded-lg bg-muted/40 p-3" onSubmit={(e) => {
@@ -414,6 +477,7 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
             if (valore !== Number(sp.commission_value)) modifica.commission_value = valore;
             if (decurtazione !== Number(sp.deduction_amount)) modifica.deduction_amount = decurtazione;
             if (bozza.prevista !== sp.payment_expected_date) modifica.payment_expected_date = bozza.prevista;
+            if (bozza.quando !== (sp.quando_si_paga || "contratto")) modifica.quando_si_paga = bozza.quando;
             if (Object.keys(modifica).length === 0) chiudi();
             else aggiorna.mutate({ id: sp.id, ...modifica });
           }}>
@@ -524,6 +588,17 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
             </>
           )}
         </div>
+        {sp && !sp.is_paid && (
+          <div className="space-y-1.5">
+            <Label htmlFor={`${id}-quando`} className="text-xs">{t("Quando si paga")}</Label>
+            <Select value={bozza.quando} onValueChange={(quando) => cambia({ quando })}>
+              <SelectTrigger id={`${id}-quando`} className="sm:max-w-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {Object.entries(QUANDO_SI_PAGA).map(([v, testo]) => <SelectItem key={v} value={v}>{t(testo)}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         {bozzaValida ? (
           <p className="text-sm text-muted-foreground">
             {t("Provvigione")}{" "}
@@ -567,7 +642,7 @@ export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOn
               <Select value={venditoreId} onValueChange={(id) => {
                 const v = liberi.find(x => x.id === id);
                 setVenditoreId(id);
-                if (v) setBozza({ tipo: v.commission_type, valore: testoNumero(v.commission_value), decurtazione: "0", prevista: null });
+                if (v) setBozza({ tipo: v.commission_type, valore: testoNumero(v.commission_value), decurtazione: "0", prevista: null, quando: "contratto" });
               }}>
                 <SelectTrigger aria-label={t("Commerciale")}>
                   <SelectValue placeholder={t("Seleziona commerciale")} />

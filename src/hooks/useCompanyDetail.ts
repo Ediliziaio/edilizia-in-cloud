@@ -581,6 +581,8 @@ export function useCompanyDetail(id: string | undefined) {
     phone?: string | null;
     commission_type: string;
     commission_value: number;
+    quando_si_paga?: string | null;
+    rapporto?: string | null;
     is_active?: boolean;
   }
 
@@ -591,6 +593,7 @@ export function useCompanyDetail(id: string | undefined) {
         company_id: id!, first_name: data.first_name, last_name: data.last_name,
         email: data.email || null, phone: data.phone || null,
         commission_type: data.commission_type, commission_value: data.commission_value, is_active: data.is_active ?? true,
+        quando_si_paga: data.quando_si_paga ?? null, rapporto: data.rapporto ?? null,
       });
       if (error) throw error;
     },

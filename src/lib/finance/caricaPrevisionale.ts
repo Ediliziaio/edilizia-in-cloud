@@ -438,7 +438,7 @@ export async function loadForecastDataset(
       build: () =>
         jobScoped(
           "order_salespeople",
-          `id,order_id,commission_amount,deduction_amount,payment_expected_date,is_paid,salesperson:salespeople(first_name,last_name),${job}`,
+          `id,order_id,commission_amount,deduction_amount,payment_expected_date,is_paid,pagamenti:provvigioni_pagamenti(id,importo,data),salesperson:salespeople(first_name,last_name),${job}`,
         ).eq("is_paid", false),
     },
     {

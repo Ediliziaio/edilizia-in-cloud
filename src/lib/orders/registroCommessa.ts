@@ -52,6 +52,7 @@ const TABELLE: Record<string, { area: string; nome: string }> = {
   order_phase_assignments: { area: "Fasi e programma", nome: "un'assegnazione di fase" },
   order_installments: { area: "Economia e pagamenti", nome: "una rata" },
   order_salespeople: { area: "Economia e pagamenti", nome: "una provvigione" },
+  provvigioni_pagamenti: { area: "Economia e pagamenti", nome: "un pagamento di provvigione" },
   order_variable_compensations: { area: "Economia e pagamenti", nome: "un compenso variabile" },
   company_costs: { area: "Economia e pagamenti", nome: "un costo" },
   prima_nota_entries: { area: "Economia e pagamenti", nome: "un movimento di prima nota" },
