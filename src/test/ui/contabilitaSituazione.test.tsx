@@ -66,7 +66,7 @@ const dove = () => new URLSearchParams(screen.getByTestId("dove").textContent!);
 const apri = (cerca = "?anno=2026") => render(
   <MemoryRouter initialEntries={[`/${cerca}`]}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ContabilitaGenerale /><Dove /></QueryClientProvider></MemoryRouter>);
 beforeEach(() => { Object.assign(state, { rpc: [], puoScrivere: true, bancaRotta: false, aPosto: false, quante: 0 }); localStorage.clear(); sessionStorage.clear(); });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 it("si apre sulla situazione: ogni cosa nel suo gruppo, col posto dove si sistema", async () => {
   apri();
@@ -81,6 +81,8 @@ it("si apre sulla situazione: ogni cosa nel suo gruppo, col posto dove si sistem
 });
 
 it("un controllo non letto non passa per «a posto»; quando è tutto a posto lo dice", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-25T12:00:00Z"));
   Object.assign(state, { aPosto: true, bancaRotta: true });
   apri();
   expect(await screen.findByText(/Controlli non letti: Banca/)).toBeTruthy();
@@ -88,6 +90,15 @@ it("un controllo non letto non passa per «a posto»; quando è tutto a posto lo
   state.bancaRotta = false;
   fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
   expect(await screen.findByText("I conti del 2026 sono a posto.")).toBeTruthy();
+});
+
+it("al cambio di anno segnala che l’esercizio precedente è ancora aperto", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-02T12:00:00Z"));
+  state.aPosto = true;
+  apri();
+  expect(await screen.findByText("L'esercizio 2026 è ancora da chiudere")).toBeTruthy();
+  expect(screen.queryByText(/sono a posto/)).toBeNull();
 });
 
 it("i collegamenti di prima aprono ancora le scritture", async () => {
