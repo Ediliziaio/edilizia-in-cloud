@@ -4,7 +4,7 @@
  */
 import { creaRicerca, perAccesso, scaldaRicerca, type GuidaIndicizzata } from "./ricerca";
 
-export interface VoceArchivio extends GuidaIndicizzata { verificata: boolean; blocco: number; video?: boolean }
+export interface VoceArchivio extends GuidaIndicizzata { verificata: boolean; blocco: number; video?: boolean; durata?: number; lettura?: number }
 export type FonteSchermata = string | [idGuida: string, video: string, secondo: number];
 export interface DettaglioGuida {
   noteSchermate?: Record<number, string>;

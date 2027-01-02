@@ -365,7 +365,7 @@ function EditorSession() {
         <div className="flex items-center gap-2">
           {id && <EmailStudio campaignId={id} read={()=>editorRef.current?.innerHTML ?? ""}
             restore={html=>{if(typeof html==="string"&&editorRef.current){editorRef.current.innerHTML=DOMPurify.sanitize(html);triggerAutoSave();}}} />}
-          <Button variant="outline" size="sm" onClick={() => { setPreviewHtml(DOMPurify.sanitize(editorRef.current?.innerHTML || "")); setPreviewOpen(true); }}>
+          <Button data-guida-mail="anteprima" variant="outline" size="sm" onClick={() => { setPreviewHtml(DOMPurify.sanitize(editorRef.current?.innerHTML || "")); setPreviewOpen(true); }}>
             <Eye className="h-4 w-4 mr-1" /> {t("Anteprima")}
           </Button>
           <Button variant="outline" size="sm" onClick={() => handleManualSave()} disabled={!access.edit || saveMut.isPending}>
@@ -387,7 +387,7 @@ function EditorSession() {
             execCmd("formatBlock", v);
           }
         }}>
-          <SelectTrigger className="w-[120px] h-8 text-xs">
+          <SelectTrigger data-guida-mail="paragrafo" className="w-[120px] h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -399,7 +399,7 @@ function EditorSession() {
         </Select>
 
         <Select value={fontFamily} onValueChange={handleFontFamily}>
-          <SelectTrigger className="w-[130px] h-8 text-xs">
+          <SelectTrigger data-guida-mail="font" className="w-[130px] h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -410,7 +410,7 @@ function EditorSession() {
         </Select>
 
         <Select value={fontSize} onValueChange={handleFontSize}>
-          <SelectTrigger className="w-[70px] h-8 text-xs">
+          <SelectTrigger data-guida-mail="dimensione" className="w-[70px] h-8 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

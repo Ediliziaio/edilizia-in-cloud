@@ -726,6 +726,7 @@ export function FinancialSummary({
       </CardHeader>
       <CardContent className="space-y-3 p-4 pt-0 sm:p-6 sm:pt-0">
         {/* Prima quanto vale il lavoro, poi come si paga: l'importo è quello che serve per salvare. */}
+        <div data-silvio-passo={nuova ? "importo" : undefined} className="space-y-3">
         {/* Amount Input Mode Toggle */}
         {!readOnly && (
           <Tabs value={inputMode} onValueChange={(v) => handleInputModeChange(v as AmountInputMode)}>
@@ -767,6 +768,7 @@ export function FinancialSummary({
         />
         </div>
 
+        </div>
         {mista && onVatSplitChange && <QuoteIvaMista value={splitDraft} readOnly={readOnly} error={fiscal.error} onChange={(draft) => {
           onVatSplitChange(draft);
           if (inputMode === "gross" && rawTotalInput.trim()) {
@@ -781,7 +783,7 @@ export function FinancialSummary({
 
         <div className="grid items-start gap-4 sm:grid-cols-2">
         {/* Payment Type */}
-        <div className="min-w-0 space-y-2">
+        <div data-silvio-passo={nuova ? "pagamento-commessa" : undefined} className="min-w-0 space-y-2">
           <Label>{t("Tipo Pagamento")}</Label>
           <Select
             value={daContratto && installments.length === 0 ? "" : paymentType}

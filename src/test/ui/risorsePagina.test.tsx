@@ -35,11 +35,13 @@ it("salta la commessa già aperta e segue la selezione reale della scheda", asyn
   const tab = screen.getByRole("tab", {name: "Cantiere"});
   tab.getBoundingClientRect = () => new DOMRect(10,20,110,50);
   await waitFor(() => expect(tab).toHaveAttribute("data-silvio-evidenziato"));
+  expect(document.querySelector("[data-silvio-luce]")).toBeTruthy();
   expect(screen.getByText("2/3")).toBeVisible();
   expect(tab).toHaveAttribute("aria-selected", "false");
   fireEvent.mouseDown(tab, { button: 0 });
   expect(await screen.findByText("3/3")).toBeVisible();
   expect(tab).not.toHaveAttribute("data-silvio-evidenziato");
+  expect(document.querySelector("[data-silvio-luce]")).toBeNull();
   fireEvent.click(screen.getByText("Fine"));
   expect(scegli).toHaveBeenCalledOnce();
 });

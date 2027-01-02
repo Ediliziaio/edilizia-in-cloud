@@ -69,3 +69,12 @@ export function giudizioSullaDomanda(guida: string, utile: boolean, sessione: ob
   domande.set(sessione, nuova);
   void salva(nuova);
 }
+
+// Segnalazione esplicita, senza testo libero né un secondo voto sulla ricerca.
+export async function segnalaPasso(guida: string, passo: number, id: string) {
+  const { error } = await supabase.rpc("guida_domanda_registra", {
+    p_id: id, p_domanda: `Passaggio poco chiaro ${passo} · guida ${guida}`,
+    p_esito: "trovata", p_guide: [guida], p_aperta: guida,
+  });
+  if (error) throw error;
+}

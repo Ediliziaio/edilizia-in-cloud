@@ -1,3 +1,6 @@
+import { silvioInternoAuthorization } from "@/lib/authorization/chatSilvioAccess";
+import { areaAssistita } from "@/lib/silvio/controlliPagina";
+import { MousePointerClick } from "lucide-react";
 import { useGuideSalvate } from "./useGuideSalvate";
 import { useRicercaGuide } from "./useRicercaGuide";
 import { useElencoGuide } from "./useGuideAmmesse";
@@ -74,7 +77,11 @@ function GuidaProfilo({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
   const salvata = preferiti.salvate.includes(voce.id);
   const [letta, leggi] = useState<{ id: string; d?: DettaglioGuida }>();
   const [tentativo, riprova] = useState(0);
-  const { isAdmin } = usePermissions();
+  const permessi = usePermissions();
+  const { isAdmin } = permessi;
+  const tour = !permessi.isLoading && !permessi.loadError && silvioInternoAuthorization(permessi).apri
+    && apribile(voce.percorso) && voce.percorso.startsWith("/azienda/") && areaAssistita(voce.percorso.split(/[?#]/)[0])
+    && !/^\/azienda\/documenti\/nuovo(?:[/?#]|$)/.test(voce.percorso);
   const { isMobile } = useVociImpostazioni();
   useEffect(() => {
     let vivo = true;
@@ -139,6 +146,10 @@ function GuidaProfilo({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
           <div className="order-1 space-y-3">
             {d.video && d.notaVideo && <p className="rounded-lg border bg-muted/40 p-3 text-sm"><strong>Nel video</strong> {d.notaVideo}</p>}
             {d.video && <VideoGuida key={d.video} {...video} titolo={voce.titolo} lettore={lettore} />}
+            {tour && <Link to={voce.percorso} state={{ tourSezione: true }} onClick={chiudi}
+              className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 font-semibold text-orange-900 hover:bg-orange-100">
+              <MousePointerClick aria-hidden className="size-4" />Guidami nella pagina
+            </Link>}
             {apribile(voce.percorso) && (
               <Link to={voce.percorso} onClick={chiudi} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 font-medium text-primary-foreground">
                 Apri la pagina<ArrowRight aria-hidden className="h-4 w-4" />
@@ -153,7 +164,7 @@ function GuidaProfilo({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
           <div className="order-3 space-y-3">
             {accanto}
             {correlate.length > 0 && <Scelte titolo="Guide collegate" guide={correlate} apri={apri} />}
-            <GiudizioGuida key={voce.id} guida={voce.id} assistenza={assistenza} />
+            <GiudizioGuida numeroPassi={d.passi.length} key={voce.id} guida={voce.id} assistenza={assistenza} />
           </div>
         </div>
         <div className={LARGO.testo}>

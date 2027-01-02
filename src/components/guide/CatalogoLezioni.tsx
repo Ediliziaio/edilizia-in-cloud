@@ -1,3 +1,5 @@
+import { tempoCorso } from "@/lib/guide/tempoCorso";
+import { AnteprimaLezione } from "./AnteprimaLezione";
 import { useState } from "react";
 import { ArrowRight, BookOpen, CheckCircle2, PlayCircle, Search, X } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
@@ -16,7 +18,8 @@ export interface Corso {
 const normalizza = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const filtri = ["Tutte", "Da fare", "Completate", "Con video"] as const;
 
-export function CatalogoLezioni({ corso, viste, apri, cercaOvunque }: {
+export function CatalogoLezioni({ archivio, corso, viste, apri, cercaOvunque }: {
+  archivio?: import("@/lib/guide/archivio").Archivio | null;
   corso: Corso;
   viste: ReadonlySet<string>;
   apri: (g: VoceArchivio) => void;
@@ -44,7 +47,7 @@ export function CatalogoLezioni({ corso, viste, apri, cercaOvunque }: {
   return <div className="grid items-start gap-5 lg:grid-cols-[minmax(17rem,0.42fr)_minmax(0,1fr)]">
     <aside className="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm">
       <div className="space-y-3 bg-[#173962] p-5 text-white">
-        <p className="flex items-center gap-2 text-sm"><BookOpen aria-hidden className="size-4" />Corso · {lezioni.length === 1 ? "1 lezione" : lezioni.length + " lezioni"}</p>
+        <p className="flex items-center gap-2 text-sm"><BookOpen aria-hidden className="size-4" />Corso · {lezioni.length === 1 ? "1 lezione" : lezioni.length + " lezioni"}{tempoCorso(lezioni)}</p>
         <h2 className="text-2xl font-bold leading-tight">{corso.titolo}</h2>
         <p className="line-clamp-3 text-sm text-blue-100">{corso.testo}</p>
         <div className="flex justify-between gap-2 pt-2 text-sm"><span>{fatte === 1 ? "1 lezione fatta" : fatte + " lezioni fatte"} su {lezioni.length}</span><strong>{percento}%</strong></div>
@@ -52,6 +55,7 @@ export function CatalogoLezioni({ corso, viste, apri, cercaOvunque }: {
       </div>
       <div className="space-y-2 p-5">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{fatte === lezioni.length ? "Corso completato" : "Lezione " + numeri.get(prossima.id)}</p>
+        {archivio && prossima.video && <AnteprimaLezione key={prossima.id} archivio={archivio} voce={prossima} />}
         <p className="font-semibold">{prossima.titoloBreve ?? prossima.titolo}</p>
         <button type="button" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-orange-700 px-3 text-sm font-semibold text-white hover:bg-orange-800" onClick={() => apri(prossima)}>
           {fatte === 0 ? "Inizia il corso" : fatte === lezioni.length ? "Rivedi dall’inizio" : "Riprendi il corso"}<ArrowRight aria-hidden className="size-4" />
@@ -83,6 +87,7 @@ export function CatalogoLezioni({ corso, viste, apri, cercaOvunque }: {
             <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               {g.video ? <PlayCircle aria-label="Con video" className="size-5 text-orange-700 dark:text-orange-300"/> : <BookOpen aria-label="Guida scritta" className="size-5"/>}
               <span className="hidden sm:inline">{g.video ? "Video" : "Testo"}</span>
+              {g.durata ? <span className="tabular-nums">{Math.floor(g.durata/60)}:{String(g.durata%60).padStart(2,"0")}</span> : g.lettura ? <span>~{Math.ceil(g.lettura/60)} min</span> : null}
             </span>
           </button>
         </li>)}</ol>

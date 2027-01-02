@@ -241,7 +241,7 @@ function Invii({ companyId, userId }: { companyId: string; userId: string }) {
     </UniformSelect>}
     {filtroAttivo && <button type="button" className="min-h-11 rounded-lg border px-3 text-sm font-semibold"
       onClick={() => cambiaFiltro("")}>{t("Tutti i cantieri")} ({filtri.length})</button>}
-    {locali && voci.length === 0 && <div className="flex items-center gap-2 rounded-xl border bg-card p-3 text-sm text-muted-foreground">
+    {locali && voci.length === 0 && <div role="status" className="flex items-center gap-2 rounded-xl border bg-card p-3 text-sm text-muted-foreground">
       <CloudUpload className="size-5 shrink-0" aria-hidden="true" /> {t("Nessuna bozza o invio da mostrare.")}
     </div>}
     {GRUPPI.map(([stato, titolo]) => {

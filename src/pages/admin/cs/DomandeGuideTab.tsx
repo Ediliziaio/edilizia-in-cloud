@@ -81,6 +81,11 @@ export default function DomandeGuideTab() {
 
   const copia = () => { void navigator.clipboard.writeText(righe.map(d => `- ${d.domanda} (${d.volte === 1 ? "1 volta" : `${d.volte} volte`}, ${comeAndata(d).testo.toLowerCase()}${d.guide.length ? `; proposte: ${d.guide.map(titolo).join(" / ")}` : ""})`).join("\n"))
     .then(() => toast.success("Elenco copiato"), () => toast.error("Non sono riuscito a copiare")); };
+  const punti = (dati?.domande ?? []).flatMap(d => {
+    const passo = /^Passaggio poco chiaro (\d+) · guida (.+)$/.exec(d.domanda);
+    return passo && passo[2] === d.aperta && !d.sistemata_il
+      ? [{ guida: passo[2], passo: passo[1], volte: d.volte, chiave: d.chiave }] : [];
+  }).sort((a,b) => b.volte-a.volte);
   const scarica = () => scaricaCsv("domande-alle-guide", costruisciCsv(righe, [
     { label: "Domanda", valore: d => d.domanda }, { label: "Volte", valore: d => d.volte }, { label: "Aziende", valore: d => d.aziende.join(", ") },
     { label: "Com’è andata", valore: d => comeAndata(d).testo }, { label: "Guida aperta", valore: d => d.aperta ? titolo(d.aperta) : "" },
@@ -97,6 +102,12 @@ export default function DomandeGuideTab() {
         { nome: "Da sistemare", valore: dati?.da_sistemare ?? "—", tono: dati?.da_sistemare ? "attenzione" : "neutro", spiega: "Domande diverse rimaste senza una risposta chiara", onClick: () => setVista("sistemare"), attivo: vista === "sistemare" },
       ]} />
 
+      {punti.length > 0 && <details className="rounded-xl border bg-card p-4">
+        <summary className="cursor-pointer font-semibold">Passaggi poco chiari ({punti.length})</summary>
+        <ol className="mt-2 divide-y">{punti.map(p=><li className="py-2" key={p.chiave}>
+          <strong>{titolo(p.guida)}</strong> · Passo {p.passo} · Segnalazioni {p.volte}
+        </li>)}</ol>
+      </details>}
       <BarraElenco label="Filtri delle domande" classeFiltri="max-sm:flex-wrap" destra={<VisteElenco<Vista> label="Quali domande" valore={vista} onCambia={setVista} viste={[
         { id: "sistemare", nome: "Da sistemare" }, { id: "tutte", nome: "Tutte" }, { id: "sistemate", nome: "Sistemate" },
       ]} />}>

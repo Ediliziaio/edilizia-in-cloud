@@ -28,7 +28,11 @@
 @tailwind components;
 @tailwind utilities;
 
-[data-silvio-evidenziato] { outline: 4px solid #2563eb; outline-offset: 2px; border-radius: 6px; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-silvio-luce] { animation: silvio-luce 180ms ease-out; }
+  @keyframes silvio-luce { from { opacity: 0; } to { opacity: 1; } }
+}
+[data-silvio-evidenziato] { outline: 3px solid #ff8529; outline-offset: 2px; border-radius: 6px; }
 
 /* Silvio senza cerchio: un filo bianco lo stacca dalle righe che ha dietro e dal tema scuro. */
 .silvio-stacco { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 2px 3px rgb(15 35 75 / 0.25)); }

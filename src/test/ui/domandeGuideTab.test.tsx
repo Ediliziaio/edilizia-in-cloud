@@ -38,3 +38,11 @@ it("un errore si vede e non sembra un elenco vuoto", async () => {
   expect(await screen.findByText("Non riesco a leggere le domande.")).toBeTruthy();
   expect(screen.queryByText(/Niente da sistemare/)).toBeNull();
 });
+
+it("raggruppa i passaggi segnalati separatamente dai voti negativi",async()=>{
+  const passo = { ...base, chiave:"passo", aperta:"7", domanda:"Passaggio poco chiaro 3 · guida 7", volte:2, esito:"trovata", da_sistemare:false };
+  rpc.mockImplementation(async()=>({data:{...dati,domande:[passo]},error:null}));
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><DomandeGuideTab /></QueryClientProvider></MemoryRouter>);
+  expect(await screen.findByText(/Passaggi poco chiari/)).toBeTruthy();
+  expect(screen.getByText(/Passo 3 · Segnalazioni 2/)).toBeTruthy();
+});

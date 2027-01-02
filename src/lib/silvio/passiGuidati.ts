@@ -10,11 +10,12 @@ const nuovaCommessa: PassoGuidato[] = [
 ];
 
 const formCommessa: PassoGuidato[] = [
-  ["cliente", "Scegli il cliente della commessa. Controlla che il nominativo sia corretto."],
-  ["cantiere", "Verifica l’indirizzo dei lavori. Può essere diverso dalla sede del cliente."],
-  ["descrizione", "Scrivi in poche parole che lavoro è: è il nome con cui lo ritroverai."],
-  ["importo", "Metti l’importo, controlla l’IVA e scegli come ti paga."],
-  ["crea-commessa", "Controlla cliente e importo, poi premi «Crea commessa». La guida non la crea al posto tuo."],
+  ["cliente", "Scegli il cliente in «Seleziona un cliente». Se non è in elenco, usa il pulsante + per aggiungerlo."],
+  ["cantiere", "Verifica l’indirizzo del cantiere. Scrivi via e città e scegli il suggerimento corretto."],
+  ["descrizione", "Scrivi in poche parole il lavoro da eseguire, ad esempio «Rifacimento bagno piano terra»."],
+  ["importo", "Metti l’importo in «Importo Totale». Scegli «Imponibile» per il prezzo senza IVA oppure «IVA Inclusa» per il totale. Verifica l’aliquota."],
+  ["pagamento-commessa", "Apri «Tipo Pagamento» e scegli la modalità concordata con il cliente. Controlla gli importi delle rate e il saldo."],
+  ["crea-commessa", "Verifica che il riepilogo indichi «Tutto pronto». Premi «Crea commessa» solo se vuoi salvare. «Fine» chiude la guida."],
 ];
 
 const rapportino: PassoGuidato[] = [
@@ -28,8 +29,8 @@ const rapportino: PassoGuidato[] = [
 ];
 
 const nuovaFattura: PassoGuidato[] = [
-  ["nuovo-documento", "Per fare una fattura premi «Nuovo documento».", "premi"],
-  ["nuova-fattura", "Scegli «Fattura (TD01)».", "premi"],
+  ["nuovo-documento", "Premi «Nuovo documento». Quando si apre il menu ti indico il tipo di fattura.", "premi"],
+  ["nuova-fattura", "Scegli «Fattura (TD01)» solo se vuoi creare una bozza. Per uscire senza crearla premi «Fine».", "premi"],
 ];
 
 const formFattura: PassoGuidato[] = [
@@ -58,7 +59,7 @@ export function passiGuidati(pagina: string, ricerca = ""): PassoGuidato[] | und
       return !/^(rubrica|incassi|sdi|fiscalita)$/.test(scheda ?? "") && /^(fattura)?$/.test(parametri.get("tipo") ?? "") ? nuovaFattura : undefined;
     case "/azienda/documenti/nuovo":
       return /^(fattura|fattura_pa)?$/.test(parametri.get("tipo") ?? "") ? formFattura : undefined;
-    case "/azienda/attivita": return attivita;
+    case "/azienda/attivita": return !scheda || scheda === "attivita" || scheda === "regia" ? attivita : undefined;
     // Scelto il tipo, il gestionale crea subito la bozza: l'editor sta all'indirizzo col suo codice.
     default: return /^\/azienda\/documenti\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(pagina.replace(/\/$/, "")) ? formFattura : undefined;
   }

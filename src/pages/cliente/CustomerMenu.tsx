@@ -125,7 +125,7 @@ export default function CustomerMenu() {
           key={section.title}
           className="bg-background border border-border/60 rounded-2xl p-4"
         >
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-4">
+          <p data-guida-info="gruppo" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-4">
             {section.title}
           </p>
           <div className="grid grid-cols-4 gap-x-2 gap-y-4">

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, type ReactNode } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigationType } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { silvioInternoAuthorization } from "@/lib/authorization/chatSilvioAccess";
@@ -13,13 +13,14 @@ type Props = { guide?: ReactNode; testata?: HTMLElement | null };
 function CursoreAzienda({ guide, testata }: Props) {
   const p = usePermissions();
   const posizione = useLocation();
+  const daGuida = useNavigationType() === "PUSH" && posizione.state?.tourSezione === true;
   const [scelta, scegli] = useState<string>();
   if (p.isLoading || p.loadError || !silvioInternoAuthorization(p).apri) return null;
   const risorse = guide && <Suspense fallback={<p>Carico le guide…</p>}>
     <RisorsePagina pagina={posizione.pathname + posizione.search} scelta={scelta} scegli={scegli} />
   </Suspense>;
   if (scelta) return risorse;
-  return <AssistenteVisivo key={posizione.key} testata={testata} navigazione={posizione.key} risorse={risorse} guide={guide} pagina={posizione.pathname} ricerca={posizione.search} avvio={posizione.state?.silvioPassi} disponibile />;
+  return <AssistenteVisivo key={posizione.key} testata={testata} navigazione={posizione.key} risorse={risorse} guide={guide} pagina={posizione.pathname} ricerca={posizione.search} daGuida={daGuida} avvio={posizione.state?.silvioPassi} disponibile />;
 }
 
 export default function CursoreModuli({ guide, testata }: Props) {

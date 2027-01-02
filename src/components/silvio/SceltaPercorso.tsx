@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { GraduationCap, MessageCircle, MousePointerClick, X } from "lucide-react";
 import * as Popover from "@radix-ui/react-popover";
+import { bersaglio } from "@/lib/silvio/bersaglio";
 import type { PassoVisivo } from "@/lib/silvio/controlliPagina";
 
 const nomi: Record<string,string> = {
@@ -18,13 +19,41 @@ type Props = {
 export function SceltaPercorso({ titolo, dedicato, guide, risorse, trova, avvia }: Props) {
   const [aperto, apri] = useState(false);
   const [opzioni, elenca] = useState<PassoVisivo[]>([]);
+  const [disponibile, abilita] = useState(false);
+  const rileggi = useCallback(() => {
+    const nuovi = trova();
+    elenca(prima => prima.length === nuovi.length && prima.every((p,i) =>
+      p[0] === nuovi[i][0] && p[1] === nuovi[i][1] && p[2] === nuovi[i][2]) ? prima : nuovi);
+    abilita(!!dedicato && !!bersaglio(dedicato));
+  }, [trova, dedicato]);
+  useEffect(() => {
+    if (!aperto) return;
+    let timer: number | undefined;
+    const aggiorna = () => {
+      if (timer !== undefined) return;
+      timer = window.setTimeout(() => { timer = undefined; rileggi(); }, 100);
+    };
+    // Le schede e le righe arrivano anche dopo l’apertura. Ignora la guida stessa.
+    const observer = new MutationObserver(records => {
+      if (records.some(r => !(r.target instanceof Element && r.target.closest("[data-silvio-ui]")))) aggiorna();
+    });
+    observer.observe(document.body, {subtree:true, childList:true, attributes:true,
+      attributeFilter:["hidden","disabled","aria-disabled","aria-hidden","aria-selected","open","class","data-state"]});
+    window.addEventListener("resize", aggiorna);
+    aggiorna();
+    return () => {
+      window.clearTimeout(timer);
+      observer.disconnect();
+      window.removeEventListener("resize", aggiorna);
+    };
+  }, [aperto, rileggi]);
   function inizia(passi?: PassoVisivo[]) {
     apri(false);
     avvia(passi);
   }
   const riga = "flex w-full items-center gap-2 rounded-lg bg-muted/60 px-3 py-2.5 text-left font-medium hover:bg-muted";
   return <Popover.Root open={aperto} onOpenChange={v => {
-    if (v) elenca(dedicato ? [] : trova());
+    if (v) rileggi();
     apri(v);
   }}>
     <Popover.Trigger data-silvio-avvio="" title="Guida interattiva" aria-label="Guida interattiva"
@@ -41,13 +70,16 @@ export function SceltaPercorso({ titolo, dedicato, guide, risorse, trova, avvia 
         </header>
         <div className="min-h-0 space-y-3 overflow-y-auto p-4">
           <h3 className="flex items-center gap-2 font-semibold"><MousePointerClick className="size-4 text-orange-600" />Guidami passo passo</h3>
-          {dedicato && <button type="button" className={riga} onClick={() => inizia()}>{nomi[dedicato] ?? "Segui i passaggi"}</button>}
+          {dedicato && disponibile && <button type="button" className={riga} onClick={() => inizia()}>{nomi[dedicato] ?? "Segui i passaggi"}</button>}
+          {opzioni.length > 0 && <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-[#183c65] px-3 py-2 text-left font-semibold text-white" onClick={() => { const attuali = trova(); if (attuali.length) inizia(attuali); else rileggi(); }}>
+            Esplora la pagina <span className="shrink-0 text-xs">{opzioni.length === 1 ? "1 passo" : opzioni.length + " passi"}</span>
+          </button>}
           {risorse}
           {!!opzioni.length && <details open={!risorse} className="space-y-2 border-t pt-3">
             <summary className="cursor-pointer font-medium">Mostra i comandi della pagina</summary>
             {opzioni.map((passo,i) => <button key={i} type="button" className={riga} onClick={() => inizia([passo])}>{passo[1]}</button>)}
           </details>}
-          {!dedicato && !opzioni.length && !risorse && <p>Non ci sono comandi disponibili in questa vista.</p>}
+          {!disponibile && !opzioni.length && <p>Non ci sono comandi disponibili in questa vista.</p>}
         </div>
         {guide && <footer className="flex flex-wrap items-center justify-between gap-2 border-t p-3">
           <div onClick={() => apri(false)}>{guide}</div>
