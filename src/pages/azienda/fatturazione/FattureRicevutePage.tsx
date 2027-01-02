@@ -73,7 +73,7 @@ import { CellaProtocolloCommessa, NumeraProtocolliCommesse, useProtocolliCommess
 import { RiepilogoFatture, TESTI_RICEVUTE } from "@/components/fatturazione/RiepilogoFatture";
 import { MonthlyTimeline } from "@/components/fatturazione/MonthlyTimeline";
 import { mesiRicevute, sommaRicevute } from "@/lib/fatturazione/mesiRicevute";
-import { annoDelPeriodo, etichettaPeriodo, nelPeriodo } from "@/lib/fatturazione/periodoFiltro";
+import { anniRicevute, periodoElencoFatture, annoDelPeriodo, etichettaPeriodo, nelPeriodo } from "@/lib/fatturazione/periodoFiltro";
 import { CampoDataFiltro } from "@/components/fatturazione/CampoDataFiltro";
 import { etichettaTipoFornitore } from "@/lib/fornitori/tipiFornitore";
 import type { QuotaOrdine } from "@/lib/fatturazione/quoteOrdini";
@@ -483,7 +483,7 @@ export default function FattureRicevutePage() {
   const filtriUrl = useFiltriUrl("ricevute", {
     cerca: "", stato: "all", tipo: "all", categoria: "all", ordine: "all", cartella: "all",
     metodo: "all", allegati: "all", daverificare: "0", darettificare: "0",
-    contab: "all", pagamento: "all", mese: "", notecredito: "all", controllo: "all",
+    contab: "all", pagamento: "all", anno: "", mese: "", notecredito: "all", controllo: "all",
     dal: "", al: "", periodo: "fattura",
   });
   /**
@@ -556,7 +556,7 @@ export default function FattureRicevutePage() {
   // righe di PostgREST — che tagliava via una parte dell'anno in corso. Si parte
   // dall'anno corrente, gli altri restano un clic più in là.
   const annoCorrente = String(new Date().getFullYear());
-  const [annoScelto, salvaAnno] = useState(annoCorrente);
+  const { annoRicevute: annoScelto, meseAttivo: meseScelto } = periodoElencoFatture(filtriUrl.valori, annoCorrente);
   // Il periodo «dal … al …» (18/12/2026): per data della fattura o per scadenza delle rate, anche
   // a cavallo di più anni («le fatture aperte dal 01/01/2026 al 30/11/2027»). Finché c'è, vince
   // sull'anno: si leggono tutti gli anni, o quello solo se il periodo ci sta dentro.
@@ -566,8 +566,7 @@ export default function FattureRicevutePage() {
   const periodoAttivo = !!(periodoDal || periodoAl);
   const annoFilter = !periodoAttivo ? annoScelto : periodoSu === "fattura" ? annoDelPeriodo(periodoDal, periodoAl) : "all";
   // Il mese scelto nella striscia (16/11/2026): filtra l'elenco e i sei numeri; cambia anno = si toglie.
-  const meseScelto = filtriUrl.valori.mese || null;
-  const setMeseScelto = (v: string | null) => filtriUrl.imposta("mese", v ?? "");
+  const setMeseScelto = (v: string | null) => filtriUrl.impostaPiu({ anno: annoFilter, mese: v ?? "", dal: "", al: "" });
   // La striscia dei mesi si apre col bottone «Mesi» (25/11/2026), come nelle emesse.
   // Il perché dell'avviso «Le fatture dei fornitori non stanno arrivando»: si apre a richiesta.
   const [perchePermesso, setPerchePermesso] = useState(false);
@@ -579,9 +578,8 @@ export default function FattureRicevutePage() {
     setSelezionate(new Set());
     const pagamentoPrima = primaDegliAddebiti;
     setPrimaDegliAddebiti(null);
-    salvaAnno(anno);
     // Scegliere un anno toglie mese e periodo, in una scrittura sola dell'indirizzo.
-    filtriUrl.impostaPiu({ mese: "", dal: "", al: "", ...(pagamentoPrima === null ? {} : { pagamento: pagamentoPrima }) });
+    filtriUrl.impostaPiu({ anno, mese: "", dal: "", al: "", ...(pagamentoPrima === null ? {} : { pagamento: pagamentoPrima }) });
   };
   // La fattura aperta nel riepilogo leggibile (righe, totali, collegamenti).
   const [riepilogoId, setRiepilogoId] = useState<string | null>(() => idAttivitaValido(fatturaDaAprire) ? fatturaDaAprire : null);
@@ -678,12 +676,10 @@ export default function FattureRicevutePage() {
     },
   });
 
-  const anniDisponibili = useMemo(() => {
-    const da = Number(estremiAnni?.da ?? annoCorrente);
-    const a = Number(estremiAnni?.a ?? annoCorrente);
-    if (!Number.isFinite(da) || !Number.isFinite(a) || a < da) return [annoCorrente];
-    return Array.from({ length: a - da + 1 }, (_, i) => String(a - i));
-  }, [estremiAnni, annoCorrente]);
+  const anniDisponibili = useMemo(
+    () => anniRicevute(estremiAnni, annoCorrente, annoFilter),
+    [estremiAnni, annoCorrente, annoFilter],
+  );
 
   const { data: fatture = [], isLoading, isError: erroreFatture, refetch: rileggiFatture } = useQuery({
     queryKey: ["fatture-ricevute", companyId, annoFilter],
@@ -977,8 +973,8 @@ export default function FattureRicevutePage() {
   }, [fatture, saldi, tipiFornitori]);
   const vociControllo = { incomplete: "Dati incompleti", doppie: "Possibili doppioni", pagamenti: "Pagamenti senza registrazione", differenze: "Pagato oltre il dovuto", generali: "Spese generali" };
   const gruppo = Object.hasOwn(controlli, controllo) ? controllo as keyof typeof controlli : null;
-  const numeroFiltriMobile = [periodoAttivo || annoFilter !== annoCorrente, statoFilter !== "all", pagamentoFilter !== "all", metodoFilter !== "all", !!addebito].filter(Boolean).length;
-  const filtriAttivi = (gruppo ? 1 : 0) + (addebito ? 1 : 0) + (periodoAttivo ? 1 : 0) +
+  const numeroFiltriMobile = [periodoAttivo || !!meseScelto || annoFilter !== annoCorrente, statoFilter !== "all", pagamentoFilter !== "all", metodoFilter !== "all", !!addebito].filter(Boolean).length;
+  const filtriAttivi = (gruppo ? 1 : 0) + (addebito ? 1 : 0) + (periodoAttivo || meseScelto ? 1 : 0) +
     (cartella !== "all" ? 1 : 0) +
     (noteFilter !== "all" ? 1 : 0) +
     (statoFilter !== "all" ? 1 : 0) +
@@ -999,7 +995,8 @@ export default function FattureRicevutePage() {
     setPrimaDegliAddebiti(null);
     setAddebito(null);
     setSelezionate(new Set());
-    filtriUrl.azzera();
+    if (isMobile) filtriUrl.azzera();
+    else filtriUrl.azzeraCon({ anno: annoFilter });
   };
 
   // I numeri in alto seguono l'elenco (18/12/2026): con un filtro attivo sono quelli delle
@@ -2229,7 +2226,7 @@ export default function FattureRicevutePage() {
         aperto={filtriMobileAperti}
         onAperto={setFiltriMobileAperti}
         attivi={numeroFiltriMobile}
-        onAzzera={() => { salvaAnno(annoCorrente); azzeraFiltri(); }}
+        onAzzera={azzeraFiltri}
         risultati={isLoading || erroreFatture || filtroSenzaSaldi ? undefined : filtered.length}
       >
         <PilloleFiltro

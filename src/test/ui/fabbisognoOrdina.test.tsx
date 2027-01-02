@@ -34,7 +34,7 @@ vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => permessi }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "az1" } }) }));
 vi.mock("@/integrations/supabase/client", () => {
   const catena: Record<string, unknown> = {};
-  Object.assign(catena, { select: () => catena, eq: () => catena, order: () => catena, limit: async () => ({ data: [{ id: "s1", name: "Edilmarket" }], error: null as unknown }) });
+  Object.assign(catena, { select: () => catena, eq: () => catena, order: () => catena, range: async () => ({ data: [{ id: "s1", name: "Edilmarket" }], error: null as unknown }) });
   return { supabase: { from: () => catena, rpc: async () => ({ data: [] as unknown[], error: null as unknown }) } };
 });
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

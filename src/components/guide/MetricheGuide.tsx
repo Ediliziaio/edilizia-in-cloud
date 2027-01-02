@@ -36,7 +36,7 @@ export function GiudizioGuida({ guida, assistenza }: { /** La guida dell’archi
     if (scelta !== undefined) return;
     scegli(utile);
     misure?.registra(utile ? "utile" : "nonUtile", performance.now() - inizio);
-    if (guida) giudizioSullaDomanda(guida, utile);
+    if (guida && misure?.leggi().attivo !== false) giudizioSullaDomanda(guida, utile, misure?.sessione());
   }
   if (scelta !== undefined) return (
     <div role="status" className="mt-2 text-xs">

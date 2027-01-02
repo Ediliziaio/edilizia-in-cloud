@@ -29,7 +29,7 @@ describe("Sincronizzazione con API simulate", () => {
   const spesa = { company_id: "c", user_id: "u", riga: { id, company_id: "c", user_id: "u", order_id: null as string | null, tipo: "carburante", importo: 55.5, descrizione: null as string | null, pagata_con: "soldi_miei", giorno: "2026-11-26" },
     foto: { path: `c/u/${id}-s.jpg`, blob: new BlobNode(["s"]) as unknown as Blob, contentType: "image/jpeg" } };
   it("spesa in coda: prima la foto, poi la riga con l'id del telefono", async () => {
-    await expect(processCampoOffline(item({ type: "spesa", payload: spesa }))).resolves.toBeUndefined();
+    await expect(processCampoOffline(item({ type: "spesa", payload: spesa }))).resolves.toEqual({ tipo: "spesa", companyId: "c", userId: "u", orderId: "" });
     expect(state.upload).toHaveBeenCalledWith(spesa.foto.path, spesa.foto.blob, expect.objectContaining({ upsert: false }));
     expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({ id, importo: 55.5, foto_path: spesa.foto.path }));
   });
@@ -60,7 +60,7 @@ describe("Sincronizzazione con API simulate", () => {
   it("spesa in coda: risposta persa, la riga c'è già e non si raddoppia", async () => {
     state.upload.mockResolvedValue({ error: { statusCode: "409", message: "already exists" } });
     state.error = { code: "23505", message: "duplicato" }; state.existing = { id };
-    await expect(processCampoOffline(item({ type: "spesa", payload: spesa }))).resolves.toBeUndefined();
+    await expect(processCampoOffline(item({ type: "spesa", payload: spesa }))).resolves.toEqual({ tipo: "spesa", companyId: "c", userId: "u", orderId: "" });
     expect(state.insert).toHaveBeenCalledTimes(1);
   });
   const checklist = { company_id: "c", operaio_id: "u", data: "2026-11-20", turno: "mattina", note: "Copia offline", risposte: [{ itemId: "dpi", checked: true }] };

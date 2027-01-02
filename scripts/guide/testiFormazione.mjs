@@ -6,6 +6,7 @@ function testi(nome) {
   if (dati.size!==righe.length) throw Error("ID ripetuto in "+nome);
   return dati;
 }
+export const risposteBrevi = testi("./risposteBrevi.txt");
 const passi=JSON.parse(readFileSync(new URL("./passiFormazione.json",import.meta.url),"utf8"));
 const avvisiVideo=JSON.parse(readFileSync(new URL("./avvisiVideo573.json",import.meta.url),"utf8"));
 // Sospensione solo sulla scheda incongruente. Lo stesso file può essere corretto altrove.

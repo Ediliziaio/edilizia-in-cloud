@@ -16,6 +16,7 @@ vi.mock("@/contexts/AuthContext", () => ({
 }));
 
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
+import { periodoElencoFatture } from "@/lib/fatturazione/periodoFiltro";
 
 const PREDEFINITI = { cerca: "", stato: "all", fornitore: "all" };
 
@@ -221,4 +222,27 @@ describe("la vista si salva da sola (23/12/2026)", () => {
     apri();
     expect(screen.getByTestId("vista")).toHaveTextContent("||all|");
   });
+});
+
+function ElencoPerAnno() {
+  const filtri = useFiltriUrl("prova-anno", { anno: "", mese: "", dal: "", al: "" });
+  const { annoEmesse, annoRicevute, meseAttivo } = periodoElencoFatture(filtri.valori, "2027");
+  return <>
+    <p>{annoEmesse}|{annoRicevute}|{meseAttivo}</p>
+    <button onClick={() => filtri.azzeraCon({ anno: annoRicevute })}>Tutte</button>
+    <button onClick={() => filtri.impostaPiu({ anno: "2026", mese: "", dal: "", al: "" })}>Anno successivo</button>
+  </>;
+}
+
+it("riapre il mese storico, toglie il mese senza perdere l'anno e ricorda il cambio d'anno", () => {
+  const mostra = (url: string) => render(<MemoryRouter initialEntries={[url]}><ElencoPerAnno /><Indirizzo /></MemoryRouter>);
+  const prima = mostra("/elenco?mese=2025-12&pagina=3");
+  expect(screen.getByText("2025|2025|2025-12")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Tutte"));
+  expect(indirizzo()).toBe("/elenco?anno=2025");
+  fireEvent.click(screen.getByText("Anno successivo"));
+  expect(indirizzo()).toBe("/elenco?anno=2026");
+  prima.unmount();
+  mostra("/elenco");
+  expect(screen.getByText("2026|2026|")).toBeInTheDocument();
 });

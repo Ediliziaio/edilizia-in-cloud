@@ -51,3 +51,19 @@ describe("autore e metadati degli articoli", () => {
     original.remove();
   });
 });
+
+it("mantiene un titolo SEO distinto per articolo anche quando il titolo editoriale è lungo", () => {
+  const titles = blogPosts.map(post => post.seoTitle ?? post.title);
+  expect(new Set(titles).size).toBe(titles.length);
+  for (const post of blogPosts) {
+    if (post.title.length > 75) expect(post.seoTitle, post.slug).toBeTruthy();
+    if (!post.seoTitle) continue;
+    expect(post.seoTitle.length, post.slug).toBeLessThanOrEqual(60);
+    render({ title: post.seoTitle, description: post.excerpt, canonical: `/blog/${post.slug}/` });
+    expect(document.title).toContain(post.seoTitle);
+    expect(document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.content).toBe(document.title);
+    expect(document.querySelector<HTMLMetaElement>('meta[name="twitter:title"]')?.content).toBe(document.title);
+    expect(document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href)
+      .toBe(`https://www.ediliziaincloud.com/blog/${post.slug}/`);
+  }
+});

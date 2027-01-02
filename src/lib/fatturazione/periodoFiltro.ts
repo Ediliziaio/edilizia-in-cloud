@@ -29,3 +29,28 @@ export function etichettaPeriodo(dal: string, al: string): string {
   if (dal && al) return `${it(dal)} – ${it(al)}`;
   return dal ? `${it(dal)} →` : al ? `→ ${it(al)}` : "";
 }
+
+/** I vecchi collegamenti salvavano il mese YYYY-MM senza l'anno della striscia. */
+export function periodoElencoFatture(
+  filtri: { anno: string; mese: string; dal: string; al: string },
+  corrente: string,
+) {
+  const { anno, mese, dal, al } = filtri;
+  const meseAttivo = !dal && !al && /^\d{4}-(0[1-9]|1[0-2])$/.test(mese) ? mese : null;
+  const annoBase = meseAttivo?.slice(0, 4) ?? (/^[1-9]\d{3}$/.test(anno) ? anno : corrente);
+  const data = dal || al;
+  return {
+    meseAttivo,
+    annoEmesse: Number(data && dataFiltroPlausibile(data) ? data.slice(0, 4) : annoBase),
+    annoRicevute: !meseAttivo && anno === "all" ? "all" : annoBase,
+  };
+}
+
+export function anniRicevute(estremi: { da: string | null; a: string | null } | undefined, corrente: string, scelto: string) {
+  const anni = new Set([corrente]);
+  if (scelto !== "all") anni.add(scelto);
+  if (estremi?.da && estremi.a) {
+    for (let anno = Number(estremi.da); anno <= Number(estremi.a); anno++) anni.add(String(anno));
+  }
+  return [...anni].sort((a, b) => Number(b) - Number(a));
+}

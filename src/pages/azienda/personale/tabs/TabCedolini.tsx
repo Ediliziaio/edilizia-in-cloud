@@ -231,7 +231,9 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
   const [printTitle, setPrintTitle] = useState("");
   const [caricaOpen, setCaricaOpen] = useState(false);
   const [cerca, setCerca] = useState("");
-  const [punto, setPunto] = useState<PuntoMese | null>(null);
+  const [puntoScelto, setPunto] = useState<PuntoMese | null>(null);
+  // «Senza cedolino» richiede un mese. Nel totale annuale il relativo pulsante è nascosto.
+  const punto = filterMese === "tutti" && puntoScelto === "senza" ? null : puntoScelto;
 
   // I documenti caricati dal consulente nell'anno: il PDF vero di ogni busta,
   // la consegna (pubblicata / aperta) e i documenti che restano all'azienda.

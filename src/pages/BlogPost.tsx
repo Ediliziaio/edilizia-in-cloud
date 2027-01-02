@@ -213,7 +213,7 @@ export default function BlogPost() {
   useSEO(
     post
       ? {
-          title: post.title,
+          title: post.seoTitle ?? post.title,
           description: post.excerpt,
           canonical: `/blog/${post.slug}/`,
           ogImage: coverImageAbs,

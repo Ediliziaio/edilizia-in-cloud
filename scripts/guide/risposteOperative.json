@@ -1,0 +1,164 @@
+{
+  "424": {
+    "risposta": "In «Impostazioni» cerca «Fatturazione» e apri la voce sotto «Soldi». Scorri fino a «Contabilità generale in casa (partita doppia)». A caricamento finito, il cerchio a destra indica che la funzione è attiva. Per controllare lo stato basta guardare il selettore."
+  },
+  "442": {
+    "risposta": "Cerca prima il nome in «Categorie costi», anche tra le voci fuori elenco. Se manca, scrivilo in «Nuova categoria» e premi «Aggiungi». Se compare tra i costi già registrati, puoi recuperarlo con l’importazione."
+  },
+  "443": {
+    "risposta": "Apri «Importa da costi e fornitori» e controlla tutto il gruppo proposto. La ricerca che hai fatto nella pagina non limita l’importazione. Premi «Importa categorie» solo se vuoi aggiungere tutte le voci indicate.",
+    "attenzione": "Il video si ferma prima della conferma. Se ti interessa una sola voce, controlla il resto del gruppo prima di proseguire. Con «Annulla» esci senza importare."
+  },
+  "444": {
+    "risposta": "Guarda «Utilizzi». Se leggi zero, premi la matita, correggi il nome e salva. Se la categoria compare già nei costi, il nome è bloccato. Prima di aggiungerne una simile controlla dove hai usato quella attuale."
+  },
+  "445": {
+    "risposta": "Nella riga della categoria apri «Voce del conto economico del cantiere». Scegli dove vuoi che compaia il costo e attendi il salvataggio automatico. Per le ore della tua squadra scegli «Manodopera»."
+  },
+  "446": {
+    "risposta": "Puoi eliminare una categoria con zero utilizzi. Prima controlla anche «Regole fornitori». Se la categoria è libera, premi il cestino e rileggi il nome nella finestra di conferma. Una volta eliminata, non puoi annullare la rimozione.",
+    "attenzione": "Il video mostra come filtrare l’elenco e tornare a «Nome A-Z». La rimozione e la conferma finale avvengono dopo i passaggi mostrati. Se hai un dubbio sul nome, scegli «Annulla»."
+  },
+  "447": {
+    "risposta": "In «Categorie costi» premi «Esporta CSV». Apri il file usando la virgola come separatore. La colonna «Configurata» distingue le categorie in elenco («SI») dai nomi già usati ma ancora da aggiungere («NO»)."
+  },
+  "449": {
+    "risposta": "In «Ordini e pagamenti» apri il fornitore e confronta «Da pagare» con i residui in «Fatture e debiti». Una fattura può essere aperta anche se manca la scadenza. Se trovi lo stesso debito tra le rate e le fatture, contalo una volta sola."
+  },
+  "450": {
+    "risposta": "Apri la scheda del fornitore in «Anagrafica». In «Pagamenti e condizioni d’acquisto» leggi «Termini di pagamento». Se vuoi capire quali date cambierebbero sulle rate aperte, consulta l’anteprima in «Accordi di pagamento» e fermati prima della conferma."
+  },
+  "457": {
+    "risposta": "In «Automazioni finanza» puoi preparare gli avvisi anche se l’invio automatico è ancora inattivo. Controlla l’avviso in alto, scegli «Prepara gli avvisi email», verifica il destinatario e salva. Il salvataggio non spedisce un’email di prova."
+  },
+  "458": {
+    "risposta": "Controlla «Email per avvisi» in «Avvisi sulle scadenze». Se il campo è vuoto, admin@azienda.it è solo un esempio. Inserisci un unico indirizzo autorizzato, salva e riapri la pagina per verificare il destinatario."
+  },
+  "459": {
+    "risposta": "Apri «Guarda quali passerebbero» accanto a «Registrazione automatica delle fatture ricevute». «Passerebbero» indica le fatture che rispettano le regole attuali. In «Restano a te» trovi quante richiedono ancora un controllo manuale."
+  },
+  "460": {
+    "risposta": "In «Automazioni» leggi lo stato accanto a «Collegamento automatico dei documenti». L’interruttore vale per l’intero gruppo. Prima di cambiarlo, apri «Come funziona» e verifica quali collegamenti coinvolge."
+  },
+  "461": {
+    "risposta": "Apri «Fornitori dalle fatture» e leggi l’ultimo esito. Poi cerca il fornitore in rubrica usando l’identificativo fiscale della fattura. Se lo trovi solo tra le proposte in «Rivedi e crea», la scheda è ancora da confermare."
+  },
+  "462": {
+    "risposta": "Confronta la partita IVA sulla fattura con quella del subappaltatore. Poi controlla lo stato del SAL e l’importo del periodo, tenendo conto dell’eventuale acconto. Nella fattura, la riga «Subappalto» mostra quale contratto e quale SAL risultano collegati."
+  },
+  "463": {
+    "risposta": "In «Tesoreria» apri «Movimenti e riconciliazione» e cerca il bonifico. Confronta chi ha pagato, la causale e il residuo della fattura. Se due fatture hanno lo stesso importo, usa numero e anno per distinguerle prima di confermare."
+  },
+  "464": {
+    "risposta": "Cerca l’uscita su un conto e l’entrata dello stesso importo sull’altro. In «Movimenti e riconciliazione» confronta le date e verifica che entrambi gli IBAN appartengano all’azienda. Se manca una delle due operazioni, approfondisci prima di confermare."
+  },
+  "465": {
+    "risposta": "Prendi dalla bolletta il POD della luce o il PDR del gas. In «Costi» apri «Utenze», cerca lo stesso codice e leggi «Il costo va a». È qui che puoi distinguere la commessa corretta dalle altre utenze dello stesso fornitore."
+  },
+  "466": {
+    "risposta": "In «Automazioni» parti da «Da fare». Apri «Conferma i collegamenti» per le proposte ancora da valutare. In «Ricontrolla» trovi gli ordini abbinati solo per importo. Per le altre anomalie cerca «Fatture e materiali da verificare»."
+  },
+  "467": {
+    "risposta": "Espandi «Cosa ha fatto da sola · ultime operazioni». Cerca i due documenti ai lati della freccia. Sotto i riferimenti trovi la data e il motivo del collegamento. Se gli importi si ripetono, confronta anche i numeri dei documenti."
+  },
+  "468": {
+    "risposta": "Nel registro delle ultime operazioni individua la coppia sbagliata e premi «Annulla». Controlla i riferimenti prima di confermare. «Disfa» agisce invece sulla registrazione contabile e può eliminare il costo e le rate."
+  },
+  "469": {
+    "risposta": "Apri «Soglie dei collegamenti» e controlla l’unità accanto al valore che vuoi cambiare. Uno scarto di 2 centesimi è diverso da uno scarto del 2%. Prima di premere «Salva le soglie» rileggi tutti e quattro i valori."
+  },
+  "470": {
+    "risposta": "Annota le quattro soglie in uso. In «Soglie dei collegamenti» premi «Valori di partenza» e confronta i numeri proposti con quelli che hai annotato. Salva solo se vuoi applicare il ripristino."
+  },
+  "471": {
+    "risposta": "Scegli il tipo di verifica e seleziona «Scadute». Ordina per «Scadenza» e leggi i giorni di «Ritardo». Per partire dalle verifiche che aspettano da più tempo, porta in alto le date più vecchie."
+  },
+  "311": {
+    "verifica": "Il video si ferma prima dell’eliminazione. Se hai confermato e hai letto «Calendario eliminato», torna a «Tutti», azzera i filtri e cerca il nome. Controlla che il calendario sia scomparso e che quelli con nomi simili siano ancora presenti."
+  },
+  "350": {
+    "attenzione": "Sia «Crea o aggiorna» sia «Sovrascrivi non vuoti» possono sostituire dati anagrafici già compilati. Prima di importare, confronta una riga del file con la scheda corrispondente e controlla quali valori cambierebbero."
+  },
+  "578": {
+    "esempio": "Fai due telefonate, una di 20 secondi e una di 61. La prima conta per un minuto, la seconda per due. Nel riepilogo trovi quindi due chiamate e tre minuti. Per confrontare i costi, controlla anche la tariffa di ciascuna destinazione."
+  },
+  "1801": {
+    "campi": "Cerca la fascia azzurra nella parte alta della gara. Se leggi «Da verificare», controlla che la data sia presente e che la base di gara sia maggiore di zero. «Da assegnare» indica che manca il responsabile. Se vedi un punteggio, apri il dettaglio per distinguere i «Sì» dalle voci «Da vedere». Il video mostra la versione senza punteggio."
+  },
+  "1802": {
+    "campi": "Per inserire una gara compila «Oggetto della gara», «Stazione appaltante», «Territorio di esecuzione», base in euro (da zero, con due decimali) e «Tipologia». Puoi indicare anche il CIG (Codice identificativo gara), un indirizzo web e le note sulle lavorazioni. Inserire l’indirizzo web non scarica i documenti.\n\nIl video mostra la parte alta del modulo. Più in basso trovi «Data di presentazione» e «Ora di presentazione · Europe/Rome». Puoi lasciare questi campi vuoti, ma senza l’ora il termine resta da verificare. Se il bando specifica lo scostamento UTC, confrontalo con quello di Roma per la data scelta (+01:00 con l’ora solare, +02:00 con l’ora legale)."
+  },
+  "1803": {
+    "campi": "Leggi data e ora in «Consegna entro» e controlla eventuali proroghe negli atti. «Da assegnare» indica che manca il responsabile.\n\n«Requisiti chiusi» conta le voci già valutate come compatibili o non applicabili. Se il numero di «Documenti pronti» è più basso del previsto, apri la richiesta e controlla che il file sia attivo, collegato, approvato e della categoria richiesta. Completa i campi rimasti in sospeso e, se serve una firma, verifica che risulti dichiarata."
+  },
+  "cli-doppio-con-fatture": {
+    "risposta": "Prima di eliminare un doppione, apri «Documenti / Fatture» su entrambe le schede. Conserva quelle con fatture emesse. Scegli quale usare per i prossimi lavori e scrivilo nelle «Note interne» dell’altra scheda.",
+    "esempio": "Due schede hanno la stessa partita IVA. Sulla prima trovi il cantiere attivo, sulla seconda le fatture di un lavoro concluso. Nelle note della seconda scrivi «Per i nuovi lavori usa la scheda collegata al cantiere Olmo». Le fatture restano consultabili dove sono state emesse.",
+    "verifica": "Riapri entrambe le schede. Controlla che ogni fattura sia ancora al suo posto e che un collega possa identificare la scheda da usare leggendo la nota."
+  },
+  "guida-137": {
+    "risposta": "Prima di cambiare i costi della commessa, apri «Previsione a fine lavori» e premi «Excel». Aggiungi la data al nome del file. Dopo la modifica esporta una seconda copia e confronta la stessa riga nei due file.",
+    "esempio": "Nel primo file il budget dei costi diretti è 72.591,27 €. Nel secondo, «Ad oggi» indica 74.917,91 €. Hai già superato il budget di 2.326,64 €. Manca ancora la stima di «Noleggi e mezzi», quindi il costo finale può salire.",
+    "verifica": "Controlla che i file riguardino la stessa commessa e che il primo sia precedente alla modifica. Se hai solo il file aggiornato, cerca una copia datata prima di chiamare “iniziale” il budget che leggi oggi."
+  },
+  "guida-169": {
+    "risposta": "Mantieni il codice originale per i pezzi già ricevuti. Per quelli che mancano, confronta «Da ricevere» con la distinta e fai confermare al responsabile il nuovo codice, la quantità e il prezzo.",
+    "esempio": "Ordini 10 rubinetti A e il DDT ne riporta 6. Il fornitore propone il modello B per gli altri 4. Controlla che i 6 consegnati restino su A e che i 4 da ricevere compaiano una sola volta. Se restano aperti 4 pezzi su A e altri 4 su B, ne stai aspettando 8 per errore.",
+    "verifica": "Confronta DDT, ordine e distinta nella stessa unità di misura. Nell’esempio devi poter ricostruire 10 pezzi in tutto, di cui 6 ricevuti e 4 ancora da consegnare."
+  },
+  "guida-175": {
+    "risposta": "Il tecnico conferma che il materiale è adatto. Prima di inviare l’ordine, chiedi al responsabile chi ha la delega per quella cifra. Se manca la conferma, lascia l’ordine in bozza.",
+    "esempio": "Il tecnico approva 40 sacchi a 15 € ciascuno. L’ordine vale 600 € prima di eventuali spese. Se la tua delega copre fino a 500 €, chiedi l’autorizzazione per l’importo effettivo anche se vedi il pulsante di invio. Le cifre sono un esempio.",
+    "verifica": "Prima dell’invio devi sapere chi ha verificato il materiale, chi ha autorizzato l’importo finale e chi trasmetterà l’ordine al fornitore."
+  },
+  "guida-226": {
+    "risposta": "In «Magazzino» apri l’articolo e controlla «Matricole» e «Movimenti». Conserva il numero di serie del pezzo ritirato e annota quello del ricambio nella stessa pratica. Verifica separatamente il rientro e la consegna.",
+    "esempio": "Dal cantiere Olmo rientra la pompa P18. Il fornitore consegna la P29 due giorni dopo. Nella pratica annota la data e il documento di ciascun passaggio. Se trovi solo il rientro della P18, controlla il documento di consegna prima di considerare la P29 già in cantiere.",
+    "verifica": "Cerca prima la vecchia matricola e poi la nuova. Devi poter dire quale pezzo è rientrato, quale è uscito, quando e con quale documento."
+  },
+  "cant-telefono-bozze-invii": {
+    "risposta": "Sul telefono usato per il rapportino apri «Invii e bozze». Una bozza va riaperta e completata. Un rapportino «In coda» parte quando torna la rete. Prima di rifarlo su un altro telefono, verifica con l’ufficio se è già arrivato.",
+    "esempio": "A fine turno registri 8 ore e alleghi 3 foto. Se trovi il lavoro in «Bozze», premi «Riprendi la bozza». Se è «In coda», tieni aperta l’app quando torna la rete. Prima di cambiare telefono chiedi all’ufficio di controllare cantiere, data, 8 ore e 3 foto.",
+    "verifica": "L’ufficio deve trovare un solo rapportino per quel lavoro, con tutte le ore e le foto. Se manca una foto o compaiono due copie, segnala la differenza e conserva i dati sul telefono originale."
+  },
+  "guida-533": {
+    "risposta": "Torna a «Guide e video» e cancella il testo della ricerca. Trovi «Guide salvate» sopra i corsi se hai almeno una guida salvata ancora accessibile. Usa lo stesso browser, lo stesso account e la stessa azienda del salvataggio.",
+    "esempio": "Hai salvato la guida sulle bolle dal portatile. Sul telefono puoi cercarla per titolo o aprire il link. Per averla anche tra le guide salvate del telefono, aprila lì e premi «Salva guida». La spunta «Fatta» indica solo che hai completato la lezione.",
+    "verifica": "Riapri «Guide e video» senza una ricerca attiva e scegli il titolo da «Guide salvate». Se leggi «Salvata su questo dispositivo», la guida è già tra i preferiti. Premere di nuovo il pulsante la rimuove."
+  },
+  "guida-557": {
+    "risposta": "Per smettere di mostrare lo schermo, interrompi la condivisione nello strumento della chiamata. Chiudere la chat può lasciarla attiva. Se hai concesso il controllo remoto, revocalo e termina anche quella sessione.",
+    "esempio": "Hai salutato il tecnico e chiuso la chat. Nella finestra della riunione leggi ancora che il tuo schermo è condiviso. Interrompi la condivisione lì. Se il tecnico usava anche un’app separata per muovere il puntatore, aprila e chiudi la sessione.",
+    "verifica": "Prima di riaprire documenti riservati, controlla due cose. Nella riunione è scomparso l’indicatore di condivisione e nell’app di assistenza non risultano sessioni remote attive."
+  },
+  "guida-539": {
+    "risposta": "Apri la scheda del dipendente e controlla lo stato dell’accesso. Per il primo accesso usa «Dagli l’app», se disponibile. Se il profilo è già attivo, verifica se basta reinviare il collegamento alla persona giusta.",
+    "esempio": "Un nuovo addetto deve compilare il rapportino per il cantiere Olmo. Prima di condividere il link, controlla il suo recapito e l’assegnazione al cantiere. Se entra nell’app ma Olmo manca, verifica l’assegnazione prima di creare un altro accesso.",
+    "verifica": "Chiedi al dipendente di aprire l’app dal suo telefono. Deve riconoscere il proprio profilo e trovare il cantiere assegnato. Se vede attività di un collega, interrompi la prova e avvisa l’amministratore."
+  },
+  "guida-548": {
+    "risposta": "Apri Silvio dalla pagina su cui stai lavorando. Leggi «Riferimento» nella chat. Se è disattivato, scegli «Usa pagina» per condividere il contesto. Se manca, indica tu il nome della schermata e il passaggio che ti blocca.",
+    "esempio": "Stai leggendo i costi della commessa Olmo. Se il riferimento mostra un altro lavoro, riapri Olmo e controllalo di nuovo. Puoi chiedere «In Previsione a fine lavori, come verifico se gli ordini sono già inclusi in A finire? Spiegami i passaggi senza modificare i dati».",
+    "verifica": "Confronta i nomi dei comandi nella risposta con quelli visibili sulla pagina. Se Silvio cita una schermata diversa, precisa dove ti trovi prima di seguire i passaggi."
+  },
+  "guida-568": {
+    "risposta": "Dall’esito della gara scegli «Apri la commessa», se disponibile. Confronta le lavorazioni presenti con la versione aggiudicata del computo. Prima di importare altre righe, individua quali voci mancano davvero.",
+    "esempio": "Il computo aggiudicato contiene 24 lavorazioni e nella commessa ne leggi 22. Una voce potrebbe raggruppare più lavorazioni. Confronta codici, quantità e unità di misura prima di concludere che mancano due righe.",
+    "verifica": "Controlla il codice della gara e la versione del file. Per ogni differenza annota la voce del computo, la riga corrispondente in commessa e la quantità da verificare."
+  },
+  "guida-571": {
+    "risposta": "In «Le mie gare» apri la pratica e cerca «Computo e offerta economica». Da «Importa computo o elenco prezzi» usa «Leggi il file». Confronta tutte le voci e il totale con il documento originale prima di salvare.",
+    "esempio": "Il bando riporta 80.000 € e il file letto ne mostra 78.000 €. Cerca lo scarto di 2.000 € anche oltre le prime cinque righe. Una lavorazione di 20 m² a 100 € al m² senza quantità spiegherebbe da sola la differenza.",
+    "verifica": "Confronta il numero delle lavorazioni e il totale con il file ufficiale. Escludi intestazioni e subtotali dal conteggio e verifica almeno una riga per ciascuna unità di misura."
+  },
+  "guida-572": {
+    "risposta": "Nella gara apri «Offerta», poi «Economica» e «Prova il ribasso». Mantieni fermi i costi e cambia solo la percentuale di ribasso. Per ogni prova confronta il margine con la soglia decisa dalla tua azienda.",
+    "esempio": "Supponi che tutti i 100.000 € della base siano soggetti a ribasso e che i costi siano 82.000 €. Con il 10% incassi 90.000 € e restano 8.000 €. Con il 15% incassi 85.000 € e restano 3.000 €. Se vuoi conservare almeno 5.000 €, il secondo scenario scende sotto l’obiettivo.",
+    "verifica": "Controlla che i due scenari usino gli stessi costi e la stessa base soggetta a ribasso. Confronta importi in euro con importi in euro e percentuali con percentuali. Salvare la simulazione non presenta l’offerta."
+  },
+  "costi-commessa-leggere-previsione": {
+    "risposta": "In «Previsione a fine lavori» leggi «A finire» per sapere quanto prevedi di spendere ancora. Per sapere quanto puoi spendere prima di superare il budget, sottrai «Ad oggi» da «Budget». I due importi possono essere diversi.",
+    "esempio": "Per i materiali hai un budget di 20.000 € e hai già speso 3.639,80 €. Ti restano 16.360,20 € di budget. Gli ordini aperti valgono 6.713 € e prevedi altri acquisti per 10.743,60 €. «A finire» è quindi 17.456,60 €. Se le stime si confermano, supererai il budget di 1.096,40 €.",
+    "verifica": "Nell’esempio «Finale» deve indicare 21.096,40 €. Se arrivi a 27.809,40 €, hai contato due volte i 6.713 € di ordini. Se una stima è vuota, completala prima di considerare definitivo il confronto."
+  }
+}

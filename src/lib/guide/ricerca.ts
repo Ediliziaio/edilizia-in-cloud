@@ -1,3 +1,4 @@
+import { contestoOperativo } from "./contestoOperativo";
 import { suggerisciTermine } from "./ortografia";
 import { argomenti } from "./argomenti";
 import { alternative, orienta, destinazione } from "./intenti";
@@ -547,6 +548,12 @@ function* prepara(guide: GuidaIndicizzata[]) {
     if (composte && e.tipo !== "nessuna") {
       const guide = composte.map(id => perId.get(id)).filter((g): g is GuidaIndicizzata => !!g);
       return guide.length ? { tipo: "scegli", guide } : { tipo: "nessuna", chiedi: LIMITE, vicine: [] };
+    }
+    const contesto = contestoOperativo(pulita) ?? contestoOperativo(forma);
+    if (contesto) {
+      const guida = contesto.id && perId.get(contesto.id);
+      if (guida) return { tipo: "trovata", guida, altre: [] };
+      return { tipo: "nessuna", vicine: [], chiedi: contesto.avviso ?? LIMITE };
     }
     const esatte = alla_lettera.get(frase(domanda));
 

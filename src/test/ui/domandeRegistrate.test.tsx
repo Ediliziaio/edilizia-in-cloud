@@ -1,3 +1,4 @@
+import { ContestoStatistiche, creaMetricheGuide } from "@/components/guide/statisticheGuide";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { EsitoRicerca, GuidaIndicizzata } from "@/lib/guide/ricerca";
@@ -48,4 +49,32 @@ it("distingue la pagina non permessa dalla domanda da precisare", () => {
   expect(tipoEsito({ tipo: "nessuna", vicine: [], chiedi: LIMITE })).toBe("vietata");
   expect(tipoEsito({ tipo: "nessuna", vicine: [], chiedi: "Che cosa stavi facendo?" })).toBe("chiarire");
   expect(tipoEsito({ tipo: "nessuna", vicine: [] })).toBe("nessuna");
+});
+
+it("disattivare i conteggi annulla la richiesta in attesa anche se vengono riattivati", () => {
+  const misure = creaMetricheGuide();
+  const { result } = renderHook(() => useDomandaRegistrata(scegli, "domanda in attesa", true), {
+    wrapper: ({ children }) => <ContestoStatistiche.Provider value={misure}>{children}</ContestoStatistiche.Provider>,
+  });
+  misure.attiva(false);
+  misure.attiva(true);
+  act(() => void vi.advanceTimersByTime(2600));
+  result.current("a");
+  expect(rpc).not.toHaveBeenCalled();
+});
+
+it("un voto non può riprendere la domanda di un’altra azienda o di una sessione cancellata", () => {
+  const misure = creaMetricheGuide();
+  const { result } = renderHook(() => useDomandaRegistrata(scegli, "dove cerco i documenti", true), {
+    wrapper: ({ children }) => <ContestoStatistiche.Provider value={misure}>{children}</ContestoStatistiche.Provider>,
+  });
+  result.current("a");
+  giudizioSullaDomanda("a", true, misure.sessione());
+  expect(chiamate().at(-1)?.p_utile).toBe(true);
+  rpc.mockClear();
+  giudizioSullaDomanda("a", false, creaMetricheGuide().sessione());
+  misure.attiva(false);
+  misure.attiva(true);
+  giudizioSullaDomanda("a", false, misure.sessione());
+  expect(rpc).not.toHaveBeenCalled();
 });

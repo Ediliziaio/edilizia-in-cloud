@@ -1,25 +1,4 @@
 {
-  "1818": {
-    "prima": "e67752d3fbfb08f03d9950f41edaa42d01706c1503249bea8be3ae2abcb0f3f2",
-    "indice": {},
-    "dettaglio": {
-      "schermate": [
-        [
-          4.81
-        ],
-        [
-          10.85
-        ],
-        [
-          17.04
-        ],
-        [
-          30.42
-        ],
-        null
-      ]
-    }
-  },
   "cant-ore-giorno-sbagliato": {
     "prima": "fe2110d1dcd0c85066c18ea23d8e1762538c03f77ef45589896c33fd26c5b31f",
     "indice": {},
