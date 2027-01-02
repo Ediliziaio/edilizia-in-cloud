@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { annoMesiScadenzario } from "@/lib/finance/annoMesiScadenzario";
 import { ScegliPeriodo, leggiMese, presetMese } from "@/components/scadenzario/NavigatoreMese";
 import { RiepilogoPeriodo } from "@/components/scadenzario/RiepilogoPeriodo";
 import { StrisciaMesi } from "@/components/scadenzario/StrisciaMesi";
@@ -122,4 +123,11 @@ describe("Striscia dei mesi", () => {
     expect(screen.queryByText("…")).toBeNull();
     screen.getAllByRole("button").forEach((b) => expect(b).toBeEnabled());
   });
+});
+
+it("allinea grafico e striscia al periodo effettivo anche con un anno precedente in memoria", () => {
+  expect(annoMesiScadenzario({ from: "2025-12-01", to: "2025-12-31" }, "2027")).toBe(2025);
+  expect(annoMesiScadenzario({ from: null, to: "2025-12-31" }, "all")).toBe(2025);
+  expect(annoMesiScadenzario({ from: "2026-12-01", to: "2027-01-31" }, "2027")).toBe(2026);
+  expect(annoMesiScadenzario(null, "all")).toBeNull();
 });

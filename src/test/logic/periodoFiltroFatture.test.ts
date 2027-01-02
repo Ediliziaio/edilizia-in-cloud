@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { annoDelPeriodo, dataFiltroPlausibile, etichettaPeriodo, nelPeriodo } from "@/lib/fatturazione/periodoFiltro";
+import { anniRicevute, periodoElencoFatture, annoDelPeriodo, dataFiltroPlausibile, etichettaPeriodo, nelPeriodo } from "@/lib/fatturazione/periodoFiltro";
 import { scadeNelPeriodo } from "@/lib/fatturazione/colonneRicevute";
 import { sommaRicevute } from "@/lib/fatturazione/mesiRicevute";
 
@@ -42,5 +42,25 @@ describe("periodo dei filtri delle fatture", () => {
     expect(s.incassato).toBe(22);
     expect(s.daIncassare).toBe(344);
     expect(s.scaduto).toBe(100);
+  });
+});
+
+describe("anno delle fatture alla riapertura dell'elenco", () => {
+  const filtri = { anno: "", mese: "2025-12", dal: "", al: "" };
+  it("ricava l'anno dal mese di un link anche se l'anno manca o è discordante", () => {
+    for (const anno of ["", "2027", "all"]) {
+      expect(periodoElencoFatture({ ...filtri, anno }, "2027")).toEqual({
+        meseAttivo: "2025-12", annoEmesse: 2025, annoRicevute: "2025",
+      });
+    }
+  });
+  it("rispetta anno esplicito, date e tutti gli anni", () => {
+    expect(periodoElencoFatture({ ...filtri, mese: "", anno: "2024" }, "2027").annoEmesse).toBe(2024);
+    expect(periodoElencoFatture({ ...filtri, al: "2026-12-31" }, "2027")).toMatchObject({ meseAttivo: null, annoEmesse: 2026 });
+    expect(periodoElencoFatture({ ...filtri, mese: "", anno: "all" }, "2027").annoRicevute).toBe("all");
+  });
+  it("include anno corrente e anno selezionato anche senza documenti", () => {
+    expect(anniRicevute({ da: "2025", a: "2026" }, "2027", "2024")).toEqual(["2027", "2026", "2025", "2024"]);
+    expect(anniRicevute(undefined, "2027", "all")).toEqual(["2027"]);
   });
 });

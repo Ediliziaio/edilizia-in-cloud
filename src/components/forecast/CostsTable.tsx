@@ -30,6 +30,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/formatters";
+import { aliquotaCosto } from "@/lib/costsUtils";
 import { calculateGrossFromNet } from "@/lib/vatUtils";
 import { COST_ID_PREFIX, RECURRENCE_LABELS } from "@/lib/forecastTypes";
 import type { UnifiedCost } from "@/hooks/useCompanyCostsData";
@@ -161,7 +162,7 @@ export function CostsTable({
     supplier: (c: UnifiedCost) => (c as any).supplier?.name || c.supplierName || "",
     category: (c: UnifiedCost) => c.category || "",
     amount: (c: UnifiedCost) => c.amount,
-    vatRate: (c: UnifiedCost) => Number(c.vat_rate) || Number((c as any).supplier?.vat_rate) || 0,
+    vatRate: (c: UnifiedCost) => aliquotaCosto(c),
     recurrence: (c: UnifiedCost) => c.recurrence,
     dueDate: (c: UnifiedCost) => parseCostDate(c.due_date),
     status: (c: UnifiedCost) => {
@@ -192,7 +193,7 @@ export function CostsTable({
   const costAccessorsWithGross = useMemo(() => ({
     ...costAccessors,
     gross: (c: UnifiedCost) => {
-      const vr = Number(c.vat_rate) || Number((c as any).supplier?.vat_rate) || 0;
+      const vr = aliquotaCosto(c);
       return calculateGrossFromNet(c.amount, vr).grossAmount;
     },
   }), [costAccessors]);
@@ -214,7 +215,7 @@ export function CostsTable({
     let unpaidNet = 0, unpaidGross = 0, paidNet = 0, paidGross = 0;
     items.forEach(c => {
       // `??` e non `||`: aliquota 0 esplicita = esente, non "manca il dato".
-      const vr = Number(c.vat_rate ?? (c as any).supplier?.vat_rate ?? 0) || 0;
+      const vr = aliquotaCosto(c);
       const { grossAmount, vatAmount } = calculateGrossFromNet(c.amount, vr);
       totalNet += c.amount;
       totalVat += vatAmount;
@@ -397,7 +398,7 @@ export function CostsTable({
               · {t("{importo} lordi", { importo: formatCurrency(items
                 .filter((c) => selectedIds.has(c.id))
                 .reduce((sum, c) => {
-                  const rate = Number((c as any).vat_rate ?? (c as any).supplier?.vat_rate ?? 0) || 0;
+                  const rate = aliquotaCosto(c);
                   return sum + calculateGrossFromNet(Number(c.amount) || 0, rate).grossAmount;
                 }, 0)) })}
             </span>
@@ -448,7 +449,7 @@ export function CostsTable({
             Prima: una scheda con badge, data e tre bottoni per ogni costo. */}
         <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
           {paginatedItems.map((cost) => {
-            const vatRate = Number(cost.vat_rate ?? (cost as any).supplier?.vat_rate ?? 0) || 0;
+            const vatRate = aliquotaCosto(cost);
             const grossM = calculateGrossFromNet(Number(cost.amount) || 0, vatRate).grossAmount;
             const dueM = parseCostDate(cost.due_date);
             const ritardo = !cost.is_paid && !costoAnnullato(cost as unknown as CostoForseAnnullato) && dueM && dueM < todayRef ? differenceInCalendarDays(todayRef, dueM) : null;
@@ -523,7 +524,7 @@ export function CostsTable({
             </TableHeader>
             <TableBody>
               {paginatedItems.map((cost) => {
-                const vatRate = Number(cost.vat_rate ?? (cost as any).supplier?.vat_rate ?? 0) || 0;
+                const vatRate = aliquotaCosto(cost);
                 // Riga stipendio sintetica: niente azioni di pagamento (non
                 // esiste nel DB; risulta pagata da sola a mese chiuso).
                 const isSalaryRow = cost.id.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY);

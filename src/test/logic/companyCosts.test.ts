@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { condizioniCosto, validateCostFormData } from "@/hooks/useCompanyCostsMutations";
-import { buildEmployeeCosts, buildOrderItemCosts, buildMonthlyDistribution } from "@/lib/costsUtils";
+import { aliquotaCosto, generaCsvCosti, buildEmployeeCosts, buildOrderItemCosts, buildMonthlyDistribution } from "@/lib/costsUtils";
 import { addMonths, format, startOfMonth } from "date-fns";
 
 describe("company costs derived from order items", () => {
@@ -152,4 +152,20 @@ it("riapre la spesa conservando dilazione, preavviso zero e quote senza trascina
   expect(condizioniCosto({...prima,allocations:JSON.stringify(prima.allocations)})).toEqual(prima);
   expect(condizioniCosto({})).toEqual({trigger_evento:"data_fissa",giorni_dilazione:0,giorni_preavviso:7,allocations:[]});
   expect(()=>condizioniCosto({allocations:"{"})).toThrow();
+});
+
+it("mantiene lo zero IVA esplicito anche con un fornitore al 22%", () => {
+  const supplier = { vat_rate: 22 };
+  expect(aliquotaCosto({ vat_rate: 0, supplier })).toBe(0);
+  expect(aliquotaCosto({ vat_rate: null, supplier })).toBe(22);
+});
+
+it("esporta scadenze per giorno, distinguendo annullati e spese senza data", () => {
+  const costo = { name: "Spesa", amount: 100, recurrence: "once", due_date: "2027-01-02" };
+  const csv = generaCsvCosti([costo, { ...costo, due_date: "2027-01-01" },
+    { ...costo, due_date: "9999-12-31" }, { ...costo, annullato_il: "2027-01-01" },
+    { ...costo, is_paid: true }], new Date(2027, 0, 2, 18));
+  expect(csv).not.toContain("9999");
+  expect(csv.split("\n").slice(1).map(r => r.split(";")[9].replaceAll('"', "")))
+    .toEqual(["Da pagare", "Scaduto", "Da pianificare", "Annullato", "Pagato"]);
 });

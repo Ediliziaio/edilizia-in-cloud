@@ -2,7 +2,7 @@
  * Pure transformation functions for company costs data.
  * Extracted from useCompanyCostsData to improve maintainability.
  */
-import { format, startOfMonth, endOfMonth, addMonths, addDays, isBefore, isAfter } from "date-fns";
+import { format, parseISO, startOfDay, startOfMonth, endOfMonth, addMonths, addDays, isBefore, isAfter } from "date-fns";
 import { costoMensileVero, eSubappaltatore, type ParametriCostoAzienda } from "@/lib/costoPersonale";
 import { voceCosto } from "@/lib/costi/voceCosto";
 import { escapeCsvCell } from "./csvExport";
@@ -358,14 +358,24 @@ export function buildMonthlyDistribution(costs: any[], allOrderDerivedCosts: Uni
   });
 }
 
+export function aliquotaCosto(c: { vat_rate?: number | null; supplier?: { vat_rate?: number | null } | null }) {
+  return Number(c.vat_rate ?? c.supplier?.vat_rate ?? 0) || 0;
+}
+
+function dataScadenzaCosto(value?: string | null) {
+  if (!value || value === "9999-12-31") return null;
+  const data = parseISO(value);
+  return Number.isNaN(data.getTime()) ? null : data;
+}
+
 /** Sort all costs by priority (overdue → expiring → upcoming → paid) */
 export function sortCostsByPriority(costs: any[]): any[] {
-  const now = new Date();
+  const now = startOfDay(new Date());
   const soon = addDays(now, 7);
   return [...costs].sort((a: any, b: any) => {
     const getPriority = (c: any) => {
       if (c.is_paid) return 4;
-      const d = c.due_date ? new Date(c.due_date) : null;
+      const d = dataScadenzaCosto(c.due_date);
       if (d && d < now) return 1;
       if (d && d <= soon) return 2;
       return 3;
@@ -398,12 +408,26 @@ export function buildCategoryDistribution(allCostsSorted: any[]): { name: string
 
 /** Export costs to CSV */
 export function exportCostsToCSV(filteredCosts: any[], filteredOrderItemCosts: any[]) {
-  const allForExport = [...filteredCosts, ...filteredOrderItemCosts];
+  const csv = generaCsvCosti([...filteredCosts, ...filteredOrderItemCosts]);
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `costi-aziendali-${format(new Date(), "yyyy-MM-dd")}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function generaCsvCosti(allForExport: readonly Partial<UnifiedCost>[], oggi = new Date()) {
+  const inizioOggi = startOfDay(oggi);
   const rows = [["Nome", "Tipo", "Categoria", "Imponibile", "IVA%", "Totale Lordo", "Fornitore", "Ricorrenza", "Scadenza", "Stato", "Origine"]];
   allForExport.forEach((c: any) => {
     // `??` e non `||`: aliquota 0 esplicita = esente, NON "manca il dato"
     // (con || un costo esente prendeva l'aliquota del fornitore).
-    const vatRate = Number(c.vat_rate ?? c.supplier?.vat_rate ?? 0) || 0;
+    const vatRate = aliquotaCosto(c);
+    const scadenza = dataScadenzaCosto(c.due_date);
+    const stato = c.annullato_il ? "Annullato" : stimaPersonale(c) ? "Stima personale"
+      : c.is_paid ? "Pagato" : !scadenza ? "Da pianificare" : scadenza < inizioOggi ? "Scaduto" : "Da pagare";
     const gross = calculateGrossFromNet(Number(c.amount), vatRate);
     rows.push([
       c.name,
@@ -414,19 +438,12 @@ export function exportCostsToCSV(filteredCosts: any[], filteredOrderItemCosts: a
       String(gross.grossAmount),
       c.supplier?.name || c.supplierName || "",
       RECURRENCE_LABELS[c.recurrence] || c.recurrence,
-      c.due_date ? format(new Date(c.due_date), "dd/MM/yyyy") : "",
-      stimaPersonale(c) ? "Stima personale" : c.is_paid ? "Pagato" : c.due_date && new Date(c.due_date) < new Date() ? "Scaduto" : "Da pagare",
+      scadenza ? format(scadenza, "dd/MM/yyyy") : "",
+      stato,
       stimaPersonale(c) ? "Personale" : c.isFromOrder ? "Da Ordine" : "Manuale",
     ]);
   });
-  const csv = rows.map((r) => r.map((v) => escapeCsvCell(v, ";")).join(";")).join("\n");
-  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `costi-aziendali-${format(new Date(), "yyyy-MM-dd")}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  return rows.map((r) => r.map((v) => escapeCsvCell(v, ";")).join(";")).join("\n");
 }
 
 export interface BreakEvenData {

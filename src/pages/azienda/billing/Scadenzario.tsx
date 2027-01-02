@@ -24,6 +24,7 @@ import { completaCommesseScadenze, completaPerEsportazione, noteFattureScadenze 
 import { useScadenzario, type ScadenzarioFilters } from "@/hooks/useScadenzario";
 import { invalidaFattureImportate } from "@/components/fatturazione/GestionaleEsterno";
 import { AnnullaIncassoDialog } from "@/components/scadenzario/AnnullaIncassoDialog";
+import { annoMesiScadenzario } from "@/lib/finance/annoMesiScadenzario";
 import { ScegliPeriodo, leggiMese, presetMese } from "@/components/scadenzario/NavigatoreMese";
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
 import { useRicercaUrl } from "@/hooks/useRicercaUrl";
@@ -350,14 +351,11 @@ function ScadenzarioContenuto() {
   const ricercaInAttesa = search.trim() !== searchServer;
   const dateInvertite = tab !== "senza_data" && datePreset === "custom" && !!customFrom && !!customTo && customFrom > customTo;
 
-  // Da incassare e da pagare per mese di scadenza dell'anno scelto (16/11/2026): il grafico
-  // sopra l'elenco. Solo da tablet in su e con un anno scelto; le annullate non contano.
-  const annoDelGrafico = leggiMese(datePreset)?.anno ?? (yearFilter !== "all" ? Number(yearFilter) : null);
-  // La striscia dei mesi c'è sempre (22/12/2026), anche dove il grafico no: con «Tutti gli anni» mostra
-  // quello in corso, in «Arretrato» resta sull'anno da cui si è partiti.
-  const annoStriscia = (ritornoPeriodo && (leggiMese(ritornoPeriodo.preset)?.anno ?? (Number(ritornoPeriodo.anno) || null)))
-    ?? (datePreset === "custom" && (customFrom || customTo) ? Number((customFrom || customTo).slice(0, 4)) : null)
-    ?? annoDelGrafico ?? currentYear;
+  const inArretrato = !!ritornoPeriodo && datePreset === "custom" && !customFrom && customTo === ritornoPeriodo.fine;
+  // Il grafico, la striscia e il clic sul mese devono usare l'anno chiesto al server.
+  const periodoMesi = inArretrato ? ritornoPeriodo : periodoRange;
+  const annoDelGrafico = annoMesiScadenzario(periodoMesi, yearFilter);
+  const annoStriscia = annoDelGrafico ?? currentYear;
   const conGraficoMesi = !vistaCompatta && annoDelGrafico !== null && tab !== "senza_data" && tab !== "annullate";
 
   // Assegni, Ri.Ba. e RID in attesa (28/11/2026): badge sulla riga, quota coperta nei riquadri, colonna «Effetti» dell'esportazione.
@@ -457,8 +455,8 @@ function ScadenzarioContenuto() {
   // Il mese scelto nel grafico è il filtro «Personalizzato» di quel mese esatto.
   const meseGrafico = leggiMese(datePreset) ? leggiMese(datePreset)!.mese - 1 : null;
   const scegliMeseGrafico = (i: number) => {
-    if (meseGrafico === i) { cambiaPeriodo("", String(annoDelGrafico)); return; }
-    cambiaPeriodo(presetMese(annoDelGrafico ?? currentYear, i + 1), String(annoDelGrafico ?? currentYear));
+    if (meseGrafico === i) { cambiaPeriodo("", String(annoStriscia)); return; }
+    cambiaPeriodo(presetMese(annoStriscia, i + 1), String(annoStriscia));
   };
   // Esportazione (28/11/2026): Excel, PDF e CSV di TUTTE le scadenze che rispettano i filtri,
   // non solo la pagina visibile. Righe, colonne e file li costruisce esportaScadenzario.ts.
@@ -525,7 +523,6 @@ function ScadenzarioContenuto() {
 
   // Il riepilogo del periodo (riquadri e numeri delle linguette) segue gli stessi filtri dell'elenco:
   // periodo, fornitore, cantiere, modalità, ricerca. Per «Senza data» guarda comunque il periodo scelto.
-  const inArretrato = !!ritornoPeriodo && datePreset === "custom" && !customFrom && customTo === ritornoPeriodo.fine;
   const filtriRiepilogo = useMemo<ScadenzarioFilters>(() => ({
     ...serverFilters,
     // In arretrato i riquadri restano quelli del periodo di partenza: l'elenco cambia, i numeri no.
