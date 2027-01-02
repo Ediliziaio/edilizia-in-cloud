@@ -1,4 +1,4 @@
-import { MousePointer2 } from "lucide-react";
+import { SceltaPercorso } from "./SceltaPercorso";
 import { campiDaCorreggere } from "@/lib/silvio/contestoVisivo";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
@@ -148,6 +148,14 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
     };
   }, [passo]);
   useEffect(() => {
+    if (passo?.[0] === "scheda" && typeof passo[2] === "object") {
+      const el = passo[2];
+      const osserva = new MutationObserver(() => {
+        if (el.getAttribute("aria-selected") === "true") vai(-2);
+      });
+      osserva.observe(el, { attributes: true, attributeFilter: ["aria-selected"] });
+      return () => osserva.disconnect();
+    }
     if (!premi || !passo) return;
     const premuto = (e: Event) => {
       const el = bersaglio(passo[0]);
@@ -198,10 +206,26 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
     try { microfono.start(); } catch { queueMicrotask(() => microfono.onerror()); }
     return () => { attivo = false; microfono.abort(); };
   }, [ascolto, passo, indice, passi, Riconosci]);
-  function avvia() {
-    const trovati = dedicati ? [] : controlliPagina(percorso, percorso && ordine[percorso.vista], riferimenti(pagina));
+  function trova(): PassoVisivo[] {
+    const schede = [
+      ["costi", "Apri Costi e Fatture Fornitori per controllare le spese della commessa."],
+      ["articoli", "Apri Articoli e Materiali per gestire prodotti e acquisti."],
+      ["cantiere", "Apri Cantiere per verificare lavorazioni e squadra."],
+      ["finanza", "Apri Economia, Pagamenti e SAL per controllare incassi e avanzamento."],
+      ["panoramica", "Apri Panoramica per confrontare costi e margini."],
+    ];
+    const scelte: PassoVisivo[] = [];
+    for (const [id, frase] of schede) {
+      const el = document.querySelector<HTMLElement>(`[data-guida-scheda="${id}"]`);
+      if (el && utilizzabile(el) && el.getAttribute("aria-selected") !== "true") scelte.push(["scheda", frase, el]);
+    }
+    if (scelte.length) return scelte;
+    return controlliPagina(percorso, percorso && ordine[percorso.vista], riferimenti(pagina))
+      .filter(([, , el]) => !el?.matches("h1,h2,[role=heading]"));
+  }
+  function avvia(trovati?: PassoVisivo[]) {
     misura(undefined);
-    elenco(dedicati ? undefined : [...trovati]);
+    elenco(trovati);
     vai(0);
   }
   if (disponibile && !passo && !(offerta && indice === -1)) {
@@ -209,16 +233,8 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
       ? sede : null;
     const avvio = <div data-silvio-ui data-silvio-navigazione={navigazione}
       className={testata ? "relative hidden md:flex" : "hidden md:flex fixed top-16 right-3 z-30 rounded-full bg-background"}>
-      <button type="button" data-silvio-avvio="" title={indice === 0 ? "Riprova" : "Mostrami dove"}
-        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
-        onClick={avvia}>
-        <MousePointer2 className="size-4" aria-hidden />
-        <span className="sr-only">{indice === 0 ? "Riprova" : "Mostrami dove"}</span>
-      </button>
-      {indice === 0 && <div className="absolute right-0 top-full z-40 mt-1 w-56 rounded-lg border bg-background p-3 text-sm shadow">
-        <p role="status">Nessun controllo disponibile in questa vista.</p>
-        <button type="button" className="mt-2 underline" onClick={() => vai(-2)}>Chiudi</button>
-      </div>}
+      <SceltaPercorso titolo={percorso?.titolo} dedicato={dedicati?.[0]?.[0]} trova={trova}
+        avvia={avvia} guide={guide} risorse={risorse} />
     </div>;
     return testata ? createPortal(avvio, testata) : avvio;
   }
@@ -232,29 +248,34 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
       top: box.top, left: box.left, width: box.width, height: box.height,
     }}><span className="absolute -top-5 left-2 text-xl text-blue-700">▼</span></div>}
     <aside data-silvio-ui aria-label="Silvio passo per passo" className={`${finestra ? "absolute right-3 z-50 max-h-[40%] w-[min(20rem,85%)]" : "fixed left-3 z-40 max-h-[45dvh] w-[min(22rem,92vw)]"} overflow-auto rounded-xl border bg-background p-3 text-sm shadow-lg`}
-      style={box && box.top > innerHeight / 2 ? { top: finestra ? 56 : 12 } : { bottom: finestra ? 72 : Math.max(12, spazioPiede) }}>
+      style={box && !finestra && box.top >= 0 && box.bottom < innerHeight && Math.max(box.top, innerHeight-box.bottom-spazioPiede) > 205
+        ? { left: Math.max(12, Math.min(box.left, innerWidth-370)), ...(box.top > innerHeight-box.bottom-spazioPiede
+          ? { bottom: innerHeight-box.top+14, maxHeight: box.top-26 }
+          : { top: box.bottom+14, maxHeight: innerHeight-box.bottom-spazioPiede-26 }) }
+        : box && box.top > innerHeight / 2 ? { top: finestra ? 56 : 12 } : { bottom: finestra ? 72 : Math.max(12, spazioPiede) }}>
       {percorso && <h2 className="mb-1 text-xs font-semibold text-muted-foreground">{percorso.titolo}</h2>}
       <p role="status">{indice+1}/{passi.length} · {box || guidati ? passo[1] : "Controllo non visibile o non disponibile."}</p>
       {guidati && !box && <p className="text-xs text-muted-foreground">Questo controllo ora non si vede: completa il passo precedente.</p>}
       <div className="flex flex-wrap gap-3 py-2 font-semibold">
         {guide && <span onClick={() => vai(-2)}>{guide}</span>}
-        {locali && <button type="button" onClick={avvia}>Aggiorna</button>}
         {indice > 0 && <button type="button" onClick={() => vai(indice-1)}>Indietro</button>}
         {passi[indice+1] && <button type="button" onClick={() => vai(indice+1)}>Avanti</button>}
+        <button type="button" className="ml-auto rounded-lg bg-primary px-3 py-1.5 text-primary-foreground" onClick={() => vai(-2)}>{passi[indice+1] ? "Chiudi" : "Fine"}</button>
+      </div>
+      {(Riconosci || window.speechSynthesis) && <details className="border-t pt-2">
+        <summary className="cursor-pointer text-xs text-muted-foreground">Lettura e comandi vocali</summary>
         {box && window.speechSynthesis && <button type="button" onClick={() => {
           const frase = new SpeechSynthesisUtterance(passo[1]);
           frase.lang = "it-IT";
           window.speechSynthesis.speak(frase);
         }}>Leggi</button>}
-        <button type="button" onClick={() => vai(-2)}>Chiudi</button>
-      </div>
       {Riconosci && <><p className="text-xs">Il browser può elaborare la voce online. Di’ solo avanti, indietro o chiudi.</p>
         <button type="button" className="py-2 underline" onClick={() => {
           avvisa("");
           ascolta(!ascolto);
         }}>{ascolto ? "Ferma ascolto" : "Ascolta un comando"}</button></>}
+      </details>}
       <CorrezioniPagina />
-      {risorse}
       <p role="status">{errore}</p>
     </aside>
   </>;

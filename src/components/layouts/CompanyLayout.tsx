@@ -1502,7 +1502,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
     >
     {["https://ojjgctdghqlenokuzxnm.supabase.co", "https://rsbrguhkodgnqfomrevo.supabase.co"].includes(import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, "")) && !isCommercialistaMode &&
       location.pathname.split("/")[1] === "azienda" && !channelDialogOpen && !supportOpen && (
-        <Suspense fallback={null}><CursoreAzienda testata={sedeCursore} guide={<PulsanteGuide />} /></Suspense>
+        <Suspense fallback={null}><CursoreAzienda testata={sedeCursore} guide={<PulsanteGuide centro />} /></Suspense>
       )}
     {/* Sui tablet anche in orizzontale il menu si apre sopra il contenuto. */}
     {/* Nei preventivatori col guscio comune la tabella delle lavorazioni e l'anteprima si contendono lo spazio: lì anche
@@ -1637,12 +1637,12 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             <NotificationsBellPopover badgePronti={deferredRealtimeReady} />
             {/* Da telefono sta nelle Impostazioni (25/12/2026): qui restano timbratura, chat e notifiche. */}
             {!isMobile && <div className="flex shrink-0 items-center gap-1">
-              <div ref={setSedeCursore} data-silvio-testata="" className="flex items-center" />
+              <div ref={setSedeCursore} data-silvio-testata="" className="peer flex items-center" />
               {showSupport ? <>
                 {/* Il comando originale usa il contesto GuideAzienda e ne conserva ricerca e permessi. */}
                 <div hidden ref={comandoGuide}><PulsanteGuide /></div>
                 <Button type="button" variant="outline" size="sm" aria-label={etichettaGuide} title={etichettaGuide}
-                  className="relative flex h-9 rounded-full px-2.5 lg:px-3.5"
+                  className="relative flex h-9 rounded-full px-2.5 lg:px-3.5 md:peer-[:not(:empty)]:hidden"
                   onClick={() => comandoGuide.current?.querySelector("button")?.click()}>
                   <HeadphonesIcon className="h-4 w-4" aria-hidden />
                   <span className="hidden lg:inline">{etichettaGuide}</span>
@@ -1651,7 +1651,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
                   aria-label={t("Nuovo messaggio dal supporto")} className="p-1">
                   <Badge variant="destructive">{unreadCount}</Badge>
                 </button>}
-              </> : <PulsanteGuide />}
+              </> : <div className="md:peer-[:not(:empty)]:hidden"><PulsanteGuide /></div>}
             </div>}
           </header>
           <OfflineBanner />

@@ -66,15 +66,15 @@ export function CercaPrimaDellaChat({ chiudi }: { chiudi: () => void }) {
   );
 }
 
-export function PulsanteGuide({ mobile = false, impostazioni = false }: { mobile?: boolean; impostazioni?: boolean }) {
+export function PulsanteGuide({ mobile = false, impostazioni = false, centro = false }: { mobile?: boolean; impostazioni?: boolean; centro?: boolean }) {
   const guide = useContext(Contesto);
   if (!guide) return null;
-  const titolo = impostazioni ? "Guide delle impostazioni" : "Guide";
+  const titolo = centro ? "Centro guide" : impostazioni ? "Guide delle impostazioni" : "Guide";
   return (
     <Button type="button" variant="outline" size="sm" onClick={() => guide.apri(impostazioni ? "Impostazioni" : "")} aria-label={titolo} title={titolo}
       className={mobile ? "min-h-14 w-full justify-start gap-3 rounded-xl px-4" : "h-9 rounded-full px-2.5 lg:px-3.5"}>
       <BookOpen className="h-4 w-4" aria-hidden />
-      <span className={mobile || impostazioni ? "" : "hidden lg:inline"}>{titolo}</span>
+      <span className={mobile || impostazioni || centro ? "" : "hidden lg:inline"}>{titolo}</span>
     </Button>
   );
 }
