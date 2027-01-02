@@ -22,7 +22,7 @@ function attendi(video: HTMLVideoElement, evento: string, segnale: AbortSignal) 
 }
 
 // Un lettore separato per non interrompere il video durante l'estrazione.
-export function useSchermate(url: string | undefined, momenti: Momenti) {
+export function useSchermate(url: string | undefined, momenti: Momenti, file?: string) {
   const [prese, segna] = useState<{ url: string; momenti: Momenti; foto: Foto; errore: boolean }>();
   const [tentativo, ripeti] = useState(0);
   useEffect(() => {
@@ -40,7 +40,12 @@ export function useSchermate(url: string | undefined, momenti: Momenti) {
       video.src = indirizzo;
       await pronto;
       const tela = document.createElement("canvas");
-      tela.width = Math.min(1600, video.videoWidth);
+      // In questa registrazione il gestionale occupa solo il riquadro in alto
+      // a sinistra. Il resto è la cornice nera con i sottotitoli del video.
+      const quota = file === "guide/1408-gara-dati-procedura-nitido.mp4" ? 0.625 : 1;
+      const larghezza = video.videoWidth * quota;
+      const altezza = video.videoHeight * quota;
+      tela.width = Math.min(1600, larghezza);
       tela.height = Math.round(tela.width * video.videoHeight / video.videoWidth);
       const contesto = tela.getContext("2d");
       if (!contesto || !tela.width || !tela.height) throw new Error("Immagine non disponibile");
@@ -55,7 +60,7 @@ export function useSchermate(url: string | undefined, momenti: Momenti) {
           await arrivato;
         }
         if (signal.aborted) return;
-        contesto.drawImage(video, 0, 0, tela.width, tela.height);
+        contesto.drawImage(video, 0, 0, larghezza, altezza, 0, 0, tela.width, tela.height);
         foto[i] = tela.toDataURL("image/jpeg", 0.86);
         segna({ url: indirizzo, momenti: tempi, foto: { ...foto }, errore: false });
       }
@@ -65,7 +70,7 @@ export function useSchermate(url: string | undefined, momenti: Momenti) {
       if (!signal.aborted) segna({ url, momenti, foto, errore: true });
     }).finally(() => { video.removeAttribute("src"); video.load?.(); });
     return () => controller.abort();
-  }, [url, momenti, tentativo]);
+  }, [url, momenti, tentativo, file]);
   const stato = prese && prese.url === url && prese.momenti === momenti ? prese : undefined;
   return { foto: stato?.foto ?? {}, errore: stato?.errore, riprova: () => { segna(undefined); ripeti(n => n+1); } };
 }

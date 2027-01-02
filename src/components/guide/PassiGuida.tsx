@@ -55,7 +55,7 @@ function ImmagineIntegrativa({ fonte, alt, grande, apri }: {
   }, [vicina, file]);
   const video = useIndirizzoVideo(vicina ? file : undefined);
   const tempi = useMemo<DettaglioGuida["schermate"]>(() => typeof fonte === "string" ? undefined : [[fonte[2]]], [fonte]);
-  const { foto, errore } = useSchermate(video.url, tempi);
+  const { foto, errore } = useSchermate(video.url, tempi, file);
   const src = typeof fonte === "string" ? "/guide/schermate/" + fonte + ".jpg" : foto[0];
   const immagine = src && <Schermata src={src} momento={null} alt={alt} grande={grande} />;
   return <div ref={nodo} className="space-y-1">
@@ -93,7 +93,8 @@ function Riferimento({ indice, testo, fonte, src, momento, grande }: {
 }
 
 /** I passi spuntati restano su questo dispositivo: chi chiude la guida a metà riparte da dove era. */
-export function PassiGuida({ passi, momenti, foto, chiave, vaiAlVideo, immagini, erroreFoto }: {
+export function PassiGuida({ passi, momenti, foto, chiave, vaiAlVideo, immagini, noteSchermate, erroreFoto }: {
+  noteSchermate?: DettaglioGuida["noteSchermate"];
   immagini?: DettaglioGuida["immagini"]; erroreFoto?: boolean;
   passi: string[]; momenti?: Momento[]; foto: Record<number, string>; chiave: string; vaiAlVideo?: (secondo: number) => void;
 }) {
@@ -163,6 +164,8 @@ export function PassiGuida({ passi, momenti, foto, chiave, vaiAlVideo, immagini,
                   <Schermata src={foto[i]} momento={momento ?? null} alt={`Schermata del passo ${i + 1}`} />
                 </button>
               ) : momento && !erroreFoto && <span aria-hidden className="block aspect-video w-full rounded-lg bg-muted" />)}
+              {visibili && !fatto && noteSchermate?.[i] && (extra || foto[i]) &&
+                <p className="text-center text-sm text-muted-foreground">{noteSchermate[i]}</p>}
               {visibili && !fatto && riferimento(i)}
             </li>
           );
@@ -180,6 +183,7 @@ export function PassiGuida({ passi, momenti, foto, chiave, vaiAlVideo, immagini,
               <span aria-hidden className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white", fatti.includes(aperta) ? "bg-emerald-600" : "bg-primary")}>{aperta + 1}</span>
               <DialogTitle className="whitespace-pre-line pt-1 text-base font-medium leading-snug">{testoLeggibile(passi[aperta])}</DialogTitle>
             </div>
+            {noteSchermate?.[aperta] && <p className="text-sm text-muted-foreground">{noteSchermate[aperta]}</p>}
             {riferimento(aperta, true)}
             {immagini?.[aperta] && <ImmagineIntegrativa key={aperta} fonte={immagini[aperta]} grande alt={`Schermata del passo ${aperta+1}`} />}
             {foto[aperta] && <div className="flex min-h-0 flex-1 items-center justify-center">

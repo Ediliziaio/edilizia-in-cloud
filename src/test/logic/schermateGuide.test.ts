@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import type { DettaglioGuida, VoceArchivio } from "@/lib/guide/archivio";
 
-it("tutte le guide pubblicate hanno almeno una schermata utilizzabile", () => {
+it("tutte le guide pubblicate hanno una schermata per ogni passo", () => {
   const leggi = (nome: string) => JSON.parse(readFileSync("public/guide/" + nome + ".json", "utf8"));
   const voci: VoceArchivio[] = leggi("indice").guide;
   const blocchi = new Map<number,Record<string,DettaglioGuida>>();
@@ -11,7 +11,9 @@ it("tutte le guide pubblicate hanno almeno una schermata utilizzabile", () => {
   for (const g of voci) {
     const d = dati(g);
     const immagini = Object.entries(d.immagini ?? {});
-    expect(!!d.schermate?.some(Boolean) || !!immagini.length, g.id).toBe(true);
+    expect(d.passi.length, g.id).toBeGreaterThan(0);
+    expect(d.passi.every((_, i) => !!d.schermate?.[i] || !!d.immagini?.[i]), g.id).toBe(true);
+    for (const i of Object.keys(d.noteSchermate ?? {})) expect(d.passi[Number(i)], g.id).toBeTruthy();
     if (d.schermate) {
       expect(d.video, g.id).toBeTruthy();
       expect(d.schermate, g.id).toHaveLength(d.passi.length);

@@ -2,6 +2,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 
 const immagini = JSON.parse(readFileSync(new URL("./schermate-integrative.json", import.meta.url), "utf8"));
+const note = JSON.parse(readFileSync(new URL("./note-schermate.json", import.meta.url), "utf8"));
 const tempi = JSON.parse(readFileSync(new URL("./schermate.json", import.meta.url), "utf8"));
 
 // Un riferimento tra guide vale solo nella stessa sezione, per la ripresa
@@ -15,6 +16,12 @@ export function integraSchermate(voci) {
     const s = tempi[i.id];
     if (s && s.video === d.video && s.passi.length === d.passi.length) d.schermate = s.passi;
     else delete d.schermate;
+    delete d.noteSchermate;
+    for (const [pos, [hash, testo]] of Object.entries(note[i.id] ?? {})) {
+      if (createHash("sha256").update(d.passi[pos] ?? "").digest("hex").slice(0, 16) === hash) {
+        (d.noteSchermate ??= {})[pos] = testo;
+      }
+    }
     delete d.immagini;
     for (const [pos, [hash, fonte]] of Object.entries(immagini[i.id] ?? {})) {
       const passo = d.passi[pos];

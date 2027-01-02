@@ -76,7 +76,7 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
   }, [archivio, voce, tentativo]);
   const d = letta?.id === voce.id ? letta.d : undefined;
   const video = useIndirizzoVideo(d?.video);
-  const schermate = useSchermate(video.url, d?.schermate);
+  const schermate = useSchermate(video.url, d?.schermate, d?.video);
   const immagini = Object.fromEntries(Object.entries(d?.immagini ?? {}).filter(([, fonte]) =>
     typeof fonte === "string" || vicine.some(g => g.id === fonte[0] && g.verificata && g.video)));
   const utente = useAuth().user?.id ?? "";
@@ -159,7 +159,7 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
           {schermate.errore && <p role="status" className="text-sm text-muted-foreground">
             Alcune schermate non si sono caricate. <button type="button" className="underline" onClick={schermate.riprova}>Riprova</button>
           </p>}
-          <PassiGuida immagini={immagini} erroreFoto={!!schermate.errore || video.errore} key={"passi-" + voce.id} passi={d.passi} momenti={d.schermate} foto={schermate.foto}
+          <PassiGuida noteSchermate={d.noteSchermate} immagini={immagini} erroreFoto={!!schermate.errore || video.errore} key={"passi-" + voce.id} passi={d.passi} momenti={d.schermate} foto={schermate.foto}
             chiave={`eic-passi:${utente}:${voce.id}`} vaiAlVideo={d.video && video.url ? vaiAlVideo : undefined} />
           {d.verifica && <p data-dove="verifica" className={"rounded-lg bg-emerald-50 px-3 py-2.5 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200 " + TROVATO}><strong>Come sai che è riuscito</strong> {d.verifica}</p>}
           <div className="space-y-2">

@@ -50,3 +50,11 @@ it("distingue la schermata vicina da quella del passo corrente senza segnarlo co
   fireEvent.click(screen.getByRole("button", { name: "Nascondi schermate" }));
   expect(screen.queryByRole("img")).toBeNull();
 });
+
+it("spiega la schermata di esempio anche nella vista ingrandita", () => {
+  const nota = "Il consenso avviene sul telefono.";
+  render(<PassiGuida passi={passi} immagini={{ 0: "linea" }} noteSchermate={{ 0: nota }} foto={{}} chiave="note-schermate" />);
+  expect(screen.getByText(nota)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /Ingrandisci schermata del passo 1/i }));
+  expect(screen.getByRole("dialog").textContent).toContain(nota);
+});
