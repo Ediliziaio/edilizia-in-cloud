@@ -55,3 +55,15 @@ it("pubblica solo le bozze della pagina confermata rispettando mese, ricerca e a
       expect.objectContaining({p_documenti: ["doc2"]})));
   } finally { client.clear(); }
 });
+
+it("passando da Senza cedolino a Totale non lascia un filtro invisibile", async () => {
+  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+  const vista = render(<MemoryRouter><QueryClientProvider client={client}><TabCedolini annoIniziale="2026" meseIniziale="4" /></QueryClientProvider></MemoryRouter>);
+  try {
+    await screen.findByLabelText("Scarica · Busta paga · Nome00");
+    fireEvent.click(screen.getByRole("button", {name: /Senza cedolino/}));
+    expect(screen.queryByLabelText("Scarica · Busta paga · Nome00")).toBeNull();
+    fireEvent.click(screen.getByRole("button", {name: /^Totale ·/}));
+    expect(screen.getByLabelText("Scarica · Busta paga · Nome00")).toBeInTheDocument();
+  } finally { vista.unmount(); client.clear(); }
+});

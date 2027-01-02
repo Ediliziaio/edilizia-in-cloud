@@ -13,6 +13,7 @@ import { HardHat, Loader2, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/formatters";
 import { parseDecimalIT } from "@/lib/parseDecimalIT";
+import { readAllPages } from "@/lib/personale/readAllPages";
 import { queryKeys } from "@/lib/queryKeys";
 import { NOMI_MESI } from "@/lib/paghe/lettoreBustePaga";
 import { IntestazionePaghe } from "@/components/personale/PeriodoPaghe";
@@ -45,17 +46,18 @@ export function CassaEdileVersamenti({ companyId, canEdit, anno: annoVista, mese
   const [riferimento, setRiferimento] = useState("");
   const [cassa, setCassa] = useState("Cassa Edile");
 
-  const { data: tutti = [] } = useQuery({
+  const { data: tutti = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["cassa-edile-versamenti", companyId, annoVista],
     queryFn: async (): Promise<Versamento[]> => {
-      const { data: v, error } = await supabase.from("cassa_edile_versamenti" as never).select("*").eq("company_id", companyId).eq("anno", Number(annoVista))
-        .order("anno", { ascending: false }).order("mese", { ascending: false }).limit(24);
-      if (error) throw error;
-      const lista = (v ?? []) as unknown as Versamento[];
+      const lista = await readAllPages((da, a) => supabase.from("cassa_edile_versamenti" as never)
+        .select("*").eq("company_id", companyId).eq("anno", Number(annoVista))
+        .order("mese", { ascending: false }).order("id").range(da, a), 100) as unknown as Versamento[];
       const ids = lista.map((x) => x.scadenza_id).filter((x): x is string => !!x);
       const stati = new Map<string, { status: string; paid_date: string | null }>();
-      if (ids.length) {
-        const { data: s } = await supabase.from("scadenze").select("id, status, paid_date").in("id", ids);
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data: s, error } = await supabase.from("scadenze").select("id, status, paid_date")
+          .eq("company_id", companyId).in("id", ids.slice(i, i + 100));
+        if (error) throw error;
         for (const r of s ?? []) stati.set(r.id, { status: r.status, paid_date: r.paid_date });
       }
       return lista.map((x) => ({ ...x, stato: x.scadenza_id ? stati.get(x.scadenza_id)?.status ?? null : null, pagato_il: x.scadenza_id ? stati.get(x.scadenza_id)?.paid_date ?? null : null }));
@@ -102,6 +104,9 @@ export function CassaEdileVersamenti({ companyId, canEdit, anno: annoVista, mese
     onSuccess: () => { toast.success("Versamento annullato"); invalida(); },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Annullo non riuscito"),
   });
+
+  if (isError) return <p role="alert">Versamenti Cassa Edile o scadenze non disponibili. <Button onClick={() => void refetch()}>Riprova</Button></p>;
+  if (isLoading) return <p role="status">Caricamento versamenti Cassa Edile…</p>;
 
   return (
     <div className="space-y-2">
