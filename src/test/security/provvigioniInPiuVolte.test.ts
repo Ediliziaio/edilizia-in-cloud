@@ -46,10 +46,14 @@ beforeAll(async () => {
     create function public.commessa_aperta(a uuid, b uuid, c text, d text) returns boolean language sql as $$ select c not in ('completato', 'annullato') $$;
     create view public.v_ordine_esposizione with (security_invoker = true) as select o.id, (select sum(greatest(os.commission_amount - os.deduction_amount, 0))
       from public.order_salespeople os where os.order_id = o.id and os.is_paid) as uscite from public.orders o;
-    create function public.commessa_date_pagamenti(p_order_id uuid) returns table(data date, importo numeric) language sql security definer set search_path to '' as $$
-      select sp.paid_date, sp.commission_amount - sp.deduction_amount
-      from public.order_salespeople sp
-     where sp.order_id = p_order_id and sp.is_paid is true $$;
+    create function private.office_visible_order(p uuid) returns boolean language sql as 'select true';
+    create function private.office_order_rights(p uuid) returns jsonb language sql as $$ select '{"costs":true}'::jsonb $$;
+    create table public.company_costs(id uuid, company_id uuid, order_id uuid, allocations jsonb);
+    create table public.scadenze(id uuid, cost_id uuid);
+    create table public.prima_nota_entries(company_id uuid, cost_id uuid, scadenza_id uuid, sal_sub_id uuid, entry_date date, direction text, amount numeric);
+    create table public.sal_subappaltatori(id uuid, company_id uuid, order_id uuid, contratto_id uuid, subappaltatore_id uuid, data_pagamento date, stato text, pagato_registrato numeric, importo_netto numeric);
+    create table public.order_employees(order_id uuid, is_paid boolean, paid_date date, total_cost numeric);
+    ${leggi("20291223110000_commessa_date_pagamenti.sql")}
     create function private.generale_piano_pagamenti(p uuid) returns table(riga text, importo numeric) language sql security definer set search_path to '' as $$
       select 'provvigione:' || osp.id::text, osp.commission_amount - osp.deduction_amount
       from public.order_salespeople osp
@@ -146,11 +150,12 @@ describe("pagare in più volte", () => {
 
 describe("la cassa conta quanto è uscito e quanto resta", () => {
   it("una quota alla sua data, il resto da pagare", async () => {
-    await assegna(); await paga(200); await paga(100, "2026-12-15");
+    await assegna(); await paga(200, "2026-11-10"); await paga(100, "2026-12-15");
     expect(await n("select uscite from public.v_ordine_esposizione")).toBe(300);
     expect((await come(ADMIN, "select uscite::int u from public.v_ordine_esposizione"))[0].u).toBe(300);
     expect(await n(`select count(distinct riga) from private.generale_piano_pagamenti('${COMMESSA}')`)).toBe(2);
-    expect(await n(`select count(*) from public.commessa_date_pagamenti('${COMMESSA}')`)).toBe(2);
+    expect((await db.query<{ v: unknown }>(`select public.commessa_date_pagamenti('${COMMESSA}') v`)).rows[0].v).toEqual([
+      { origine_tipo: "provvigione", origine_id: null, data: "2026-11-01", importo: 200 }, { origine_tipo: "provvigione", origine_id: null, data: "2026-12-01", importo: 100 }]);
     expect(await n(`private.previsione_456('${COMMESSA}')`)).toBe(200);
     expect(await n(`private.cestino_123('${COMMESSA}')::int`)).toBe(1);
   });
