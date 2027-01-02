@@ -13,6 +13,8 @@ import { UniformSelect } from "@/components/ui/uniform-select";
  */
 import { useEffect, useMemo, useState } from "react";
 import { InformativaPosizione, useInformativaPosizione } from "@/components/campo/InformativaPosizione";
+import { PosizioneMancante } from "@/components/campo/PosizioneMancante";
+import { MOTIVO_IN_NOTA } from "@/lib/campo/posizioneTelefono";
 import { useUnaVolta } from "@/hooks/campo/useUnaVolta";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -83,7 +85,7 @@ export function CampoTimbroCard({ preferOrderId = null, onPunched }: {
   const giornata = useMiaGiornata(14);
   // La posizione si chiede quando la scheda compare (non al tocco, o la persona aspetterebbe
   // il fix col dito a mezz'aria) e si allega solo se è arrivata: la timbratura non la aspetta.
-  const { lat, lng, accuracy, address, status: gpsStatus, requestPosition } = useGPS(companyId);
+  const { lat, lng, accuracy, address, status: gpsStatus, motivo, requestPosition } = useGPS(companyId);
   // Solo dopo l'informativa (piano campo completo 4.2): prima si timbra senza posizione.
   const { letta: informativaLetta } = useInformativaPosizione();
   useEffect(() => {
@@ -128,9 +130,13 @@ export function CampoTimbroCard({ preferOrderId = null, onPunched }: {
     const pronta = gpsStatus === "success";
     return { lat: pronta ? lat : null, lng: pronta ? lng : null, accuracy: pronta ? Math.round(accuracy) : null };
   };
+  // L'ufficio deve poter capire perché manca: nella nota va il motivo, al posto dell'indirizzo.
+  const senzaPosizione = informativaLetta === false ? MOTIVO_IN_NOTA.informativa
+    : gpsStatus === "loading" ? MOTIVO_IN_NOTA.in_ricerca
+    : motivo ? MOTIVO_IN_NOTA[motivo] : null;
   const notaPer = (luogo: Luogo | null) => [
     luogo?.tipo === "cantiere" ? `Cantiere: ${luogo.nome}` : luogo?.tipo === "sede" ? `Sede: ${luogo.nome}` : null,
-    address ? `GPS: ${address}` : null,
+    address ? `GPS: ${address}` : senzaPosizione ? `Senza posizione: ${senzaPosizione}` : null,
   ].filter(Boolean).join(" · ") || null;
 
   const timbra = useMutation({
@@ -366,10 +372,11 @@ export function CampoTimbroCard({ preferOrderId = null, onPunched }: {
         )}
       </div>
 
+      {motivo && informativaLetta !== false && <PosizioneMancante motivo={motivo} onRiprova={() => void requestPosition()} />}
       <p className="text-[11px] leading-snug text-muted-foreground">
         {gpsStatus === "success" && <span className="text-green-600">{t("Posizione trovata (±{metri} m)", { metri: Math.round(accuracy) })}{address ? ` · ${address}` : ""}</span>}
         {gpsStatus === "loading" && t("Cerco la posizione…")}
-        {(gpsStatus === "denied" || gpsStatus === "error" || gpsStatus === "idle") && t("Posizione non disponibile: la timbratura vale lo stesso.")}
+        {!motivo && (gpsStatus === "denied" || gpsStatus === "error" || gpsStatus === "idle") && t("Posizione non disponibile: la timbratura vale lo stesso.")}
       </p>
     </section>
   );

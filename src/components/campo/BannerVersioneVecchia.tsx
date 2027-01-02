@@ -12,8 +12,8 @@
 import { useState, type JSX } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useVersioneApp } from "@/hooks/campo/useVersioneApp";
-import { svuotaERiapri } from "@/lib/campo/versioneApp";
-import { isNative } from "@/lib/mobile";
+import { storeApp, svuotaERiapri } from "@/lib/campo/versioneApp";
+import { isIOS, isNative } from "@/lib/mobile";
 import { useFormatiCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export default function BannerVersioneVecchia(): JSX.Element | null {
@@ -36,9 +36,9 @@ export default function BannerVersioneVecchia(): JSX.Element | null {
         })}
       </span>
       {isNative ? (
-        <span className="shrink-0 text-[11px] font-bold uppercase tracking-wide">
-          {t("Scarica l’aggiornamento dallo store.")}
-        </span>
+        <a href={storeApp(isIOS)} className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-white px-3 text-xs font-bold text-red-700">
+          {t("Apri lo store")}
+        </a>
       ) : (
         <button
           type="button"

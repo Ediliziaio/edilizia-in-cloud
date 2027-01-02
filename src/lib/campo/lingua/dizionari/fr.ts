@@ -85687,5 +85687,16 @@ const dizionario: Dizionario = {
   "La ricevuta va in Paghe per la verifica del buono pasto. Non inviarla anche da Le mie spese.": "Le reçu est transmis au service Paie pour vérification du titre-restaurant. Ne le renvoyez pas depuis Mes dépenses.",
   "Controlla i dati prima di inviare.": "Vérifiez les données avant l’envoi.",
   "Verifica l’importo e compilalo a mano.": "Vérifiez le montant et saisissez-le manuellement.",
+  "La timbratura vale lo stesso.": "Le pointage compte quand même.",
+  "Il telefono non dà la posizione all'app: il permesso è negato.": "Le téléphone ne donne pas la position à l'app : l'autorisation est refusée.",
+  "La localizzazione del telefono è spenta.": "La localisation du téléphone est désactivée.",
+  "Il telefono non ha trovato la posizione in tempo: spostati all'aperto o vicino a una finestra.": "Le téléphone n'a pas trouvé la position à temps : va dehors ou près d'une fenêtre.",
+  "Il telefono non riesce a dare la posizione.": "Le téléphone n'arrive pas à donner la position.",
+  "Apri Impostazioni → Privacy e sicurezza → Localizzazione → Edilizia in Cloud e scegli «Mentre usi l'app».": "Ouvre Réglages → Confidentialité et sécurité → Service de localisation → Edilizia in Cloud et choisis « Lorsque l'app est active ».",
+  "Apri Impostazioni → App → Edilizia in Cloud → Autorizzazioni → Posizione e scegli «Consenti solo mentre usi l'app».": "Ouvre Paramètres → Applications → Edilizia in Cloud → Autorisations → Position et choisis « Autoriser seulement si l'appli est en cours d'utilisation ».",
+  "Consenti la posizione a questo sito nelle impostazioni del browser.": "Autorise la position pour ce site dans les réglages du navigateur.",
+  "Apri Impostazioni → Privacy e sicurezza → Localizzazione e accendila.": "Ouvre Réglages → Confidentialité et sécurité → Service de localisation et active-le.",
+  "Apri le impostazioni del telefono e accendi «Posizione».": "Ouvre les paramètres du téléphone et active « Position ».",
+  "Apri lo store": "Ouvrir le store",
 };
 export default dizionario;

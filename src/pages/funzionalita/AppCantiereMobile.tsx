@@ -25,7 +25,7 @@ import type { FunzionalitaPageConfig } from "./_template/types";
 const config: FunzionalitaPageConfig = {
   slug: "app-cantiere-mobile",
   definizione:
-    "L'App Cantiere di Edilizia in Cloud è l'app nativa iOS e Android per capocantieri, operai e tecnici: timbratura GPS, foto geolocalizzate, ordini di materiali, SAL giornaliero, giornale lavori, chat di squadra e firma del cliente, funzionante anche senza segnale grazie alla modalità offline.",
+    "L'App Cantiere di Edilizia in Cloud è l'app iOS e Android per capocantieri, operai e tecnici: timbratura GPS, foto geolocalizzate, ordini di materiali, SAL giornaliero, giornale lavori, chat di squadra e firma del cliente, funzionante anche senza segnale grazie alla modalità offline.",
   vertical: "App Cantiere Mobile",
   productName: "App Cantiere Mobile Edilizia in Cloud",
   audience:
@@ -47,14 +47,14 @@ const config: FunzionalitaPageConfig = {
   heroH1Highlight: "anche senza segnale",
   heroH1Tail: "iOS e Android",
   heroSubheadline:
-    "App nativa iOS e Android per capocantieri, operai e tecnici: timbratura GPS, foto cantiere geolocalizzate, ordini materiali, SAL giornaliero, giornale lavori, comunicazione team, firma cliente. Offline-first: lavora in cantine, sottotetti, zone industriali isolate. Sync automatica al rientro online. 31 giorni gratis.",
+    "App iOS e Android per capocantieri, operai e tecnici: timbratura GPS, foto cantiere geolocalizzate, ordini materiali, SAL giornaliero, giornale lavori, comunicazione team, firma cliente. Offline-first: lavora in cantine, sottotetti, zone industriali isolate. Sync automatica al rientro online. 31 giorni gratis.",
   heroPrimaryCta: "Prova gratis 31 giorni",
   heroSecondaryCta: "Tutte le funzionalità",
   heroSecondaryCtaTo: "/funzionalita",
 
   reassurancePoints: [
     "Avvio assistito con import operai e cantieri",
-    "iOS e Android nativi, non web app",
+    "Su App Store e Google Play, iOS e Android",
     "Funziona offline in cantieri senza segnale",
   ],
   proofPoints: [
@@ -195,12 +195,12 @@ const config: FunzionalitaPageConfig = {
   mechanismKicker: "Come funziona",
   mechanismH2: "Tre passaggi dalla tasca del capocantiere alla dashboard del titolare.",
   mechanismSubheadline:
-    "L'App Cantiere Mobile è progettata per imprese che gestiscono 5-100 cantieri attivi: app nativa iOS/Android, offline-first, sync intelligente, permessi per ruolo. Tutto integrato senza tablet aziendali e senza training di settimane.",
+    "L'App Cantiere Mobile è progettata per imprese che gestiscono 5-100 cantieri attivi: app iOS/Android, offline-first, sync intelligente, permessi per ruolo. Tutto integrato senza tablet aziendali e senza training di settimane.",
   mechanismSteps: [
     {
       icon: Smartphone,
       title: "Capocantiere apre app, vede cantieri assegnati",
-      text: "Login biometrico (FaceID/TouchID), dashboard con cantieri attivi, operai assegnati, attività programmate, materiali da ordinare, foto giorno precedente, comunicazioni titolare. Tutto pronto in 10 secondi.",
+      text: "Accesso che resta attivo, dashboard con cantieri attivi, operai assegnati, attività programmate, materiali da ordinare, foto giorno precedente, comunicazioni titolare. Tutto pronto in 10 secondi.",
     },
     {
       icon: WifiOff,
@@ -329,9 +329,9 @@ const config: FunzionalitaPageConfig = {
   featureH2: "Funzioni concrete per operai e capocantieri, non slogan tech.",
   featureRows: [
     {
-      label: "App nativa iOS e Android",
+      label: "App iOS e Android",
       value:
-        "Sviluppata in Swift (iOS) e Kotlin (Android), non è una web app travestita. Performance native, accesso fotocamera/GPS/biometria, notifiche push affidabili. Funziona su iPhone 11+ e Android 8+.",
+        "Si installa da App Store e Google Play e usa fotocamera, GPS e notifiche push del telefono. Funziona su iPhone e iPad con iOS 15 o successivo e su Android 7 o successivo.",
     },
     {
       label: "Timbratura GPS conforme CCNL Edilizia",
@@ -395,7 +395,7 @@ const config: FunzionalitaPageConfig = {
   faqs: [
     {
       q: "L'app funziona davvero offline in cantieri senza segnale?",
-      a: "Sì. È nativa iOS/Android (non web app), tutte le funzioni operano in locale: timbratura GPS, foto, SAL, ordini materiali, giornale lavori, firma cliente. Dati salvati cryptati nel telefono. Sync automatica e silente al rientro online. Testato in cantine, sottotetti, gallerie, zone industriali isolate.",
+      a: "Sì, per il lavoro di cantiere: timbrature, foto, rapportini, prelievi di materiale, spese e segnalazioni si salvano sul telefono e partono da soli quando torna la rete. Per consultare dati nuovi, come documenti mai aperti prima, serve la connessione.",
     },
     {
       q: "I miei operai sono anziani e poco tech, riusciranno a usarla?",
@@ -473,12 +473,12 @@ const config: FunzionalitaPageConfig = {
 
   finalCtaH2: "Smetti di far perdere ore ai tuoi capocantieri in viaggi inutili. Inizia a metterli in cantiere col telefono in mano.",
   finalCtaBody:
-    "31 giorni gratuiti per portare l'App Cantiere Mobile dentro la tua impresa: avvio assistito, app iOS/Android nativa, timbratura GPS conforme CCNL Edilizia, foto cantiere geolocalizzate, offline-first totale. Onboarding 1-a-1, formazione team inclusa. Cancelli quando vuoi.",
+    "31 giorni gratuiti per portare l'App Cantiere Mobile dentro la tua impresa: avvio assistito, app iOS/Android, timbratura GPS conforme CCNL Edilizia, foto cantiere geolocalizzate, offline-first totale. Onboarding 1-a-1, formazione team inclusa. Cancelli quando vuoi.",
   finalCtaButton: "Prova gratis 31 giorni",
-  finalCtaMicrocopy: "Avvio assistito · iOS/Android nativi · Cancelli quando vuoi",
+  finalCtaMicrocopy: "Avvio assistito · iOS e Android · Cancelli quando vuoi",
 
   stickyCtaLabel: "Prova gratis App Cantiere",
-  stickyCtaMicrocopy: "Avvio assistito · iOS/Android nativi",
+  stickyCtaMicrocopy: "Avvio assistito · iOS e Android",
 
   applicationSubCategory: "Construction Mobile App Software",
 

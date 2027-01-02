@@ -276,10 +276,10 @@ export default function TimbraturaKiosk() {
       {/* GPS Status */}
       <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
         <MapPin className="h-3 w-3" />
-        {gps.status === "loading" && tr("Rilevazione GPS in corso...")}
+        {(gps.status === "loading" || gps.dettagli_in_arrivo) && tr("Rilevazione GPS in corso...")}
         {gps.status === "success" && gps.in_sede && gps.sede_nome}
         {gps.status === "success" && gps.sede_verificata && !gps.in_sede && `${tr("Fuori sede")}${gps.address ? ` · ${gps.address}` : ""}`}
-        {gps.status === "success" && !gps.sede_verificata && tr("Posizione rilevata; verifica sede non disponibile")}
+        {gps.status === "success" && !gps.dettagli_in_arrivo && !gps.sede_verificata && tr("Posizione rilevata; verifica sede non disponibile")}
         {gps.status === "denied" && tr("GPS non disponibile")}
         {gps.status === "error" && tr("Errore GPS")}
         {gps.status === "idle" && tr("GPS pronto")}

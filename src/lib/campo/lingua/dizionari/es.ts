@@ -85687,5 +85687,16 @@ const dizionario: Dizionario = {
   "La ricevuta va in Paghe per la verifica del buono pasto. Non inviarla anche da Le mie spese.": "El recibo se envía a Nóminas para verificar el vale de comida. No vuelvas a enviarlo desde Mis gastos.",
   "Controlla i dati prima di inviare.": "Revisa los datos antes de enviar.",
   "Verifica l’importo e compilalo a mano.": "Comprueba el importe e introdúcelo manualmente.",
+  "La timbratura vale lo stesso.": "El fichaje vale igual.",
+  "Il telefono non dà la posizione all'app: il permesso è negato.": "El teléfono no da la ubicación a la app: el permiso está denegado.",
+  "La localizzazione del telefono è spenta.": "La ubicación del teléfono está desactivada.",
+  "Il telefono non ha trovato la posizione in tempo: spostati all'aperto o vicino a una finestra.": "El teléfono no encontró la ubicación a tiempo: sal al exterior o acércate a una ventana.",
+  "Il telefono non riesce a dare la posizione.": "El teléfono no consigue dar la ubicación.",
+  "Apri Impostazioni → Privacy e sicurezza → Localizzazione → Edilizia in Cloud e scegli «Mentre usi l'app».": "Abre Ajustes → Privacidad y seguridad → Localización → Edilizia in Cloud y elige «Cuando se use la app».",
+  "Apri Impostazioni → App → Edilizia in Cloud → Autorizzazioni → Posizione e scegli «Consenti solo mentre usi l'app».": "Abre Ajustes → Aplicaciones → Edilizia in Cloud → Permisos → Ubicación y elige «Permitir solo mientras se usa la app».",
+  "Consenti la posizione a questo sito nelle impostazioni del browser.": "Permite la ubicación a este sitio en los ajustes del navegador.",
+  "Apri Impostazioni → Privacy e sicurezza → Localizzazione e accendila.": "Abre Ajustes → Privacidad y seguridad → Localización y actívala.",
+  "Apri le impostazioni del telefono e accendi «Posizione».": "Abre los ajustes del teléfono y activa «Ubicación».",
+  "Apri lo store": "Abrir la tienda",
 };
 export default dizionario;

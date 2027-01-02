@@ -4,6 +4,7 @@ import { campoWorkDay, validWorkDay } from "@/lib/campo/workDay";
 import { campoDayWindow, summarizeCampoTime } from "@/lib/campo/timeSummary";
 import { loadCampoDayPunches } from "@/lib/campo/loadTimePunches";
 import { syncQueue, syncItemScope } from "@/lib/campo/sync-queue";
+import { inInvioDiretto } from "@/lib/campo/invioDiretto";
 import { erroreDiRete, type rigaTimbratura } from "@/lib/campo/timbra";
 import type { RapportoInCoda } from "@/lib/campo/rapportoInCoda";
 
@@ -26,7 +27,11 @@ function useTimbratureInCoda(userId: string | undefined, companyId: string | nul
             return scope.owner === userId && scope.companyId === companyId;
           })
           .flatMap(i => {
-            if (i.type === "timbratura") return [i.payload as RigaInCoda];
+            if (i.type === "timbratura") {
+              const riga = i.payload as RigaInCoda;
+              // Finché la schermata aspetta la risposta vale lo stato di prima: un rifiuto non deve far lampeggiare la giornata.
+              return inInvioDiretto(riga.id) ? [] : [riga];
+            }
             const uscita = (i.payload as RapportoInCoda).uscita;
             return uscita && i.status !== "failed" ? [uscita] : [];
           }));

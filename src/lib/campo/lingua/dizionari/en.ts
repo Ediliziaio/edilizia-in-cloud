@@ -85687,5 +85687,16 @@ const dizionario: Dizionario = {
   "La ricevuta va in Paghe per la verifica del buono pasto. Non inviarla anche da Le mie spese.": "The receipt goes to Payroll for meal voucher verification. Do not send it again from My expenses.",
   "Controlla i dati prima di inviare.": "Check the details before sending.",
   "Verifica l’importo e compilalo a mano.": "Check the amount and enter it manually.",
+  "La timbratura vale lo stesso.": "The clock-in still counts.",
+  "Il telefono non dà la posizione all'app: il permesso è negato.": "The phone is not giving the app your location: permission is denied.",
+  "La localizzazione del telefono è spenta.": "Location is turned off on the phone.",
+  "Il telefono non ha trovato la posizione in tempo: spostati all'aperto o vicino a una finestra.": "The phone did not find the location in time: move outdoors or near a window.",
+  "Il telefono non riesce a dare la posizione.": "The phone cannot provide the location.",
+  "Apri Impostazioni → Privacy e sicurezza → Localizzazione → Edilizia in Cloud e scegli «Mentre usi l'app».": "Open Settings → Privacy & Security → Location Services → Edilizia in Cloud and choose “While Using the App”.",
+  "Apri Impostazioni → App → Edilizia in Cloud → Autorizzazioni → Posizione e scegli «Consenti solo mentre usi l'app».": "Open Settings → Apps → Edilizia in Cloud → Permissions → Location and choose “Allow only while using the app”.",
+  "Consenti la posizione a questo sito nelle impostazioni del browser.": "Allow location for this site in the browser settings.",
+  "Apri Impostazioni → Privacy e sicurezza → Localizzazione e accendila.": "Open Settings → Privacy & Security → Location Services and turn it on.",
+  "Apri le impostazioni del telefono e accendi «Posizione».": "Open the phone settings and turn on “Location”.",
+  "Apri lo store": "Open the store",
 };
 export default dizionario;

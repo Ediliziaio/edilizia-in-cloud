@@ -26,7 +26,7 @@ import { PERCORSO_MIMIT, rispostaPrezziMimit } from "./shared/carburanti/mimit";
 import { localCadPlugin } from "./dev/preventivatore-ai/cadPlugin.mts";
 import { cadPreviewPlugin } from "./dev/planimetria-editor/cadPreviewPlugin.mts";
 import { renderFotorealisticoPlugin } from "./dev/planimetria-editor/renderFotorealisticoPlugin.mts";
-import { dizionarioDaSorgente } from "./scripts/dizionarioInJson.mjs";
+import { dizionarioDaSorgente, frasiUsate } from "./scripts/dizionarioInJson.mjs";
 import { isolatedTailwind } from "./scripts/build-memory/isolatedTailwind.mjs";
 
 /**
@@ -39,6 +39,12 @@ import { isolatedTailwind } from "./scripts/build-memory/isolatedTailwind.mjs";
 function dizionariComeJson() {
   const cartella = path.resolve(__dirname, "src/lib/campo/lingua/dizionari");
   const leggi = (nome: string) => readFileSync(path.join(cartella, `${nome}.ts`), "utf8");
+  let sorgentiCampo: string[] | null = null;
+  // Le schermate dell'operaio e i pezzi comuni che mostrano: da qui le frasi del dizionario che si scarica per primo.
+  const leggiCampo = () => sorgentiCampo ??= ["pages/campo", "components/campo", "lib/campo", "hooks/campo", "components/ui", "components/layouts", "components/notifications"]
+    .flatMap((dir) => readdirSync(path.resolve(__dirname, "src", dir), { recursive: true, encoding: "utf8" })
+      .filter((f) => /\.tsx?$/.test(f) && !f.includes(".test.") && !f.includes("dizionari"))
+      .map((f) => readFileSync(path.resolve(__dirname, "src", dir, f), "utf8")));
   return {
     name: "dizionari-come-json",
     apply: "build" as const,
@@ -49,11 +55,14 @@ function dizionariComeJson() {
       const nome = path.basename(file, ".ts");
       const dati = dizionarioDaSorgente(leggi(nome), nome, leggi);
       const ref = this.emitFile({ type: "asset", name: `lingua-${nome}.json`, source: JSON.stringify(dati) });
+      const refCampo = this.emitFile({ type: "asset", name: `lingua-${nome}-campo.json`, source: JSON.stringify(frasiUsate(dati, leggiCampo())) });
       return [
-        `export const carica = () => fetch(import.meta.ROLLUP_FILE_URL_${ref}).then((r) => {`,
+        "const leggi = (r) => {",
         `  if (!r.ok) throw new Error("Dizionario ${nome} non caricato: " + r.status);`,
         "  return r.json();",
-        "});",
+        "};",
+        `export const carica = () => fetch(import.meta.ROLLUP_FILE_URL_${ref}).then(leggi);`,
+        `export const caricaCampo = () => fetch(import.meta.ROLLUP_FILE_URL_${refCampo}).then(leggi);`,
         "export default null;",
       ].join("\n");
     },

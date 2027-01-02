@@ -12,6 +12,7 @@ import {
   syncItemScope,
   type SyncItemType,
 } from "@/lib/campo/sync-queue";
+import { inInvioDiretto } from "@/lib/campo/invioDiretto";
 import { isOnline, onNetworkChange } from "@/lib/campo/network-status";
 
 interface OfflineSyncState {
@@ -33,6 +34,14 @@ const EMPTY_STATE: OfflineSyncState = {
 };
 
 let processorRegistered = false;
+let memoriaChiesta = false;
+
+/** Chiede al telefono di non liberare la memoria dell'app quando manca spazio: lì c'è la coda. Se rifiuta, si va avanti. */
+function proteggiMemoria(): void {
+  if (memoriaChiesta) return;
+  memoriaChiesta = true;
+  try { void navigator.storage?.persist?.().catch(() => {}); } catch { /* browser senza questa richiesta */ }
+}
 let pollUsers = 0;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -92,6 +101,7 @@ export function useOfflineSync(options?: {
   // Init processor + listener
   useEffect(() => {
     ensureProcessor();
+    proteggiMemoria();
     let active = true;
 
     const refreshCount = async (): Promise<void> => {
@@ -103,7 +113,8 @@ export function useOfflineSync(options?: {
             !!companyId &&
             scope.owner === userId &&
             (scope.companyId === companyId || scope.legacyAudio) &&
-            i.status !== "done"
+            i.status !== "done" &&
+            !(i.type === "timbratura" && inInvioDiretto((i.payload as { id?: string }).id ?? ""))
           );
         });
         const failed = items.filter((i) => i.status === "failed");

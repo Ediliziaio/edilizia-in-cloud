@@ -85969,5 +85969,16 @@ const dizionario: Dizionario = {
   "La ricevuta va in Paghe per la verifica del buono pasto. Non inviarla anche da Le mie spese.": "Bonul ajunge la Salarizare pentru verificarea tichetului de masă. Nu îl trimite și din Cheltuielile mele.",
   "Controlla i dati prima di inviare.": "Verifică datele înainte de a trimite.",
   "Verifica l’importo e compilalo a mano.": "Verifică suma și introdu-o manual.",
+  "La timbratura vale lo stesso.": "Pontajul e valabil oricum.",
+  "Il telefono non dà la posizione all'app: il permesso è negato.": "Telefonul nu dă aplicației poziția: permisiunea este refuzată.",
+  "La localizzazione del telefono è spenta.": "Localizarea telefonului este oprită.",
+  "Il telefono non ha trovato la posizione in tempo: spostati all'aperto o vicino a una finestra.": "Telefonul nu a găsit poziția la timp: ieși afară sau stai lângă o fereastră.",
+  "Il telefono non riesce a dare la posizione.": "Telefonul nu reușește să dea poziția.",
+  "Apri Impostazioni → Privacy e sicurezza → Localizzazione → Edilizia in Cloud e scegli «Mentre usi l'app».": "Deschide Configurări → Intimitate și securitate → Servicii de localizare → Edilizia in Cloud și alege „Când utilizați aplicația”.",
+  "Apri Impostazioni → App → Edilizia in Cloud → Autorizzazioni → Posizione e scegli «Consenti solo mentre usi l'app».": "Deschide Setări → Aplicații → Edilizia in Cloud → Permisiuni → Locație și alege „Permite numai când folosești aplicația”.",
+  "Consenti la posizione a questo sito nelle impostazioni del browser.": "Permite poziția pentru acest site în setările browserului.",
+  "Apri Impostazioni → Privacy e sicurezza → Localizzazione e accendila.": "Deschide Configurări → Intimitate și securitate → Servicii de localizare și pornește-le.",
+  "Apri le impostazioni del telefono e accendi «Posizione».": "Deschide setările telefonului și pornește „Locație”.",
+  "Apri lo store": "Deschide magazinul",
 };
 export default dizionario;

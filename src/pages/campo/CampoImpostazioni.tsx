@@ -4,6 +4,7 @@
  * /campo non c'era modo di accenderle o spegnerle, solo il banner in home); sotto riutilizza MioProfilo
  * (profilo, sicurezza, calendari).
  */
+import { CancellaAccountCampo } from "@/components/campo/CancellaAccountCampo";
 import { Card, CardContent } from "@/components/ui/card";
 import { NotificheSuQuestoDispositivo } from "@/components/notifications/NotificheSuQuestoDispositivo";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -25,6 +26,7 @@ export default function CampoImpostazioni() {
         </CardContent>
       </Card>
       <MioProfilo />
+      <CancellaAccountCampo />
     </div>
   );
 }

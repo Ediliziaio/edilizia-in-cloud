@@ -9,11 +9,11 @@ const state = vi.hoisted(() => ({
   timeError: false, loading: false, refetch: vi.fn(),
   assignmentsError: false, assignmentsLoading: false, assignedIds: ["A", "B"],
   sedi: [] as { id: string; nome: string }[], oggi: [] as string[],
-  rpcError: null as unknown,
+  rpcError: null as unknown, motivo: undefined as string | undefined, posizione: vi.fn(),
 }));
 vi.mock("react-router-dom", () => ({ useNavigate: () => vi.fn(), useSearchParams: () => [new URLSearchParams(state.selected ? { order_id: state.selected } : {})] }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "worker" }, profile: { company_id: "company" } }) }));
-vi.mock("@/hooks/useGPS", () => ({ useGPS: () => ({ status: "denied", requestPosition: vi.fn() }) }));
+vi.mock("@/hooks/useGPS", () => ({ useGPS: () => ({ status: "denied", motivo: state.motivo, requestPosition: state.posizione }) }));
 vi.mock("sonner", () => ({ toast: { success: state.success, error: state.error } }));
 vi.mock("@/hooks/campo/useCampoAssignments", () => ({ useCampoAssignments: () => ({
   data: state.assignmentsError || state.assignmentsLoading ? undefined
@@ -49,7 +49,7 @@ beforeEach(() => {
   vi.clearAllMocks(); localStorage.clear();
   state.selected = "B"; state.punches = []; state.timeError = false; state.loading = false;
   state.assignmentsError = false; state.assignmentsLoading = false; state.assignedIds = ["A", "B"];
-  state.sedi = []; state.oggi = []; state.rpcError = null;
+  state.sedi = []; state.oggi = []; state.rpcError = null; state.motivo = undefined;
 });
 afterEach(cleanup);
 
@@ -130,6 +130,21 @@ describe("Timbratura a un tocco: inizio giornata", () => {
     fireEvent.click(screen.getByRole("button", INIZIA));
     await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({ order_id: "A" })));
     expect(state.insert).not.toHaveBeenCalledWith(expect.objectContaining({ order_id: "B" }));
+  });
+});
+
+describe("Timbratura senza posizione", () => {
+  it("dice perché manca, come riattivarla, e scrive il motivo per l'ufficio", async () => {
+    state.motivo = "permesso_negato";
+    render(<CampoTimbratura />);
+    expect(screen.getByText("Il telefono non dà la posizione all'app: il permesso è negato.")).toBeInTheDocument();
+    expect(screen.getByText("Consenti la posizione a questo sito nelle impostazioni del browser.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+    expect(state.posizione).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", INIZIA));
+    await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({
+      gps_lat: null as null, note: "Cantiere: B · Senza posizione: permesso negato sul telefono",
+    })));
   });
 });
 

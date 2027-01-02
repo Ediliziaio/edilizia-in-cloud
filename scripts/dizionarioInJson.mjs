@@ -38,3 +38,19 @@ export function dizionarioDaSorgente(sorgente, nome = "dizionario", leggiBase = 
     throw new Error(`${nome}: il dizionario non si legge come JSON (${e instanceof Error ? e.message : e})`);
   }
 }
+
+/**
+ * Le frasi del dizionario scritte nei sorgenti dell'area operai: circa 2.200 su 86.000, 42 kB compressi invece di
+ * 2.300. Si scaricano per prime, così l'operaio vede subito la sua lingua; il dizionario intero arriva dopo e copre
+ * le frasi che qui mancano (quelle composte, o che vengono da altre parti dell'app).
+ */
+export function frasiUsate(dizionario, sorgenti) {
+  const scritte = new Set();
+  for (const testo of sorgenti) {
+    for (const m of testo.matchAll(/"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`([^`$\\]*)`/g)) {
+      const grezza = m[1] ?? m[2] ?? m[3];
+      scritte.add(grezza.replace(/\\(["'`\\])/g, "$1"));
+    }
+  }
+  return Object.fromEntries(Object.entries(dizionario).filter(([frase]) => scritte.has(frase)));
+}

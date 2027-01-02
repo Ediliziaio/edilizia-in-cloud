@@ -85949,5 +85949,16 @@ const dizionario: Dizionario = {
   "La ricevuta va in Paghe per la verifica del buono pasto. Non inviarla anche da Le mie spese.": "Kuponi shkon te Pagat për verifikimin e kuponit të ushqimit. Mos e dërgo edhe nga Shpenzimet e mia.",
   "Controlla i dati prima di inviare.": "Kontrollo të dhënat para dërgimit.",
   "Verifica l’importo e compilalo a mano.": "Kontrollo shumën dhe shkruaje me dorë.",
+  "La timbratura vale lo stesso.": "Regjistrimi vlen njësoj.",
+  "Il telefono non dà la posizione all'app: il permesso è negato.": "Telefoni nuk ia jep pozicionin aplikacionit: leja është refuzuar.",
+  "La localizzazione del telefono è spenta.": "Vendndodhja e telefonit është e fikur.",
+  "Il telefono non ha trovato la posizione in tempo: spostati all'aperto o vicino a una finestra.": "Telefoni nuk e gjeti pozicionin në kohë: dil jashtë ose afrohu te një dritare.",
+  "Il telefono non riesce a dare la posizione.": "Telefoni nuk arrin ta japë pozicionin.",
+  "Apri Impostazioni → Privacy e sicurezza → Localizzazione → Edilizia in Cloud e scegli «Mentre usi l'app».": "Hap Cilësimet → Privatësia dhe siguria → Shërbimet e vendndodhjes → Edilizia in Cloud dhe zgjidh «Gjatë përdorimit të aplikacionit».",
+  "Apri Impostazioni → App → Edilizia in Cloud → Autorizzazioni → Posizione e scegli «Consenti solo mentre usi l'app».": "Hap Cilësimet → Aplikacionet → Edilizia in Cloud → Lejet → Vendndodhja dhe zgjidh «Lejo vetëm gjatë përdorimit të aplikacionit».",
+  "Consenti la posizione a questo sito nelle impostazioni del browser.": "Lejo pozicionin për këtë sajt te cilësimet e shfletuesit.",
+  "Apri Impostazioni → Privacy e sicurezza → Localizzazione e accendila.": "Hap Cilësimet → Privatësia dhe siguria → Shërbimet e vendndodhjes dhe ndizi.",
+  "Apri le impostazioni del telefono e accendi «Posizione».": "Hap cilësimet e telefonit dhe ndiz «Vendndodhja».",
+  "Apri lo store": "Hap dyqanin",
 };
 export default dizionario;

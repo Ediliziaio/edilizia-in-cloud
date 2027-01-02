@@ -28,13 +28,20 @@ type Valori = Readonly<Record<string, string | number>>;
  * vite.config.ts: 50 MB di dizionari come codice mandavano la build fuori memoria); in sviluppo e nei
  * test è il modulo con l'oggetto in `default`. Qui le due forme diventano la stessa.
  */
-type ModuloDizionario = { default: Dizionario | null; carica?: () => Promise<Dizionario> };
-const daModulo = async (m: ModuloDizionario): Promise<{ default: Dizionario }> =>
-  ({ default: m.carica ? await m.carica() : (m.default ?? {}) });
+type ModuloDizionario = { default: Dizionario | null; carica?: () => Promise<Dizionario>; caricaCampo?: () => Promise<Dizionario> };
+type DizionarioCaricato = { default: Dizionario; intero?: () => Promise<Dizionario> };
+/** Nell'area operai prima le frasi che le sue schermate usano (42 kB), poi tutte le altre (2,3 MB). */
+const daModulo = async (m: ModuloDizionario): Promise<DizionarioCaricato> => {
+  if (m.caricaCampo && m.carica && window.location.pathname.startsWith("/campo")) {
+    const prime = await m.caricaCampo().catch((): null => null);
+    if (prime) return { default: prime, intero: m.carica };
+  }
+  return { default: m.carica ? await m.carica() : (m.default ?? {}) };
+};
 
 // «?dizionario»: Vite toglie il suffisso, TypeScript prende il tipo da dizionari.d.ts senza leggere 567.000
 // righe di frasi (tsconfig.app.json esclude la cartella): il typecheck del CI dal 24/11/2026 andava oltre i 12 GB.
-const CARICA: Record<Exclude<CodiceLingua, "it">, () => Promise<{ default: Dizionario }>> = {
+const CARICA: Record<Exclude<CodiceLingua, "it">, () => Promise<DizionarioCaricato>> = {
   ro: () => import("./dizionari/ro?dizionario").then(daModulo),
   sq: () => import("./dizionari/sq?dizionario").then(daModulo),
   "ar-MA": () => import("./dizionari/arMA?dizionario").then(daModulo),
@@ -170,7 +177,11 @@ export function LinguaCampoProvider({ children, rtl: rtlConsentito = true }: { c
   useEffect(() => {
     if (codice === "it") return;
     let attivo = true;
-    void CARICA[codice]().then(m => { if (attivo) setDizionario({ codice, voci: m.default }); }).catch(() => { /* resta l'italiano */ });
+    void CARICA[codice]().then(async m => {
+      if (attivo) setDizionario({ codice, voci: m.default });
+      const tutte = attivo ? await m.intero?.() : undefined;
+      if (attivo && tutte) setDizionario({ codice, voci: tutte });
+    }).catch(() => { /* resta l'italiano */ });
     void caricaLocaleDateFns(codice).then(locale => {
       calendariCaricati.set(codice, locale);
       if (!attivo) return;

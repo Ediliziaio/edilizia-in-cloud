@@ -85687,5 +85687,16 @@ const dizionario: Dizionario = {
   "La ricevuta va in Paghe per la verifica del buono pasto. Non inviarla anche da Le mie spese.": "Der Beleg geht zur Prüfung des Essensgutscheins an die Lohnbuchhaltung. Sende ihn nicht erneut über Meine Ausgaben.",
   "Controlla i dati prima di inviare.": "Prüfe die Angaben vor dem Senden.",
   "Verifica l’importo e compilalo a mano.": "Prüfe den Betrag und gib ihn manuell ein.",
+  "La timbratura vale lo stesso.": "Das Stempeln zählt trotzdem.",
+  "Il telefono non dà la posizione all'app: il permesso è negato.": "Das Handy gibt der App den Standort nicht: Die Berechtigung ist verweigert.",
+  "La localizzazione del telefono è spenta.": "Der Standort des Handys ist ausgeschaltet.",
+  "Il telefono non ha trovato la posizione in tempo: spostati all'aperto o vicino a una finestra.": "Das Handy hat den Standort nicht rechtzeitig gefunden: Geh ins Freie oder ans Fenster.",
+  "Il telefono non riesce a dare la posizione.": "Das Handy kann den Standort nicht liefern.",
+  "Apri Impostazioni → Privacy e sicurezza → Localizzazione → Edilizia in Cloud e scegli «Mentre usi l'app».": "Öffne Einstellungen → Datenschutz & Sicherheit → Ortungsdienste → Edilizia in Cloud und wähle „Beim Verwenden der App“.",
+  "Apri Impostazioni → App → Edilizia in Cloud → Autorizzazioni → Posizione e scegli «Consenti solo mentre usi l'app».": "Öffne Einstellungen → Apps → Edilizia in Cloud → Berechtigungen → Standort und wähle „Zugriff nur während der Nutzung der App zulassen“.",
+  "Consenti la posizione a questo sito nelle impostazioni del browser.": "Erlaube dieser Website den Standort in den Browsereinstellungen.",
+  "Apri Impostazioni → Privacy e sicurezza → Localizzazione e accendila.": "Öffne Einstellungen → Datenschutz & Sicherheit → Ortungsdienste und schalte sie ein.",
+  "Apri le impostazioni del telefono e accendi «Posizione».": "Öffne die Einstellungen des Handys und schalte „Standort“ ein.",
+  "Apri lo store": "Store öffnen",
 };
 export default dizionario;

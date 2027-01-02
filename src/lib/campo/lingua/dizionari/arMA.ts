@@ -85687,5 +85687,16 @@ const dizionario: Dizionario = {
   "La ricevuta va in Paghe per la verifica del buono pasto. Non inviarla anche da Le mie spese.": "الوصل كيمشي لقسم الأجور باش يتحققو من قسيمة الماكلة. ما تعاودش تصيفطو من مصاريفي.",
   "Controlla i dati prima di inviare.": "راجع المعلومات قبل ما تصيفط.",
   "Verifica l’importo e compilalo a mano.": "تأكد من المبلغ وكتبو بيدك.",
+  "La timbratura vale lo stesso.": "البوانتاج صالح عادي.",
+  "Il telefono non dà la posizione all'app: il permesso è negato.": "التيليفون ماكيعطيش البلاصة للتطبيق: الإذن مرفوض.",
+  "La localizzazione del telefono è spenta.": "تحديد الموقع فالتيليفون طافي.",
+  "Il telefono non ha trovato la posizione in tempo: spostati all'aperto o vicino a una finestra.": "التيليفون مالقاش البلاصة فالوقت: خرج برا ولا قرّب من شي شرجم.",
+  "Il telefono non riesce a dare la posizione.": "التيليفون ماقدرش يعطي البلاصة.",
+  "Apri Impostazioni → Privacy e sicurezza → Localizzazione → Edilizia in Cloud e scegli «Mentre usi l'app».": "حل الإعدادات ← الخصوصية والأمن ← خدمات الموقع ← Edilizia in Cloud وختار «أثناء استخدام التطبيق».",
+  "Apri Impostazioni → App → Edilizia in Cloud → Autorizzazioni → Posizione e scegli «Consenti solo mentre usi l'app».": "حل الإعدادات ← التطبيقات ← Edilizia in Cloud ← الأذونات ← الموقع وختار «السماح فقط أثناء استخدام التطبيق».",
+  "Consenti la posizione a questo sito nelle impostazioni del browser.": "سمح بالبلاصة لهاد السيت من إعدادات المتصفح.",
+  "Apri Impostazioni → Privacy e sicurezza → Localizzazione e accendila.": "حل الإعدادات ← الخصوصية والأمن ← خدمات الموقع وشعلها.",
+  "Apri le impostazioni del telefono e accendi «Posizione».": "حل إعدادات التيليفون وشعل «الموقع».",
+  "Apri lo store": "حل المتجر",
 };
 export default dizionario;

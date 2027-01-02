@@ -1,0 +1,50 @@
+# L'app per telefono si compila ancora? Senza firma e senza pubblicare niente: solo il guscio nativo coi suoi
+# plugin. La parte web ha già i suoi controlli, qui basta una pagina vuota al posto di dist.
+name: App mobile si compila
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/mobile-verifica.yml
+      - android/**
+      - ios/**
+      - capacitor.config.ts
+      - package.json
+      - bun.lock
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-verifica-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - run: bun install --frozen-lockfile
+      - run: mkdir -p dist && echo '<!doctype html><title>prova</title>' > dist/index.html
+      - run: bunx cap sync android
+      - run: ./gradlew --no-daemon :app:compileDebugJavaWithJavac :app:processDebugManifest
+        working-directory: android
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: mkdir -p dist && echo '<!doctype html><title>prova</title>' > dist/index.html
+      - run: bunx cap sync ios
+      - run: plutil -lint App/Info.plist App/PrivacyInfo.xcprivacy
+        working-directory: ios/App
+      - run: xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+        working-directory: ios/App
