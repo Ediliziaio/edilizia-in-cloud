@@ -67,6 +67,7 @@ import {
 } from "../_shared/silvioTools.ts";
 // 07/12/2026: ripubblicata per lo strumento controlli_bolle_fatture (_shared/silvioTools.ts, L5/A6).
 import { executeToolWithRouting } from "../_shared/silvioToolExecution.ts";
+import { guidaOperativaSilvio, schedaOperativaSilvio } from "../_shared/silvioGuideOperative.ts";
 import { buildEnrichedSystemPrompt } from "../_shared/promptBuilder.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { buildPreRagContext, type RagSource } from "../_shared/ragInjector.ts";
@@ -1002,7 +1003,7 @@ serve(async (req: Request) => {
     const gruppoFisso = risparmioToken && attachments.length === 0 &&
       Deno.env.get("SILVIO_GRUPPO_FISSO_DISABLED") !== "true";
     const staticSystemPrompt = builtPrompt.systemPromptStatic + CHART_RULES + FINANCE_RECONCILIATION_RULES + MONEY_CONFIRMATION_RULES + TOOL_CONTRACT_LEGEND + SILVIO_REPLY_STYLE + REGOLE_DATI_SILVIO + (gruppoFisso ? indiceAreeGruppoFisso() : "");
-    let dynamicSystemPrompt = builtPrompt.systemPromptDynamic;
+    let dynamicSystemPrompt = (builtPrompt.systemPromptDynamic ?? "") + guidaOperativaSilvio(userMessage);
     const sezioniSpente = await sezioniSpentePromise;
     if (sezioniSpente.length > 0) {
       dynamicSystemPrompt += `\n\n# SEZIONI SPENTE DALL'AZIENDA\n${sezioniSpente.join(", ")}.\nNon proporle e non rimandare a quelle pagine. Se l'utente ne chiede una, digli che è spenta e che un amministratore la riaccende da Impostazioni → Sezioni attive.`;
@@ -1083,7 +1084,9 @@ serve(async (req: Request) => {
       Deno.env.get("SILVIO_SOLA_LETTURA_DISABLED") !== "true" &&
       domandaDiSolaLettura(userMessage, attachments.length > 0);
     let catalogoIntero = false;
+    const guidaOperativa = !!schedaOperativaSilvio(userMessage);
     const listaStrumenti = () => getToolsForChannel({
+      guidaOperativa,
       channel: "internal_chat",
       role: primaryRole,
       personaKey: PERSONA_KEY,

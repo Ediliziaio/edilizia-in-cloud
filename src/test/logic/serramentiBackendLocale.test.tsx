@@ -76,6 +76,20 @@ beforeAll(async () => {
     grant usage on schema public to authenticated,service_role;
     grant select,insert,update,delete on all tables in schema public to authenticated,service_role;
     grant execute on function public.generate_quote_number(uuid) to authenticated,service_role;`);
+  sqlSerramentiLocale(`alter table public.sr_progetti
+    add column if not exists cliente_tipo text,
+    add column if not exists cliente_codice_univoco text,
+    add column if not exists cliente_ragione_sociale text,
+    add column if not exists cliente_partita_iva text,
+    add column if not exists prezzo_manuale numeric,
+    add column if not exists condizioni_nel_pdf boolean,
+    add column if not exists condizioni_testo text,
+    add column if not exists condizioni_origine jsonb,
+    add column if not exists origine_preventivo_id uuid,
+    add column if not exists contratto_valori jsonb;
+    alter table public.quotes add column if not exists refused_at timestamptz, add column if not exists firma_modo text;
+    alter table public.signature_requests add column if not exists appalto_sal_id uuid,
+      add column if not exists sal_id uuid, add column if not exists odv_id uuid;`);
   const check = sqlSerramentiLocale("select count(*) from pg_constraint where conname='sr_analisi_intervento_formato';").trim();
   if (check !== "1") sqlSerramentiLocale(await readFile("supabase/migrations/20281026140002_analisi_serramenti_prima_dopo.sql", "utf8"));
   sqlSerramentiLocale(`alter table public.profiles enable row level security;

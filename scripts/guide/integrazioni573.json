@@ -162,8 +162,8 @@
   "dettaglio": {
    "risposta": "Prima di aggiornare i costi premi «Excel» nella «Previsione a fine lavori» e rinomina il file con la data. Dopo la revisione scaricane un altro e confronta «Budget» e «Finale». Se «Finale» è vuoto manca una stima.",
    "passi": [
-    "Da computer apri «Margini e costi» nella commessa e trova «Previsione a fine lavori».",
-    "Prima della modifica premi «Excel». Il file si chiama sempre previsione-fine-lavori.xlsx: rinominalo tu con data e versione.",
+    "Da computer apri la commessa, scegli «Economia, Pagamenti e SAL», poi «Margini e costi». Scorri fino a «Previsione a fine lavori».",
+    "Prima di modificare i costi premi «Excel». Cerca previsione-fine-lavori.xlsx nei download e aggiungi al nome la data e la versione. Se hai simulato un ritardo, controlla la nota nel file prima di usarlo come riferimento.",
     "Dopo la revisione scarica un secondo file e confronta la stessa voce in «Budget», «Ad oggi», «A finire» e «Finale»."
    ],
    "verifica": "Confronta le stesse voci in due esportazioni. Senza il primo file evita di considerare il totale attuale come iniziale.",
@@ -264,63 +264,6 @@
  },
  {
   "indice": {
-   "id": "guida-169",
-   "titolo": "Il fornitore propone un articolo alternativo: cosa controllo?",
-   "percorso": "/azienda/ordini",
-   "domande": [
-    "Come sostituire un prodotto con uno equivalente?",
-    "Il fornitore propone un articolo alternativo"
-   ],
-   "testo": "Prima di accettare il prodotto alternativo, confronta il codice in distinta con quello sull’ordine. Se hai già ricevuto parte della merce, verifica il residuo. Non dare per scontato che una modifica aggiorni entrambi i documenti.",
-   "faq": [],
-   "principale": true,
-   "verificata": false
-  },
-  "dettaglio": {
-   "risposta": "Prima di accettare il prodotto alternativo, confronta il codice in distinta con quello sull’ordine. Se hai già ricevuto parte della merce, verifica il residuo. Non dare per scontato che una modifica aggiorni entrambi i documenti.",
-   "passi": [
-    "Apri «Articoli e Materiali» e poi «Articoli e misure». Prima di modificare la riga, controlla quanto è stato ordinato e quanto è già arrivato.",
-    "Documenta codice vecchio, nuovo e autorizzazione. Per la parte libera aggiorna la distinta e controlla separatamente l’ordine."
-   ],
-   "verifica": "Confronta distinta, ordine e consegne. Lascia intatte le righe ricevute.",
-   "requisiti": "Modifica commesse e acquisti",
-   "errori": [],
-   "faq": [],
-   "correlate": [],
-   "esempio": "Hai ordinato dieci rubinetti e ne hai ricevuti sei. Se il fornitore propone un equivalente per gli altri quattro, conserva codice e consegna dei primi sei. Confronta il residuo dell’ordine con la distinta aggiornata."
-  }
- },
- {
-  "indice": {
-   "id": "guida-175",
-   "titolo": "Posso ordinare o devo chiedere il via libera?",
-   "percorso": "/azienda/impostazioni/acquisti-materiali",
-   "domande": [
-    "Chi deve approvarmi l’acquisto?",
-    "Posso ordinare o devo chiedere il via libera"
-   ],
-   "testo": "La validazione tecnica conferma la scelta dei materiali. Prima di ordinare, verifica chi può autorizzare la spesa per quell’importo e se hai il permesso di procedere.",
-   "faq": [],
-   "principale": true,
-   "verificata": false
-  },
-  "dettaglio": {
-   "risposta": "La validazione tecnica conferma la scelta dei materiali. Prima di ordinare, verifica chi può autorizzare la spesa per quell’importo e se hai il permesso di procedere.",
-   "passi": [
-    "Fai controllare in «Ruolo e permessi» che cosa ti è permesso: cerca «Ufficio acquisti».",
-    "Nelle impostazioni apri «Acquisti e materiali». Nel riquadro «Ordini ai fornitori» leggi lo stato di «Ordina solo i materiali validati dal tecnico», senza cambiarlo."
-   ],
-   "verifica": "Distingui la validazione della distinta dal via libera alla spesa e segui le deleghe interne.",
-   "requisiti": "Per leggere o cambiare i permessi rivolgiti a un amministratore.",
-   "errori": [],
-   "faq": [],
-   "correlate": [],
-   "esempio": "Il tecnico convalida 40 sacchi. Prima di ordinare, chiedi a chi gestisce gli utenti di controllare «Ruolo e permessi» e cercare «Acquisti». Verifica separatamente chi può autorizzare il prezzo concordato.",
-   "attenzione": "Il limite di spesa per persona è una regola interna della tua azienda: chiedila a chi autorizza gli acquisti."
-  }
- },
- {
-  "indice": {
    "id": "guida-197",
    "titolo": "Il camion arriva domani: come segno la consegna annunciata?",
    "percorso": "/azienda/ordini?tab=ddt",
@@ -404,35 +347,6 @@
    "faq": [],
    "correlate": [],
    "esempio": "Sulla bolla ci sono due motori dello stesso modello. Leggi la targhetta di ciascuno: il codice del modello può coincidere, la matricola deve essere diversa."
-  }
- },
- {
-  "indice": {
-   "id": "guida-226",
-   "titolo": "In garanzia mi hanno cambiato il pezzo: come seguo le due matricole?",
-   "percorso": "/azienda/magazzino",
-   "domande": [
-    "Come gestire una sostituzione in garanzia con cambio di matricola?",
-    "In garanzia mi hanno cambiato il pezzo con un altro seriale"
-   ],
-   "testo": "Scrivi nella pratica di assistenza la matricola del pezzo ritirato e quella del ricambio: non c’è un campo dedicato. In magazzino controlla lo stato di entrambe.",
-   "faq": [],
-   "principale": true,
-   "verificata": false
-  },
-  "dettaglio": {
-   "risposta": "Scrivi nella pratica di assistenza la matricola del pezzo ritirato e quella del ricambio: non c’è un campo dedicato. In magazzino controlla lo stato di entrambe.",
-   "passi": [
-    "Scrivi le due matricole nel testo della pratica di assistenza.",
-    "Usa «Reso da cantiere» solo per un pezzo prelevato e non ancora posato. Un pezzo già posato non viene proposto."
-   ],
-   "verifica": "Controlla in magazzino lo stato dei due pezzi, ad esempio «Difettoso» o «Smaltito».",
-   "requisiti": "Controlla la disponibilità e lo stato delle matricole.",
-   "errori": [],
-   "faq": [],
-   "correlate": [],
-   "attenzione": " Se il reso non trova la commessa, apri la destinazione dello scarico. Se leggi «Commessa nel cestino», fermati e chiedi al responsabile di verificare la commessa. Non scegliere un altro cantiere.",
-   "esempio": "La pompa P18 rientra dal cantiere e viene sostituita dalla P29. Cerca entrambe le matricole e verifica separatamente il rientro di P18 e la destinazione di P29."
   }
  },
  {
@@ -1153,35 +1067,6 @@
  },
  {
   "indice": {
-   "id": "guida-539",
-   "titolo": "Come do l’accesso a un nuovo operaio dal telefono?",
-   "percorso": "/azienda/personale",
-   "domande": [
-    "Come attivare il portale personale per un dipendente?",
-    "Come faccio entrare un nuovo operaio dal cellulare"
-   ],
-   "testo": "Chiedi a un amministratore di aprire la scheda del dipendente e verificare l’accesso all’app di cantiere. Per lavorare anche in ufficio serve un utente con i permessi adatti.",
-   "faq": [],
-   "principale": true,
-   "verificata": false
-  },
-  "dettaglio": {
-   "risposta": "Chiedi a un amministratore di aprire la scheda del dipendente e verificare l’accesso all’app di cantiere. Per lavorare anche in ufficio serve un utente con i permessi adatti.",
-   "passi": [
-    "Verifica il numero nella scheda della persona e il tipo di accesso necessario.",
-    "Per il cantiere cerca «Dagli l’app». Per l’ufficio usa la creazione utente."
-   ],
-   "verifica": "Controlla destinatario e autorizzazioni prima di condividere il link personale.",
-   "requisiti": "«Dagli l'app» solo per amministratori e solo se non l'ha mai avuta; serve il modulo Personale",
-   "errori": [],
-   "faq": [],
-   "correlate": [],
-   "esempio": "Un nuovo addetto deve compilare rapportini dal telefono. Verifica la sua scheda e i cantieri assegnati. Non usare il link di un collega già attivo.",
-   "attenzione": "Il link vale 14 giorni e una volta sola."
-  }
- },
- {
-  "indice": {
    "id": "guida-542",
    "titolo": "Chi deve ancora finire il corso entro la scadenza?",
    "percorso": "/azienda/corsi",
@@ -1233,33 +1118,6 @@
    "faq": [],
    "correlate": [],
    "esempio": "Stavi seguendo il percorso Amministrazione. Cerca il titolo della lezione successiva e confrontalo con l’ultima che hai completato. L’aiuto della pagina aperta può riguardare un’altra attività."
-  }
- },
- {
-  "indice": {
-   "id": "guida-548",
-   "titolo": "Come faccio a dire a Silvio dove mi trovo",
-   "percorso": "/azienda/guide",
-   "domande": [
-    "Come chiedere all’assistente come svolgere un’operazione sulla pagina aperta?"
-   ],
-   "testo": "Apri la pagina su cui ti serve aiuto e controlla quale schermata vede Silvio. Nella domanda indica che cosa vuoi fare e il punto in cui ti sei fermato.",
-   "faq": [],
-   "principale": true,
-   "verificata": false
-  },
-  "dettaglio": {
-   "risposta": "Apri la pagina su cui ti serve aiuto e controlla quale schermata vede Silvio. Nella domanda indica che cosa vuoi fare e il punto in cui ti sei fermato.",
-   "passi": [
-    "Apri la chat di Silvio dalla pagina interessata.",
-    "Controlla Riferimento e attiva Usa pagina se serve. Descrivi il risultato desiderato."
-   ],
-   "verifica": "Verifica il riferimento prima di inviare la domanda e considera il consumo di crediti.",
-   "requisiti": "Le risposte AI consumano credito AI: importo non verificato",
-   "errori": [],
-   "faq": [],
-   "correlate": [],
-   "esempio": "Vuoi chiarire un costo del cantiere Olmo mentre hai aperto un altro lavoro. Apri Olmo e controlla il riferimento mostrato da Silvio prima di formulare la domanda."
   }
  },
  {
@@ -1322,107 +1180,408 @@
  },
  {
   "indice": {
-   "id": "guida-557",
-   "titolo": "Un tecnico può vedere il mio schermo e come lo fermo",
-   "percorso": "/azienda/assistenza",
+   "id": "guida-169",
+   "titolo": "Come controllo una sostituzione quando parte della merce è già arrivata?",
+   "percorso": "/azienda/ordini",
    "domande": [
-    "Come avviare e interrompere una sessione di assistenza remota?"
+    "Come sostituire un prodotto con uno equivalente?",
+    "Il fornitore propone un articolo alternativo",
+    "Il grossista propone un equivalente per la merce rimasta",
+    "Cambio articolo dopo la prima consegna"
    ],
-   "testo": "Se hai concordato una riunione con l’assistenza, condividi solo la finestra necessaria. Per fermarti usa «Interrompi condivisione» nella riunione e controlla che l’indicatore si spenga. Tieni riservati password e codici di accesso.",
-   "faq": [],
+   "testo": "Se il fornitore cambia codice, separa ciò che hai già ricevuto dai pezzi ancora da consegnare. Prima di accettare il ricambio controlla quantità, unità di misura e prezzo.",
+   "faq": [
+    "Posso cambiare il codice su tutta la riga?"
+   ],
    "principale": true,
    "verificata": false
   },
   "dettaglio": {
-   "risposta": "Se hai concordato una riunione con l’assistenza, condividi solo la finestra necessaria. Per fermarti usa «Interrompi condivisione» nella riunione e controlla che l’indicatore si spenga. Tieni riservati password e codici di accesso.",
+   "risposta": "Se il fornitore cambia codice, separa ciò che hai già ricevuto dai pezzi ancora da consegnare. Prima di accettare il ricambio controlla quantità, unità di misura e prezzo.",
    "passi": [
-    "Apri la chat con il team o cerca la richiamata. Verifica l’identità dell’interlocutore.",
-    "Se concordi una riunione condividi soltanto la finestra necessaria tramite lo strumento della chiamata."
+    "Nella commessa apri «Articoli e Materiali» e scegli «Articoli e misure». Individua il codice originale e confrontalo con la riga dell’ordine al fornitore.",
+    "Controlla «Ordinato», «Ricevuto» e «Da ricevere». Confronta il ricevuto con le bolle. Calcola il residuo solo se le quantità usano la stessa unità.",
+    "Fai confermare al responsabile codice nuovo, quantità residua e prezzo. Verifica separatamente distinta e ordine prima di inviare modifiche al fornitore."
    ],
-   "verifica": "Usa Interrompi condivisione nello strumento della riunione e verifica che l’indicatore sia spento.",
+   "verifica": "Il consegnato resta associato al codice originale e il fabbisogno residuo è conteggiato una sola volta.",
+   "requisiti": "Modifica commesse e acquisti",
    "errori": [],
-   "faq": [],
-   "correlate": [],
-   "esempio": "Hai chiuso la chat ma nella riunione compare ancora l’indicatore di condivisione. Interrompi la condivisione nella riunione e verifica che l’indicatore scompaia prima di aprire altri documenti."
+   "faq": [
+    [
+     "Posso cambiare il codice su tutta la riga?",
+     "Se la riga ha già ricevimenti, verifica prima i movimenti collegati. Se non puoi distinguere la quantità residua, fermati e coinvolgi chi gestisce gli ordini."
+    ]
+   ],
+   "correlate": [
+    "acq-arrivo-parziale",
+    "guida-197"
+   ],
+   "esempio": "Hai ordinato dieci rubinetti e ne hai ricevuti sei. Se il fornitore propone un equivalente per gli altri quattro, conserva codice e consegna dei primi sei. Confronta il residuo dell’ordine con la distinta aggiornata.",
+   "attenzione": "Conserva i riferimenti alle consegne già registrate. Una bolla collegata da sola non dimostra che la merce sia entrata."
+  }
+ },
+ {
+  "indice": {
+   "id": "guida-175",
+   "titolo": "Chi autorizza la spesa dopo la validazione dei materiali?",
+   "percorso": "/azienda/ordini",
+   "domande": [
+    "Chi deve approvarmi l’acquisto?",
+    "Posso ordinare o devo chiedere il via libera",
+    "Chi può dare il via libera alla spesa per un ordine?"
+   ],
+   "testo": "La validazione tecnica riguarda la scelta del materiale. Prima di inviare l’ordine verifica con il responsabile acquisti chi può autorizzare la spesa per quell’importo.",
+   "faq": [
+    "E se la regola tecnica è spenta?"
+   ],
+   "principale": true,
+   "verificata": false
+  },
+  "dettaglio": {
+   "risposta": "La validazione tecnica riguarda la scelta del materiale. Prima di inviare l’ordine verifica con il responsabile acquisti chi può autorizzare la spesa per quell’importo.",
+   "passi": [
+    "Controlla commessa, fornitore, materiali, quantità e totale della bozza. Annota l’importo per cui chiedi il via libera.",
+    "Se hai accesso alle impostazioni, apri «Cantieri» e «Acquisti e materiali». In «Ordini ai fornitori» leggi «Ordina solo i materiali validati dal tecnico» senza cambiare la regola.",
+    "Controlla la delega interna e il limite di spesa con il responsabile. Se manca una conferma, lascia l’ordine in bozza."
+   ],
+   "verifica": "Hai distinto chi verifica il materiale, chi autorizza la spesa e chi può inviare l’ordine.",
+   "requisiti": "Per leggere o cambiare i permessi rivolgiti a un amministratore.",
+   "errori": [],
+   "faq": [
+    [
+     "E se la regola tecnica è spenta?",
+     "Verifica comunque la delega economica. L’interruttore riguarda solo la validazione dei materiali."
+    ]
+   ],
+   "correlate": [
+    "205",
+    "acq-richiesta-non-ordine"
+   ],
+   "esempio": "Il tecnico convalida 40 sacchi. Prima di ordinare, chiedi a chi gestisce gli utenti di controllare «Ruolo e permessi» e cercare «Acquisti». Verifica separatamente chi può autorizzare il prezzo concordato.",
+   "attenzione": "Il pulsante di invio e il permesso «Acquisti» non provano che tu possa impegnare l’azienda."
+  }
+ },
+ {
+  "indice": {
+   "id": "guida-226",
+   "titolo": "Come tengo traccia delle due matricole per un cambio in garanzia?",
+   "percorso": "/azienda/magazzino",
+   "domande": [
+    "Come gestire una sostituzione in garanzia con cambio di matricola?",
+    "In garanzia mi hanno cambiato il pezzo con un altro seriale",
+    "Tracciare vecchio e nuovo seriale del ricambio"
+   ],
+   "testo": "Conserva il numero di serie del pezzo ritirato e quello del ricambio. Annota entrambi nella pratica insieme alla commessa, alla data e al documento del fornitore.",
+   "faq": [
+    "Basta scrivere una nota?"
+   ],
+   "principale": true,
+   "verificata": false
+  },
+  "dettaglio": {
+   "risposta": "Conserva il numero di serie del pezzo ritirato e quello del ricambio. Annota entrambi nella pratica insieme alla commessa, alla data e al documento del fornitore.",
+   "passi": [
+    "In «Magazzino» apri il dettaglio dell’articolo e verifica «Matricole» e «Movimenti». Leggi il codice sul pezzo e confrontalo con il documento di consegna.",
+    "Annota separatamente nella pratica la matricola ritirata e quella consegnata. Specifica quale pezzo rientra, quale esce e per quale cantiere.",
+    "Verifica con il magazziniere i movimenti effettivi. Per un pezzo già posato controlla la procedura di assistenza prima di registrare il rientro."
+   ],
+   "verifica": "Puoi ricostruire la sostituzione dai due numeri di serie e dai documenti, senza sovrascrivere la matricola originale.",
+   "requisiti": "Controlla la disponibilità e lo stato delle matricole.",
+   "errori": [],
+   "faq": [
+    [
+     "Basta scrivere una nota?",
+     "La nota spiega il cambio. Controlla separatamente i movimenti di magazzino e lo stato delle matricole."
+    ]
+   ],
+   "correlate": [
+    "guida-224"
+   ],
+   "attenzione": "Se la destinazione è nel cestino, fermati. Non usare un’altra commessa per completare il movimento.",
+   "esempio": "La pompa P18 rientra dal cantiere e viene sostituita dalla P29. Cerca entrambe le matricole e verifica separatamente il rientro di P18 e la destinazione di P29."
+  }
+ },
+ {
+  "indice": {
+   "id": "guida-539",
+   "titolo": "Come preparo il primo accesso di un dipendente all’app di cantiere?",
+   "percorso": "/azienda/personale",
+   "domande": [
+    "Come attivare il portale personale per un dipendente?",
+    "Come faccio entrare un nuovo operaio dal cellulare",
+    "Come abilito il portale personale di un operaio?"
+   ],
+   "testo": "Apri la scheda della persona e verifica se ha già l’app attiva. Usa «Dagli l’app» per preparare l’accesso al cantiere quando il comando è disponibile.",
+   "faq": [
+    "Se il link non arriva?"
+   ],
+   "principale": true,
+   "verificata": false
+  },
+  "dettaglio": {
+   "risposta": "Apri la scheda della persona e verifica se ha già l’app attiva. Usa «Dagli l’app» per preparare l’accesso al cantiere quando il comando è disponibile.",
+   "passi": [
+    "In «Personale» cerca il dipendente per nome e controlla mansione e recapito. Verifica che la persona debba lavorare dall’app di cantiere.",
+    "Apri la scheda e controlla lo stato dell’accesso. Se è già attivo, verifica se basta reinviare il collegamento. Se è bloccato, chiedi all’amministratore.",
+    "Per il primo accesso seleziona «Dagli l’app». Controlla il destinatario prima di condividere il link con la persona interessata."
+   ],
+   "verifica": "Il dipendente accede con il proprio profilo e vede solo le attività assegnate.",
+   "requisiti": "«Dagli l'app» solo per amministratori e solo se non l'ha mai avuta; serve il modulo Personale",
+   "errori": [],
+   "faq": [
+    [
+     "Se il link non arriva?",
+     "Ricontrolla recapito e stato dell’app prima di inviare un altro invito. Evita di creare una seconda anagrafica."
+    ]
+   ],
+   "correlate": [
+    "1321"
+   ],
+   "esempio": "Un nuovo addetto deve compilare rapportini dal telefono. Verifica la sua scheda e i cantieri assegnati. Non usare il link di un collega già attivo.",
+   "attenzione": "Per l’accesso all’ufficio verifica con l’amministratore la creazione di un utente. Non condividere il collegamento in una chat di gruppo."
+  }
+ },
+ {
+  "indice": {
+   "id": "guida-548",
+   "titolo": "Come spiego a Silvio su quale pagina sto lavorando?",
+   "percorso": "/azienda/guide",
+   "domande": [
+    "Come chiedere all’assistente come svolgere un’operazione sulla pagina aperta?",
+    "Come faccio a chiedere aiuto a Silvio su questa pagina?"
+   ],
+   "testo": "Apri Silvio dalla schermata interessata. Controlla il riferimento nella chat. Se non compare, scrivi tu il percorso e il risultato che cerchi.",
+   "faq": [
+    "Silvio parla di un’altra pagina. Che faccio?"
+   ],
+   "principale": true,
+   "verificata": false
+  },
+  "dettaglio": {
+   "risposta": "Apri Silvio dalla schermata interessata. Controlla il riferimento nella chat. Se non compare, scrivi tu il percorso e il risultato che cerchi.",
+   "passi": [
+    "Apri la pagina e controlla il titolo. Se lavori su una commessa, verifica di aver selezionato quella corretta.",
+    "Apri la chat di Silvio. Se compare «Riferimento», leggi il nome indicato. Se il riferimento è disattivato, scegli «Usa pagina» solo se vuoi condividerlo.",
+    "Descrivi il passaggio che ti blocca e il comando che vedi. Se vuoi solo istruzioni, chiedi esplicitamente di spiegare i passaggi senza modificare dati."
+   ],
+   "verifica": "La risposta riguarda la pagina corretta e i nomi dei comandi coincidono con quelli che vedi.",
+   "requisiti": "Le risposte AI consumano credito AI: importo non verificato",
+   "errori": [],
+   "faq": [
+    [
+     "Silvio parla di un’altra pagina. Che faccio?",
+     "Interrompi la procedura e specifica il percorso nella domanda. Se hai cambiato scheda, verifica di nuovo il riferimento."
+    ]
+   ],
+   "correlate": [
+    "acc-aiuto-persona"
+   ],
+   "esempio": "Vuoi chiarire un costo del cantiere Olmo mentre hai aperto un altro lavoro. Apri Olmo e controlla il riferimento mostrato da Silvio prima di formulare la domanda.",
+   "attenzione": "Silvio può non ricevere il contesto della schermata. Non incollare password o documenti riservati."
+  }
+ },
+ {
+  "indice": {
+   "id": "guida-557",
+   "titolo": "Come interrompo la condivisione dello schermo con l’assistenza?",
+   "percorso": "/azienda/guide",
+   "domande": [
+    "Come avviare e interrompere una sessione di assistenza remota?",
+    "Il supporto vede ancora il desktop dopo la chat?"
+   ],
+   "testo": "Apri lo strumento della chiamata e interrompi la condivisione da lì. Chiudere la chat di assistenza può lasciare visibile lo schermo.",
+   "faq": [
+    "Posso fermarla dalla chat di Edilizia in Cloud?"
+   ],
+   "principale": true,
+   "verificata": false
+  },
+  "dettaglio": {
+   "risposta": "Apri lo strumento della chiamata e interrompi la condivisione da lì. Chiudere la chat di assistenza può lasciare visibile lo schermo.",
+   "passi": [
+    "Prima della sessione verifica chi partecipa. Se devi mostrare un problema, scegli la sola finestra interessata e chiudi le informazioni riservate.",
+    "Per fermarti torna alla finestra della chiamata. Usa il comando che interrompe la condivisione. Il nome dipende dallo strumento usato.",
+    "Controlla che l’indicatore della condivisione sia spento. Se era attivo anche il controllo remoto, revocalo e termina la sessione nello strumento dedicato."
+   ],
+   "verifica": "La condivisione non risulta più attiva e non rimane aperta una sessione di controllo remoto.",
+   "errori": [],
+   "faq": [
+    [
+     "Posso fermarla dalla chat di Edilizia in Cloud?",
+     "Verifica dove hai avviato la condivisione. Il pannello di assistenza permette di contattare il team, ma la sessione esterna ha comandi propri."
+    ]
+   ],
+   "correlate": [
+    "acc-aiuto-persona"
+   ],
+   "esempio": "Hai chiuso la chat ma nella riunione compare ancora l’indicatore di condivisione. Interrompi la condivisione nella riunione e verifica che l’indicatore scompaia prima di aprire altri documenti.",
+   "attenzione": "Se non trovi il comando, termina la riunione e controlla anche l’eventuale applicazione di accesso remoto."
   }
  },
  {
   "indice": {
    "id": "guida-568",
-   "titolo": "Abbiamo vinto e mancano le voci nel nuovo cantiere",
+   "titolo": "Gara vinta, come controllo il computo nella commessa?",
    "percorso": "/azienda/gare",
    "domande": [
-    "Come porto il computo della gara vinta nella commessa?"
+    "Come porto il computo della gara vinta nella commessa?",
+    "Dopo l’aggiudicazione mancano le voci in commessa"
    ],
-   "testo": "La commessa creata dalla gara riprende titolo ed ente o codice. Per ritrovare le voci, importa lo stesso computo nella commessa. Controlla i materiali proposti prima di decidere se creare anche le lavorazioni.",
-   "faq": [],
+   "testo": "Apri la commessa collegata all’esito e confronta le lavorazioni con il computo aggiudicato. Verifica le voci presenti prima di avviare un’altra importazione.",
+   "faq": [
+    "Non vedo «Apri la commessa». Perché?"
+   ],
    "principale": true,
    "verificata": false
   },
   "dettaglio": {
-   "risposta": "La commessa creata dalla gara riprende titolo ed ente o codice. Per ritrovare le voci, importa lo stesso computo nella commessa. Controlla i materiali proposti prima di decidere se creare anche le lavorazioni.",
+   "risposta": "Apri la commessa collegata all’esito e confronta le lavorazioni con il computo aggiudicato. Verifica le voci presenti prima di avviare un’altra importazione.",
    "passi": [
-    "Dall’esito verifica la commessa già creata e recupera la versione aggiudicata del computo.",
-    "Apri Articoli e misure e controlla le opzioni di generazione dal computo."
+    "In «Gare e appalti» apri «Le mie gare» e individua la gara per ente e codice. Recupera la versione aggiudicata del computo.",
+    "Controlla l’esito. Se compare «Apri la commessa», usa quel collegamento. Se manca, verifica con il responsabile se una commessa è già stata creata.",
+    "Confronta le lavorazioni della commessa con le voci aggiudicate. In «Articoli e Materiali» controlla le righe già presenti e annota codici, quantità e unità mancanti."
    ],
-   "verifica": "Confronta quantità e lavorazioni con la gara prima di confermare per evitare doppioni.",
+   "verifica": "Codice della gara, commessa e versione del computo corrispondono. Hai identificato le differenze da correggere.",
    "errori": [],
-   "faq": [],
-   "correlate": [],
-   "esempio": "Nella gara hai 24 lavorazioni. Prima di generare i materiali apri la nuova commessa, verifica quali righe sono già presenti e confronta il file con la versione aggiudicata."
+   "faq": [
+    [
+     "Non vedo «Apri la commessa». Perché?",
+     "Verifica esito, collegamento e permessi con chi gestisce la gara prima di usare «Crea la commessa»."
+    ]
+   ],
+   "correlate": [
+    "1787",
+    "guida-571"
+   ],
+   "esempio": "Nella gara hai 24 lavorazioni. Prima di generare i materiali apri la nuova commessa, verifica quali righe sono già presenti e confronta il file con la versione aggiudicata.",
+   "attenzione": "Se hai già una commessa per la gara, evita di crearne una seconda. Un collegamento alla gara da solo non conferma il trasferimento di tutte le voci."
   }
  },
  {
   "indice": {
    "id": "guida-571",
-   "titolo": "Ho il foglio prezzi del bando e voglio controllare i totali",
+   "titolo": "Come verifico le voci e il totale del computo di gara?",
    "percorso": "/azienda/gare",
    "domande": [
-    "Come importare il computo di gara e verificare le voci?"
+    "Come importare il computo di gara e verificare le voci?",
+    "Foglio del bando con quantità e prezzi da importare"
    ],
-   "testo": "In «Importa computo o elenco prezzi» carica il CSV o il file Excel e scegli «Leggi il file». L’anteprima mostra solo le prime cinque righe. Abbina le colonne e verifica le voci e il totale rispetto al bando.",
-   "faq": [],
+   "testo": "Apri la pratica da «Le mie gare». Se trovi «Computo e offerta economica», puoi controllare il foglio in «Importa computo o elenco prezzi». Se vedi solo il simulatore, verifica con il responsabile quale percorso è attivo.",
+   "faq": [
+    "Perché il totale è diverso?"
+   ],
    "principale": true,
    "verificata": false
   },
   "dettaglio": {
-   "risposta": "In «Importa computo o elenco prezzi» carica il CSV o il file Excel e scegli «Leggi il file». L’anteprima mostra solo le prime cinque righe. Abbina le colonne e verifica le voci e il totale rispetto al bando.",
+   "risposta": "Apri la pratica da «Le mie gare». Se trovi «Computo e offerta economica», puoi controllare il foglio in «Importa computo o elenco prezzi». Se vedi solo il simulatore, verifica con il responsabile quale percorso è attivo.",
    "passi": [
-    "In Computo e offerta economica scegli Importa computo o elenco prezzi.",
-    "Carica il foglio, leggi il file e abbina le colonne verificando il totale ufficiale."
+    "Controlla codice e versione del bando. Prepara un CSV o XLSX con le intestazioni nella prima riga del primo foglio e conserva il totale ufficiale.",
+    "Nel percorso guidato, se disponibile, apri «Computo e offerta economica» e scegli «Importa computo o elenco prezzi». Carica una copia e premi «Leggi il file».",
+    "Abbina descrizione, quantità e prezzo unitario. Verifica le unità di misura e le righe oltre l’anteprima. Confronta il totale con il bando prima di salvare lo scenario."
    ],
-   "verifica": "Controlla anche le righe oltre l’anteprima e verifica lo scenario salvato.",
+   "verifica": "Numero di voci e totale coincidono con la versione ufficiale. Hai escluso intestazioni e subtotali dal conteggio.",
    "errori": [],
-   "faq": [],
-   "correlate": [],
-   "esempio": "Il riepilogo del bando indica 80.000 € e l’importazione ne mostra 78.000 €. Controlla le righe successive alle prime cinque, le colonne quantità e prezzo e gli eventuali subtotali."
+   "faq": [
+    [
+     "Perché il totale è diverso?",
+     "Controlla il foglio selezionato, i separatori decimali, le quantità e gli eventuali subtotali duplicati."
+    ]
+   ],
+   "correlate": [
+    "1787",
+    "guida-572"
+   ],
+   "esempio": "Il riepilogo del bando indica 80.000 € e l’importazione ne mostra 78.000 €. Controlla le righe successive alle prime cinque, le colonne quantità e prezzo e gli eventuali subtotali.",
+   "attenzione": "Se la schermata mostra solo «Prova il ribasso», fermati e verifica la disponibilità dell’importazione. Evita di aprire un preventivo cliente per caricare il bando."
   }
  },
  {
   "indice": {
    "id": "guida-572",
-   "titolo": "Quanto posso scendere senza andare in perdita",
+   "titolo": "Come simulo il ribasso di gara e controllo il margine?",
    "percorso": "/azienda/gare",
    "domande": [
-    "Come simulare un ribasso e controllare il margine residuo?"
+    "Come simulare un ribasso e controllare il margine residuo?",
+    "Quale sconto di gara mi lascia ancora un margine?"
    ],
-   "testo": "Inserisci voci, costi e ribasso in «Nuova simulazione». Dopo il calcolo leggi «Oltre questo ribasso lavori in perdita». Per conoscere il limite che conserva il guadagno desiderato, imposta anche «Quanto vuoi guadagnare (% sull’incasso)».",
-   "faq": [],
+   "testo": "Apri la gara e scegli «Offerta», poi «Economica». In «Prova il ribasso» confronta scenari con gli stessi costi e ribassi diversi.",
+   "faq": [
+    "Lo sconto si applica al totale?"
+   ],
    "principale": true,
    "verificata": false
   },
   "dettaglio": {
-   "risposta": "Inserisci voci, costi e ribasso in «Nuova simulazione». Dopo il calcolo leggi «Oltre questo ribasso lavori in perdita». Per conoscere il limite che conserva il guadagno desiderato, imposta anche «Quanto vuoi guadagnare (% sull’incasso)».",
+   "risposta": "Apri la gara e scegli «Offerta», poi «Economica». In «Prova il ribasso» confronta scenari con gli stessi costi e ribassi diversi.",
    "passi": [
-    "Apri Prova il ribasso e crea una simulazione con voci e costi aggiornati.",
-    "Inserisci il ribasso e calcola lo scenario. Confronta le ipotesi e la soglia di perdita."
+    "In «Le mie gare» apri la gestione della pratica. Seleziona «Offerta» e la busta «Economica». Controlla che la gara sia quella corretta.",
+    "In «Prova il ribasso» scegli «Nuova simulazione» se disponibile. Controlla le voci soggette a ribasso, i costi e gli arrotondamenti. Inserisci il ribasso da valutare.",
+    "Se vuoi registrare la prova, usa «Calcola e salva scenario». Leggi il margine e confrontalo con la soglia interna. Cambia una sola ipotesi alla volta."
    ],
-   "verifica": "Controlla il margine sull’incasso prima di utilizzare il risultato.",
+   "verifica": "Puoi confrontare il margine tra due scenari calcolati con la stessa base di costi.",
    "requisiti": "Solo azienda pilota; vale quanto i costi inseriti",
    "errori": [],
-   "faq": [],
-   "correlate": [],
-   "esempio": "Confronta due scenari con gli stessi costi e ribassi diversi. Prima di scegliere, controlla se il margine sull’incasso rimane sopra l’obiettivo anche nello scenario con lo sconto maggiore."
+   "faq": [
+    [
+     "Lo sconto si applica al totale?",
+     "Controlla quali voci sono ribassabili e quali sono escluse prima di confrontare le offerte."
+    ]
+   ],
+   "correlate": [
+    "1787",
+    "guida-571"
+   ],
+   "esempio": "Confronta due scenari con gli stessi costi e ribassi diversi. Prima di scegliere, controlla se il margine sull’incasso rimane sopra l’obiettivo anche nello scenario con lo sconto maggiore.",
+   "attenzione": "Salvare uno scenario interno non equivale a presentare un’offerta. Verifica sempre le condizioni del bando prima di decidere."
+  }
+ },
+ {
+  "indice": {
+   "id": "costi-commessa-leggere-previsione",
+   "titolo": "Come confronto budget, costi maturati e spese ancora previste?",
+   "percorso": "/azienda/ordini",
+   "domande": [
+    "Dove vedo il costo previsto ed effettivo?",
+    "Che cosa comprende A finire?",
+    "Quanto budget mi rimane?",
+    "Gli ordini aperti sono già compresi?",
+    "Quanto ho impegnato su una voce?",
+    "Che cosa significa da stimare?",
+    "Come controllo lo scostamento a fine lavori?",
+    "Perché il budget ha un trattino?",
+    "Quanto devo ancora spendere per chiudere il cantiere?",
+    "Dove leggo gli impegni e il residuo per voce?"
+   ],
+   "principale": true,
+   "verificata": false,
+   "testo": "Apri «Previsione a fine lavori» nella commessa. Per sapere quanto prevedi di spendere ancora leggi «A finire». Per calcolare quanto rimane del budget sottrai «Ad oggi» da «Budget».",
+   "faq": [
+    "Il budget residuo basta?"
+   ]
+  },
+  "dettaglio": {
+   "esempio": "Nella commessa Giordano i materiali già usati costano 3.639,80 €. Restano 6.713 € di ordini e 10.743,60 € di altri acquisti previsti. In «A finire» trovi la somma, 17.456,60 €. Sommala ai 3.639,80 € già maturati per ottenere il costo finale stimato di 21.096,40 €. Se aggiungi gli ordini una seconda volta, la stima sale per errore a 27.809,40 €.",
+   "requisiti": "Ti serve una commessa con le lavorazioni inserite e il permesso di vedere i costi. Per preparare o modificare una previsione devi anche poter modificare la commessa.",
+   "risposta": "Apri «Previsione a fine lavori» nella commessa. Per sapere quanto prevedi di spendere ancora leggi «A finire». Per calcolare quanto rimane del budget sottrai «Ad oggi» da «Budget».",
+   "passi": [
+    "Apri la commessa da computer. In «Economia, Pagamenti e SAL» scegli «Margini e costi» e scorri fino a «Previsione a fine lavori».",
+    "Scegli una categoria di costo. Confronta «Budget» e «Ad oggi», poi apri la voce e verifica quanto è già coperto da ordini e contratti.",
+    "Leggi «A finire». Se tutte le stime sono presenti, somma «Ad oggi» e «A finire» e confronta il risultato con «Finale»."
+   ],
+   "attenzione": "Evita di sommare due volte gli ordini. Se manca una stima, una cella vuota non significa zero.",
+   "verifica": "Per la stessa voce sai distinguere la quota di budget rimasta dalla spesa ancora prevista.",
+   "faq": [
+    [
+     "Il budget residuo basta?",
+     "Confrontalo con «A finire». Se la spesa prevista supera il residuo, verifica lo scostamento e le stime mancanti."
+    ]
+   ],
+   "errori": [],
+   "correlate": [
+    "guida-137",
+    "comm-quanto-costera"
+   ]
   }
  }
 ]

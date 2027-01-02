@@ -71,6 +71,7 @@ beforeEach(() => {
   state.db.tabelle.profiles = [{ id: "u1", company_id: "c1" }];
   state.db.tabelle.companies = [{ id: "c1", name: "Impresa QA" }];
   state.db.rpcs.has_permission_for_company = () => true;
+  state.db.rpcs.authorization_firma_action_check = () => true;
   Object.assign(state.db, { storage: { from: (bucket: string) => ({
     download: async (file: string) => {
       const bytes = files.get(`${bucket}/${file}`);
@@ -96,7 +97,7 @@ function project(copy: boolean) {
   input.cliente.nome = copy ? "Cliente copia QA" : "Cliente originale QA";
   const html = renderFvPdfHtml(input);
   files.set(`fv-progetti/c1/${id}/vendita.html`, new TextEncoder().encode(html));
-  state.db.tabelle.fv_progetti = [{ id, company_id: "c1", numero: input.progetto.numero, stato: "bozza", pdf_vendita_url: `c1/${id}/vendita.html` }];
+  state.db.tabelle.fv_progetti = [{ id, company_id: "c1", numero: input.progetto.numero, stato: "bozza", annullato: false, pdf_vendita_url: `c1/${id}/vendita.html` }];
   return id;
 }
 async function request(id: string) {
@@ -113,6 +114,12 @@ function paginePreventivo(id: string) {
 }
 
 describe.runIf(enabled)("Firma FV: gestori veri, Chromium vero, storage e invii simulati", () => {
+  it.each([false, null])("se il controllo firma restituisce %s non invia nulla", async (consentita) => {
+    state.db.rpcs.authorization_firma_action_check = () => consentita;
+    expect((await request(project(false))).status).toBe(consentita === false ? 403 : 503);
+    expect(state.db.tabelle.signature_requests ?? []).toHaveLength(0);
+    expect(state.email).not.toHaveBeenCalled();
+  });
   it("il solo accesso in lettura all'azienda non autorizza l'invio neppure chiamando direttamente la funzione", async () => {
     const id = project(false);
     state.db.rpcs.has_permission_for_company = () => false;

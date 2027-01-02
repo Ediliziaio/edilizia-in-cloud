@@ -1,5 +1,5 @@
 {
- "_perche": "Guide nuove confrontate una per una col codice il 31/12/2026. Le altre restano solo nel catalogo di prova: manca una prova in demo o la funzione è riservata alle aziende pilota.",
+ "_perche": "Guide di formazione confrontate con le schermate e il codice. Le procedure condizionali indicano cosa verificare quando manca il comando. La presenza di una guida non attiva la funzione.",
  "id": [
   "guida-004",
   "guida-045",
@@ -41,6 +41,16 @@
   "guida-542",
   "guida-543",
   "guida-549",
-  "guida-551"
+  "guida-551",
+  "costi-commessa-leggere-previsione",
+  "guida-169",
+  "guida-175",
+  "guida-226",
+  "guida-539",
+  "guida-548",
+  "guida-557",
+  "guida-568",
+  "guida-571",
+  "guida-572"
  ]
 }

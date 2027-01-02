@@ -29,6 +29,8 @@ await build({
   minify: true,
   format: "esm",
   platform: "node",
+  // Il renderer PDF non esporta XLSX. Evita di risolvere anche il client S3 opzionale di unzipper.
+  external: ["exceljs"],
   target: "es2022",
   absWorkingDir: EIC,
   tsconfig: path.join(EIC, "tsconfig.app.json"),

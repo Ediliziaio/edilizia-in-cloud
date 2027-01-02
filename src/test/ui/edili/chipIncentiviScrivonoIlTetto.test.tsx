@@ -87,8 +87,13 @@ describe.each(MODULI)("chip degli incentivi: $modulo", ({ Step, ha36 }) => {
     expect(onChange).toHaveBeenCalledWith("massimale_detrazione", 96_000);
   });
 
-  it.runIf(ha36)("«Altre abitazioni 36%» scrive il 36% e il tetto di 96.000 €", () => {
+  it(ha36 ? "«Altre abitazioni 36%» scrive il 36% e il tetto di 96.000 €" : "non propone il 36% dove non è previsto", () => {
     const onChange = monta();
+    if (!ha36) {
+      expect(screen.queryByRole("button", { name: /36%/ })).toBeNull();
+      expect(onChange).not.toHaveBeenCalled();
+      return;
+    }
     fireEvent.click(screen.getByRole("button", { name: "Altre abitazioni 36%" }));
     expect(onChange).toHaveBeenCalledWith("detrazione_pct", 36);
     expect(onChange).toHaveBeenCalledWith("massimale_detrazione", 96_000);

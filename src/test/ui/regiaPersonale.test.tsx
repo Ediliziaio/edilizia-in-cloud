@@ -158,3 +158,14 @@ it("chi è senza orario si vede sempre, e la riga porta dove si assegna a tutti 
   mostra(<TabRegiaHr onNavigate={vai} />);
   expect(await screen.findByText("Senza orario di lavoro: non risultano presenti")).toBeTruthy();
 });
+
+it("monta il registro e il suo caricamento solo quando si aprono le ultime modifiche", async () => {
+  mostra(<TabRegiaHr />);
+  const summary = screen.getByText("Ultime modifiche");
+  const pannello = summary.closest("details")!;
+  expect(pannello.childElementCount).toBe(1);
+  fireEvent.click(summary);
+  await within(pannello).findByText("Nessuna modifica registrata.");
+  fireEvent.click(summary);
+  await waitFor(() => expect(pannello.childElementCount).toBe(1));
+});
