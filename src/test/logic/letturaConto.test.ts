@@ -104,3 +104,29 @@ it("lo stato di invio allo SDI non blocca il conto neanche se il servizio è in 
     client.clear();
   }
 });
+
+it("con 10.000 letture in cache segue anche le nuove fonti senza ripercorrere l'intera cache", async () => {
+  const { osservaConto } = await import("@/lib/orders/statoLetturaConto");
+  const { vi } = await import("vitest");
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  for (let i = 0; i < 10_000; i++) client.setQueryData(["order-items", String(i)], i);
+  const conto = osservaConto(client, "o", "c");
+  const stop = conto.subscribe(() => {});
+  const tutte = vi.spyOn(client.getQueryCache(), "getAll");
+  const queryKey = ["order-items", "o"];
+  const observer = new QueryObserver(client, { queryKey, initialData: 1, staleTime: Infinity });
+  const off = observer.subscribe(() => {});
+  const fonte = client.getQueryCache().get(observer.getCurrentQuery().queryHash)!;
+  fonte.invalidate();
+  for (let i = 0; i < 100; i++) expect(conto.stato()).toBe("attesa");
+  client.setQueryData(queryKey, 2);
+  expect(conto.stato()).toBe("pronto");
+  fonte.invalidate();
+  off();
+  expect(conto.stato()).toBe("pronto");
+  client.getQueryCache().remove(fonte);
+  expect(tutte).not.toHaveBeenCalled();
+  tutte.mockRestore();
+  stop();
+  client.clear();
+});

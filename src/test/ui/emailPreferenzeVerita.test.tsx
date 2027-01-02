@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 type Riga = Record<string, unknown>;
 
 const db = vi.hoisted(() => ({
+  azienda: "azienda-1",
   prefs: null as Record<string, unknown> | null,
   domini: [] as Array<Record<string, unknown>>,
   upserts: [] as Array<Record<string, unknown>>,
@@ -31,7 +32,7 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(
 vi.mock("sonner", () => ({ toast }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => permessi }));
 vi.mock("@/contexts/ActionPermissionsContext", () => ({ useActionPermissions: () => ({ decide: (id:string,legacy:boolean) => ({allowed:db.actions[id]??legacy,reason:"legacy"}) }) }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: db.azienda } }) }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: async (name:string,args:{_company:string;_patch:Riga}) => {
@@ -91,6 +92,7 @@ const senzaBarra = () => expect(screen.queryByRole("button", { name: /Salva pref
 const SOLO_LETTURA = /Stai solo consultando: per cambiare mittente e aspetto serve il permesso «Email Marketing»/;
 
 beforeEach(() => {
+  db.azienda = "azienda-1";
   db.prefs = salvate();
   db.domini = [];
   db.upserts.length = 0;
@@ -317,4 +319,16 @@ describe("testi veri e ordine", () => {
     const link = screen.getAllByRole("link", { name: "Dominio" })[0];
     expect(link?.getAttribute("href")).toBe("/azienda/impostazioni/dominio-email");
   });
+});
+
+it("il cambio di azienda scarta la bozza del mittente precedente", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const vista = () => <QueryClientProvider client={client}><MemoryRouter><SettingsEmailPreferences /></MemoryRouter></QueryClientProvider>;
+  const { rerender } = render(vista());
+  fireEvent.change(await screen.findByLabelText("Nome che vede il cliente"), { target: { value: "Bozza precedente" } });
+  db.azienda = "azienda-2";
+  db.prefs = { ...salvate(), company_id: db.azienda, sender_name: "Altra azienda" };
+  rerender(vista());
+  expect(await screen.findByLabelText("Nome che vede il cliente")).toHaveValue("Altra azienda");
+  expect(salva()).toBeDisabled();
 });

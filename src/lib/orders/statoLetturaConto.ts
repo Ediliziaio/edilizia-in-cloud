@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { Query, QueryClient } from "@tanstack/react-query";
 
 const fontiOrdine = new Set(["order-economics-canonical", "order-economics-vehicles",
   "oes-employees", "oes-external-teams", "oes-errors", "oes-salespeople", "merce-da-fatturare",
@@ -20,9 +20,13 @@ export function fonteConto(k: readonly unknown[], ordine: string, azienda: strin
 // Nella coda finanziaria può non esserci alcuna richiesta in volo tra due letture.
 // Contano anche le fonti invalidate e in attesa, mai quelle di un'altra scheda.
 export function statoLetturaConto(client: QueryClient, ordine: string, azienda: string) {
+  return statoFonti(client.getQueryCache().getAll().filter(q => fonteConto(q.queryKey, ordine, azienda)));
+}
+
+function statoFonti(fonti: Iterable<Query>) {
   let attesa = false;
-  for (const q of client.getQueryCache().getAll()) {
-    if (!fonteConto(q.queryKey, ordine, azienda) || !q.isActive()) continue;
+  for (const q of fonti) {
+    if (!q.isActive()) continue;
     const s = q.state;
     if (s.fetchStatus === "paused") return "offline";
     if (s.status === "error" && s.fetchStatus === "idle") return "errore";
@@ -34,3 +38,27 @@ export function statoLetturaConto(client: QueryClient, ordine: string, azienda: 
 }
 
 export type StatoLetturaConto = ReturnType<typeof statoLetturaConto>;
+
+// Una sola scansione alla sottoscrizione. Durante le riletture seriali React
+// chiede molte volte lo stato, anche con migliaia di altre schede in cache.
+export function osservaConto(client: QueryClient, ordine: string, azienda: string) {
+  const cache = client.getQueryCache();
+  const fonti = new Set<Query>();
+  let attivo = false;
+  return {
+    stato: () => attivo ? statoFonti(fonti) : statoLetturaConto(client, ordine, azienda),
+    subscribe(notify: () => void) {
+      for (const q of cache.getAll()) if (fonteConto(q.queryKey, ordine, azienda)) fonti.add(q);
+      attivo = true;
+      const stop = cache.subscribe(event => {
+        if (event.type === "observerResultsUpdated") return;
+        const q = event.query;
+        if (event.type === "added" && fonteConto(q.queryKey, ordine, azienda)) fonti.add(q);
+        if (!fonti.has(q)) return;
+        if (event.type === "removed") fonti.delete(q);
+        notify();
+      });
+      return () => { stop(); attivo = false; fonti.clear(); };
+    },
+  };
+}
