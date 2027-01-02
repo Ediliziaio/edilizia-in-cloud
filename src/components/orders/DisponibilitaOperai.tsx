@@ -39,6 +39,9 @@ export function DisponibilitaOperai({ chiave, leggi, persone, nomi, giorni, dal,
           <Button type="button" variant="outline" size="sm" onClick={() => void ricerca.refetch()}>{t("Riprova")}</Button>
         </div> : <>
           <p className="text-xs text-muted-foreground">{t("Considera le commesse e le assenze approvate visibili al tuo profilo. Usa l’orario della scheda personale oppure 8 h/giorno come riferimento.")}</p>
+          {!!ricerca.data.senzaProfiloAttivo?.length && <p className="text-xs text-muted-foreground">
+            {t("Verifica il collegamento al profilo attivo in Personale e HR per {nomi}.", {nomi: ricerca.data.senzaProfiloAttivo.map(id => nomi.get(id) ?? t("Operaio")).join(", ")})}
+          </p>}
           {ricerca.data.assenzeVerificate !== true && <p role="status" className="text-xs font-medium text-orange-800 dark:text-orange-300">{t("Verifica delle assenze incompleta. Controlla il calendario del personale.")}</p>}
           {!ricerca.data.assegnazioniVerificate && <p role="status" className="text-xs font-medium text-orange-800 dark:text-orange-300">{t("La lettura delle assegnazioni è parziale. Verifica gli impegni prima di confermare.")}</p>}
           <div className="divide-y rounded-lg border">

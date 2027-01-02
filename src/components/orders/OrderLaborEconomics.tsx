@@ -78,8 +78,17 @@ export function OrderLaborEconomics({ orderId, piano }: { orderId: string; piano
   const aperto = dettaglio ? diCedolino(dettaglio) : null;
   const personaAperta = dettaglio ? internal.people.find((p) => p.id === dettaglio) ?? null : null;
   const scostamento = attesaPiano || internal.budget == null || internal.cost == null || incomplete || internal.hours === 0 ? "—" : formatCurrency(internal.cost - internal.budget);
-  const tariffa = (p: Persona) => !readRates ? t("Riservata") : p.rate?.amount == null ? t("Da impostare") : `${money(p.rate.amount)} / h`;
-  const notaTariffa = (p: Persona) => p.rate && p.rate.source !== "manuale" ? (p.rate.source === "calcolato" ? t("Tariffa calcolata dal lordo") : t("Tariffa non determinabile")) : null;
+  // Nei piani senza incarico non è stata letta la tariffa corrente della scheda.
+  // Se i piani hanno prezzi diversi, la media è ponderata sulle ore.
+  const mediaPiano = (p: Persona) => p.rate?.amount == null && piano?.nomiPiano?.has(p.id)
+    && p.plannedHours && p.budget ? p.budget / p.plannedHours : null;
+  const prezzo = (p: Persona) => p.rate?.amount ?? mediaPiano(p);
+  const tariffa = (p: Persona) => {
+    const valore = prezzo(p);
+    return !readRates ? t("Riservata") : valore == null ? t("Da impostare") : `${money(valore)} / h`;
+  };
+  const notaTariffa = (p: Persona) => mediaPiano(p) != null ? t("Media prevista")
+    : p.rate && p.rate.source !== "manuale" ? (p.rate.source === "calcolato" ? t("Tariffa calcolata dal lordo") : t("Tariffa non determinabile")) : null;
   const oltre = internal.people.filter((p) => p.overBudget).length;
   const senzaCosto = internal.people.filter((p) => p.unpriced).length;
   const persone = internal.people.filter((p) => p.name.toLocaleLowerCase("it").includes(ricerca.trim().toLocaleLowerCase("it"))
@@ -93,8 +102,9 @@ export function OrderLaborEconomics({ orderId, piano }: { orderId: string; piano
       </span>
     ) },
     { titolo: t("Ore"), chiave: "ore", destra: true, totale: (v) => hours(sommaColonna(v, (p) => p.hours)), valore: (p) => p.hours, cella: (p) => <>{hours(p.hours)}{p.plannedHours != null && <span className="ml-1 text-xs text-muted-foreground">{t("su {ore}", { ore: hours(p.plannedHours) })}</span>}</> },
-    { titolo: t("Tariffa scheda"), chiave: "tariffa", destra: true, valore: (p) => p.rate?.amount ?? null, cella: (p) => {
+    { titolo: t("Tariffa oraria"), chiave: "tariffa", destra: true, valore: prezzo, cella: (p) => {
       const nota = notaTariffa(p);
+      if (mediaPiano(p) != null) return <span>{tariffa(p)}<small className="block text-xs text-muted-foreground">{nota}</small></span>;
       // Una riga per persona: la nota solo se la tariffa non è quella scritta sulla scheda, in breve e intera al passaggio del mouse.
       return <span title={nota ?? undefined}>{tariffa(p)}{nota && <><span className="ml-0.5 text-amber-700" aria-hidden="true">*</span><span className="sr-only"> {nota}</span></>}</span>;
     } },
@@ -171,7 +181,7 @@ export function OrderLaborEconomics({ orderId, piano }: { orderId: string; piano
           </DialogHeader>
           <NumeriCosti etichetta={t("Ore e costo di {nome}", { nome: personaAperta.name })} voci={[
             { titolo: t("Ore"), valore: hours(personaAperta.hours), nota: personaAperta.plannedHours != null ? t("su {ore}", { ore: hours(personaAperta.plannedHours) }) : undefined },
-            { titolo: t("Tariffa scheda"), valore: tariffa(personaAperta), nota: notaTariffa(personaAperta) ?? undefined },
+            { titolo: mediaPiano(personaAperta) != null ? t("Tariffa pianificata") : t("Tariffa scheda"), valore: tariffa(personaAperta), nota: notaTariffa(personaAperta) ?? undefined },
             { titolo: t("Media registrata"), valore: personaAperta.averageRate == null || personaAperta.unpriced ? "—" : `${money(personaAperta.averageRate)} / h` },
             { titolo: t("Costo registrato"), valore: personaAperta.unpriced ? t("Da completare") : money(personaAperta.cost) },
             { titolo: t("Budget"), valore: personaAperta.budget == null ? "—" : money(personaAperta.budget), tono: personaAperta.overBudget ? "rosso" : undefined },

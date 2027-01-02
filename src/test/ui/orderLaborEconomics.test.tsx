@@ -139,3 +139,17 @@ describe("Manodopera in Fatture e costi", () => {
 });
 
 it("rapportini in attesa non mostrano uno scostamento completo",()=>{const s=state();s.pendingReports.data=1;mocks.read.mockReturnValue(s);view();expect(screen.getByText(/Rapportini in attesa: 1/)).toBeInTheDocument();expect(screen.getByText("Scostamento dal budget").closest(".dato")).toHaveTextContent("—");});
+
+it("distingue la tariffa prevista dalla scheda per una persona ancora senza incarico", () => {
+  const piano = {
+    nomiPiano: new Map([["sim","SIM Operaio 1"]]),
+    pianiManodopera: new Map([["fase",{ore:60,costo:1920,incompleto:false,
+      orePerPersona:new Map([["sim",60]]),costoPerPersona:new Map([["sim",1920]])}]]),
+  } as unknown as React.ComponentProps<typeof OrderLaborEconomics>["piano"];
+  render(<MemoryRouter><OrderLaborEconomics orderId="order" piano={piano} /></MemoryRouter>);
+  const riga = screen.getByText("SIM Operaio 1").closest("tr")!;
+  expect(riga).toHaveTextContent("32,00 € / h");
+  expect(riga).toHaveTextContent("Media prevista");
+  expect(riga).not.toHaveTextContent("Da impostare");
+  expect(riga).toHaveTextContent("1.920,00 €");
+});
