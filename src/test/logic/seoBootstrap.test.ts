@@ -22,3 +22,14 @@ it("reuses prerendered SEO tags across repeated bootstrap runs", () => {
   expect(document.querySelectorAll('meta[property="og:url"]')).toHaveLength(1);
   expect(document.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.content).toBe(canonical[0].href);
 });
+
+it("allinea i titoli social e il canonical della pagina iniziale anche senza JavaScript", () => {
+  const page = new DOMParser().parseFromString(source, "text/html");
+  expect(page.title).toBeTruthy();
+  for (const tag of ['meta[property="og:title"]', 'meta[name="twitter:title"]']) {
+    expect(page.querySelectorAll(tag)).toHaveLength(1);
+    expect(page.querySelector<HTMLMetaElement>(tag)?.content).toBe(page.title);
+  }
+  expect(page.querySelectorAll('link[rel="canonical"]')).toHaveLength(1);
+  expect(page.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe("https://www.ediliziaincloud.com/");
+});

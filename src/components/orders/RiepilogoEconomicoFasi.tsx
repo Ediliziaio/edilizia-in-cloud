@@ -1,3 +1,4 @@
+import { OfficeSelect } from "./OfficeSelect";
 import { useState } from "react";
 import { controlloFase } from "@/lib/orders/baseMargine";
 import { cn } from "@/lib/utils";
@@ -105,11 +106,12 @@ export function RiepilogoEconomicoFasi({
         {avvisi.length > 0 && <span className="text-amber-800 dark:text-amber-300">{tr("Da verificare")} · {avvisi.length}</span>}
       </summary>
       {vedeCosti && <div className="border-t p-3 text-xs">
-        <label>{tr("Costi e impegni")} − {tr("Avanzamento")} ≥ {" "}
-          <select className="min-h-9 rounded border bg-background px-2" value={soglia} onChange={event => impostaSoglia(Number(event.target.value))}>
-            {[10, 20, 30, 50].map(n => <option key={n} value={n}>{n} {tr("punti percentuali")}</option>)}
-          </select>
-        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <span>{tr("Costi e impegni")} − {tr("Avanzamento")} ≥</span>
+          <OfficeSelect label={tr("Costi e impegni")+" − "+tr("Avanzamento")+" ≥"} className="min-h-9 w-auto"
+            value={String(soglia)} onValueChange={v=>impostaSoglia(Number(v))}
+            options={[10,20,30,50].map(n=>({value:String(n),label:n+" "+tr("punti percentuali")}))} />
+        </div>
         {avvisi.map(r => <p key={r.f.id} className="mt-2 text-amber-800 dark:text-amber-300">
           <b>{r.f.name}</b> · {tr("Costi e impegni")} {pct(r.spesaPct)} · {tr("Avanzamento")} {pct(r.avanzamento)} · {tr("Budget residuo")} {eur.format(r.residuo)}
         </p>)}

@@ -1,0 +1,1134 @@
+472 In «Azioni» scegli «Prendi in carico» se la verifica è libera. Se ha già un responsabile, concorda il passaggio con il collega prima di premere «Riassegna a me».
+473 Filtra «Materiali» per «Scadute». Controlla fornitore e numero d’ordine, poi usa «Copia sollecito». Prima di inviare il messaggio, rileggi il testo nel canale scelto.
+474 Dopo aver corretto il documento, torna in «Eccezioni» e cerca la verifica tra le «Chiuse». Confronta il titolo e il riferimento alla fattura o alla commessa.
+475 Nel riepilogo degli ultimi 30 giorni apri «Collegamenti fatti dalle regole». Leggi «Da soli» per gli abbinamenti automatici e «Confermati» per quelli che hanno richiesto una conferma.
+476 In «Banca: differenza ammessa» indica lo scarto in euro che accetti tra bonifico e fattura. Prima di salvare ricontrolla tutte le soglie, perché valgono per l’intera azienda.
+477 Confronta ordine e fattura nella stessa unità di misura. In «Acquisti: quantità» inserisci la percentuale di scarto accettabile. Per il 2% scrivi 2.
+478 Confronta il prezzo di una sola unità con quello dell’ordine. In «Acquisti: prezzo» imposta lo scarto percentuale ammesso e ricontrolla le altre soglie prima di salvare.
+479 Calcola lo scarto su una singola riga. In «Acquisti: arrotondamento di riga» indicalo in centesimi. Per una differenza di 0,02 € scrivi 2.
+480 In «Assistenti AI» apri la scheda ChatGPT e scegli «Collega». Copia l’indirizzo del collegamento web e usalo nella configurazione di ChatGPT. Verifica azienda e permessi prima di autorizzare.
+481 In «Gestisci» apri «Prova in sola lettura» e copia il messaggio in ChatGPT. Confronta l’azienda indicata nella risposta con quella selezionata nel gestionale.
+482 Dalla scheda ChatGPT scegli «Gestisci» e «Ricollega o modifica i permessi». Riconnetti il collegamento e controlla i permessi proposti prima di premere «Autorizza».
+483 Nella scheda ChatGPT espandi «Accessi aziendali e dipendenti». Identifica l’accesso da interrompere e scegli «Revoca» sulla sua riga.
+484 Apri «Collega» nella scheda Claude e copia l’indirizzo. In Claude apri le impostazioni e usa quell’indirizzo per configurare il collegamento all’azienda.
+485 Copia il messaggio di «Prova in sola lettura» dalla scheda Claude. Invialo a Claude e verifica che la risposta riporti l’azienda e il livello di accesso attesi.
+486 Apri «Gestisci» nella scheda Claude. Da «Ricollega o modifica i permessi» avvia la riconnessione e rileggi l’elenco delle autorizzazioni prima di confermare.
+487 In «Accessi aziendali e dipendenti» cerca il collegamento Claude tra quelli attivi. Controlla a chi appartiene e usa «Revoca» solo sulla riga interessata.
+488 Se vedi la scheda Gemini, controlla prima i requisiti indicati per il tuo account. Poi scegli «Collega» e copia l’indirizzo da usare nelle impostazioni di Gemini.
+489 Nella scheda Gemini apri «Gestisci» e copia la «Prova in sola lettura». Chiedi a Gemini di eseguirla e verifica il nome dell’azienda prima di consultare i dati.
+490 Per cambiare i permessi apri la scheda Gemini e scegli «Ricollega o modifica i permessi». In Gemini riconnetti l’account e verifica gli accessi prima di autorizzarli.
+491 Apri la scheda Gemini ed espandi «Accessi aziendali e dipendenti». Individua l’utente e il collegamento corretti prima di premere «Revoca».
+492 Nella scheda Claude confronta nome e ultimo utilizzo della chiave in «Collegamenti attivi». Se la revochi, tutti i computer che la usano perdono l’accesso.
+493 Nella scheda «Google Business Profile» scegli «Collega». Usa l’account Google che gestisce la sede dell’impresa e verifica quale profilo stai autorizzando.
+494 In «Gestisci» controlla l’account Google collegato. Apri «Scegli la scheda Google Business» e confronta nome e indirizzo della sede prima di confermare.
+495 Leggi «Ultima sincronizzazione» nella scheda Google Business Profile. Premi «Sincronizza ora» una volta e attendi «Sincronizzazione completata» prima di controllare le recensioni.
+496 Per fermare gli aggiornamenti apri «Gestisci» e scegli «Scollega Google Business Profile». Controlla la scheda interessata nella finestra di conferma prima di procedere.
+497 Apri «Collega Google Ads» e scegli l’account Google autorizzato a gestire le campagne. Verifica che l’account selezionato sia quello dell’impresa.
+498 In «Seleziona account» distingui l’account pubblicitario dell’impresa dall’account gestore dell’agenzia. Controlla entrambi i riferimenti in «Manager Account (MCC)» prima di confermare.
+499 Nella scheda Google Ads controlla «Ultima sync». Per aggiornare i dati premi «Sincronizza campagne» e attendi «Sync completata».
+500 Apri «Google Ads» e scegli «Scollega Google Ads». Rileggi l’account indicato nella finestra. Se è quello da disconnettere, conferma con «Scollega».
+501 In «Facebook e Instagram» scegli «Collega con Facebook». Seleziona le pagine e l’account pubblicitario, poi verifica i «Moduli lead» prima di salvare il riepilogo.
+502 Se la connessione Meta è attiva, apri «Gestisci» e cerca «Aggiorna permessi». Se richiede una riconnessione, scegli «Ricollega con Facebook» e ricontrolla le pagine abilitate.
+503 In «Facebook e Instagram» apri il «Registro» e controlla «Lead in coda». Scegli «Tutti gli stati», aggiorna e leggi stato e tentativi della richiesta che cerchi.
+504 Prima di disconnettere Meta verifica l’azienda aperta, le pagine e l’account nel «Riepilogo». Se uno dei riferimenti è diverso da quello atteso, scegli «Annulla».
+505 Apri «Pagine» e seleziona quelle dell’impresa. Controlla i nomi nel «Riepilogo» prima di premere «Salva e chiudi».
+506 In «Pubblicità» identifica l’account che gestisce le campagne. Controlla che l’account contrassegnato come «Scelto» corrisponda a quello nel «Riepilogo».
+507 In «Moduli lead» trova il modulo della pagina corretta. Apri «Mappa i campi», salva le corrispondenze e verifica che il modulo compaia tra gli «Attivi».
+508 In «Moduli lead» filtra per «Attivi». Disattiva solo il modulo della campagna interessata e attendi «Modulo aggiornato». Verifica che gli altri moduli siano ancora attivi.
+509 Su un modulo già mappato scegli «Importa lead storici». Se ti interessano solo le richieste recenti, seleziona «Da una data» e verifica il giorno prima di avviare l’importazione.
+510 In «Mappa i campi» leggi ogni coppia «Campo modulo (Meta)» e «Campo CRM». Correggi le destinazioni proposte e scegli «Non mappare» per le risposte che vuoi escludere.
+511 In «Riepilogo» controlla pagina e moduli attivi. Con «Fai una prova» scegli il modulo e invia un lead di test. Apri il contatto creato per controllare i campi ricevuti.
+512 In «Messaggi e calendari» apri WhatsApp Business e vai in «Numeri». Controlla lo stato della linea del reparto interessato, distinguendo il numero commerciale da quello di cantiere.
+513 Verifica reparto e numero completo prima di scegliere «Rimuovi numero». Se devi solo rinnovare le autorizzazioni, usa «Ricollega» e lascia attiva la linea.
+514 Premi «Collega numero». Quando compare «In attesa di scansione», apri «Dispositivi collegati» in WhatsApp sul telefono del reparto e inquadra il QR.
+515 Premi «Verifica stato» e leggi «Ultimo segnale». Se compare «Connesso» il telefono è già collegato. Ripeti la scansione solo se viene richiesta.
+516 In «Numeri» scegli una linea «Connessa». Apri «Messaggio di prova» e usa un recapito di test con prefisso internazionale. Il destinatario riceverà un messaggio reale.
+517 In «Nuovi messaggi ai contatti» scegli tra «WhatsApp Business» e «WhatsApp QR Code». Riapri il pannello per verificare la scelta predefinita.
+518 Dalla scheda del numero connesso apri «Apri conversazioni». Controlla il filtro «Numero aziendale» e scegli «Tutte» per tornare alla vista completa.
+519 Prima di scollegare il telefono, controlla quale linea usi per i nuovi messaggi. Seleziona «Scollega» sul numero corretto e rileggilo nella conferma.
+520 In «Caselle email» scegli «Collega la tua». Nel tuo profilo aggiungi una casella Gmail e verifica l’indirizzo nella finestra di Google prima di autorizzare.
+521 Da «Il mio profilo» apri «Email» e scegli «Collega una casella». Seleziona Outlook e verifica l’account Microsoft con cui stai entrando.
+522 Per una casella personalizzata scegli «Altra casella email». Usa i dati del gestore per configurare IMAP per la posta in arrivo e SMTP per quella in uscita.
+523 Apri «Dominio e consegna» e consulta «Caselle». La dicitura «(tu)» identifica la tua casella. Leggi lo stato accanto a ciascun indirizzo per individuare quelli da controllare.
+524 Cerca il tuo indirizzo in «Caselle». Se vedi «Posta ferma», prova «Controlla adesso». Usa «Riconnetti» se devi rinnovare l’accesso.
+525 In «Calendari» scegli «Collega il tuo». Prima di collegare Google Calendar verifica cosa mostri ai colleghi e scegli l’opzione che nasconde i titoli degli appuntamenti.
+526 Apri «Outlook Calendar» e premi «Collega». Dopo l’accesso con Microsoft controlla «Calendari da sincronizzare» e seleziona quelli che ti servono.
+527 Per Apple Calendar genera una password specifica per l’app nelle impostazioni del tuo account Apple. Usala nel modulo che si apre con «Collega».
+528 In «Messaggi e calendari» apri «Calendari». Guarda quali collegamenti sono già presenti e quali riportano «Da collegare» prima di aggiungerne uno.
+529 Da «Calendari» apri il collegamento interessato. Se vedi «Ricollega», torna in «Mio profilo» e rinnova l’accesso con lo stesso account.
+530 Apri «Dominio e consegna», seleziona il dominio di invio e premi «Ricontrolla». Leggi «Rischio spam» al termine della verifica.
+531 Da «GPS dei furgoni» premi «Collega» e scegli Webfleet in «Programma del GPS». Distingui il nome dell’account aziendale dal nome utente.
+532 Scegli Geotab in «Programma del GPS». Nel campo «Archivio (database)» inserisci il nome dell’archivio della flotta a cui appartiene l’utente.
+533 In «GPS dei furgoni» apri «Da sistemare». Confronta la targa segnalata con quella registrata in «Manodopera e Mezzi» prima di modificare la scheda.
+534 Nella scheda «GPS dei furgoni» apri il collegamento attivo. Controlla quale flotta stai per disconnettere prima di confermare «Scollega».
+535 Apri «Pedaggi» dalla scheda Telepass, scegli il mese e controlla «File caricati». Se il periodo è già presente, verifica il file prima di importarlo di nuovo.
+536 Da «Carte carburante» apri «Carburante» e scegli il mese dell’estratto. Confronta i file già caricati prima di aggiungere quello della carta.
+537 Nella scheda Google Drive cerca «Collega Google Drive». Se leggi «In arrivo», il collegamento non è ancora disponibile in questa schermata.
+538 In Google Drive apri «Gestisci» e leggi «Cosa copiare». Usa «Apri la cartella» per confrontare la selezione con i documenti presenti nella destinazione.
+539 Controlla l’avviso di Google Drive. Usa «Riprova» per ripetere una copia interrotta o «Ricollega» se è necessario rinnovare l’accesso.
+540 In «Gestisci» controlla «Copia dei dati» e apri la cartella per verificare la destinazione. Per interrompere il collegamento scegli «Scollega».
+541 In «Gestione aziendale» apri «Pagamenti con carta». Se sei autorizzato, avvia l’attivazione e completa le verifiche di Stripe. Al rientro controlla lo stato prima di proporre il pagamento ai clienti.
+543 In Cassa in Cloud cerca la chiave API nelle impostazioni dell’account. Verificala nel gestionale e controlla che il negozio restituito sia quello da collegare.
+544 Dopo «Verifica chiave» controlla il campo «Punto vendita». Premi «Collega punto vendita» solo se la sede corrisponde a quella da cui vuoi ricevere gli scontrini.
+545 Verifica la nuova chiave di Cassa in Cloud e confronta il codice del punto vendita con quello già collegato. Se la sede è diversa, fermati.
+546 Cerca il negozio in «Punti vendita collegati» e controlla «Sincronizzazione automatica». Cambia lo stato della sincronizzazione per sospendere o riprendere gli aggiornamenti.
+547 In «Punti vendita collegati» verifica nome e codice del negozio, poi scegli «Scollega». Prima di confermare rileggi cosa resterà disponibile nello storico.
+548 Scegli «Fatture in Cloud» tra i programmi di fatturazione e autorizza l’account corretto. Se gestisci più aziende, confronta anche la partita IVA.
+549 Seleziona «Fattura24» e apri «Dove trovo la chiave». Incolla la chiave generata da Fattura24 nel campo «API Key» e salva.
+550 Scegli «Aruba Fatturazione» e inserisci nome utente e password dello stesso account di fatturazione elettronica. Verifica l’impresa prima di salvare.
+551 Per Invoicetronic usa la chiave di produzione dell’azienda. Inseriscila nel campo «API Key» solo dopo aver verificato ambiente e intestatario.
+552 Seleziona «A-Cube (SDI) · beta» e leggi l’avviso sulla verifica. Usa email e password dello stesso account A-Cube e controlla l’esito dopo il salvataggio.
+553 Recupera i dati da «Accesso Web Services Digital Hub» di Zucchetti. Copia indirizzo del servizio, utente e password e verifica la società nel campo «Company».
+554 Prima di collegare il recupero fatture confronta la partita IVA proposta con quella dell’impresa. Conferma solo se i dati sono corretti e sei autorizzato alla trasmissione.
+555 In «Facebook e Instagram» apri «Altre azioni» e «Risolvi problemi». Scegli il caso delle pagine mancanti e verifica a quali pagine ha accesso l’account collegato.
+556 In «Risolvi problemi» scegli il caso dei lead mancanti. Identifica pagina e modulo di origine prima di tentare un recupero.
+557 Apri «Usa il tuo dominio» e compila «Il tuo dominio». Controlla l’indirizzo di invio mostrato nell’anteprima prima di continuare.
+558 Per mantenere il dominio del primo marchio scegli «Aggiungi un altro dominio». Inserisci quello del secondo marchio e attendi «Dominio registrato».
+559 In «I tuoi domini» scegli «Vedi le righe del dominio». Riporta ogni riga nel pannello del gestore DNS facendo corrispondere tipo, nome e valore.
+560 Se il dominio compare due volte, controlla se il gestore DNS aggiunge già il suffisso al nome. Usa «Copia il nome» e verifica il risultato completo prima di salvare.
+561 Quando la riga esiste ma il valore è diverso, identifica il record tramite tipo e nome. Usa «Copia il valore» per correggere la riga esistente.
+562 Apri «Vedi le righe del dominio» e attiva «Mostra anche le righe facoltative». Le voci che compaiono solo dopo questa scelta sono facoltative.
+563 Dopo aver salvato i record DNS, torna al dominio e premi «Controlla adesso». Attendi la fine del controllo e individua le righe ancora in attesa.
+564 In «Mittente e aspetto» apri «Chi scrive». Inserisci il nome visibile al cliente e la parte dell’indirizzo prima della @. Controlla anche il dominio di invio.
+565 Scegli «Invia una prova». Controlla il mittente e inserisci il tuo indirizzo come destinatario prima di inviare l’email.
+566 Leggi quale indirizzo usano le campagne. Se dipende dal dominio che stai per rimuovere, annulla e cambia prima il mittente.
+567 Per riprendere la compilazione più tardi premi «Salva bozza» e attendi «Salvato». Il comando «Chiudi» ripiega il modulo.
+568 In «Compila» carica separatamente il documento del titolare e la prova dell’indirizzo. Verifica la conferma di caricamento di entrambi.
+569 Accanto al documento da correggere scegli «Caricato — sostituisci». Controlla che la nuova copia sia nella sezione giusta.
+570 Controlla le voci sotto «Mancano». Completa i dati e gli allegati del titolare prima di usare «Invia i dati» per la verifica.
+571 Leggi il motivo accanto a «Rifiutato». Riapri «Compila», correggi i dati o sostituisci l’allegato indicato prima di inviare di nuovo.
+572 Dopo l’approvazione dei dati aziendali cerca il prefisso in «Acquista un numero». Confronta numero completo, servizi e canone tra i risultati.
+573 Apri il riepilogo del numero scelto e leggi separatamente il canone mensile e la tariffa delle chiamate in entrata. Per consultare i costi fermati prima dell’acquisto.
+574 Verifica il numero completo selezionato e il costo nel riepilogo. Usa «Conferma l’acquisto» solo se hai l’autorizzazione a impegnare la spesa.
+575 Il rilascio del numero è irreversibile. Verifica gli agenti e i servizi che usano la linea prima di scegliere «Rilascia il numero». Nel dubbio premi «Annulla».
+576 In «Numeri per chiamate AI (voce)» premi «Aggiungi i numeri che hai già». Il comando importa insieme le linee idonee ancora assenti.
+577 Cerca il numero completo tra le linee per chiamate AI. Se leggi «Nessun agente assegnato», devi ancora associare un assistente a quella linea.
+578 In «Telefonia» apri «Consuntivo chiamate». Leggi separatamente numero di chiamate, minuti conteggiati e costo per lo stesso periodo.
+580 Apri «Agenti AI → Telefonia» e consulta «Crediti & Utilizzo». Distingui il credito ancora disponibile dalla spesa già sostenuta.
+581 In «Come usare il tuo numero aziendale» leggi i requisiti di «Collega il centralino via SIP». Chiedi al gestore del centralino di verificarne la compatibilità.
+582 Apri «Inoltra le chiamate» e confronta il numero aziendale di partenza con quello che riceverà le telefonate per l’assistente.
+583 In «Come usare il tuo numero aziendale» consulta «Usa lo stesso numero in uscita» per verificare quale recapito vedrà chi riceve la chiamata.
+584 Cerca il tag anche tra quelli usati fuori elenco. Attendi che «Calcolo…» lasci posto al conteggio prima di leggere quante schede lo usano.
+585 Cerca prima il nome tra i tag esistenti. Se manca, inseriscilo in «Nuovo tag» e premi «Aggiungi».
+586 Da «I tuoi tag» apri «Modifica tag», scegli il colore e salva. Lascia invariato il nome per cambiare solo l’aspetto.
+587 Verifica che il tag risulti «Non usato». In «Modifica tag» correggi «Nome tag» e salva. Attendi «Tag aggiornato».
+588 In «Tag usati ma non in elenco» premi «Aggiungi» accanto al nome da recuperare. Controlla che compaia tra i tuoi tag.
+589 Svuota la ricerca e usa «Mostra tutti» per controllare i tag mancanti. Se vuoi recuperarli in blocco, scegli «Aggiungi tutti».
+590 Attendi la fine del conteggio. Solo sulla riga «Non usato» apri «Elimina tag» e rileggi il nome prima di confermare.
+591 Aggiungi un campo per «Contatto» e chiamalo “Stato della visita”. Scegli «Una scelta da un elenco» e separa le opzioni con virgole.
+592 Per consentire una sola risposta scegli «Una scelta da un elenco» nel campo «Tipo». In «Opzioni» scrivi i valori separati da virgole.
+593 Cerca il nome e controlla «Dove compare». Apri «Modifica il campo» sulla riga corretta per intervenire sul campo già esistente.
+594 In «Altre impostazioni» scrivi una frase di massimo 300 caratteri in «Istruzioni per chi compila». Indica quale dato inserire e in che formato.
+595 In «Altre impostazioni» usa «Gruppo» per riunire i campi affini e «Posizione» per stabilire l’ordine in cui compaiono.
+596 Apri «Quando è richiesto» nelle impostazioni del campo contatto. Scegli il momento in cui il contatto diventa cliente per chiedere il dato alla conversione.
+597 Scegli un campo di «Cliente e committente». In «Altre impostazioni» controlla per quali tipi di cliente deve comparire prima di salvare.
+598 Crea il campo per «Cliente e committente» e attiva «Riservato agli amministratori» prima di inserirvi informazioni riservate.
+599 Nelle impostazioni del campo «Contatto» attiva «Mostra nella creazione rapida». Riapri il modulo di creazione per verificare la posizione.
+600 Attiva «Proponi nei filtri contatti» in «Altre impostazioni». Salva e cerca il nome del campo tra i filtri della rubrica.
+601 Verifica che il campo riguardi i contatti. Apri «Altre impostazioni» e controlla l’opzione di inclusione nell’esportazione prima di salvare.
+602 In «Quando il contatto diventa cliente» scegli «Si legge anche dal cliente». L’obbligo di compilazione si regola separatamente.
+603 Usa «Elimina il campo» e verifica che la voce passi in «Campi eliminati». Lasciala lì per conservare la possibilità di ripristinarla.
+604 Cerca il campo tra quelli eliminati. Confronta nome, tipo, destinazione e data di eliminazione prima di ripristinare la riga corretta.
+605 «Elimina definitivamente» rimuove il campo e i suoi valori senza possibilità di recupero. Se vuoi solo nasconderlo, lascialo in «Campi eliminati».
+606 Scegli il tipo di prodotto e parti da «Tutte le categorie». Restringi poi la categoria per trovare la foto da usare nel render.
+607 Seleziona il tipo di prodotto e premi «Carica foto». In «Nuova foto prodotto» controlla immagine, nome e categoria prima di salvare nel catalogo.
+608 Da «Carica foto» seleziona i file insieme. Verifica le anteprime e le categorie delle singole immagini prima di salvare il gruppo.
+609 Individua la foto dalla miniatura e premi la matita «Modifica etichetta e categoria». Puoi correggere entrambi i dati senza ricaricare il file.
+610 Confronta nome e miniatura prima di scegliere «Elimina dal catalogo». Controlla il prodotto indicato nella finestra di conferma.
+611 Scegli «Da PDF», carica il catalogo del fornitore e raggiungi la pagina del prodotto. Ritaglia la sola immagine da riutilizzare.
+612 In «Impostazioni» apri «Avanzate» e cerca «Da approvare». Da «Azioni proposte AI» puoi esaminare le singole richieste in attesa.
+613 In «In attesa di approvazione» leggi azione, destinatario e dati proposti. Premi «Approva» soltanto sulla richiesta che vuoi autorizzare.
+614 Premi «Rifiuta» sulla proposta interessata. Nel motivo facoltativo specifica quale dato è errato o quale autorizzazione manca.
+615 Controlla «Decise di recente» per le richieste già valutate. Se la proposta è ancora in «Da approvare», deve ancora essere presa una decisione.
+616 Controlla lo stato di «Pausa di tutti i collegamenti AI». «Acceso» indica che la pausa è attiva per l’intera azienda.
+618 Cerca la chiave per nome e confronta il prefisso con quello del programma. Usa il filtro per stato per distinguere chiavi attive e revocate.
+619 Leggi prima le operazioni consentite, poi i limiti al minuto e al giorno. Un limite di richieste da solo non autorizza un’operazione.
+620 Individua i programmi che usano la chiave prima di premere «Sostituisci». Salva subito il nuovo valore in modo riservato e verifica quando cessa di funzionare quello vecchio.
+621 Verifica nome, prefisso e ultimo utilizzo. Se nessun programma dipende più dalla chiave, scegli «Revoca» e rileggi il nome prima di confermare.
+622 In «Chiavi» apri «Chiavi revocate». Confronta il prefisso e cerca lo stato «Revocata» sulla riga interessata.
+623 Apri «Utilizzo», scegli la chiave e imposta il periodo. Se non trovi richieste, amplia l’intervallo prima di confrontare tutte le chiavi.
+624 In «Come si usa» scegli il programma che vuoi collegare. Le istruzioni per Claude Code, Claude Desktop e gli altri programmi sono separate.
+625 Prima di creare la chiave decidi a quale programma servirà, come custodirla e quando dovrà scadere. Inserisci un nome che ne renda riconoscibile l’uso.
+626 In «Nuova chiave» scegli «Solo lettura». Rileggi «Cosa può fare la chiave» e verifica i dati consultabili prima di generarla.
+627 In «Cosa può fare la chiave» confronta «Solo lettura» con i permessi di modifica. Abilita la scrittura solo per le operazioni necessarie al programma.
+628 Scegli «Scegli tu» per impostare i permessi singolarmente. Ad esempio, per consultare le opportunità cerca «Leggi opportunità» nella sezione CRM.
+629 Verifica nome, scadenza e permessi prima di creare la chiave. Quando appare il valore, salvalo subito in un archivio sicuro prima di chiudere.
+630 Crea un webhook in uscita, dagli un nome riconoscibile e indica l’indirizzo fornito dal programma destinatario. Seleziona l’evento di creazione del contatto.
+631 Scegli l’evento in «Esempio per l’evento» e leggi quali dati riceverebbe l’altro servizio. Verifica che corrisponda al momento che vuoi segnalare.
+632 In «Chiave di firma» genera il valore da configurare anche nel programma destinatario. Conservalo in modo riservato per consentire la verifica degli avvisi.
+633 Apri il webhook e verifica l’indirizzo del destinatario. Prima della prova concorda con chi gestisce il programma come riconoscere il messaggio di test.
+634 In «Avvisa un altro programma» modifica il collegamento interessato. Sostituisci «Indirizzo a cui mandare l’avviso» e verifica la nuova destinazione.
+635 Cerca il collegamento per nome e destinazione. Usa «Metti in pausa» sulla sua riga per sospendere solo quegli invii.
+636 Apri il webhook «In pausa» e guarda gli invii precedenti. Esegui una prova e verifica l’esito «Funziona» prima di riattivarlo.
+637 In «Invii» individua l’avviso per data ed evento. Attiva «Mostra solo i falliti» per isolare i tentativi da verificare.
+638 Apri «Dati inviati» sul tentativo fallito. Se il destinatario non ha già elaborato l’avviso, premi «Riprova» una sola volta.
+639 Filtra gli invii falliti del webhook e verifica il gruppo completo. «Ripeti tutti i falliti» riguarda più avvisi, quindi controlla prima il rischio di duplicati.
+640 Verifica nome e indirizzo del collegamento in uscita prima di premere «Elimina». Se vuoi fermarlo temporaneamente, usa la pausa.
+641 In «Ricevi da un altro programma» scegli «Crea un ingresso». Assegna un nome che identifichi il sito e indica come trattare le richieste ricevute.
+642 Nella finestra «Copia adesso la chiave» usa «Copia la chiave». Custodisci il valore nella configurazione riservata del servizio che invia le richieste.
+643 Modifica l’ingresso e scegli «Crea o completa un contatto» in «Cosa fare coi dati». Controlla da quali campi del sito arrivano email e telefono.
+644 In «Altri dati da passare» associa la zona del cliente al campo inviato dal sito. Verifica il valore ottenuto con «Controlla con un esempio».
+645 Usa «Controlla con un esempio» per leggere l’anteprima del contatto. Controlla nome, email e telefono prima di usare dati reali.
+646 Apri «Modifica come testo JSON». Se il sito ora invia “settore” anziché “area”, cambia il nome di origine e conserva “zona” come destinazione. Verifica l’anteprima.
+647 Leggi «Fa partire» sulla scheda dell’ingresso. In «Automazioni» verifica che il flusso atteso usi proprio quel webhook come evento iniziale.
+648 Apri «Ultimi arrivi» e premi «Aggiorna». Confronta l’orario e i dati della richiesta con quelli inviati dal sito.
+649 Controlla quali automazioni dipendono dall’ingresso in «Fa partire». Usa «Attiva l’ingresso» per sospendere o riprendere la ricezione su quel collegamento.
+650 Prima di creare una nuova chiave verifica chi aggiornerà il sito. Copia il valore e conservalo al sicuro prima di confermare «L’ho salvata».
+651 In «Ricevi da un altro programma» controlla «Fa partire». Prima di eliminare l’ingresso verifica che il sito e le automazioni abbiano smesso di usarlo.
+652 In «A cosa ti serve?» seleziona «Per il commercialista». Controlla periodo e documenti inclusi con chi riceverà l’esportazione.
+653 Scegli «Per cambiare gestionale» e controlla il periodo. Se devi trasferire anche lo storico scegli «Tutto», poi verifica il formato accettato dal nuovo programma.
+654 Usa «Scelgo io» per selezionare i preventivi e le relative righe di dettaglio. Verifica che l’esportazione includa anche le singole voci.
+655 In «Periodo» scegli «Scelgo le date» e imposta «Dal» e «Al». Controlla l’anno di entrambe le date prima di scaricare.
+656 Seleziona i costi da esportare e attiva «Includi anche cestino e costi annullati». Distingui queste righe dai costi attivi quando calcoli il totale.
+657 In «Formato» scegli «Excel, da leggere» e premi «Scarica l’Excel». Attendi il completamento prima di avviare un altro download.
+658 Scegli «CSV, tutte le colonne (zip)». Scarica lo ZIP ed estrai i singoli elenchi prima di aprirli o importarli.
+659 Apri «LEGGIMI.txt» nell’ultimo archivio e cerca «NON ESPORTATO». Controlla il motivo indicato per ciascun elenco assente.
+660 Se ti servono anche gli allegati scegli «Tutto, ma proprio tutto» e avvia la preparazione dell’archivio completo.
+661 Durante la preparazione dell’archivio completo scegli «Ferma». Verifica lo stato della preparazione prima di avviarne un’altra.
+662 Usa «Scarica tutto» e controlla che nei download siano presenti tutte le parti indicate. Conserva insieme i file dello stesso archivio.
+663 Per recuperare una sola parte apri l’elenco «Dati» o «File». Premi «Scarica» accanto allo ZIP mancante.
+664 Controlla «Elenchi incompleti» e «Segnalazioni sugli allegati mancanti». Consulta anche il riepilogo in «Leggimi» prima di considerare completo il trasferimento.
+665 Scarica prima le parti dell’archivio che vuoi conservare. «Preparane uno nuovo» ti chiederà di sostituire quello già pronto.
+666 Cerca il prodotto per codice, passa a «Vista tabella» e mostra «Codice» e «Costo» da «Colonne». Confronta il costo con la riga del file importato.
+667 In «Vista tabella» cerca l’articolo e verifica lo stato nella colonna «Preventivi». Per escluderlo dalle offerte cerca «Nascosto dai preventivi».
+668 Apri «Modifica» sul modello con il suffisso «· copia». Distingui il nome interno dal titolo che apparirà sul documento del cliente.
+669 Nel testo della clausola inserisci quattro trattini bassi consecutivi (____). Quando compare il punto da compilare, assegnagli un nome che indichi il dato richiesto.
+670 Nella «Guida alle colonne» confronta «Persa» e «Abbandonata». «Prob. %» indica la probabilità, mentre «Ferma (gg)» esprime una durata in giorni.
+671 In «Dopo l’invio» controlla il reindirizzamento e la creazione di opportunità. Rimuovi i tag da scollegare e scegli «Nessuno» per assegnatario e call center.
+672 Prima di provare l’orario preimpostato annota le pause e verifica che non ci siano altre modifiche in sospeso. Annulla la prova prima di salvare.
+673 In «Orari» scegli «Chiudi tutti i giorni» e controlla che il riepilogo indichi zero giorni attivi. Verifica il calendario prima di applicare la modifica.
+674 Cerca il calendario per nome e apri «Modifica» e «Orari e regole». Distingui la durata dell’appuntamento dal preavviso necessario per prenotarlo.
+675 In «Come si paga» trova il piano e cambia «Totale di esempio». Confronta gli importi delle singole rate con il totale usato per la simulazione.
+676 In «Quando matura la rata di un SAL» leggi l’opzione selezionata. Se la rata matura all’emissione del verbale, una bozza non basta.
+677 Cancella il testo della ricerca e scegli «Inutilizzate». Verifica che la categoria abbia zero utilizzi prima di valutarne la rimozione.
+678 In «Pagamenti e acquisti» inserisci 30 nei termini di pagamento e seleziona «Fine mese». Lascia invariata la consegna indicativa.
+679 Apri il fornitore e controlla «Referente / responsabile». Cerca prima la persona tra i recapiti presenti per evitare di aggiungerla due volte.
+680 In «Modifica» apri «Anagrafica», disattiva «Fornitore attivo» e salva. La scheda rimane consultabile nello storico.
+681 In «Fornitori» apri «Anagrafica», includi gli inattivi nel filtro di stato e cerca per nome, referente o partita IVA.
+682 Espandi le quattro voci di «Collegamento automatico dei documenti». Confronta l’esito di ciascuna regola con lo stato dell’intero gruppo.
+683 In «Automazioni» apri «Soglie dei collegamenti». Confronta gli scarti ammessi per banca e acquisti facendo attenzione a euro, percentuali e centesimi.
+684 In «Eccezioni» scegli «Chiuse» e filtra per «Bolle». Cerca lo stato «Chiusa» sulla riga della consegna interessata.
+685 In «Eccezioni» leggi «Motivo» per capire perché il documento è stato segnalato. Passa a «Cosa fare» per individuare il controllo richiesto.
+686 In «Eccezioni» scegli «Scadute» e cerca il numero della fattura. Se manca, verifica se hai limitato l’elenco ai soli casi in carico a te.
+687 In «Integrazioni» scegli la categoria e alterna «In uso» e «Da collegare» per distinguere i servizi attivi da quelli ancora disponibili.
+688 Da «Assistenti AI» apri la scheda ChatGPT. Distingui il tuo collegamento personale dall’elenco degli accessi dei dipendenti.
+689 In «Assistenti AI» apri Claude e confronta i collegamenti aziendali con quello indicato in «Il tuo collegamento web».
+690 Apri «WhatsApp Locale» e premi «Verifica stato». Confronta lo stato restituito con l’ora indicata in «Ultimo segnale».
+691 In WhatsApp Business scegli «Chi può scrivere?». Cerca il cognome della persona e controlla su quali numeri può inviare messaggi.
+692 Apri «Telepass» e confronta il mese indicato nell’avviso con i periodi presenti in «File caricati».
+693 In Telepass leggi «Sulle commesse» e confronta i subtotali di ogni cantiere con la quota assegnata alle spese generali.
+694 Prima di copiare i totali dei pedaggi verifica le commesse in «Assegnati» e controlla se restano importi in «Da decidere».
+695 Apri «Cassa in Cloud» e scegli «Gestisci» per consultare gli scontrini. Se vedi solo «Collega», verifica prima il collegamento del negozio.
+696 Confronta scontrini e chiusure dello stesso punto vendita nello stesso intervallo. Una differenza di periodo altera il confronto.
+697 In «Gestione aziendale» apri «Programma di fatturazione» e consulta il menu dei programmi disponibili. Verifica quali tipi di fattura può recuperare ciascuno.
+698 In «Nuovo venditore» scegli «Fisso + provvigioni». Tieni distinto l’importo mensile dalla percentuale da applicare al venduto.
+699 Per un venditore senza fisso scegli «Solo provvigioni». Controlla se la regola prevede una percentuale sugli incassi oppure una cifra fissa.
+700 Nella scheda del venditore scegli «% sull’incassato» in «Tipo». Controlla la percentuale prima di confermare la nuova base di calcolo.
+701 In «Venditori» spegni l’interruttore della persona e attendi l’aggiornamento. Se è già spento, la scheda è già inattiva.
+702 In «Nuova regola rapida» scegli «Incassato» come base e imposta la percentuale al 3%. Per esempio, su 1.000 € incassati la stima è 30 €.
+703 Apri il «Simulatore», distingui venduto e incassato e leggi la stima. Chiudi la simulazione senza salvare una nuova regola.
+704 Scegli «Solo inventario» per consultare le giacenze. Se l’operaio deve anche registrare il materiale prelevato, scegli «Inventario e prelievi».
+705 Dopo «Come Venditore» ricontrolla il portafoglio CRM assegnato prima di salvare. Il ripristino può cambiare le personalizzazioni.
+706 In «Nuovo dipendente» usa «Area Aziendale» per indicare il reparto di lavoro. Verifica l’area scelta prima di completare la scheda.
+707 In «Contratto per il costo» verifica lo stipendio lordo e le ore mensili. A parità di costo mensile, meno ore fanno aumentare il costo orario.
+708 Mantieni uguali stipendio e ore e confronta «Costo orario vero» passando da operaio ad apprendista. Così isoli l’effetto della qualifica.
+709 Annota la tariffa manuale e svuota «Costo orario in commessa (€/h)». Controlla che torni il valore automatico prima di salvare.
+710 In «Valori del costo» scegli la qualifica e leggi le componenti del calcolo, comprese le mensilità e la quota INPS a carico della ditta.
+711 In «Valori del costo» confronta le schede di operaio, apprendista e impiegato. Per una semplice verifica esci senza salvare.
+712 In «Tipo» scegli «Interna (dipendenti)» e lascia la squadra inattiva. Per una squadra interna il campo del regime IVA scompare.
+713 Cambia «Tipo» in «Interna (dipendenti)». Se devi modificare solo il tipo, lascia invariato «Squadra Attiva».
+714 Confronta il nome della ditta e modifica solo «Note». Controlla che «Squadra Attiva» conservi lo stato iniziale.
+715 Apri «Documenti» dalla riga della squadra. Verifica il nome nel titolo dell’archivio prima di consultare gli allegati.
+716 In «Nuovo dipendente» scegli «Nuovo Staff». Inserisci i dati della persona e controlla area aziendale e contratto prima di salvare.
+717 Modifica «Area Aziendale» nella scheda della persona. Verifica che il contratto e lo stato di attività siano rimasti invariati.
+718 In «Staff interno» individua il dipendente per nome e area. Apri «Documenti» sulla sua riga e verifica l’intestatario dell’archivio.
+719 Imposta il mese, lascia «Tutti i dipendenti» e scegli «Da approvare». Controlla le righe che risultano ancora in attesa.
+720 Sostituisci «Tutti i dipendenti» con il nome della persona. Alterna «Da approvare» e «Approvati» mantenendo lo stesso periodo.
+721 Da «Ferie e permessi» scegli «Apri Richieste HR». In «Gestione del Personale» cerca le richieste ancora da decidere.
+723 Nella scheda della persona apri «Attività». Confronta due intervalli cambiando le date e mantenendo lo stesso filtro di attività.
+724 In «Invita il commercialista» leggi «Cosa potrà fare lo studio» prima di scegliere il livello. Se lo studio deve solo consultare i dati, valuta «Solo lettura».
+725 Prima di inviare premi «Annulla» in fondo al modulo. Il numero degli inviti in attesa deve rimanere invariato.
+726 Controlla l’email nel riquadro «Account app cantiere» e chiudi prima di confermare il collegamento. Verifica che resti «Nessun accesso».
+727 Sulla scheda della ditta verifica «Nessun accesso». Se leggi «Collega» puoi iniziare con «In attesa». Se c’è un invito in attesa, controllalo prima di ripeterlo.
+728 In «Utenti e permessi» apri «Subappaltatori» e segui «Squadre di posa». Confronta il nome della ditta prima di intervenire sul suo accesso.
+729 In «Aspetto» prova una combinazione in «Colori personalizzati» e osserva l’anteprima della piattaforma prima di applicarla.
+730 Controlla il contrasto nell’anteprima, soprattutto sul pulsante selezionato. Il testo deve restare leggibile anche quando cambia lo sfondo.
+731 Imposta il colore del marchio e quello dei pulsanti separatamente. Verifica il risultato nell’anteprima prima di salvare.
+732 In «Nome e immagini» prova il nome nel campo «Nome della piattaforma». Controlla come appare sulla piattaforma e scarta la modifica se è solo una prova.
+733 In «Nome e immagini» individua gli spazi per il logo chiaro e l’icona. Controlla i requisiti accanto a ciascuna immagine prima di caricarla.
+734 In «Aspetto» confronta «Preventivi che usano questi colori» con «Con un colore loro». Individua quali preventivi hanno un colore autonomo prima di modificare quello aziendale.
+735 Inserisci solo la parte prima di .ediliziaincloud.com. Per esempio, scrivi “eic-formazione” senza ripetere il suffisso già visibile.
+736 In «Indirizzo web» distingui il sottodominio compreso in ediliziaincloud.com dal dominio personalizzato che gestisci direttamente.
+737 In «Accessi» distingui i tentativi falliti nelle ultime 24 ore dagli accessi attualmente bloccati. Controlla la persona prima di intervenire.
+738 In «Registro attività» lascia il testo di ricerca e cambia solo il periodo. Confronta le righe ottenute per la stessa parola.
+739 Rimuovi i filtri attivi, svuota la ricerca e ricontrolla «Periodo». Un intervallo ristretto può ancora nascondere attività.
+740 In «Regole aziendali» apri «Troppi tentativi sbagliati». Leggi separatamente il numero di errori che fa scattare il blocco e la durata del blocco.
+741 In «Privacy» controlla «Consensi» per ciascun canale. Email e SMS hanno preferenze distinte dalle richieste relative ai tuoi dati.
+742 Per ottenere una copia apri «I miei dati» e scegli «Scarica i tuoi dati». La richiesta di cancellazione è un’operazione separata.
+743 In «Dati personali» controlla nome, cognome e telefono. Per verificare l’indirizzo usato per entrare nel gestionale consulta «Il tuo accesso».
+744 In «Sicurezza» trovi password e verifica in due passaggi del tuo profilo. Controlla a parte le regole valide per tutta l’azienda.
+745 In «Il mio profilo» apri «Calendari». Scegli tra Google Calendar, Outlook Calendar e Apple Calendar in base all’account che usi.
+746 In «Le mie email collegate» cerca «Posta ferma» accanto all’indirizzo. Prova «Controlla adesso» prima di valutare una riconnessione.
+747 In «Altra casella email» scegli il gestore dal menu «Provider». Confronta i server proposti per la posta in arrivo e in uscita con quelli della tua casella.
+748 «Custom (specifica manualmente)» conserva i valori precedenti. Ricontrolla host, porta e SSL/TLS per entrambi i server prima di collegare la casella.
+749 Scegli «Custom (specifica manualmente)», compila i dati IMAP e SMTP e chiudi con la X se vuoi solo controllare i campi.
+750 Apri «Lingua» accanto a «Email». La voce già selezionata in «Lingua dell’app» indica la lingua in uso.
+751 La tabella «Avvisi» si salva automaticamente. Per confermare orari di silenzio e canali usa «Salva preferenze».
+752 Annota gli orari attuali, imposta la fascia serale fino alle 07:00 e ripristina i valori iniziali senza salvare.
+753 Per usare l’indirizzo del profilo lascia attivo il canale «Email» e vuoto il campo «Email alternativa (opzionale)».
+754 In «Ordine di preferenza» sposta «Email» con le frecce. Per una prova riporta il canale nella posizione iniziale prima di uscire.
+755 Il campo «Email alternativa (opzionale)» è disponibile quando attivi il canale «Email». Se manca, controlla prima l’interruttore.
+756 Da «Nuovo» confronta i modelli per giorno, ora e destinatari. Verifica prima se esiste già un messaggio equivalente.
+757 Da «Nuovo» scegli «Salta — parti da zero», imposta il venerdì e sostituisci il gruppo degli operai con quello degli amministratori.
+758 Nel testo usa «{nome}». Nell’anteprima «Chi riceve cosa» cerca «[nome]» prima di attivare il messaggio.
+759 Combina una parte della frase con i filtri «Tipo» e «Assistente» per restringere i risultati a un solo assistente.
+760 In «Mappa della memoria» mantieni la vista «Reparti» e confronta i conteggi a 7, 30 e 90 giorni.
+761 In «Attività AI» premi «Aggiorna attività». Se il registro resta vuoto, controlla quali filtri limitano le attività visibili.
+762 Cerca «Offerto» in «Piano» e leggi chi sostiene il costo. In «Pagamenti» controlla che non sia richiesto un pagamento.
+763 Seleziona «Ultimi 7 giorni» in «Come stai usando i crediti» e confronta «Speso nel periodo» con il numero di operazioni nello stesso intervallo.
+764 In «Storico transazioni» filtra per «Email» e «Detrazione», poi limita il periodo agli ultimi sette giorni.
+765 Da «Pipeline commesse» premi «Nuova pipeline», assegna un nome e scegli «Fotovoltaico» tra i modelli standard.
+766 Per scartare l’intera prova scegli «Annulla le modifiche». Usa «Elimina lo stato» solo se vuoi togliere una singola fase.
+767 Nella scheda «Cliente» verifica «Avvisa il cliente a ogni cambio di stato». Distingui questa impostazione dalle singole regole in «Automazioni».
+768 Confronta le opzioni in base a chi commissiona il lavoro e a quanti lavori vuoi riunire.
+769 In «Tipi di commessa» apri «Scegli i documenti richiesti» e cerca «Contratto firmato» sotto «Appalto a contratto». Controlla se va richiesto per ogni ordine di lavoro.
+770 In «Sviluppo immobiliare» leggi a quale livello è richiesto «Atto di acquisto» prima di raccogliere un documento per ogni unità.
+771 In «I nostri lavori» cerca «Serramenti e infissi» e verifica la dicitura «Si ordina dopo il sopralluogo» prima di pianificare l’ordine.
+772 In «Nuova commessa» controlla «Fasi di partenza». Se trovi «Nessuna», verifica quali attività dovrai organizzare dopo l’apertura.
+773 In «Regole» controlla se le fasi pesano allo stesso modo, per durata o per importo. Verifica anche chi può spuntarle.
+774 In «Chi compila» leggi la scelta sotto «Chi scrive il rapportino?» per sapere se ogni operaio scrive il proprio rapporto o se provvede il capo.
+775 In «Chi compila» controlla se per lavorare fuori squadra serve un’assegnazione dell’ufficio.
+776 In «Ore» verifica separatamente l’origine delle ore e l’avviso al capo quando il rapportino differisce dalle timbrature.
+777 In «Ore» leggi il limite per l’invio dal cantiere. Con «solo il giorno stesso» non puoi recuperare il rapportino di ieri.
+778 In «Cosa si scrive» scegli «Nuovo modulo da un modello pronto» e cerca «Fotovoltaico» per partire dai campi specifici di un impianto solare.
+779 Aggiungi «Matricola inverter» come campo di testo in «Campi propri». In «Altre scelte» controlla chi può compilarlo.
+780 Nel modulo «Aula EIC Solare» apri «Matricola inverter» e controlla le opzioni del PDF. L’obbligo di compilazione si imposta a parte.
+781 In «Come si compilano i materiali» controlla le unità ammesse e aggiungi «kit» solo se manca dall’elenco.
+782 In «Cosa si scrive» verifica separatamente «Quantità obbligatoria» e «Fase obbligatoria» per sapere quali dati servono su ogni riga dei materiali.
+783 In «Mezzi e attrezzi» controlla le rilevazioni abilitate. Le ore di utilizzo del mezzo e i litri consumati sono due dati distinti.
+784 Apri «Anteprima» e alterna «Vista operaio» e «Vista capo» sullo stesso modulo per riconoscere i campi riservati al responsabile.
+785 In «Anteprima» mantieni «Vista capo» e passa da italiano a inglese. Cerca i campi che conservano la dicitura italiana.
+786 In «Voci del rapportino» inserisci il trasporto in «Nuova voce». Dopo «Aggiungi» controlla l’unità e il prezzo della nuova riga.
+787 Sostituisci «cad» con «viaggio» e indica in «Costo» e «Vendita» gli importi riferiti a un solo viaggio.
+788 In «Voci del rapportino» disattiva la singola voce lasciando invariati costo e vendita. Controlla separatamente se sono ammesse voci manuali.
+789 In «Verbali di collaudo» parti da «Collaudo fotovoltaico» e assegna al modulo un nome che lo distingua dagli altri collaudi.
+790 In «Dati del collaudo» aggiungi «Codice foto» come testo e scegli «Solo interno» in «Nel PDF» per escluderlo dal documento esterno.
+791 Controlla «Prepara ogni sera la bozza del giornale» e poi apri «Avvisi e ditte». La preparazione serale della bozza e la visibilità per le ditte hanno impostazioni separate.
+792 In «Firma del cliente a fine intervento» verifica se la firma è richiesta per concludere il lavoro. Controlla anche quali recapiti vede il tecnico.
+793 Da «Chi compila» apri «Configurazione guidata» e mantieni il modulo attuale per provare la compilazione mista senza sostituire i campi.
+794 In «Configurazione guidata» scegli «Il responsabile compila per la squadra» e verifica al passaggio successivo che le ore partano dalle timbrature.
+795 In «Come vuoi programmare?» confronta i quattro metodi in base a come vuoi iniziare la giornata di lavoro.
+796 In «Pannelli visibili» annota la selezione iniziale. Prova a nascondere un pannello alla volta e ripristinalo dopo il confronto.
+797 In «Dizionario aziendale» scrivi il nome breve a sinistra del segno uguale e quello completo a destra, come in «Aula = Squadra EIC».
+798 Cerca la squadra in «Esterne» e apri «Google Calendar». Se vedi «Collega account Google», verifica il collegamento prima di cercare il calendario.
+799 In «Mettila su una commessa» seleziona la commessa, controlla «Dal» e «Al» e premi «Annulla» per uscire senza assegnare la squadra.
+800 Dopo il cambio di settimana torna a «Tutte le risorse» e cancella la ricerca. Il filtro «Con assegnazioni» esclude le squadre libere.
+801 In «Ordini ai fornitori» controlla se serve la validazione del tecnico prima dell’ordine e come vengono numerati gli ordini.
+802 In «Documenti» verifica quanti file sono richiesti. Leggi separatamente «Visibile al cliente» e «Obbligatoria» per distinguere accesso e obbligo di caricamento.
+803 In «Cartelle documenti» identifica le cartelle di prova, scegli «Archivia» e controlla che siano tornate tra le «Archiviate».
+804 In «QR con link» cerca il codice e apri «Modifica». Controlla il riferimento alla commessa in «Collegato a» prima di usare il QR.
+805 In «Prodotti e varianti» togli la ricerca e controlla il filtro «Stato» prima di cercare nel cestino un prodotto mancante.
+806 Da «Importa» scegli «Listino fornitore in PDF». Prima di elaborare il PDF verifica dove finiranno le voci riconosciute.
+807 In «Importa» scegli «Excel o CSV». Per aggiornare soltanto i costi lascia disattivata l’opzione «Importa anche i prezzi di vendita dal file».
+808 In «Tabella» cerca la copia e confronta prezzo e stato con l’originale. Se manca, prova il filtro «Solo disattivati».
+809 In «Prezzi delle linee infissi» individua la linea base per nome e materiale. Controlla il margine prima di confrontare le altre linee.
+810 Apri «Prezzi delle linee infissi» e confronta «Differenza %» e supplementi a parità di vetro per capire quanto incide la linea scelta.
+811 In «Prezzi delle linee infissi» leggi il numero sul pulsante «Applica a … tipologie». Per controllare la portata della modifica senza aggiornare i prezzi premi «Annulla».
+813 In «Aspetto» usa «Annulla ultimo intervento» per tornare indietro di un solo passaggio. Per recuperare la copertina iniziale annulla tutte le modifiche della prova.
+814 In «Simula il PDF» scegli «Descrizioni lunghe» e attendi «Aggiornata automaticamente». Ingrandisci il documento per controllare le righe a cavallo di due pagine.
+815 In «Pagine e contenuti» cambia «Copertina» nella sezione «L’apertura» e confronta la prima pagina dell’anteprima. Annulla le modifiche dopo la prova.
+816 In «Pagine e contenuti» apri «Contratto e firma» e controlla nell’anteprima quale pagina contiene la conferma del cliente.
+817 In «Moduli» seleziona «Tutti» e scrivi parte del nome in «Cerca un modulo» per cercare in tutto il catalogo.
+818 Apri «Personalizza PDF» per «Zanzariere» e confronta gli avvisi di «Qualità» con la resa in «Anteprima PDF».
+819 In «Personalizza PDF» apri «Pagine» e verifica che la sequenza indicata in «Ordine e pagine» coincida con «Anteprima PDF».
+820 Cerca la clausola e controlla dove viene utilizzata. Apri «Modifica» per leggere il testo completo e chiudi con «Annulla».
+821 In «Preventivi e computi» individua il modello «Predefinito» ed espandi «1 altro modello» per confrontare le alternative.
+822 Confronta «Senza prezzi» e «Con prezzi» in «Anteprima del modello». Se hai modificato il titolo solo per prova, scarta la bozza.
+823 In «Testi e condizioni» modifica «Testo introduttivo» e seleziona «Senza prezzi» per verificare come si apre l’ordine destinato al fornitore.
+824 In «Firma e piè di pagina» disattiva «Numeri di pagina» e compila «Nota su ogni pagina». Scegli «Più pagine» per controllare anche il secondo foglio.
+825 Attiva «Spazio per l’accettazione» e inserisci «Per accettazione» in «Dicitura della firma». Verifica dove compare il testo rispetto allo spazio per firmare.
+826 In «Aspetto e logo» controlla che il logo sia visibile, scegli «Centro» in «Allineamento del logo» e ripristina la dimensione originale.
+827 Da «Azioni» seleziona «Rinomina». Scrivi il nome di prova e premi «Annulla» per conservare quello attuale.
+828 Premi «Aggiungi una fase», inserisci «Rilievo EIC» e imposta «Esito» su «Aperta». Controlla la probabilità e i giorni di inattività prima di salvare.
+829 In «Pipeline Vendite» annota quali fasi precedono e seguono «Rilievo EIC». Dopo lo spostamento annulla le modifiche e ricontrolla la sequenza.
+830 In «Finanziaria e prodotto» verifica se la finanziaria è già registrata prima di inserirla di nuovo. Abbina il prodotto alla società corretta.
+831 Scegli «Carica un file CSV» ed espandi «Quali colonne servono?». Confronta le intestazioni richieste con la prima riga del foglio.
+832 Controlla lo stato del calendario in «Configurazione». Per ottenere l’indirizzo apri «Condividi» e premi «Copia» accanto a «Link diretto».
+833 In «Condividi» cerca «Codice da incollare nel sito» e seleziona «Riquadro che si adatta» per inserire il calendario direttamente nella pagina.
+834 In «Condividi» confronta «Finestra al clic» e «Pulsante fisso in basso» prima di copiare il codice che apre il calendario sopra la pagina.
+835 Annota il limite aziendale in «Spostamenti». Per una soglia diversa apri «Orari e regole» nel singolo calendario e controlla i chilometri di andata e ritorno.
+836 In «Orari e regole» riporta «Km massimi A/R» su «Come in “Spostamenti”» per usare di nuovo il limite aziendale. Premi «Salva» solo per confermare il cambio.
+837 In «Lead che rientrano» scegli «Fai entrare, ma segnala» se vuoi riconoscere una nuova richiesta dello stesso contatto. Per impedirne il rientro scegli «Non farlo rientrare».
+838 Da «Facebook e Instagram» apri «Risolvi problemi» e cerca il problema di sincronizzazione dei contatti per verificare il periodo recuperabile.
+839 Se manca una pagina prova «Aggiorna elenco pagine». Se l’elenco resta incompleto, controlla le autorizzazioni concesse a Facebook.
+840 In «Esterne» cerca la squadra e apri «Modifica». Compila «Note» lasciando disattivata la voce «Squadra Attiva».
+841 Cerca la squadra in «Esterne» e apri «Documenti». Attendi che scompaia «Caricamento…» prima di concludere che mancano allegati.
+842 Nella vista «Mese» premi «Oggi» e confronta la data evidenziata con quella del dettaglio giornaliero.
+843 In «Fonti e risorse» cerca il nome della squadra e controlla se è selezionata tra le risorse del calendario lavori.
+844 In «Dati Aziendali» confronta denominazione e forma giuridica con partita IVA e codice fiscale dell’impresa.
+845 In «Dati Aziendali» distingui «PEC» da «Email». Verifica entrambi gli indirizzi prima di correggere i recapiti.
+846 In «Azienda» apri «Sede Legale» e confronta via, civico, CAP, comune e provincia con l’indirizzo della fattura.
+847 In «Fatturazione» apri «Azienda» e controlla «Logo». Confronta l’immagine proposta con quella del profilo aziendale.
+848 In «Fattura elettronica» attendi la fine della verifica. Leggi separatamente lo stato dell’invio allo SDI e quello della ricezione.
+849 In «Messaggio» usa la variabile {totale} al posto di un importo fisso. Verifica la cifra nell’anteprima.
+850 In «Email al cliente» ripristina il testo iniziale e confronta «Oggetto» e «Messaggio» prima di confermare le modifiche.
+851 In «Altri conti» premi «Aggiungi conto». Per annullare la simulazione scegli «Togli» sulla sola riga «Formazione EIC».
+852 In «Metodo di pagamento (codice SDI)» confronta il codice MP05 per il bonifico con MP08 per la carta. Ripristina la scelta iniziale dopo la prova.
+853 In «Numerazione» modifica in bozza il campo «Prefisso» della fattura. Leggi la sigla nell’anteprima accanto al numero.
+854 In «Numerazione» controlla «Prossimo numero» nella riga «Fattura» prima dell’emissione. Leggi a parte il numero della nota di credito.
+855 In «Fattura» apri «Formato del numero» e cerca l’anteprima con le barre e l’anno in fondo.
+856 In «Numerazione» controlla se la serie è condivisa prima di confrontare prefisso e progressivo di fatture e note di credito.
+857 Controlla prima «Serie unica con le Note di Credito». Se la numerazione è separata, leggi prefisso e formato nella riga «Nota di Credito».
+858 In «Numerazione» cerca la riga «DDT». Verifica il prefisso e il prossimo numero nell’anteprima del documento di trasporto.
+859 In «IVA e bollo» attiva «IVA per cassa» solo in bozza per leggere l’avviso su registro e liquidazione. Ripristina lo stato iniziale.
+860 In «IVA e bollo» controlla l’interruttore «Split payment (fatture alla pubblica amministrazione)» senza modificare quello dell’IVA per cassa.
+861 In «IVA e bollo» leggi lo stato di «Società con unico socio» prima della voce dedicata al bollo.
+862 In «IVA e bollo» cerca «Bollo da 2 € automatico» e controlla la posizione dell’interruttore senza cambiarla.
+863 In «Per il commercialista» scegli «CSV standard» e imposta il primo e l’ultimo giorno dello stesso mese prima dell’esportazione.
+864 In «CSV standard» controlla che «Dal» contenga la data iniziale e «Al» quella finale. Correggi l’intervallo prima di esportare.
+865 In «Per il commercialista» scegli «Riepilogo XML» e «Anno precedente». Controlla che l’intervallo copra da gennaio a dicembre dell’anno richiesto.
+866 In «Per il commercialista» scegli «Prima nota» e seleziona «Trimestre corrente». Verifica gli estremi del periodo prima di preparare il registro.
+867 Annota «Dal» e «Al» in «Prima nota». Passa a «CSV standard» e verifica che le date coincidano.
+868 In «Modifica conto corrente manuale» premi Annulla dopo la prova e cerca il conto con il nome originale anche tra quelli non in uso.
+869 Cerca la banca in «Conti collegati» e il conto inserito a mano in «Conti manuali». Un conto manuale può comparire anche senza banche collegate.
+870 Confronta la somma delle rate con «Totale di esempio IVA inclusa» dopo aver impostato l’importo fisso della seconda rata.
+871 Scegli «A misura (dal SAL)» e indica il numero del SAL. Leggi l’importo come previsione finché manca la misura effettiva.
+872 Per «Posa parziale» cambia il numero del SAL e i giorni di preavviso. Rileggi entrambi i valori nel riepilogo della rata.
+873 Dopo «Sposta giù rata 2» usa «Sposta su rata 3» sulla stessa rata e verifica che «Posa parziale» preceda di nuovo «Saldo».
+874 Se manca «Saldo» dopo una prova, usa «Annulla» e scarta le modifiche solo se puoi perdere l’intera bozza.
+875 Prima di premere «Togli rata 3» verifica che la terza rata sia quella appena aggiunta. Controlla che il saldo resti nel piano.
+876 Seleziona «Tutte» e cerca parte del nome prima di aggiungere una categoria che potrebbe già esistere.
+877 Mantieni la stessa ricerca e passa da «Tutte» a «In uso». La colonna «Utilizzi» spiega quali categorie restano visibili.
+878 Dopo aver digitato «Formazione posa» scegli «Annulla». Cerca la categoria col nome precedente e confronta il numero di utilizzi.
+879 Prima di importare confronta «Categorie usate nei costi ma non nell’elenco» con l’elenco dei conti mancanti. Verifica a quale gruppo appartiene ogni voce.
+880 In «Regole fornitori» cerca «Regole storiche conservate» per distinguere le vecchie associazioni dal conto predefinito attuale del fornitore.
+881 In «Soglie dei collegamenti» riporta «Banca: differenza ammessa» nell’intervallo da 0 a 50 e verifica che sparisca l’errore.
+882 Inserisci la percentuale di scarto in «Acquisti: quantità» e controlla che il valore sia ammesso prima di salvare le soglie.
+883 Imposta 1,5 nel campo «Acquisti: prezzo» mantenendo invariata la tolleranza sulle quantità.
+884 In «Acquisti: arrotondamento di riga» inserisci 5. Il campo è espresso in centesimi e si riferisce alla singola riga.
+885 Annota le soglie attuali prima di scegliere «Valori di partenza». Confronta i valori proposti senza premere «Salva le soglie».
+886 In «Eccezioni» filtra per «Materiali» e «Scadute». Leggi i giorni di ritardo e l’indicazione «Cosa fare» per ciascuna verifica.
+887 Da «Google Business Profile» scegli «Apri Reputazione». Nella sezione «Integrazioni» controlla quale profilo Google raccoglie le recensioni.
+888 In «Facebook Reviews» e «Google Business Profile» verifica le fonti pubbliche. Controlla a parte il modulo che raccoglie i commenti privati.
+889 Da «Google Ads» premi «Apri Pubblicità» e apri «Impostazioni» per controllare i collegamenti delle campagne.
+890 In «Collegamenti» cerca «Facebook e Instagram» e verifica quale conto pubblicitario è disponibile prima di preparare una campagna Meta.
+891 In «Facebook e Instagram» passa da «Risolvi problemi» a «Apri Social». Apri «Calendario» per controllare i contenuti da pubblicare.
+892 In «WhatsApp Locale» apri «Numeri» e confronta i numeri già collegati con i posti disponibili prima di aggiungerne uno.
+893 In «Conversazioni» usa «Assegnate a me» per il tuo carico di lavoro, «Archiviate» per lo storico e «Da rispondere» per le chat in attesa.
+894 Cancella il testo in «Cerca nome, numero o anteprima…» e torna a «Tutte» per recuperare le chat escluse dalla ricerca.
+895 In «Invii programmati» aggiorna l’elenco e confronta data prevista, tipo e stato degli invii da chat e automazioni.
+896 In «Attività AI» seleziona «Ultime 24 ore» e aggiorna il registro. Confronta «Problemi» e «Completate» per lo stesso intervallo.
+897 In «Gestione aziendale» controlla «Pagamenti con carta». Se leggi «Non collegato», puoi verificare i requisiti senza avviare l’attivazione.
+898 Da «Carte carburante» apri «Carburante». Usa «Mese prima» e «Mese dopo» per confrontare i rifornimenti di due mesi consecutivi.
+899 In «Pedaggi» leggi il mese indicato nell’avviso del file mancante prima di cercare il rendiconto Telepass.
+900 Apri «Mezzi e attrezzature» e cerca «Pedaggi Telepass» per risalire al mese mancante e controllare il file da recuperare.
+901 Inserisci il dominio aziendale nel formato «tuaazienda.it». Controlla l’ortografia e l’estensione prima di premere «Continua».
+903 In «Chi scrive» controlla il nome e l’indirizzo mostrati al cliente. In «Risposte a» verifica dove riceverai le risposte.
+904 In «Mittente e aspetto» prova separatamente il colore principale e quello di risalto. Per ripristinare entrambi usa «Annulla modifiche».
+905 In «Brand» disattiva la firma della piattaforma lasciando invariato il testo aziendale in fondo alle email.
+906 In «Come usare il tuo numero aziendale» leggi «Collega il centralino via SIP» per capire come trasferire le chiamate dal centralino esistente all’assistente.
+907 Apri «Inoltra le chiamate» e verifica con il gestore quando scatta la deviazione e quali costi comporta.
+908 Consulta «Usa lo stesso numero in uscita» per controllare come presentare ai destinatari il numero aziendale quando chiama l’assistente.
+909 In «Telefonia» cerca «Numeri per chiamate AI (voce)». Controlla l’elenco dedicato alla voce AI prima di scegliere un numero per l’assistente.
+910 Apri «Crediti & Utilizzo» e confronta il saldo disponibile con le ricariche e la spesa per le chiamate.
+911 In «Operazioni AI aziendali» mantieni la stessa categoria e alterna «Ultimi 7 giorni» e «Ultimi 30 giorni» per confrontare i consumi.
+912 In «Operazioni AI aziendali» fissa il periodo e scegli una categoria. Azzera il filtro per tornare alla spesa complessiva.
+913 Prima di aggiungere «Nota formazione EIC» controlla «Campi eliminati». Nelle impostazioni del campo limita l’accesso agli amministratori.
+914 Cerca «Nota formazione EIC» in «Campi personalizzati» e controlla in quali schede compare per chi dispone dei permessi di amministratore.
+915 In «Campi dell’azienda» apri «Nota formazione EIC» e cerca «Visibile su» tra le altre impostazioni per ripristinare la nota sulla scheda cliente.
+916 In «Cosa può fare Silvio» leggi la regola «Assegnare la squadra e il capomastro» per sapere se Silvio può procedere da solo o serve l’intervento di una persona.
+917 In «Preparare gli ordini ai fornitori, in bozza» controlla l’importo accanto a «fino a». La soglia riguarda la preparazione della bozza.
+918 In «Calendario di cantiere» verifica il primo e l’ultimo giorno di «Chiusura estiva» prima di salvare l’intervallo.
+919 In «Calendario di cantiere» cerca «Patrono» e controlla insieme la data della festa locale e il nome del santo.
+920 Controlla «Si lavora il sabato» in «Calendario di cantiere» per sapere se Silvio considera il sabato una giornata di lavoro.
+921 In «Rese di cantiere» cerca la lavorazione specifica e leggi quante unità può completare la squadra in una giornata.
+922 In «Quanto lavora Silvio» confronta la completezza media e le proposte accettate senza modifiche nello stesso periodo di 90 giorni.
+923 In «Cosa parte da solo» controlla «Brief di Silvio del mattino». Verifica se è spento o se il riepilogo è destinato ai responsabili o a un gruppo più ampio.
+924 In «Sollecito di pagamento» prova «Solo proposta» e leggi «Cosa succede» prima di lasciare la schermata senza inviare il sollecito.
+925 In «Oggi» cerca «Sollecito di pagamento» e controlla «Limite al giorno». Dopo la simulazione annulla le modifiche.
+926 Dopo aver scelto «Prudente» cerca le azioni con «Modificato» e annulla la singola variazione che vuoi scartare.
+927 Seleziona «Equilibrata» e confronta le azioni contrassegnate come modificate prima di decidere se premere «Salva tutte».
+928 In «Cosa ha fatto» confronta i dettagli delle azioni con lo stesso nome. In «Cosa può fare» verifica le rispettive autorizzazioni.
+929 In «Cosa può fare» leggi «Come funziona» e confronta «Registra pagamento ricevuto» con «Email libera» per riconoscere quando occorre una conferma scritta.
+930 Scegli «Excel o CSV» e indica «Prodotti del Listino» come destinazione per scaricare il modello adatto al listino.
+931 Per articoli già classificati scegli «Prodotti del Listino» e apri i dettagli per controllare come verranno trattate le colonne e i duplicati.
+932 Scegli «Manodopera e servizi» per le prestazioni e «Catalogo articoli (ordini e preventivi edili)» per i materiali da usare negli ordini e nei preventivi.
+933 Se «Controllo delle righe» segnala un nome mancante, torna indietro e verifica in quale colonna del CSV si trova il nome del prodotto.
+934 Per caricare soltanto i costi lascia disattivata l’importazione dei prezzi di vendita e controlla le righe in anteprima.
+935 Attiva «Importa anche i prezzi di vendita dal file» e cerca le righe indicate come «Solo vendita» per individuare i prodotti privi del costo.
+936 In «Controllo delle righe» abilita «Importa anche i prezzi di vendita dal file» e confronta costo e vendita dello stesso prodotto con il CSV.
+937 In «Nuovo prodotto» scegli «Al mq» e verifica che «Unità di misura» riporti «mq» prima di inserire il prezzo.
+938 In «Dati base» cerca la foto e attendi «Foto caricata». Dopo il salvataggio riapri la scheda e controlla l’immagine.
+939 In «Prezzo» scegli «Prezzo di vendita» per fissare l’importo a mano oppure «Costo + ricarico» per calcolarlo dal costo.
+940 Calcola il secondo sconto sulla cifra che resta dopo il primo. Sommare le due percentuali darebbe un costo diverso.
+941 Moltiplica la superficie di un pezzo per due. Nell’esempio i due pezzi coprono 3,36 m² e costano in tutto 86,18 €.
+942 Apri «Simula prezzo e margine con posa» e inserisci separatamente posa e trasporto. Confronta il margine prima e dopo lo sconto.
+943 In «Filtri» imposta «Stato» su «Solo disattivati» per ritrovare il prodotto anche se non compare nei preventivi.
+944 Cerca tra i disattivati, abilita «Prodotto attivo» e lascia spento «Proposto nei preventivi». Ricontrolla la scheda tra gli attivi.
+945 Prima di creare «Kit posa aula EIC» cercalo tra tutti i pacchetti. Se manca, apri «Nuovo pacchetto» e inserisci le piastrelle.
+946 In «Manodopera e servizi» cerca «posa pavimento» e specifica quantità e vano. Lascia spento «Attivo» per creare il kit senza renderlo disponibile.
+947 Scegli «Disattivi» e digita parte del nome in «Cerca un pacchetto» per trovare i kit sospesi.
+948 Scegli «Duplica» e assegna alla copia un nome distinto prima di modificare quantità e stato della variante.
+949 Se il salvataggio è bloccato cerca una voce vuota. Completa o rimuovi quella riga e ricontrolla piastrelle e posa.
+950 Cerca «ingresso» tra i pacchetti disattivati e verifica se il vano compare nella descrizione del kit.
+951 In «Squadre» mostra tutte le squadre. Apri «Modifica» sulla ditta inattiva, abilita «Squadra Attiva» e conferma con «Salva Modifiche».
+952 Cerca la squadra anche per referente, apri «Modifica» e disattiva «Squadra Attiva» prima di salvare.
+953 In «Carico» confronta i mesi usando la stessa vista. Controlla «Picco per risorsa e giorno» per individuare le giornate più impegnative.
+954 In «Per squadra» scegli «Tutte le risorse» e cancella il nome cercato. Con «Con assegnazioni» le squadre senza lavoro restano escluse.
+955 Apri «Nuova voce» e scegli «Trasporto» come tipo. Verifica a quale unità di fatturazione corrisponde l’importo fisso.
+956 Imposta «Prezzo libero» e confronta il margine con la soglia prima di salvare. Nella prova 84 € danno un margine del 10%.
+957 Cerca le voci sotto soglia e apri «Dove è usata» prima di archiviare la tariffa. Ritrovala con «Solo archiviate».
+958 Nel «Gantt» passa da «Anno» a «Mese» per leggere più da vicino le date delle lavorazioni.
+959 Apri «Quando» sulla lavorazione e confronta la data prevista per la posa con la durata dei lavori.
+960 Dal giorno scelto nel Gantt apri «Presenze» e controlla «Presenze registrate» prima di passare al diario e ai rapportini.
+961 In «Incassi e SAL» confronta «Incassato» e «Residuo». Per risalire ai documenti apri «Verbali SAL» e confrontali con le rate del piano.
+962 Apri «Filtri» e controlla la visibilità dei lavori completati. Usa «Resetta» per eliminare i filtri che nascondono la lavorazione.
+963 In «Mappa del giorno» apri «Da sistemare» e scegli «Orari». Un cantiere può avere una posizione corretta e un orario incompleto.
+964 In «Cantieri conclusi» seleziona il mese per i cantieri datati. Usa «Senza data» per trovare quelli privi della data di conclusione.
+965 In «Mappa del giorno» attiva «Mezzi» e cerca per targa, cantiere o persona per individuare il mezzo.
+966 Tra le tariffe archiviate scegli «Riattiva» sulla voce corretta. Passa a «Solo attive» per verificare il risultato.
+967 Seleziona le tariffe attive dopo aver verificato dove sono usate. Controlla la selezione prima di premere «Archivia».
+968 In «Nuova tabella» confronta decorrenza e scadenza della stessa condizione. Correggi la data fuori sequenza prima di proseguire.
+969 Scarica il CSV di esempio e confronta la colonna «importo_rata» con il tuo file. Verifica intestazione e valori delle righe.
+970 Controlla righe valide, importi e durate. Premi «Salva tabella» una volta sola e verifica i dati nella scheda «Righe».
+971 In «Righe» filtra per «Durata» e ordina la colonna «Rata» per confrontare piani con lo stesso numero di mesi.
+972 Nel «Calcolatore» lascia invariato «Importo finanziato (€)» e cambia soltanto «Numero rate» per confrontare le rate a parità di capitale.
+973 Nel «Simulatore multi-durata» mantieni lo stesso importo e confronta per ciascuna durata rata mensile, spese di incasso e rata totale.
+974 In «Finanziamenti» scegli «Disattiva» e cerca la tabella tra le disattivate. Riaprila per controllare che le righe siano rimaste.
+975 In «Tabelle» cerca la tabella tra le disattivate, verifica le date di validità e usa «Attiva».
+976 Scegli «Duplica» e individua la versione con «(copia)». Controlla che sia disattivata e contenga le stesse righe dell’originale.
+977 Nella scheda del fornitore controlla lo sconto predefinito e confronta il codice interno prima di modificare la percentuale.
+978 Da «Linee prodotto» crea una linea per il fornitore scelto. Indica PVC in «Materiale profilo» e verifica il ricarico aziendale.
+979 In «Modifica linea» imposta «Sconto override fornitore (%)» per cambiare lo sconto del singolo profilo lasciando invariato il ricarico aziendale.
+980 Svuota «Sconto override fornitore (%)» e salva. Il trattino indica che la linea torna a usare lo sconto generale del fornitore.
+981 Seleziona fornitore, famiglia di serramento e linea prodotto per aprire la matrice del profilo corretto.
+982 Inserisci larghezza e altezza in millimetri sui due assi della matrice. Controlla che le misure non siano già presenti.
+983 All’incrocio tra larghezza e altezza controlla acquisto e vendita. Ripeti il confronto per ogni misura prima di salvare la matrice.
+984 Riseleziona la stessa famiglia, lo stesso fornitore e la stessa linea. Confronta «Acq» e «Vend» sulla misura salvata.
+985 Lascia disattivata la sovrascrittura e verifica nell’anteprima quante misure nuove verranno importate.
+986 In «Linee prodotto» scegli «Disattiva linea» sul profilo interessato. Controlla il nome nella conferma prima di premere «Disattiva».
+987 In «Fornitori infissi» apri «Disattiva fornitore» e verifica il nome nella richiesta di conferma. Per una semplice prova scegli «Annulla».
+988 Leggi lo stato di «Scrivi a mano il prezzo del preventivo» e apri «Dove vale» per controllare in quali preventivi è disponibile.
+989 In «Prova con un esempio» mantieni fisso il costo e prova tre prezzi di vendita per individuare quello che raggiunge il margine desiderato.
+990 Riporta il margine minimo entro il margine obiettivo. Verifica entrambe le percentuali prima di salvare.
+991 In «Margine per categoria» cerca la categoria e confronta la sua percentuale con l’obiettivo generale.
+993 Apri «Nuova regola» e imposta la regola per categoria o tag cliente. Verifica anche il tipo di lavoro a cui si applica.
+994 Leggi insieme importo massimo, margine minimo e soglia di approvazione. Controlla se la regola è attiva prima di applicare questi limiti.
+995 Se la regola manca, confronta ruolo, categoria e imponibile della simulazione con i requisiti della regola.
+996 Varia solo «Sconto richiesto %» e osserva quando il simulatore passa dallo sconto libero alla richiesta di approvazione o al blocco.
+997 Gli estremi sono inclusi. Nella prova la regola vale da 1.000 a 6.000 € compresi, mentre a 999 e 6.001 € scompare.
+998 Cambia «Priorità» lasciando spento «Regola attiva». Dopo il salvataggio verifica sia la posizione sia lo stato della regola.
+999 In «Doppia approvazione preventivi» leggi «Soglia importo (€, netto IVA)» e confrontala con l’importo del preventivo al netto dell’IVA.
+1000 Leggi «Tolleranza scostamento ±%» per capire di quanto i costi possono discostarsi dall’avanzamento della commessa.
+1001 Il rosso segnala una perdita. Per capire quando compare il giallo controlla se è attivo e leggi la soglia di margine minimo.
+1002 Controlla entrambe le condizioni dell’avviso di rincaro, la percentuale sopra il costo medio e la differenza minima in euro.
+1003 In «Posa e trasporto» distingui l’aggiunta automatica della posa dalla richiesta del piano di installazione.
+1004 In «Posa e trasporto» controlla separatamente «Chiedi il trasporto» e «Chiedi lo smaltimento dei materiali» per sapere quali domande compariranno nel preventivo.
+1005 Prova la sigla in «Prefisso» e leggi il numero risultante. Usa «Annulla modifiche» per recuperare il prefisso originale.
+1006 In «PDF e firma» verifica prima «Mostra solo il totale finale», poi controlla la visibilità di prezzi e sconti sulle righe del documento.
+1007 Seleziona «Mostra solo il totale finale» e verifica nell’anteprima che il cliente veda il totale senza i prezzi delle singole righe.
+1008 In «Cosa vede il cliente» confronta le immagini visibili nel preventivo con le schede tecniche previste come allegati.
+1009 In «PDF e firma» controlla «Firma elettronica sui preventivi» e verifica in «Cosa vede il cliente» le indicazioni per firmare online.
+1010 Apri il modello e cerca «Clausole del modello». Usa «+ Dalla libreria…» per scegliere una clausola già disponibile.
+1011 Usa «Sposta su» sulla clausola da anticipare. Controlla la sequenza nel PDF e attendi «Salvato» dopo la conferma.
+1012 In «Cronologia» confronta la versione desiderata con quella attuale. Seleziona «Rimetti questa versione» e salva solo dopo il confronto.
+1013 Scegli «Riprendi la bozza» e controlla le modifiche rimaste in sospeso prima di premere «Salva».
+1014 Per mantenere il lavoro del collega scegli «Carica il suo». Controlla la versione in «Cronologia» prima di valutare un ripristino.
+1015 In «Modelli» cerca la copia di formazione e verifica che sia distinta dal modello predefinito prima di archiviarla.
+1016 In «Attività» cerca la persona e inserisci la stessa data in «Dal giorno» e «Al giorno» per isolare una giornata.
+1017 Se «CSV» è disabilitato, cancella la ricerca e seleziona «Tutto». Controlla che il periodo contenga attività.
+1018 In «Sessioni» scegli «Aperte» e confronta dispositivo, inizio e ultima attività per riconoscere gli accessi ancora aperti.
+1019 In «Sicurezza» verifica lo stato dell’accesso e cerca in «Verifica in due passaggi» se è richiesta l’app di verifica.
+1020 Per «Utente Area Campo» il portale indicato nella demo è lavori.ediliziaincloud.com. In «Sicurezza» verifica che l’accesso sia consentito.
+1022 Dalla pagina del vecchio bot scegli «Apri WhatsApp» e apri «Numeri» per riconoscere la linea dedicata ai cantieri.
+1023 Se la pagina del bot non mostra collegamenti, usa «Vai a Integrazioni» e cerca WhatsApp Business tra i servizi in uso.
+1024 In «Campagne e newsletter» verifica che nel piè di pagina sia presente il collegamento per disiscriversi dalla newsletter.
+1025 Per tornare al testo standard svuota «Piè di pagina delle campagne». Se confermi il ripristino, riapri le preferenze e controlla che il campo resti vuoto.
+1026 In «Brand» verifica che l’indirizzo del logo inizi con https:// e rimandi all’immagine prevista.
+1027 In «Brand» inserisci l’indirizzo e guarda l’anteprima dell’email. Per conservare il logo precedente premi «Annulla modifiche».
+1028 Un CSV con le sole intestazioni non contiene utenti da importare. Inserisci una riga di dati per ogni persona.
+1029 Controlla gli indirizzi scartati nell’anteprima di importazione e correggi nel CSV quelli con formato non valido.
+1030 In «Nuovo utente» passa da «Scegli tu» a «Generala in automatico» per lasciare al gestionale la creazione della password.
+1031 Apri «Permessi» sulla scheda dell’operatore. In «Funzioni aggiuntive» verifica quali funzioni si aggiungono al ruolo principale.
+1032 In «Dati, limiti e modelli» controlla «Solo i magazzini assegnati» e confronta il riepilogo degli accessi con i depositi associati all’operatore.
+1033 Il portafoglio assegnato delimita i clienti visibili. Controlla anche «Sola lettura dei dati aziendali» per capire se l’operatore può modificarli.
+1034 In «Dati economici» verifica separatamente venduto, incassi, costi e margini. Confronta le quattro scelte con il riepilogo degli accessi.
+1035 In «Attività e permessi» mostra tutte le attività e cerca il permesso. Leggi il motivo del blocco accanto alla voce.
+1036 Se mancano attività cancella la ricerca e togli il filtro «Modificate». Controlla sia «Operazioni» sia «Visualizzazione».
+1037 In «Numera gli ordini a modo tuo» verifica che il formato includa il progressivo e che «Prossimo numero» sia compilato. Controlla il codice in anteprima.
+1038 Inserisci 125 in «Prossimo numero». Se il formato prevede quattro cifre, l’anteprima termina con 0125.
+1039 Annota il codice iniziale e disattiva la numerazione personalizzata dopo la prova. Confronta l’anteprima con il numero annotato.
+1040 Seleziona il reparto e leggi le presenze di oggi. Torna a «Tutti i reparti» per confrontarle con il totale aziendale.
+1041 In «Da fare» apri «Ferie e permessi da decidere» e confronta le richieste in attesa con l’elenco «Da decidere».
+1042 Distingui i rapportini pronti per l’approvazione da quelli senza ore. Apri questi ultimi per verificare quali dati mancano.
+1043 Inizia dalle uscite non timbrate. Controlla poi il mese ancora aperto prima di procedere con chiusura o pagamento.
+1044 In «Dati da completare» confronta «Senza sede» con le schede prive della data di assunzione per capire quale dato completare.
+1045 Da «Dati da completare» apri «Responsabile da rivedere» e confronta il nominativo con la struttura mostrata in «Organizzazione».
+1046 In «Regole dell’azienda» verifica come si registrano le presenze di chi non timbra e quanti giorni prima viene segnalata la fine del contratto.
+1047 Apri «Ultime modifiche» in «Regole dell’azienda» e cerca la variazione più recente che riguarda il personale.
+1048 Filtra le schede incomplete e cerca la mansione desiderata. Mantieni visibili tutti i reparti per includere ogni squadra.
+1049 Mantieni invariati reparto e accesso. Alterna «Senza documenti obbligatori» e «Senza sede» per distinguere i documenti mancanti dai dati della sede.
+1050 In «Persone» imposta «Stato» su «Senza costo orario» e individua le schede in cui va inserito il costo.
+1051 Mantieni fisso lo stato «Attivi» e cambia il filtro di accesso per distinguere chi entra nel gestionale da chi ne è escluso.
+1052 Seleziona il reparto e apri «Colonne». Controlla quali voci sono spuntate per visualizzare contratto e scadenze.
+1053 Da «Schede incomplete» apri «Scegli dati e documenti richiesti» e confronta i dati anagrafici obbligatori con i documenti richiesti.
+1054 Da «Altre azioni» scegli «Controlla anagrafiche». Distingui il totale dei profili esaminati dalle persone da confrontare e dai gruppi individuati.
+1055 Apri «Importa contratti» da «Altre azioni» e leggi i formati ammessi per ciascun documento prima di scegliere i file.
+1056 In «WhatsApp operativo» cerca per nome o cognome e confronta «Da verificare» con «Riconosciuto» prima di associare il contatto.
+1057 Filtra le persone, apri una scheda e usa «Persona successiva». Il contatore indica la posizione tra i risultati.
+1058 In «Contratto e orario» verifica giorni e ore settimanali. Controlla il responsabile nella sezione dedicata al ruolo.
+1059 Da «Nuova assenza» scegli la persona e «Permesso». Indica lo stesso giorno nei due campi data e seleziona «Tutto il giorno».
+1060 Scegli «Solo alcune ore» e indica due ore. Nella demo il residuo previsto è 30 ore su 32, anziché 24 per l’intera giornata.
+1061 In «Documenti e scadenze» premi «Carica» e controlla la persona prima di scegliere il file da allegare.
+1062 Apri «Cedolini e pagamenti» sulla persona interessata e controlla mese e stato del pagamento nella stessa riga.
+1063 Nella scheda individuale consulta «Documenti e corsi» per gli attestati e «Presenze» per le giornate lavorate.
+1064 Cerca «Mezzi e attrezzi in carico» nella scheda della persona. Apri «Dotazioni» per verificare le singole assegnazioni.
+1065 Azzera i filtri di stato, accesso e reparto prima di creare una scheda con «Nuova persona» e «Dipendente».
+1066 In «App e accessi» confronta l’accesso all’app con le opzioni di timbratura tramite badge e PIN.
+1067 In «Giornate» premi «Oggi» e passa da «Giorno» a «Mese» per rivedere il mese corrente.
+1068 Da «Altre azioni» apri «Presenze di chi non timbra» e verifica se il rapportino approvato registra anche la presenza.
+1069 Prima di scaricare il prospetto controlla quali persone include l’esportazione scelta in «Altri prospetti per consulente e ufficio».
+1070 In «Persone nel prospetto» cerca la persona o il reparto e attiva «Solo da verificare» per isolare le giornate da controllare.
+1071 In «Giorno» cerca la persona e confronta causale, fonte, ore del personale, ore di cantiere e assenze.
+1072 Per la stessa persona confronta «Ore HR registrate» e «Ore cantiere approvate». Apri la ripartizione per cantiere per individuare lo scarto.
+1073 In «Stato per il consulente» scegli il mese e filtra per giornate lavorative senza registrazioni.
+1074 Se «Ore previste» indica zero, verifica data, calendario e contratto della persona prima di registrare ore di assenza.
+1075 In «Altri prospetti per consulente e ufficio» cerca «Consulente del lavoro» e confronta i formati disponibili prima di scegliere il foglio Excel o il PDF.
+1076 In «Chiudi il mese» apri «Dati delle persone». Premi «Mostra tutte» per vedere anche le anomalie successive alle prime otto.
+1077 Nel controllo mensile distingui le timbrature da sistemare dalle ore di cantiere ancora da verificare.
+1078 Da «Altre azioni» apri «Chiudi il mese» e leggi lo stato dei controlli. Per la sola consultazione evita «Chiudi mese HR».
+1079 In «Timbrature» usa «Oggi» o «7 giorni» per un intervallo rapido. Per date precise controlla «Dal» e «Al».
+1080 Se le timbrature spariscono ripristina «Tutti i ruoli» e verifica reparto e periodo prima di ripetere la ricerca.
+1081 Dopo il controllo dei ritardi scegli «Azzera filtri» e verifica date, reparti e ruoli inclusi.
+1083 Apri «Colonne» accanto al conteggio. Le spunte indicano le colonne visibili e la sequenza ne mostra l’ordine.
+1084 Controlla «Pronto per iniziare la giornata» e «Timbrature di oggi» senza premere «Timbra Entrata», che registrerebbe l’ingresso.
+1085 Passa da «Da decidere» a «Approvate» per distinguere le richieste in attesa da quelle accolte. Usa «Tutte» per rivederle insieme.
+1086 Cerca la persona tra tutte le richieste. Confronta la durata del permesso con le date di invio e approvazione.
+1087 In «Chi approva le richieste» verifica quale responsabile decide per l’ufficio e quale per la squadra.
+1088 Scegli il profilo part-time e leggi la previsione prima di creare la richiesta. Nella demo una giornata vale quattro ore.
+1089 Annota il saldo iniziale e confronta il residuo previsto per l’intera giornata con quello per le sole ore richieste.
+1090 Da «Nuova richiesta» seleziona la persona e cerca «Rimborso» in «Altre richieste». Controlla le date della richiesta.
+1091 Apri «Da collegare» e cerca «Dipendente non collegato». Verifica l’identità della persona prima di premere «Collega».
+1092 Mantieni la stessa persona e cambia anno. Verifica mese e stato di ciascun cedolino prima del confronto.
+1093 Usa «Senza cedolino» per i documenti mancanti e «In bozza» per quelli già avviati. Controlla separatamente gli stipendi da pagare.
+1094 In «Cedolini» cerca il dipendente e leggi «Consegna» sulla busta paga del mese interessato.
+1095 In «Nuovo prospetto» seleziona dipendente, mese e anno. Controlla quali dati mancano prima di preparare il prospetto interno.
+1096 In «Cedolini» scegli «Carica dal consulente» e usa «Salva senza pubblicare» per tenere le buste paga disponibili per il controllo interno.
+1097 In «F24 e Cassa Edile» cerca «F24 del consulente» e verifica il mese di competenza prima di caricare il documento ricevuto.
+1098 In «Registra versamento» inserisci il numero della denuncia in «Riferimento». Per una prova esci con «Annulla».
+1099 Da «Carica la prima nota del consulente» scarica il modello e confrontane le colonne con il file della prima nota ricevuto dal consulente.
+1100 In «Chiusura guidata» apri «Scadenze e banca» e cerca «Scadenza da verificare» per risalire agli stipendi privi di scadenza.
+1101 In «Storico» confronta i cedolini pagati con la scrittura dello stesso mese. Verifica i totali Dare e Avere.
+1102 In «Regole aziendali» leggi come maturano i buoni pasto e controlla separatamente la tariffa per chilometro.
+1103 In «Registra richiesta km» seleziona persona e data e digita 24 nei chilometri. Per la simulazione esci con «Annulla».
+1104 Apri «Registra ricevuta pasto» e associa la ricevuta alla persona. Inserisci l’importo dello scontrino e, se disponibile, il nome dell’esercente.
+1105 Seleziona una persona e confronta il diritto al buono pasto con i buoni effettivamente maturati nel periodo.
+1106 Anche con il registro vuoto controlla il periodo del saldo TFR e l’anno di riferimento del welfare.
+1107 In «Registra voce» scegli persona e data. Seleziona la voce di welfare e verifica la fonte della registrazione.
+1108 In «Scadenze globali» confronta «Scaduti» con «Senza data di scadenza» per distinguere i termini superati dalle date mancanti.
+1109 Passa a «Per persona» e cerca il nome o la mansione per consultare i documenti associati alla persona.
+1110 Nella vista «Per persona» apri «Formazione, abilitazioni e addestramento» e verifica la scheda del corso prima di aggiungere un nuovo attestato.
+1111 Se la scadenza non è prevista scegli «Non prevista (motiva nelle note)» e spiega il motivo nelle note. Per una data incerta usa «Da verificare».
+1112 Prima del riesame verifica l’originale della qualifica. Se manca, la conferma di lettura e la registrazione restano disabilitate.
+1113 Nella lista combina i filtri per reparto e sede. Passa alla vista ad albero per verificare i rapporti tra le persone selezionate.
+1114 Controlla la sede in «Lista» e i profili senza collegamenti in «Albero». Sono due verifiche distinte.
+1115 Usa «Importa dipendenti mancanti» per recuperare dipendenti mancanti. Per inserire un profilo singolo scegli «Nuova persona» e indica il tipo di persona.
+1116 Cerca «Fuori da ogni ufficio» per individuare le persone ancora prive di ufficio prima di aggiungerle a un gruppo.
+1117 In «Nuovo ufficio» indica il responsabile e aggiungi il membro. Controlla chi risulta responsabile nell’elenco e se l’ufficio è attivo.
+1118 Apri «Modifica» e leggi nome, descrizione, responsabile e stato. Per la sola consultazione esci senza salvare.
+1119 Seleziona «Area da impostare» per individuare le sedi prive di un’area di timbratura, anche tra quelle attive.
+1120 Apri «Area di timbratura» e confronta latitudine, longitudine e raggio in metri. Chiudi con «Annulla» se i dati sono corretti.
+1121 Nella sede cerca «Persone assegnate» e apri l’elenco delle persone attive per consultare i singoli nominativi.
+1122 Controlla «Tutte le sedi» prima di scegliere tra il recupero delle sedi mancanti e la creazione manuale di una sede.
+1123 Usa «Anno precedente» e «Anno successivo» per cambiare anno. Controlla il mese indicato prima di cercare la festività.
+1124 Da «Altre azioni» scegli «Altra festa» e «Santo patrono». Compila giorno e nome, poi premi «Annulla» per scartare la prova.
+1125 In «Altra festa» verifica giorno e stato di «Si ripete ogni anno» per distinguere una ricorrenza da una festa occasionale.
+1126 In «Chiusura aziendale» imposta l’intervallo e lascia disattivata l’opzione «Scala le ferie di tutti» per evitare di ridurre i saldi.
+1127 In «Pipeline» controlla le fasi della selezione. Torna a «Elenco» per confrontare i nominativi ancora in selezione.
+1128 In «Elenco» scegli lo stato e il ruolo, poi cerca il nome. Se manca, riprova con «Tutti» e «Tutti i ruoli».
+1129 In «Nuovo candidato» completa nome, cognome e ruolo. Alla domanda «Come è arrivato» scegli «Segnalazione».
+1130 Apri «Moduli di candidatura per il tuo sito» e scegli «Nuovo modulo». Prepara titolo e ruoli prima di premere «Crea modulo».
+1131 Confronta «Campi del modulo» e «Anteprima» per verificare quali domande vedrà chi si candida.
+1132 Per un annuncio usa «Copia link». Per mostrare il modulo direttamente sul sito copia il codice da incorporare.
+1134 In «Test attitudinali» controlla il conteggio dei report mancanti. Se le selezioni non si caricano premi «Aggiorna».
+1135 Consulta «Fatture» per i documenti, «Registro incassi» per i pagamenti ricevuti e «Cassetto SDI» per gli scambi con il sistema di interscambio.
+1136 Da «Fatture» apri «Altre azioni» per individuare i report fiscali e le funzioni dedicate alle importazioni e agli scontrini.
+1137 La conferma collettiva richiede abbinamenti certi. Se tutte le proposte sono da verificare, controllale singolarmente.
+1138 Leggi totale e netto a pagare separatamente. Le colonne «SDI» e «Incasso» descrivono l’invio e il pagamento.
+1139 In «Pro forma» cerca la riga per numero e data. Leggi «Prox. Scadenza» accanto all’importo del documento.
+1140 In «Note di Credito» controlla «Storna Fattura» e apri «Vedi fattura originale» per confrontare numero, data e importo della fattura stornata.
+1141 In «DDT» verifica «Fattura Collegata» e usa «Vedi fattura» per risalire al documento già emesso.
+1142 Nel «Cestino» controlla tipo, stato e data di eliminazione. Verifica se sulla riga è disponibile «Ripristina».
+1143 Con «2 selezionati» scegli «Esporta XLS» per il foglio di calcolo oppure «Esporta XML (zip)» per l’archivio dei file elettronici.
+1144 Verifica lo stato di incasso su entrambe le righe e il conteggio «2 selezionati» prima di usare «Segna pagati».
+1145 Per una consegna scegli «Fattura da questo DDT» sulla riga. Per riunire più consegne seleziona i DDT e usa «Genera fattura dai DDT».
+1146 In «Pro forma» apri «Altre azioni» e cerca «Converti in Fattura». La duplicazione crea invece una copia.
+1147 Usa «Duplica» per una copia del documento, «Scarica PDF» per il file locale e «Salva PDF su documento» per conservarlo sul documento.
+1148 In «Nuovo documento» scegli «Fattura da DDT · seleziona consegne» e controlla i riferimenti delle consegne selezionate prima di generare la fattura.
+1149 Da «Nuovo documento» scegli «Fattura (TD01)», controlla il tipo SDI e premi «Salva bozza». Ritrovi il documento in «Fatture in bozza».
+1150 Il codice identifica la bozza. In «Dati documento» controlla la scadenza tenendo presente che data e numero si scelgono all’emissione.
+1151 In «Note e allegati» scrivi il promemoria in «Note interne (non stampate)» e salva la bozza. Riaprila per verificare il testo.
+1152 Nella bozza apri «Cliente / Committente» e scegli «Occasionale». Controlla i campi disponibili prima di confermare il nominativo.
+1153 In «Nuovo cliente» alterna «Azienda», «Privato» ed «Ente PA» per confrontare i dati richiesti per ciascuna anagrafica.
+1154 Apri «Nuovo documento» e cerca «Fattura PA» nello stesso elenco che contiene note di credito, pro forma e DDT.
+1155 In «Nuovo documento» cerca TD16 per il reverse charge, TD17 per i servizi esteri e TD18 per i beni UE.
+1156 In «Nuovo documento» scorri oltre la voce TD18 per trovare l’integrazione TD19 e l’autofattura TD20.
+1157 Correggi il prezzo sulla prestazione esistente. Nella demo due unità a 100 € danno 200 € prima dell’IVA.
+1158 In «Articoli e prestazioni» apri la riga della prestazione dal suo contenuto. Evita i comandi per trascinare, duplicare o eliminare.
+1159 In «Commessa e riferimenti PA» apri «Scegli la commessa» e cerca per codice o descrizione. Chiudi l’elenco senza selezionare un risultato.
+1160 In «Gestisci ripartizione» sottrai dal totale della fattura l’importo già attribuito e confronta il risultato con il residuo mostrato.
+1161 In «Fatturazione Elettronica» leggi codice destinatario e PEC. Verifica a parte la selezione in «Esigibilità IVA».
+1162 Nella bozza espandi «Contributi e Ritenute» e controlla separatamente cassa previdenziale, rivalsa INPS e ritenute.
+1163 In «Riepilogo» controlla il totale da pagare e la data della fattura prima di verificare la prima scadenza e il relativo importo.
+1164 In «Opzioni avanzate» leggi importo del bollo, sconto e arrotondamento per ricostruire le variazioni del totale.
+1165 Per un promemoria privato scrivi in «Note interne (non stampate)». Tieni il testo separato dalla causale e dalle note del documento.
+1166 In «Personalizzazione» confronta i modelli grafici e controlla lo spazio ai bordi del PDF dopo ogni cambio.
+1167 Confronta competenze e totale da pagare con «Anteprima» prima di aprire il PDF o la stampa.
+1168 Se «Invia email» è disabilitato controlla sia l’emissione della fattura sia la presenza dell’indirizzo del destinatario.
+1169 Nel riepilogo alterna «Nascondi anteprima» e «Mostra anteprima» per recuperare spazio e poi rileggere il documento.
+1170 Attendi «Bozza salvata», torna ai documenti e cerca lo stesso codice in «Fatture in bozza». Usa «Visualizza» per riaprire la bozza.
+1171 Una fattura può risultare pagata e ancora da inviare allo SDI. Leggi entrambe le colonne sulla stessa riga.
+1173 In «Altri filtri» combina cliente e commessa, poi restringi le date di emissione per isolare le fatture del lavoro.
+1174 Seleziona «Da inviare SDI» per lo SDI e «Incassata» per l’incasso. Controlla che ogni riga soddisfi entrambe le condizioni.
+1175 Conserva i filtri di invio e incasso. In «Altri filtri» confronta «Solo con note» e «Solo con allegati» cambiando una sola opzione alla volta.
+1176 In «Clienti» attiva «Solo attivi». Lascia «Tutti i tipi» per includere anche i clienti diversi dalle aziende.
+1177 In «Riconciliazione clienti e fornitori» confronta clienti dei cantieri e fornitori operativi per individuare le anagrafiche ancora da collegare.
+1178 Apri la scheda cliente e passa da «Fatture» a «DDT» per i documenti. Consulta «Movimenti» per le operazioni registrate.
+1179 In «Dati» apri «Modifica» e confronta PEC e codice destinatario in «Dati per la fattura». Esci con «Annulla».
+1180 Dalle fatture del cliente scegli «Nota Credito» e controlla lo stato «Bozza». Fermati prima di «Emetti» per evitare l’emissione.
+1181 Apri la nota di credito in modifica e cerca «Fattura di riferimento» per risalire al documento originario.
+1182 La quota scaduta è già compresa nel totale da incassare. Sottraila dal residuo per ottenere la parte non ancora scaduta.
+1184 In «Registra Incasso» scegli «Bonifico parlante (con ritenuta)». Confronta il lordo pagato dal cliente con il netto accreditato dopo la ritenuta.
+1185 Nella riga dell’incasso scegli «Vedi fattura» per aprire il documento e controllarne lo stato senza modificare il movimento.
+1186 In «Cassetto SDI» seleziona l’anno e confronta le fatture trasmesse con quelle consegnate, scartate e ancora in attesa.
+1187 Cerca la fattura per stato SDI e apri il dettaglio della notifica per verificare l’esito del singolo invio.
+1188 In «Cassetto SDI» cerca «Portali Agenzia delle Entrate» per individuare il collegamento a «Fatture e Corrispettivi».
+1189 Da «Ritenute di garanzia» passa a «Archivio fiscale» e confronta i documenti presenti con gli allegati inseriti a mano.
+1190 Usa «Trattenute a te» per le trattenute del committente e «Ai subappaltatori» per quelle che applichi alle ditte incaricate.
+1191 Seleziona le garanzie aperte e limita le scadenze ai prossimi 30 giorni. Controlla entrambe le direzioni delle trattenute.
+1192 Cambia «Origine dei documenti» mantenendo la stessa ricerca per confrontare le fatture ricevute con i documenti attivi.
+1193 Tra le fatture ricevute controlla la colonna «Riferimento XML» e individua le righe con «Riferimento da verificare».
+1194 Da «Fiscalità» segui il collegamento alla contabilità generale e apri «IVA» per trovare registri, liquidazione e F24.
+1195 In «IVA documenti acquisti» imposta l’aliquota al 22% e seleziona «Senza protocollo» nel sezionale IVA.
+1196 Il riepilogo conta le verifiche del periodo. Azzera aliquota e sezionale per vedere anche quelle escluse dalla tabella.
+1197 In «Registro F24» usa «Filtro registrazioni F24» per distinguere i versamenti già registrati da quelli ancora da pagare.
+1198 Apri «Ritenute bancarie» per i bonifici parlanti. Controlla separatamente quali impostazioni IVA risultano ancora da completare.
+1199 In «Report Fatturazione» confronta il fatturato senza IVA del mese con il dettaglio per cliente dello stesso periodo.
+1200 Seleziona «Mese scorso» e ricontrolla mese e anno nel registro IVA prima di esportare.
+1201 In «Posta inviata» mantieni fisso il periodo e confronta «Consegnate» con «Aperte dal cliente». La consegna da sola non conferma la lettura.
+1202 In «Posta inviata» filtra per «Respinte» e poi per «Senza allegato». Confronta data e destinatario per riconoscere lo stesso invio.
+1203 In «Fatture emesse importate» scegli «Mostra tutte» e cerca un riferimento del documento emesso con l’altro gestionale.
+1204 Da «Emesse importate» cerca la fattura e verifica sulla riga se è disponibile il download del file XML.
+1205 Annota date e punto vendita in «Scontrini» e mantienili invariati nel confronto con «Chiusure giornaliere».
+1206 In «Chiusure giornaliere» limita l’intervallo a 62 giorni. Dividi i periodi più lunghi in intervalli consecutivi.
+1207 In «Collegamenti Cassa in Cloud» cerca «Verifica chiave» accanto al campo della chiave. Controlla l’esito senza condividere il codice.
+1208 Prima di creare un DDT cerca nelle bozze la nota interna «Aula EIC DDT». Se trovi il documento aprilo con «Modifica».
+1209 In «Opzioni avanzate» compila colli e peso, poi controlla causale del trasporto e mezzo utilizzato.
+1210 In «Opzioni avanzate» cerca «Trasporto a cura di» per indicare se il trasporto spetta a mittente, destinatario o vettore.
+1211 Attiva «DDT senza prezzi» e controlla in «Anteprima» che i dati del trasporto restino leggibili senza importi.
+1212 In «Opzioni avanzate» imposta «Porto» su «Franco» e verifica la dicitura nell’anteprima del DDT.
+1213 In «Fatture ricevute» mantieni «Tutte» e cambia solo l’anno. Confronta gli importi pagati e ancora da pagare.
+1214 Mantieni l’anno di ricezione e seleziona «Tutti» nel filtro dei mesi per tornare alla vista annuale.
+1215 Usa «Da pagare» per i saldi aperti, «Da contabilizzare» per i costi da registrare e «Da verificare» per i controlli in sospeso.
+1216 Cerca il documento per fornitore o numero e leggi il residuo accanto alla prossima scadenza prima di scegliere «Paga».
+1217 In «Altri filtri» imposta «Periodo» su «Scadenza» e inserisci la prima e l’ultima data dell’intervallo.
+1218 In «Altri filtri» cambia «Periodo» da «Scadenza» a «Data fattura». Ricontrolla gli estremi per confrontare i due criteri nello stesso periodo.
+1219 Usa «Non aperte da me» per la tua lettura personale e «Da leggere» per controllare le fatture ancora da leggere in azienda.
+1220 Una fattura letta può ancora essere da registrare. In «Altri filtri» confronta «Già lette» con «Contabilizzate (registrate a costo)».
+1221 Filtra per fattura e «Senza categoria AI». In «Collegamento» limita l’elenco ai documenti ancora da collegare.
+1223 In «Addebiti SEPA e carte» confronta «SEPA / RID» e «Carta di credito» mantenendo lo stesso intervallo di scadenza e lo stesso stato di pagamento.
+1224 In «Controlli» scegli «Note da collegare» per individuare le note di credito ancora prive del collegamento alla fattura.
+1225 Se «Pagamenti senza registrazione» restituisce un elenco vuoto premi «Azzera» e ripeti il controllo senza i filtri precedenti.
+1226 Leggi separatamente stato, lettura e «Collegata a» per capire se la fattura è stata aperta, registrata e associata a un ordine.
+1227 In «Altre azioni» cerca «Importa XML o PDF» per caricare documenti. Per scaricarli scegli Excel o XML e tieni distinti i costi senza fattura.
+1228 Seleziona l’anno e «Senza categoria AI». Leggi il numero proposto da «Classifica con l’AI» e premi «Annulla» per evitare la classificazione.
+1229 Confronta il numero di fatture filtrate con quello indicato in «Esporta» prima di scegliere Excel o XML.
+1230 Seleziona una fattura per vedere i comandi disponibili. Togli la selezione senza registrare pagamenti o costi durante la prova.
+1231 Nella fattura controlla «Nei costi» per la contabilizzazione. Leggi la sezione dei pagamenti per verificare se resta un saldo.
+1232 Apri «A cosa è collegata» e confronta ordine d’acquisto, commessa e DDT con i riferimenti della fattura.
+1233 In «DDT e ordini» seleziona il DDT e confronta le quantità delle righe con prezzo netto e imponibile della fattura.
+1234 In «DDT e ordini» seleziona la bolla e apri «PDF / foto originali» per consultare il documento ricevuto.
+1236 Nella fattura cerca «Ricezione senza DDT» e verifica la merce ricevuta prima di premere «Collega».
+1237 Usa «Scarica originale» per conservare l’XML ricevuto e «Scarica PDF» per avere una copia leggibile della fattura.
+1238 In «Pagamenti e residuo» scegli «Questa fattura» e confronta dovuto, pagato e residuo con la scadenza della singola rata.
+1239 In «Pagamenti e residuo» passa a «Totale fornitore» per includere anche le rate delle altre fatture dello stesso fornitore.
+1240 Cerca il fornitore prima per nome e poi per partita IVA. Mostra tutti i tipi se la ricerca è vuota.
+1244 Sottrai le uscite da pagare dalle entrate da incassare per verificare il saldo netto atteso.
+1245 Nello scadenzario scegli «Senza data» per vedere gli importi aperti privi di scadenza. Con «Torna alle aperte» recuperi l’elenco completo delle aperte.
+1246 Per un intervallo personalizzato controlla le date iniziale e finale invece di usare i prossimi 30 giorni o il mese corrente.
+1247 Le scadute rientrano già nelle aperte. Seleziona «Pagate» per controllare pagamenti e incassi conclusi.
+1248 In «Scadenzario» cerca «Annullate» nel filtro «Stato». Ripristina «Tutti gli stati» per tornare alla vista complessiva.
+1249 In «Filtri» scegli «Bonifico» come modalità di pagamento e attiva «Solo con note» per isolare i bonifici annotati.
+1250 Cerca una parte della descrizione e restringi i risultati per fornitore. Usa «Reimposta» per ripartire dall’elenco completo.
+1251 Imposta il mese e cerca il cantiere per nome o cliente. Se mancano scadenze controlla anche il filtro fornitore.
+1253 In «Assegni ed effetti» seleziona «Insoluti» e alterna «Emessi» e «Ricevuti» per distinguere uscite ed entrate.
+1254 In «Adempimenti fiscali» apri «Aggiungi adempimento» e controlla tipo, importo stimato e prima scadenza prima di impostare la ricorrenza.
+1255 Confronta il numero di righe selezionate con quello delle scadenze annullabili. Deseleziona le righe per uscire senza annullarle.
+1257 In «Nuova Scadenza» scegli «Pagamento fornitore» e compila fornitore, descrizione e importo della rata. Scarta la prova prima della registrazione.
+1258 Sottrai gli incassi registrati dall’importo iniziale. Con una scadenza di 1 € e nessun incasso resta da ricevere 1 €.
+1259 In «Incassi registrati» controlla «Movimento bancario abbinato» prima di usare «Incassa». Un incasso già registrato potrebbe richiedere solo l’abbinamento bancario.
+1260 Usa «Annulla» per scartare la modifica di prova. Il comando «Annulla scadenza» riguarda invece la scadenza stessa.
+1262 Apri «Da sistemare» e verifica quali importi aperti sono senza data prima di interpretare i totali del periodo.
+1263 In «Confronto con la banca» confronta «Addebitato» con «Nelle nostre rate». La colonna «Scarto» indica la differenza da verificare.
+1264 In «Esporta» scegli «Come la tabella» per mantenere le colonne visibili oppure «Tutte» per includere anche quelle nascoste.
+1265 In «Cruscotto» annota la vista aperta e confrontala con quella impostata per l’avvio.
+1266 In «Operativo» apri «Modifica» e controlla «Chi la vede». Per una prova personale scegli «Solo per me» prima di aggiungere il riquadro degli incassi.
+1267 Usa «Sposta dopo» sulla sezione «In sintesi» e verifica la nuova posizione. Premi «Annulla l’ultima mossa» per ripristinare l’ordine precedente.
+1268 Confronta «Incassato» passando da «Ultimi 30 giorni» a «Questo mese». Il mese corrente parte dal primo giorno del mese.
+1269 Consulta «Da guardare oggi» per le urgenze della giornata e «Margine per commessa» per verificare la redditività di ciascun lavoro.
+1270 In «Conto per sede» scegli un solo magazzino e confronta ricavi e margine con i valori di «Tutte le sedi».
+1271 Alla domanda «Di cosa si occupa la tua azienda?» confronta i moduli per infissi e coperture prima di scegliere quelli adatti ai lavori dell’impresa.
+1272 Se compare «Funzionalità non inclusa» controlla «Piano attivo» e usa «Vedi piani e abbonamento» per verificare quale piano comprende la funzione.
+1273 Sul telefono apri «Attività» e scegli «Le mie». Confronta le attività aperte di oggi con quelle dei prossimi sette giorni.
+1274 Sul telefono apri «Altro» e cerca «Render» in «Cerca app». Seleziona «Render AI» per trovare «Nuovo render».
+1275 Passa a «Team» e scegli «Senza data» nei filtri per vedere le attività della squadra prive di scadenza.
+1276 In «Team» combina stato, fonte e priorità. Usa «Azzera filtri» per recuperare anche le attività escluse dalle tre condizioni.
+1277 In «Conversazioni» seleziona «Non lette» e verifica che il canale sia «WhatsApp Meta» per escludere le chat del numero QR.
+1278 In «Tutte» digita «Silvio» nella ricerca e individua «Silvio AI». Usa «Cancella ricerca» per rivedere le altre chat.
+1279 Scegli un argomento come «Commesse», «Cassa» o «Acquisti» per vedere quali domande puoi rivolgere a Silvio.
+1280 Cancella il testo da «Fai una domanda a Silvio» prima di premere «Invia». Verifica che il campo torni vuoto.
+1281 In «Assistenza» apri «Centralino» per le chiamate. Confronta «Da approvare», «In corso» e «Storico» per seguire le azioni di Silvio.
+1282 In «Procedure» leggi «Permessi» e «Canali» per capire quali procedure richiedono conferma. Evita «Avvia» durante la consultazione.
+1283 In «Azioni proposte da AI» cerca «Scaduta» tra le proposte recenti. Controlla lo stato prima di cercare i comandi di modifica e conferma.
+1284 In «Filtri» amplia il periodo e cerca l’identificativo della proposta per ricostruire gli eventi dalla creazione.
+1285 Confronta le categorie clienti, fatture e lead con «Alta priorità» per distinguere l’argomento dell’email dalla sua urgenza.
+1286 In «Casella postale» confronta archivio, bozze e invii. Se leggi «Sincronizzazione sospesa» verifica l’aggiornamento della casella prima di cercare messaggi recenti.
+1287 Digita subject:DDT per cercare la sigla nell’oggetto della posta. Cancella la ricerca per recuperare l’elenco iniziale.
+1288 Consulta «Regole» per i criteri applicati ai messaggi e «Recapito» per verificare la consegna della posta.
+1289 In «Sistema» confronta le email ricevute e classificate nelle ultime 24 ore. Controlla poi la coda dei documenti da rivedere.
+1290 In «Filtri» cambia «Origine» da «Cantieri / foto» a «Documenti commessa» per confrontare foto di cantiere e documenti della commessa.
+1291 Se cerchi foto di cantiere, togli il vincolo «Documenti commessa» dall’origine prima di ripetere la ricerca.
+1292 Cerca il PDF per nome e apri i dettagli del file per verificare a quale commessa è associato.
+1294 In «Cartelle personalizzate» crea una cartella di tipo «Manuale» e inserisci la nota interna separatamente dal nome.
+1295 Scegli «Rinomina o modifica» e cambia soltanto «Nota interna». Prima di salvare controlla che «Nome cartella» sia rimasto invariato.
+1296 Seleziona «Bozze» nello stato del corso e restringi l’elenco per area e persone prima di assegnarlo.
+1298 In «Contenuti» rinomina «Modulo 1» e aggiungi una lezione di tipo «Un testo». Attendi «Salvato» e verifica che sia sotto il modulo corretto.
+1299 Usa «Guarda» per leggere la lezione come partecipante. Nelle impostazioni verifica area e destinatari.
+1300 Prima di assegnare il corso controlla «Per chi», cerca i partecipanti per nome e verifica l’eventuale termine di completamento.
+1301 Se il corso manca in «La mia formazione» cerca la bozza in «Crea corsi». Verifica lo stato prima di ripetere la ricerca.
+1302 Scrivi parte del codice in «Cerca commesse» e confronta il codice completo sulle righe trovate prima di aprire la commessa.
+1303 Apri la commessa e passa da «Panoramica» a «Cantiere» per raggiungere i rapportini del lavoro.
+1304 In «Ore e persone» confronta ore confermate e in attesa per ciascuna squadra mantenendo lo stesso periodo.
+1305 Apri «Registro» e cerca lo storico della commessa per seguire in ordine i cambi di stato.
+1306 In «Panoramica» controlla l’indirizzo. Apri «Modifica» per confrontare la data prevista per il cliente con l’arrivo dei materiali.
+1307 Prima di creare «Commessa cliente» cerca eventuali lavori esistenti. In «Cliente e lavoro» abbina il cliente alla descrizione del lavoro.
+1308 Controlla lo stato iniziale nella pipeline e confronta imponibile, totale con IVA e saldo della commessa.
+1310 In «Lavoro per appaltatore» scegli «A corpo» per un importo complessivo o «A misura» quando il valore dipende dalle quantità eseguite.
+1311 Conta anche il primo e l’ultimo giorno dei lavori. Con una rata unica il saldo corrisponde al netto più IVA.
+1314 Da «Gestisci magazzini» apri «Nuovo magazzino», assegna un nome e seleziona «Secondario» come tipo di deposito.
+1316 In «Planimetria» controlla le zone definite. Verifica separatamente quali utenti hanno accesso al deposito.
+1317 Seleziona un deposito e filtra per «Sotto scorta». Confronta disponibilità e scorta minima per ciascun articolo.
+1318 Cerca l’articolo per nome o codice. Controlla la zona e consulta «Lotti» e «Matricole» per riconoscere i singoli pezzi.
+1319 Consulta «Da preparare» per le richieste da preparare e «Arrivi e uscite» per distinguere le bolle in ingresso dalle uscite.
+1320 Nel registro dello stesso articolo somma i carichi e sottrai gli scarichi mantenendo fissi deposito e periodo.
+1321 Verifica lo stato dell’app dell’operaio. Distingui «Accesso mai dato» da un accesso già concesso prima di reinviare il link.
+1322 Apri «Mezzi e attrezzature» e scegli «Mezzi». Cerca il furgone e controlla la targa prima di consultarne le scadenze.
+1323 Confronta «In carico a» con lo storico in «Assegnazioni e QR» per stabilire chi aveva il mezzo nella data cercata.
+1324 Avvia «Nuovo giro» solo dopo aver verificato gli inventari in corso. Seleziona «Attrezzature» e limita la categoria a «Elettroutensili».
+1325 In «Inventario» riapri il giro in corso e parti da «Da trovare» per completare le scansioni senza creare un altro inventario.
+1326 Controlla «File caricati» nel mese scelto. Confronta pedaggi attribuiti alle commesse, spese generali e importi ancora da decidere.
+1327 Passa a «Giorno» e alterna «Cantieri» e «Appuntamenti». Seleziona «Tutto» per rivedere insieme gli impegni della giornata.
+1328 Cerca il nominativo in «Clienti» e confronta le commesse associate prima di creare una nuova scheda.
+1329 In «Nuovo Cliente» scegli «Azienda» e verifica ragione sociale, PEC e codice destinatario nella sezione di fatturazione elettronica.
+1330 Dalla scheda cliente segui il preventivo fino alla commessa e controlla le rate per ricostruire il saldo.
+1331 Nella richiesta di assistenza confronta «Interventi» e «Appuntamenti» per risalire alla visita programmata.
+1332 In «I numeri» scegli il periodo e confronta gli importi rendicontati, quelli ancora da rendicontare e le ritenute.
+1333 In «Contratti» apri «Modifica contratto» e leggi l’oggetto dei lavori. Prosegui con «Avanti: tariffe» per confrontare le tariffe.
+1334 Confronta la tariffa in «Listino» con quella applicata nei rendiconti della stessa commessa e dello stesso contratto.
+1335 Da «Assistenza» apri «Manutenzioni» e cerca l’impianto per cliente, tipo o codice.
+1336 In «Panoramica» identifica l’impianto, poi confronta la frequenza delle visite con il canone previsto.
+1337 Da «Interventi» apri «Storico interventi» e cerca l’intervento risolto per consultarne il rapportino.
+1338 In «Storico interventi» confronta il totale con la percentuale di firme. Distingui le righe firmate da quelle senza rapportino.
+1339 Dall’impianto apri «Nuovo intervento» e ricontrolla cliente, oggetto, tipo, priorità e tecnico prima della creazione.
+1340 Cerca l’intervento per cliente o oggetto. In «Gestione intervento» controlla tecnico assegnato e data prevista.
+1341 In «Chiusura Intervento» leggi note, ore effettive e stato della chiusura. Fermati prima della firma.
+1344 In «Da pianificare» confronta i sopralluoghi senza data con quelli da assegnare per capire cosa manca alla programmazione.
+1345 Apri la bozza e scegli l’elemento in «Dati e rilievi» per leggere le misure riferite solo a quel pezzo.
+1346 Controlla prima i dati e le foto del singolo elemento, poi gli allegati generali e la firma del sopralluogo.
+1347 In «Nuovo sopralluogo» scegli tra rilievo commerciale e tecnico prima di cercare il modello adatto.
+1348 In «Cliente e commessa» scegli se partire dal cliente o dalla commessa. Controlla il collegamento prima di passare al luogo della visita.
+1349 In «Luogo e organizzazione» scegli «Lascia da programmare» per lasciare la visita senza data. Verifica che risulti da programmare.
+1351 Apri «Modifica» e scrivi in «Note generali» le osservazioni che riguardano l’intero sopralluogo.
+1353 In «Ordini e Acquisti» torna a «Elenco» e ripristina «Tutti gli stati». Riprova con una parte del numero d’ordine o del nome dell’articolo.
+1354 Se il confronto è vuoto controlla che sia allegata la conferma del fornitore e consulta lo storico delle revisioni.
+1355 In «Confronta con l’ordine» sottrai i ricevuti totali dagli ordinati. La colonna «In questa bolla» riguarda solo la consegna selezionata.
+1356 Cerca la bolla e apri «Ricevente & controllo qualità». Confronta il nominativo in «Ricevuto da» con la firma disponibile alla consegna.
+1357 In «Confronta con ordini» confronta gli ordinati con i ricevuti totali per sapere quanti pezzi mancano anche dopo questa bolla.
+1358 Da «Altre azioni» scegli «Spunta per posizione» per verificare se l’ordine contiene posizioni su misura da controllare alla consegna.
+1359 Tra i materiali da ordinare confronta «Ordina entro» con «Serve il». Usa «Senza data» per isolare le righe prive di data.
+1360 In «Da verificare» distingui «Residuo ordine» da «Unità diverse». Verifica le unità prima di confrontare le quantità residue.
+1361 In «Da ordinare» scegli «Senza fornitore» nel filtro «Fornitore». Rimuovi i vincoli sulle date per includere anche le righe senza scadenza.
+1362 Cerca la richiesta aggiudicata e apri «Confronto offerte» per risalire all’offerta scelta e all’ordine collegato.
+1363 Se devi chiedere un prezzo controlla materiali e destinatari prima dell’invio. Per un preventivo già ricevuto scegli «Ho già l’offerta».
+1364 Cerca la scomposizione tra tutte le voci e apri «Modifica». Confronta lo sfrido e chiudi con «Annulla» senza approvare.
+1365 Imposta «cad» come unità della staffa e inserisci 2 in «Quantità per unità» per il materiale «Tassello».
+1367 In «Subappaltatori» cerca la ditta e leggi «Scadenza DURC» sulla riga corrispondente prima di controllare la fase dei lavori.
+1368 Nella scheda del subappaltatore confronta cantiere, tipo di lavori, responsabile e date dell’incarico.
+1370 In «Pipeline» apri la bozza del POS e leggi «Prossimo passo» per individuare il primo campo da completare.
+1371 Verifica impresa e datore di lavoro prima di passare a «Figure» per controllare gli incarichi nel POS.
+1372 Consulta «Emergenze» per le informazioni di emergenza e «Formazione» per verificare i dati formativi dei lavoratori.
+1373 In «Rumore» confronta numero, data e revisione del rapporto con il documento disponibile tramite «Apri originale».
+1374 In «Lavorazioni» scegli la fase e apri «Procedure PSC» per consultare le procedure riferite a quella lavorazione.
+1377 Controlla la data del giornale e confronta meteo, lavori eseguiti e materiali con le presenze dei rapportini.
+1379 Usa «Correggi il report» sulla bozza e modifica «Note aggiuntive». Verifica la visibilità per il cliente e fermati prima della firma.
+1380 In «Esporta il giornale» inserisci lo stesso giorno nei due campi data e togli il vincolo «Solo le pagine firmate» per includere la bozza.
+1382 In «Ditte» apri «DURC da controllare» e verifica le date per distinguere i DURC già scaduti da quelli da controllare.
+1383 In «Commesse e contratti» seleziona «Attivo» come stato dei lavori e leggi separatamente la colonna «Firma».
+1384 Dalla contabilità della ditta apri il contratto e confronta i riferimenti con gli altri documenti da firmare.
+1385 Se compare «Scadenza DURC senza file» apri «Documenti» nella scheda della ditta e verifica quale file è associato alla scadenza.
+1386 In «Archivio firme» confronta «In scadenza entro 7 giorni», «Scadute» e «Rifiutate» per distinguere una richiesta scaduta da un rifiuto.
+1387 Filtra l’archivio per firme completate e tipo «Preventivo». Sulla riga del preventivo scegli «Scarica PDF».
+1388 In «Moduli custom» cerca il documento tra i moduli pronti prima di avviare una richiesta di firma.
+1389 In «Nuovo modello» assegna un nome riconoscibile e verifica il PDF scelto prima di configurare i campi.
+1390 In «Tipo documento» seleziona «Modulo» al posto di «Generico». Dopo il caricamento controlla che sia disponibile «Configura campi».
+1392 Seleziona «Codice campione» e controlla pagina, dimensione del carattere e larghezza prima di posizionarlo sul PDF.
+1393 Sposta il codice già presente lasciando disattivata la ripetizione del campo per evitare una seconda copia.
+1394 Scegli «Salva e prova compilazione» e attendi «Modello salvato». Compila il codice e verifica la posizione del valore nel PDF scaricato.
+1395 In «Template moduli» usa «Compila» e genera l’anteprima. Scarica il documento compilato senza richiedere la firma.
+1396 In «Le mie automazioni» seleziona «Spente» e cerca il nome. Controlla lo stato e leggi «Cosa manca» prima di valutare l’attivazione.
+1397 Scegli «Prova senza spedire», cerca un contatto per l’anteprima e leggi «Cosa farebbe» per verificare l’attesa senza inviare messaggi.
+1398 Da «Nuova automazione» scegli «Disegnala da zero» e sostituisci il nome iniziale. Verifica che l’automazione resti spenta.
+1406 Combina «Con email» e «Da sistemare». La presenza di un indirizzo email da sola non garantisce che la scheda sia completa.
+1407 In «Qualità contatti» alterna «Senza telefono» e «Senza fonte» per distinguere un recapito mancante da una provenienza sconosciuta.
+1408 Prima di ricontattare una persona controlla «No marketing» e «DND». La richiesta di ricontatto e le preferenze marketing sono informazioni distinte.
+1409 Se la ricerca è vuota scegli «Azzera filtri» e riprova con una parte del nome, dell’email o del numero.
+1410 Nella scheda contatto confronta «Opportunità» e «Preventivi». Apri «Note» per leggere eventuali indicazioni sulla trattativa.
+1411 Se mancano appuntamenti controlla anche «Attività» e «Sopralluoghi» prima di escludere impegni con il contatto.
+1412 In «Anagrafica» leggi il consenso marketing e lo stato DND. Passa a «Attività» per ricostruire la cronologia.
+1413 Seleziona le opportunità aperte e in «Vista lista» ordina per «Ferme da più tempo» per dare precedenza alle trattative inattive.
+1414 Cerca la trattativa e apri «Dati del contatto» dalla colonna «Contatto» per verificare nome e recapiti.
+1415 In «Ordina» alterna «Ferme da più tempo», «Valore più alto» e «Modificate da poco» per distinguere inattività, valore economico e aggiornamenti recenti.
+1416 In «Elenco» togli il vincolo «Prossimi» prima di cercare una visita passata per titolo, cliente, venditore o indirizzo.
+1417 Nel calendario commerciale attiva «Mostra operativi» e verifica «Operativi visibili» per vedere insieme impegni di vendita e operativi.
+1418 In «Statistiche» scegli «Tutte le campagne» e «90 gg». Controlla gli estremi del periodo prima di leggere «Email inviate».
+1419 Seleziona la singola newsletter al posto di «Tutte le campagne» e confronta gli invii con i risultati nello stesso periodo.
+1420 In «Email con le migliori prestazioni» confronta i tassi di clic e consegna della stessa email. L’apertura è misurata a parte.
+1421 In «Nuovo modello» assegna nome e cartella per ritrovare il modello. In «Oggetto» inserisci il testo che vedrà il destinatario.
+1423 Da «Variabili» inserisci «Link disiscrizione» nella destinazione del collegamento «Annulla iscrizione» e controlla la resa nell’anteprima.
+1424 In «Anteprima» mantieni gli stessi dati di esempio e alterna «Telefono» e «Desktop» per confrontare impaginazione e leggibilità.
+1425 Cerca il modello esistente, apri «Modifica» e correggi «Oggetto». Premi «Salva» per aggiornare la stessa copia.
+1428 Consulta «Call center» per le chiamate, «Venditori» per la classifica commerciale e Meta Business Manager per la pubblicità.
+1429 Se mancano campagne apri le impostazioni pubblicitarie e verifica il conto associato a «Facebook e Instagram».
+1430 In «Libreria asset» filtra le immagini per «4:5» e i video per «9:16» per trovare i formati verticali.
+1431 Scegli «Le persone della tua zona» per raggiungere il pubblico locale. Per partire dai contatti già acquisiti verifica «Chi ti conosce già».
+1432 In «Calendario» seleziona «Programmati» e «Settimana». Usa «Periodo successivo» per confrontare la settimana seguente mantenendo lo stesso filtro.
+1433 In «Calendario» scegli «Mese», limita lo stato a «Pubblicati» e seleziona «Instagram» come canale.
+1434 Prima di interpretare le statistiche controlla i collegamenti ai profili social e verifica se la pagina mostra contenuti di esempio.
+1436 In «Automazioni» leggi il ritardo della prima richiesta, l’intervallo del promemoria e l’eventuale approvazione prima dell’invio.
+1438 In «Approvazioni sconto» seleziona «Tutti i commerciali» e «In attesa» per vedere le richieste di sconto ancora da decidere.
+1440 Cerca prima nell’elenco dei preventivi. Per un file appena caricato controlla anche «Importazioni recenti» e «Inbox documenti AI».
+1441 In «Nuovo preventivo» scegli «Computo metrico» per un computo esistente. Per partire da immagini o registrazioni apri «Foto, schizzi o audio» e controlla il tipo di contenuto.
+1442 In «Nuovo preventivo» cerca un intervento tra tutte le aree oppure scegli il preventivo libero per partire senza uno schema specifico.
+1443 Nella bozza cerca il nominativo e confronta «Contatti CRM» e «Clienti» prima di associare il cliente già censito.
+1444 In «Intervento» usa «Oggetto dei lavori» per precisare quantità e lavori esclusi. Mantieni breve il titolo del preventivo.
+1445 In «Dati» controlla revisione e referente nei dati del documento. Registra la provenienza degli importi in «Riferimenti dei prezzi».
+1446 In «Lavorazioni» scegli «Crea il primo capitolo» e assegna un nome al gruppo di lavorazioni prima di aggiungere le voci.
+1447 Cerca «battiscopa» nei listini e leggi la descrizione per distinguere la sola posa dalla fornitura del materiale.
+1448 Scegli «Metri lineari» e inserisci la lunghezza in «Quantità». Il prezzo va riferito a un metro lineare.
+1449 Seleziona «Tutte» ed espandi i capitoli per confrontare le voci e il totale senza escludere quelle ancora da prezzare.
+1451 Apri «Altri preventivi con questo nome» e confronta i riferimenti dei documenti prima di scegliere la bozza da modificare.
+1452 Ritrova la bozza in «Elenco» o nella pipeline. Scegli «Apri Computo» per tornare direttamente alle lavorazioni.
+1453 Riapri la voce e verifica unità, quantità e prezzo nei dettagli della stessa lavorazione.
+1454 Da «Economia» apri l’analisi costi e cerca le voci incomplete del capitolo prima di interpretare il margine.
+1455 Inserisci il costo di un metro e premi Tab. Per verificare il margine sottrai dalla vendita netta il costo di tutti i metri.
+1456 In «Simula prezzo» mantieni fisso il prezzo. Il margine è riferito alla vendita, il ricarico al costo.
+1458 In «Piano dei pagamenti» scegli «Cambia piano» e «Acconto e saldo». Controlla che la somma delle due rate coincida con il totale.
+1460 In «Nuovo render» cancella il testo della ricerca per rivedere i moduli disponibili, poi cerca la superficie da trasformare.
+1461 In «Aperture» cerca «Vuoi partire dal disegno di una casa?» e apri lo strumento per la planimetria.
+1462 In «Aperture» distingui «Persiane» da «Infissi» e controlla la foto richiesta prima di passare alle scelte.
+1471 In «Galleria Bagno» scegli «Affiancati» e usa le finestre come riferimento per confrontare la posizione dei sanitari prima e dopo.
+1472 In «Scelte di questo render» controlla separatamente doccia e sanitari e confronta la configurazione salvata con le immagini affiancate.
+1473 Affianca originale e render. Nelle scelte salvate controlla il pavimento e confronta fughe e rivestimenti sulle stesse superfici.
+1474 Seleziona «Pavimento» e apri «Nuovo render». In «Foto della stanza» verifica quale immagine userai come base della simulazione.
+1476 In «Galleria Pavimento» cerca la camera e scegli «Affiancati» per confrontare il pavimento originale con la proposta.
+1477 Apri «Scelte di questo render» e confronta formato, direzione di posa e larghezza della fuga con il pavimento simulato.
+1478 A parità di gres confronta formato e fuga in millimetri per capire cosa cambia tra le varianti.
+1479 In «Facciata» apri «Nuovo render» e verifica in «Foto della facciata» che sia visibile la superficie da tinteggiare.
+1480 In «Galleria Facciata» cerca «tinteggiatura» e restringi per autore e data. Confronta il numero di risultati visibili con il totale.
+1481 Affianca originale e proposta e segui i bordi della tinta attorno alle aperture e alle superfici da mantenere.
+1482 In «Scelte di questo render» apri le scelte dell’intonaco e controlla insieme «Zona» e «Finitura» per riconoscere la superficie trattata.
+1483 Apri «Altri render della stessa immagine» per confrontare varianti ottenute dalla medesima foto. Usa «Affiancati» per verificare ciascuna proposta.
+1484 In «Persiane» scegli «Nuovo render» e controlla che la foto della facciata mostri le finestre interessate e lo spazio per le ante.
+1486 Cerca «muschio» e affianca le immagini per controllare la tinta verde sulle ante di ogni finestra.
+1487 In «Affiancati» ingrandisci le persiane e alterna «Immagine di partenza» e «Risultato AI» per verificare lo stesso dettaglio.
+1488 In «Scelte salvate» verifica apertura, stato delle ante e materiale per ogni finestra prima di estendere una scelta a tutte.
+1490 In «Tetto» leggi «Come ottenere un buon risultato» e scegli una foto che mostri l’intero tetto, compresi i bordi della copertura.
+1491 Nell’archivio cerca «coppi». Usa «Azzera» e confronta i risultati visibili con il totale per verificare il ripristino.
+1492 Cerca «coppi» e apri «Manto del tetto» nelle scelte del render. Confronta profilo e finitura con la foto affiancata.
+1493 Cerca «ardesia» e affianca le immagini. Controlla che la modifica riguardi il manto e lasci invariato il resto del tetto.
+1494 Ingrandisci al 150% e confronta la stessa porzione di gronda in «Immagine di partenza» e «Risultato AI».
+1495 Per una pergola addossata scegli una foto del patio che mostri sia la parete di appoggio sia il pavimento.
+1496 Cerca «lamelle» in archivio e restringi per data e collegamento CRM per distinguere pergole con la stessa copertura.
+1497 Affianca originale e render e verifica che la struttura della pergola lasci libere le aperture della facciata.
+1498 In «Struttura» confronta numero e posizione dei montanti con l’installazione scelta. Controlla poi le chiusure previste.
+1499 In «Piscine» scegli una foto che comprenda l’area della vasca e i passaggi da conservare lungo il perimetro.
+1500 Nell’archivio cerca il rivestimento, per esempio «mosaico», e limita le date. Usa «Mostra tutto» per recuperare i risultati esclusi.
+1501 In «Affiancati» segui il bordo della piscina e confronta le superfici del giardino con la foto di partenza.
+1502 Controlla «Quota del bordo» nelle finiture e confronta i passaggi attorno alla vasca con gli elementi da preservare.
+1503 Scegli «Pavimento» per cambiare il solo rivestimento a terra oppure «Stanza / Interni» per intervenire sull’intero ambiente.
+1504 In «Archivio» cerca lo stile «scandinavo» e imposta la data iniziale per ritrovare le proposte del soggiorno.
+1505 Tra i render da planimetria affianca il soggiorno al modello 3D e verifica la versione della pianta utilizzata.
+1506 In «Scelte di questo render» controlla i materiali e le tende, poi confronta arredo e illuminazione con il risultato.
+1507 Apri «Pittura pareti» e distingui il colore principale dalle tinte di accento. Verifica a parte la finitura del parquet.
+1508 In «Dalla planimetria» scegli «Apri planimetria» e confronta la versione di origine del render con quella corrente.
+1509 Apri «Render delle stanze» e alterna «Render successivo» e «Render precedente» per ripercorrere le proposte della stessa stanza.
+1510 In «Nuova planimetria» scegli di disegnare da zero se non hai una pianta, una foto o un PDF da riprendere.
+1511 Seleziona «Un sopralluogo» e cerca il rilievo salvato per recuperare appunti e disegno della visita.
+1512 In «Le misure delle stanze» inserisci lo studio di 4 × 3 metri e il bagno di 2 × 2. Controlla la bozza prima di generare immagini.
+1513 Assegna un nome alla pianta, premi «Salva» e attendi «Versione salvata» prima di tornare indietro.
+1514 Cerca la pianta per nome e alterna «Vista elenco» e «Vista griglia» per confrontare i risultati senza cambiare ricerca.
+1515 In «Stanze» modifica «Nome della stanza» e lascia «Che stanza è» su «Studio». Salva e verifica il nuovo nome.
+1518 In «Ristrutturazioni» scegli una foto che includa tutte le superfici da trasformare con gli interventi combinati.
+1521 Cerca «patio» in galleria e controlla «Area d’intervento» prima di confrontare le immagini del patio con quelle degli interni.
+1522 In «Pavimenti esterni» apri «Nuovo render» e scegli una foto che mostri il piano di posa e i limiti dell’area esterna.
+1525 Cerca «gres» e ingrandisci il bordo della pavimentazione. Confronta i tagli delle piastrelle con il perimetro originale.
+1526 Per «Giardini» scegli una foto che mostri l’intera aiuola e il confine con prato e percorsi.
+1527 Nell’archivio filtra per autore e cerca il tipo di pianta, per esempio «arbusti», per ritrovare le aiuole.
+1528 Affianca le immagini e verifica se il percorso esisteva nella foto originale o è comparso insieme alle nuove aiuole.
+1529 Apri «Area d’intervento» e cerca «stepping stones» per controllare se le lastre di passaggio erano previste nel progetto.
+1532 Confronta l’area d’intervento con le scelte salvate e verifica separatamente pannello e telaio nell’immagine affiancata.
+1534 In «Porte interne» scegli una foto che mostri l’intero vano e la parete sul lato di scorrimento.
+1535 Nella galleria delle porte interne cerca la finitura, per esempio «laccata», e verifica quali risultati mostrano una porta rasomuro.
+1536 Controlla l’area d’intervento e affianca le immagini per verificare che pareti e pavimento attorno alla porta siano rimasti invariati.
+1538 In «Elenco» scegli «Fotovoltaico» e digita il codice in «Cerca preventivi» per ritrovare la proposta.
+1539 Nella bozza confronta potenza, costo e totale con IVA. In «Collegamenti» verifica contatto e opportunità associati.
+1540 In «Dati per la simulazione» leggi consumo annuo e costo evitabile per kWh per capire su quali dati si basa la simulazione.
+1541 Nell’anteprima confronta il totale mostrato al cliente con il costo visibile nella vista impresa.
+1542 In «Impianto» controlla sia «Prodotti» sia «Manodopera e servizi» per includere nel margine i materiali, la posa e le pratiche.
+1544 In «Componenti FV» scegli la categoria prima di indicare la potenza unitaria. Per un modulo solare cerca «Pannello / Modulo».
+1545 In «Pannelli» apri «Modifica» sul pannello e confronta codice, dimensioni e potenza unitaria. Per la sola lettura scegli «Annulla».
+1546 Cerca prima l’impianto in «Preventivi» con il tipo fotovoltaico. Azzera i filtri e ripeti la ricerca prima di creare una proposta.
+1547 In «Cliente» seleziona «Privato» e controlla nome e cognome prima di passare ai dati dell’immobile.
+1549 Riporta in «Consumo annuo kWh» i kWh di un anno intero e verifica separatamente la tariffa e il profilo di consumo.
+1550 In «Impianto» apri «Prodotti singoli», scegli il modello di pannello e indica quanti moduli prevede l’impianto.
+1551 In «Prodotti singoli» seleziona l’inverter e controlla «Numero inverter» prima di rileggere il totale dei prodotti.
+1552 In «Manodopera e servizi» usa «+ Voce libera» e scegli «Manodopera». Inserisci le ore di posa e il prezzo di vendita per ora.
+1553 Se la bozza è salvata ma manca il totale, riaprila con «Modifica preventivo» e verifica le voci in «Impianto».
+1555 In «Offerta» confronta misure e prezzo di finestra e portafinestra. Controlla quale elemento riporta «Prezzo da impostare».
+1557 Controlla il disegno dalla vista «Da dentro» e apri «Misure e prezzo» per verificare se il prezzo manuale è stato compilato.
+1559 In «Nuovo preventivo» scegli «Serramenti» e cerca il modello per gli infissi su misura tra le diverse famiglie di prodotto.
+1562 Se il cantiere è altrove togli la spunta a «Lavori allo stesso indirizzo del cliente» e compila «Indirizzo dei lavori» prima di creare la bozza.
+1563 In «Immobile» seleziona «Ristrutturazione» come tipo di intervento e indica il piano. Attendi «Salvato adesso» prima di uscire.
+1564 Se leggi «Il preventivo è ancora senza voci» apri «Offerta» per inserire la prima voce. Il salvataggio della bozza conserva anche un’offerta ancora vuota.
+1565 In «Offerta» scegli «Aggiungi voce manuale» e «Prodotto fuori listino». Specifica nome dei davanzali, quantità e prezzo.
+1566 Imposta «Tipo preventivo» su «Ristrutturazione» e usa «Cerca preventivi» per restringere l’elenco al lavoro cercato.
+1568 Confronta «Tutte» con «Con misure». Una quantità inserita direttamente può essere presente anche senza il dettaglio delle misure.
+1569 Mostra tutte le lavorazioni e apri «Margini» per confrontare costo e vendita sulla singola voce.
+1571 In «Obiettivo di margine e tempi» indica il margine desiderato e controlla la spesa massima calcolata per il prezzo proposto al cliente.
+1573 Da «Nuovo preventivo» apri «Ristrutturazioni» e scegli «Ristrutturazione parziale» per limitare la proposta alle parti dell’immobile interessate.
+1574 Seleziona «Privato» e verifica i dati del cliente. Dopo «Crea e continua» annota il numero della bozza per ritrovarla.
+1575 In «Immobile» verifica il tipo di intervento e registra superficie, anno di costruzione e numero di piani dell’edificio.
+1576 Controlla superficie, numero dei vani e altezza media prima di usare la stima delle pareti da dipingere.
+1577 In «Vincoli e note» descrivi gli ostacoli all’accesso e al trasporto dei materiali. Usa «Salva e continua» per passare al computo.
+1580 Apri i dettagli della tinteggiatura e inserisci materiali e manodopera. Verifica il costo aziendale prima di leggere il margine.
+1581 Filtra per «Bagni» e apri il preventivo. Controlla quanti bagni copre l’intervento nella scheda «Bagno».
+1582 In «Dati del bagno» distingui i metri quadrati del pavimento dalla superficie delle pareti ricavata con il calcolatore.
+1584 Apri i dettagli della voce in «Rivestimenti» e consulta «Misure (come si ricava la quantità)» per ricostruire la superficie della parete.
+1585 Mostra tutti i capitoli e confronta sanitari, box doccia e opere murarie per unità di misura e quantità.
+1587 Tra i preventivi per bagni scegli «Da vasca a doccia» per sostituire la vasca mantenendo distinto il resto della ristrutturazione.
+1588 Nel modello «Da vasca a doccia» seleziona «Privato» e controlla nome, cognome ed email prima di creare la bozza.
+1591 In «Altre idee pronte» scegli «Aggiungi una tua» e specifica che il lavabo esistente deve rimanere al suo posto.
+1592 Crea il capitolo «Zona doccia» e aggiungi una voce libera per il rivestimento della doccia con unità in metri quadrati.
+1594 In «Rivestimento doccia» controlla la superficie ricavata dalle misure e scegli «Usa come quantità» per applicarla al prezzo al metro quadro.
+1598 Confronta la stima della lattoneria basata sul perimetro con le voci di gronde e pluviali effettivamente presenti nel computo.
+1602 Per riutilizzare le tegole apri «Tetti» e scegli «Ripasso del tetto» nel nuovo preventivo.
+1604 In «Dati della copertura» indica separatamente il numero di falde del tetto e il numero di piani dell’edificio.
+1605 Inserisci la superficie in pianta e la pendenza in percentuale. Verifica la superficie reale di falda prima di applicarla.
+1607 Nel capitolo «Manto e lattoneria» sostituisci «ripasso» con «gronda» nella ricerca per trovare le voci delle grondaie.
+1608 In «Manto e lattoneria» scegli una grondaia al metro lineare e indica 8 come quantità prima di aggiungerla al computo.
+1609 In «+ Descrizione» descrivi gli estremi del tratto di grondaia compreso nell’offerta e controlla il testo nella vista cliente.
+1610 Filtra per «Climatizzazione» e confronta i modelli delle proposte con lo stesso totale per distinguere monosplit e multisplit.
+1611 Apri «Altri preventivi del cliente» e confronta i dati dell’impianto prima di scegliere quale offerta modificare.
+1613 In «Unità e macchine» apri i dettagli della macchina e controlla ambiente, marca, modello e ore di lavoro previste.
+1616 Per il rinnovo delle macchine esistenti scegli «Climatizzazione» e poi «Sostituzione climatizzatori» tra i modelli del nuovo preventivo.
+1617 Nel modello «Sostituzione climatizzatori» seleziona «Privato» e completa i dati del cliente prima di creare la bozza.
+1619 Indica anno di costruzione e piani. In «Vincoli e note» descrivi le difficoltà per raggiungere il punto di installazione.
+1620 Verifica il numero di unità interne e cerca le tre macchine in «Unità e macchine». Controlla i modelli in «Le tue scelte».
+1621 In «Collaudo e rimozioni» seleziona sia la rimozione delle vecchie macchine sia il collaudo delle nuove prima di aggiungere le voci.
+1624 Sostituisci «Climatizzazione» con «Elettrico» nel tipo di preventivo e cancella eventuali ricerche rimaste attive.
+1625 In «Cliente» controlla «Indirizzo dei lavori» e verifica via, numero civico, città, CAP e provincia del cantiere.
+1628 Parti dal totale delle voci, sottrai lo sconto e confronta l’importo comprensivo di IVA con il riepilogo economico.
+1629 In «Come paga il cliente» confronta acconto e saldo con il totale dell’impianto. La somma delle rate deve coprire l’offerta.
+1630 In «Elettrico e domotica» scegli «Punti luce, prese e linee» per preparare un’offerta limitata ai punti elettrici e alle linee.
+1631 Per intestare l’offerta a un privato verifica nome, cognome e recapiti prima di indicare l’indirizzo dei lavori.
+1632 Se il cantiere ha un indirizzo diverso disattiva «Lavori allo stesso indirizzo del contatto» e completa i dati della sede dei lavori.
+1633 In «Impianto» scegli «Ufficio» come tipo di immobile e indica cinque punti complessivi tra luci e prese.
+1634 Dal computo apri «Cerca nei listini» e cerca in «Punti luce e prese» le due voci da conteggiare separatamente.
+1635 Imposta due punti luce e tre prese sulle rispettive righe. Dopo «Aggiungi al computo» attendi «Computo salvato».
+1636 Riapri la proposta e confronta i cinque punti dell’ufficio con la somma delle quantità di luci e prese nel computo.
+1637 Seleziona «Termoidraulico» come tipo di preventivo e «Sostituzione caldaia» come modello per ritrovare le offerte di sostituzione.
+1640 Nel capitolo «Messa in servizio e rimozioni» verifica separatamente il costo per smontare la vecchia caldaia e quello del collaudo.
+1641 In «Anteprima» confronta la vendita nella vista cliente con il costo nella vista impresa per verificare il margine della sostituzione.
+1642 Confronta il totale scontato della caldaia con la somma delle rate previste per il cliente.
+1643 In «Termoidraulica e riscaldamento» cerca il modello per la pompa di calore tra quelli dedicati ai generatori.
+1644 Seleziona «Privato», verifica i dati anagrafici e dopo «Crea e continua» controlla che l’impianto indicato sia «Pompa di calore».
+1645 Imposta «Pompa di calore» come generatore e specifica il tipo di immobile, per esempio «Casa indipendente».
+1646 In «Vincoli e note» chiarisci quanti radiatori restano e quanti vengono aggiunti. Confronta queste quantità con il numero di terminali.
+1647 Cerca la pompa in «Generatori e pompe di calore» e i radiatori in «Terminali e regolazione». Verifica entrambe le selezioni in «Le tue scelte».
+1651 In «Intervento» leggi il materiale già selezionato per la posa sul fondo esistente prima di aggiungere voci al computo.
+1653 Apri «Finiture e accessori» e controlla la lunghezza del battiscopa in metri lineari separatamente dalla superficie del pavimento.
+1654 Mostra tutti i capitoli e cerca prima «rimozione» e poi «demolizione» per verificare se lo smontaggio è già compreso.
+1656 Per togliere il pavimento esistente e posarne uno nuovo scegli «Rimozione e rifacimento» in «Pavimenti e rivestimenti».
+1658 In «Intervento» seleziona «Gres porcellanato / ceramica» come materiale e indica due ambienti per il rifacimento.
+1659 Confronta la superficie da posare con quella effettivamente da rimuovere. Specifica in «Vincoli e note» quali zone sono escluse.
+1660 In «Rimozioni e sottofondi» cerca rimozione, smaltimento e massetto. Controlla le tre lavorazioni in «Le tue scelte» prima di confermare.
+1663 Riapri il computo salvato e cerca la rimozione nel capitolo dei sottofondi prima di aggiungerla una seconda volta.
+1664 In «Tipo preventivo» scegli «Piscine» e restringi la ricerca al modello «Nuova piscina» per isolare le proposte di nuova costruzione.
+1665 Apri «Invii e firma» e verifica la registrazione dell’invio. Lo stato della trattativa da solo non indica quando è partita l’offerta.
+1666 In «Dati piscina» controlla il tipo di intervento e distingui la posizione della piscina dalla struttura della vasca.
+1668 Confronta gli importi dei capitoli «Scavi e vasca», «Impianti» e «Accessori e collaudo» e verifica dove sono conteggiati filtrazione e collaudo.
+1670 In «Nuovo preventivo» scegli la categoria «Piscine» e il modello per una nuova piscina, distinto da quelli per lavori sull’esistente.
+1671 Seleziona «Privato» e verifica nome, cognome ed email. Dopo «Crea e continua» controlla che si apra la scheda della piscina.
+1672 Per «Nuova piscina» seleziona «Interrata» come tipo di piscina e cemento armato come struttura della vasca.
+1674 In «Scavi e vasca» conta lo scavo a corpo come una prestazione e inserisci per il getto la superficie ricavata dal progetto.
+1675 Verifica la superficie del mosaico in metri quadrati e la lunghezza del bordo in metri lineari.
+1676 Confronta «Impianti» e «Accessori e collaudo». In «Le tue scelte» verifica che oltre agli accessori sia presente la prova dell’impianto.
+1677 Conta le otto lavorazioni e ricontrolla quantità e unità prima di premere «Aggiungi al computo».
+1678 Confronta la richiesta in «Vincoli e note» con la riga della copertura isotermica nel computo. Controlla che il prezzo rientri nel totale.
+1679 Seleziona «Ultimi 90 giorni» e leggi «Chiamate». Tieni distinto il totale delle telefonate dai contatti ancora da chiamare.
+1682 In «A chi si telefona» confronta contatti nuovi e contatti in archivio. Le chiamate possono riguardare persone già presenti.
+1683 Alterna «Percentuali» e «Quantità» per confrontare il numero di chiamate con la quota di risposte della stessa giornata.
+1684 In «Ordina per» scegli «Chiamate al giorno» e inverti l’ordine per confrontare gli operatori ai due estremi della classifica.
+1686 Nella panoramica dei report seleziona «Tutto il team» per leggere le chiamate complessive del call center.
+1687 In «Le mie automazioni» mantieni la stessa ricerca e alterna «Cantieri» e «Generale» per confrontare le automazioni delle due categorie.
+1688 Confronta «Da completare» e «Spente». Controlla se manca un passaggio o se il flusso è semplicemente disattivato.
+1691 Nel passaggio «Aspetta» scegli «Un certo tempo» e verifica sia la durata sia le restrizioni sui giorni della settimana.
+1693 In «Passi eseguiti» sostituisci «Ogni stato» con «Errore» e cerca il nome del passaggio per isolare le esecuzioni fallite.
+1694 In «Modelli pronti» scegli «Cantieri» e il livello «Base». Cerca «ritardo» per individuare il modello adatto.
+1699 In «Chat» scegli «Widget sito» per isolare le conversazioni del sito. Torna a «Tutti i canali» per includere le altre fonti.
+1700 In «Campagne» seleziona «In pausa» per distinguere le campagne sospese da quelle ancora in bozza.
+1705 In «Istruzioni e voce» apri «Voce» e verifica la lingua parlata e la velocità impostata per l’agente.
+1706 In «Azienda e sopralluogo» controlla la modalità dell’appuntamento e l’agenda usata per fissare il sopralluogo a domicilio.
+1707 In «Strumenti e operatori» cerca «Trova un operatore» e distingui il trasferimento della telefonata dalla richiesta di essere richiamati.
+1708 Controlla gli operatori abilitati e gli orari di disponibilità prima di verificare a chi viene inoltrata la chiamata.
+1709 In «Numero aziendale» apri «Numero» e usa «Aggiorna stato» per controllare la richiesta della linea prima di presentarne un’altra.
+1710 Nello storico individua le chiamate dell’agente. Passa a «Agenti AI» e scegli «Configura agente» per controllarne la bozza.
+1711 In «Da gestire» confronta «Richiami» e «Chiamate perse» per distinguere i ricontatti previsti dalle telefonate senza risposta.
+1713 Controlla l’utilizzo assegnato al numero WhatsApp prima di scegliere la linea per campagne o contatti dagli annunci.
+1714 In «Numeri» identifica la linea «Operativo / Cantieri». Da «Regia» apri «Messaggi e segnalazioni» e controlla «Priorità alte».
+1715 Cerca il modello per nome o testo e verifica lo stato «Approvato» prima di aprire «Anteprima».
+1719 In «Messaggi automatici» confronta il testo di benvenuto con quello inviato fuori orario. Controlla separatamente le istruzioni per Silvio.
+1721 Per la linea QR confronta le conversazioni in attesa di risposta con le segnalazioni ad alta priorità in «Regia».
+1722 In «Invii programmati» ordina il controllo per data prevista in «Programmato per». Distinguila dalla data di creazione del messaggio.
+1723 Cerca l’invio e alterna «Programmate» e «In invio» per distinguere le campagne in attesa da quelle già partite.
+1725 Se compare «Step 1 di 5» la configurazione è ancora all’inizio. Per controllare lo stato fermati prima di «Inizia la configurazione».
+1727 Le stime incluse incidono già sulla previsione. I movimenti senza data restano esclusi e gli arretrati dipendono dalle opzioni attive.
+1728 Apri «Movimenti senza data» e controlla la fonte delle righe con data da definire per capire perché restano fuori dal periodo.
+1729 In «Possibili doppioni» confronta la fonte della fattura e della rata prima di considerarle due movimenti distinti.
+1730 Da «Incassi scaduti» apri le righe scadute e confrontale con la simulazione di cassa a 90 giorni.
+1734 In «Spese variabili» mostra tutti gli stati e scegli «Senza fornitore». Limita poi il periodo al mese che vuoi controllare.
+1735 Se «Utenze» è vuoto verifica le bollette nella panoramica. La presenza di una spesa e la configurazione dell’utenza sono controlli separati.
+1736 In «Pianificazione» cambia anno e confronta gli importi previsti, saldati e ancora aperti per ciascun periodo.
+1738 Confronta «Ordinato» e «Fatturato» sullo stesso intervallo. L’anno in corso e gli ultimi dodici mesi possono comprendere ordini diversi.
+1739 Dalla panoramica apri «Senza commessa» e confronta il valore degli ordini con quello già fatturato.
+1740 In «Scadenze» distingui le rate già scadute da quelle in scadenza nei prossimi 30 giorni.
+1809 In «Candidati» apri «Pipeline» e scegli «Le fasi della tua selezione» per modificare l’ordine delle fasi della selezione.
+1810 Apri la candidatura dall’elenco e cambia la fase sulla scheda. Verifica la nuova posizione nella pipeline.
+1811 Nella scheda del candidato usa le stelle in «Valutazione» e riapri la stessa candidatura per controllare il punteggio.
+1812 Apri il candidato dall’elenco e inserisci l’osservazione nelle note della sua candidatura. Ricontrolla il testo sulla stessa scheda.
+1813 Nella scheda del candidato apri «Colloqui» e verifica la data dell’incontro prima di registrarne l’esito.
+1814 Archivia la candidatura e cercala tra quelle in archivio per verificare che la scheda sia ancora consultabile.
+1815 In «Soldi in arrivo e in uscita» seleziona «Entro 30 giorni» e confronta gli importi da incassare e da pagare con la disponibilità bancaria.
+1816 In «Economico» leggi i giorni di ritardo medio e confronta le fasce. Nella demo 78 incassi superano i 90 giorni.
+1817 In «Punto di pareggio» confronta il valore dei lavori acquisiti con quanto manca per coprire i costi fissi.
+1818 Apri «Come si calcola e gli anni passati» e confronta i risultati annuali con la soglia di pareggio di ciascun anno.

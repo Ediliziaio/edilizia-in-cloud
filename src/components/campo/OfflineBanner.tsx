@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { syncQueue } from "@/lib/campo/sync-queue";
 import { bozzeCantieriPrelievo } from "@/lib/campo/bozzaPrelievo";
 import { aggiornaPrelieviCampo } from "@/lib/campo/prelievoInCoda";
+import { refreshExpenseQueries } from "@/lib/orders/financialRefresh";
 import { refreshCommessaCampoQueries } from "@/lib/orders/refreshCommessaCampoQueries";
 import { refreshCampoTimeQueries } from "@/lib/campo/refreshTimeQueries";
 import { notifyRapportinoPdf } from "@/lib/campo/rapportinoPdf";
@@ -35,6 +36,10 @@ export default function OfflineBanner(): JSX.Element | null {
 
   useEffect(() => syncQueue.on("processed", (esito) => {
     if (!esito || esito.companyId !== companyId || esito.userId !== user?.id) return;
+    if (esito.tipo === "spesa") {
+      void refreshExpenseQueries(queryClient);
+      return;
+    }
     if (esito.tipo === "reso") {
       aggiornaPrelieviCampo(queryClient, esito);
       if (esito.stato === "rifiutato") toast.info(t("Reso rifiutato"));

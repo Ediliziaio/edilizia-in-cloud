@@ -27,6 +27,7 @@ import { EccezioniOperative } from "@/components/operazioni/EccezioniOperative";
 import { ScortaCondivisa } from "@/components/acquisti/ScortaCondivisa";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ODA_STATI_EMESSI } from "@/lib/odaStatus";
+import { readAllPages } from "@/lib/personale/readAllPages";
 import { prezzoNetto } from "@/lib/procurement/spendAnalysis";
 import { ETICHETTA_LIVELLO, proponiFornitori, type AnagraficaFornitore, type FornitoreProposto, type ProvaAcquisto, type ProvaListino } from "@/lib/acquisti/fornitoriSuggeriti";
 import { gruppiDaOrdinare, ordinabile } from "@/lib/acquisti/ordinaDalFabbisogno";
@@ -122,13 +123,17 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
   const { effectiveCompany } = useAuth();
   const qc = useQueryClient();
   const fornitoriAzienda = useQuery({
-    queryKey: ["fornitori-azienda-elenco", effectiveCompany?.id],
+    queryKey: ["fornitori-azienda-elenco", effectiveCompany?.id, canViewCosts],
     enabled: !!effectiveCompany?.id && puoScegliere,
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase.from("suppliers").select("id, name, tipo, lead_time_days, min_order_amount, is_active").eq("company_id", effectiveCompany!.id).order("name").limit(2000);
-      if (error) throw error;
-      return (data ?? []) as AnagraficaFornitore[];
+      return readAllPages<AnagraficaFornitore>((da, a) => {
+        const tabella = supabase.from("suppliers");
+        const query = canViewCosts
+          ? tabella.select("id, name, tipo, lead_time_days, min_order_amount, is_active")
+          : tabella.select("id, name, tipo, lead_time_days, is_active");
+        return query.eq("company_id", effectiveCompany!.id).order("name").order("id").range(da, a);
+      });
     },
   });
   // Per proporre il fornitore ai materiali che non l'hanno: cosa l'azienda ha già comprato e da chi, e i listini attivi.
@@ -140,13 +145,13 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const db = supabase as any;
       const [acq, lis, oda] = await Promise.all([
-        db.from("order_items").select("name, product_code, unita_misura, purchase_price, article_template_id, created_at, supplier_id, orders!inner(company_id)")
+        db.from("order_items").select(`name, product_code, unita_misura, ${canViewCosts ? "purchase_price, " : ""}article_template_id, created_at, supplier_id, orders!inner(company_id)`)
           .eq("orders.company_id", effectiveCompany!.id).not("supplier_id", "is", null).order("created_at", { ascending: false }).limit(1500),
         // I prezzi di listino si chiedono solo per chi vede i costi: a chi non li vede non devono nemmeno arrivare al browser.
         db.from("listino_fornitore_voci").select(`codice, descrizione, unita, ${canViewCosts ? "prezzo, sconto_pct, " : ""}listini_fornitore!inner(supplier_id, attivo, valido_dal, valido_al)`)
           .eq("company_id", effectiveCompany!.id).eq("listini_fornitore.attivo", true).limit(3000),
         // Gli ordini emessi: la prova più forte, col prezzo pagato davvero.
-        db.from("purchase_order_items").select("description, sku, unit_of_measure, quantity, unit_price, discount_percent, line_total, price_pending, article_template_id, created_at, purchase_orders!inner(supplier_id, status, sent_at)")
+        db.from("purchase_order_items").select(`description, sku, unit_of_measure, ${canViewCosts ? "quantity, unit_price, discount_percent, line_total, price_pending, " : ""}article_template_id, created_at, purchase_orders!inner(supplier_id, status, sent_at)`)
           .eq("company_id", effectiveCompany!.id).in("purchase_orders.status", ODA_STATI_EMESSI).order("created_at", { ascending: false }).limit(1500),
       ]);
       // Una lettura fallita non deve passare per «nessun fornitore da proporre».
@@ -159,7 +164,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
         .map((v) => ({ supplier_id: v.listini_fornitore.supplier_id, descrizione: v.descrizione, codice: v.codice, unita: v.unita, prezzo: prezzo(v.prezzo), sconto_pct: v.sconto_pct,
           valido_dal: v.listini_fornitore.valido_dal, valido_al: v.listini_fornitore.valido_al, attivo: v.listini_fornitore.attivo }));
       for (const r of (oda.data ?? []) as { description: string; sku: string | null; unit_of_measure: string | null; quantity: number | null; unit_price: number | null; discount_percent: number | null; line_total?: number | null; price_pending?: boolean; article_template_id: string | null; created_at: string; purchase_orders: { supplier_id: string; sent_at: string | null } }[]) {
-        const netto = r.price_pending || (r.line_total == null && r.unit_price == null) ? null : prezzoNetto(r);
+        const netto = !canViewCosts || r.price_pending || (r.line_total == null && r.unit_price == null) ? null : prezzoNetto(r);
         acquisti.push({ origine: "ordine", supplier_id: r.purchase_orders.supplier_id, descrizione: r.description, codice: r.sku, unita: r.unit_of_measure,
           prezzo: prezzo(netto), data: r.purchase_orders.sent_at ?? r.created_at, article_template_id: r.article_template_id });
       }
@@ -169,7 +174,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
   // Per ogni materiale senza fornitore: da chi comprarlo, con la prova (listino, acquisto) e che cosa manca.
   const suggeriti = (() => {
     const esito = new Map<string, FornitoreProposto[]>();
-    if (!puoScegliere || !storicoFornitori.data) return esito;
+    if (!puoScegliere || fornitoriAzienda.isError || !storicoFornitori.data) return esito;
     const dati = { ...storicoFornitori.data, fornitori: fornitoriAzienda.data ?? [] };
     for (const r of filtrate) {
       if (r.supplier_id) continue;
@@ -238,7 +243,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
             {canViewWarehouse && effectiveCompany?.id && <ScortaCondivisa key={effectiveCompany.id} azienda={effectiveCompany.id} righe={tutteScelte} />}
             {tutteScelte.some(r => r.verifica_acquisto?.stato === "da_verificare") && <span className="text-xs text-orange-800">{t("{n} da completare · escluse dall'ordine", { n: tutteScelte.filter(r => r.verifica_acquisto?.stato === "da_verificare").length })}</span>}
             <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setScelti(new Set())}>{t("Togli")}</Button>
-            <Select value="" onValueChange={(id) => assegna.mutate({ ids: tutteScelte.map((r) => r.order_item_id), supplierId: id })} disabled={assegna.isPending}>
+            <Select value="" onValueChange={(id) => assegna.mutate({ ids: tutteScelte.map((r) => r.order_item_id), supplierId: id })} disabled={assegna.isPending || !fornitoriAzienda.isSuccess}>
               <SelectTrigger className="h-8 w-48 bg-card text-xs" aria-label={t("Assegna il fornitore ai materiali selezionati")}>
                 <SelectValue placeholder={assegna.isPending ? t("Assegno…") : t("Assegna fornitore…")} />
               </SelectTrigger>
@@ -349,6 +354,12 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
         </AlertDialogContent>
       </AlertDialog>
 
+      {puoScegliere && fornitoriAzienda.isError && (
+        <p role="alert" className="rounded-md border border-orange-200 bg-card px-3 py-2 text-xs">
+          {t("Elenco fornitori non disponibile.")}{" "}
+          <button type="button" className="font-medium underline underline-offset-2" onClick={() => fornitoriAzienda.refetch()}>{t("Riprova")}</button>
+        </p>
+      )}
       {isLoading ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {t("Calcolo il fabbisogno…")}</p>
       ) : isError ? (

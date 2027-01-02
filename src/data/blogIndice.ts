@@ -51,6 +51,7 @@ export const blogIndice: BlogPostScheda[] = [
   {
     "id": "eic-20261228-redditivita-oraria-commesse",
     "slug": "redditivita-oraria-commessa-edile-confrontare-cantieri",
+    "seoTitle": "Redditività oraria di commessa a confronto tra cantieri",
     "title": "Quanto rende un’ora di cantiere? Confrontare lavori piccoli e grandi senza farsi ingannare dal fatturato",
     "excerpt": "Confronta due commesse edili per ore-persona e margine residuo, non solo fatturato. Esempi ipotetici e verifiche da fare prima di scegliere un gestionale.",
     "category": "Finanza",
@@ -73,6 +74,7 @@ export const blogIndice: BlogPostScheda[] = [
   {
     "id": "eic-20261224-acconto-lavori-incassi-materiali",
     "slug": "acconto-lavori-edili-incassi-prima-ordine-materiali",
+    "seoTitle": "Acconto lavori edili prima di ordinare i materiali",
     "title": "Acconto nei lavori edili: come organizzare gli incassi prima di ordinare i materiali",
     "excerpt": "Prima di scegliere una percentuale di acconto, allinea pagamenti ai fornitori, incassi attesi e riserva di liquidità. Due calendari ipotetici per capire dove manca la cassa.",
     "category": "Finanza",
@@ -179,6 +181,7 @@ export const blogIndice: BlogPostScheda[] = [
   {
     "id": "eic-20261220-fatture-rate-xml",
     "slug": "fatture-rate-scadenze-importazione-xml-gestionale-edile",
+    "seoTitle": "Fatture a rate e scadenze dopo l’importazione XML",
     "publishedAt": "2026-12-20",
     "readTime": 12,
     "author": {
@@ -221,6 +224,7 @@ export const blogIndice: BlogPostScheda[] = [
   {
     "id": "eic-20261219-listino-fornitori-unita-qa",
     "slug": "importare-listino-fornitori-gestionale-edile-unita-misura",
+    "seoTitle": "Listino fornitori e unità di misura nel gestionale edile",
     "title": "Importare il listino fornitori nel gestionale edile: la prova sulle unità di misura",
     "excerpt": "Un prezzo per scatola non è un prezzo al metro quadrato. Prova con un listino fittizio come il gestionale conserva unità, costo e versione tra preventivo e ordine.",
     "category": "Digitalizzazione",
@@ -263,6 +267,7 @@ export const blogIndice: BlogPostScheda[] = [
   {
     "id": "eic-20261218-rapportino-offline-qa",
     "slug": "rapportino-offline-gestionale-edile-test-sincronizzazione",
+    "seoTitle": "Rapportino offline e verifica della sincronizzazione",
     "title": "Rapportino offline nel gestionale edile: come verificare la sincronizzazione",
     "excerpt": "Un rapportino compilato senza rete è davvero arrivato? Prova salvataggio, sincronizzazione e controllo delle ore con due utenti e una commessa fittizia.",
     "category": "Digitalizzazione",
@@ -305,6 +310,7 @@ export const blogIndice: BlogPostScheda[] = [
   {
     "id": "eic-20261215-cambio-costo-orario",
     "slug": "cambio-costo-orario-manodopera-gestionale-edile",
+    "seoTitle": "Costo orario di cantiere e cambio tariffa nel gestionale",
     "title": "Costo orario di cantiere: come provare il cambio di tariffa nel gestionale edile",
     "excerpt": "Prova un gestionale edile con due tariffe, un rapportino tardivo e due commesse. Controlla che ore, decorrenza e costi effettivi tornino.",
     "category": "Digitalizzazione",
@@ -427,6 +433,7 @@ export const blogIndice: BlogPostScheda[] = [
   {
     "id": "seo-20261116-richieste-preventivi",
     "slug": "gestione-richieste-preventivi-edilizia-2027",
+    "seoTitle": "Come gestire richieste e preventivi edilizi nel 2027",
     "title": "Gestione richieste e preventivi edilizi: il processo da preparare per il 2027",
     "excerpt": "Organizza richieste, sopralluoghi e preventivi per il 2027: scheda minima, responsabili, versioni delle offerte e passaggio alla commessa.",
     "category": "Commerciale",
