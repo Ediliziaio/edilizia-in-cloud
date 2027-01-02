@@ -22,27 +22,31 @@ non contiene `node_modules`, `dist`, file `.env`, segreti, né i fogli di lavoro
 che stanno nella cartella ma non nel repository. È la differenza fra «ho zippato
 la cartella» e «ho depositato il codice».
 
-## 2. Prova fatta l'08/12/2026 — numeri provvisori
+## 2. Il pacchetto definitivo — 09/12/2026
 
-Eseguito sul commit `d7cc6467c` (la punta del ramo `conferimento/riallineamento-titolarita`):
+Prodotto da `main` dopo l'unione delle due richieste di modifica, sul commit
+contrassegnato dall'etichetta `deposito-2026.1.0`. **Sono questi i numeri da
+masterizzare e da trascrivere.**
 
 | | |
 |---|---|
-| File versionati | **27.673** |
-| Archivio | `edilizia-in-cloud-2026.1.0-d7cc6467c.tar.gz` — **512 MB** |
-| SHA-256 dell'archivio | `359518087354312daac4a89bcf7d5515a1676e361f584f0ad124d4bd68d4ac33` |
-| SHA-256 del manifesto | `711464709731d7d17d08379f52414225ec0689fae7a5d37d4edf6c23b084af5e` |
+| Commit | `0d3b7051bf7d68957c08d69e3070cca32c6168f1` |
+| File versionati | **27.976** |
+| Archivio | `edilizia-in-cloud-2026.1.0-0d3b7051b.tar.gz` — **513 MB** |
+| SHA-256 dell'archivio | `db991ff60700601583eaabb289848746eca1f73f39d791e373eb9abadc3cf5cd` |
+| SHA-256 del manifesto | `2d99e47c134970c05cc39238d3c765b9f2b5b0068ee42c186b522d05a7b98768` |
 | Documenti di accompagnamento | **tutti e nove presenti** (LICENSE compreso) |
 | Segreti trovati fra i file versionati | nessuno |
+| Build e prove su questo commit | superate, vedi `prove-sul-commit-depositato.md` |
 
-**Questi hash non sono quelli del deposito.** Servono a tre cose: dimostrare che
-la procedura funziona, dire che il disco ci sta (512 MB su un DVD-R da 4,7 GB
-sono comodi; su un CD-R da 700 MB ci starebbero, ma senza margine, e i 512 MB
-sono quasi tutti immagini di riferimento dei render, che crescono), e far vedere
-che i nove documenti che la scheda dichiara esistono davvero nel commit.
+Il disco ci sta con larghezza: 513 MB su un DVD-R da 4,7 GB. Su un CD-R da
+700 MB ci starebbero, ma senza margine, e i 513 MB sono quasi tutti immagini di
+riferimento dei render, che crescono.
 
-Gli hash definitivi escono dal pacchetto prodotto **da `main`, sul commit del
-tag di consegna**, e sono quelli che vanno sul modulo, nella PEC, nel documento
+La prova dell'08/12/2026 sul commit `d7cc6467c` (512 MB, 27.673 file) serviva a
+collaudare la procedura e non va usata: quegli hash non sono quelli del
+deposito. Gli hash definitivi sono quelli della tabella qui sopra, e vanno sul
+modulo, nella PEC, nel documento
 01 e nel documento 02 del fascicolo.
 
 ## 3. L'ordine, e perché non si cambia
@@ -70,7 +74,25 @@ EDILIZIA IN CLOUD — versione 2026.1.0
 Codice sorgente — deposito Registro pubblico speciale programmi per elaboratore
 Andriciuc Florin Ovidiu
 <firma>
+Copia 1 di 2
 ```
+
+Le due copie sono identiche nel contenuto — escono dalla stessa immagine, bit
+per bit — ma non hanno lo stesso destino: una si spedisce e non torna, l'altra
+resta all'autore. Quindi sulla seconda, dopo la firma:
+
+```
+Copia 2 di 2 — copia dell'autore
+10/12/2026   commit 0d3b7051b   SHA-256 db991ff6…
+```
+
+Data, commit e inizio dell'impronta servono a riconoscere il disco giusto fra
+due anni senza infilarlo nel lettore, e a legarlo alla PEC, dove quell'impronta
+è scritta per intero. Alla SIAE quei dati non servono e sul suo disco non vanno:
+meno roba c'è sul supporto che legge un esaminatore, meno cose può contestare.
+
+Pennarello a punta fine ad alcol, solo sul lato stampato. Una penna a sfera
+incide lo strato e un disco inciso non si legge più.
 
 La firma del richiedente sul supporto è richiesta: un disco senza titolo e senza
 firma fa partire una richiesta di integrazione, e l'integrazione corre contro i

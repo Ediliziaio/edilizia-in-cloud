@@ -1,7 +1,9 @@
 # Sforzo di sviluppo — base misurata per il metodo del costo di riproduzione
 
-Allegato per la perizia. Misurato il 07/12/2026 su `origin/main`, commit
-`161d058c1`. **Qui non ci sono stime: ci sono misure, e i comandi per rifarle.**
+Allegato per la perizia. **Rimisurato il 09/12/2026 sul commit depositato**,
+`0d3b7051bf7d68957c08d69e3070cca32c6168f1`, etichetta `deposito-2026.1.0`: sono
+questi i numeri che vanno in perizia, perché descrivono esattamente la versione
+depositata. **Qui non ci sono stime: ci sono misure, e i comandi per rifarle.**
 Quante ore valgano e a che tariffa è il mestiere del perito, non di questo
 documento; questo documento gli dà i numeri su cui lavorare, e dice
 esplicitamente cosa ogni numero è e cosa non è.
@@ -11,16 +13,21 @@ esplicitamente cosa ogni numero è e cosa non è.
 | | |
 |---|---:|
 | Primo commit di sviluppo | **6 febbraio 2026** |
-| Ultimo commit misurato | 7 dicembre 2026 |
-| Giorni di calendario | **305** |
-| Giorni con almeno un commit | **278** (il 91% dei giorni) |
-| Giorni con almeno un commit scritto dall'autore (non dagli strumenti) | 243 |
-| Commit totali | **16.647** |
-| Media di commit per giorno attivo | 59,9 |
+| Ultimo commit misurato | 9 dicembre 2026 (il commit depositato) |
+| Giorni di calendario | **307** |
+| Giorni con almeno un commit | **280** (il 91% dei giorni) |
+| Giorni con almeno un commit firmato dall'autore a proprio nome | 219 |
+| Commit totali | **16.947** |
+| Media di commit per giorno attivo | 60,5 |
+
+Una sola revisione è anteriore al 6 febbraio 2026: porta la data del
+1° gennaio 2025 ed è il **modello iniziale della piattaforma di sviluppo** usata
+per creare il repository, non un'opera dell'autore né di terzi. È esclusa da
+tutti i conteggi di questo documento.
 
 ```bash
-git log origin/main --format='%ad' --date=short | sort -u | wc -l   # giorni attivi
-git rev-list --count origin/main                                    # commit
+git log deposito-2026.1.0 --format='%ad' --date=short | sort -u | wc -l   # giorni attivi
+git rev-list --count deposito-2026.1.0                                   # commit
 ```
 
 Commit e giorni attivi, mese per mese:
@@ -37,7 +44,7 @@ Commit e giorni attivi, mese per mese:
 | 2026-09 | 1.603 | 30 |
 | 2026-10 | 1.086 | 31 |
 | 2026-11 | 2.644 | 30 |
-| 2026-12 (al 7) | 340 | 6 |
+| 2026-12 (al 9) | 640 | 8 |
 
 Nota utile al perito: **il mese di marzo 2026 è il picco** (5.090 commit) ed è
 anche l'ultimo mese in cui ha lavorato lo strumento Lovable; da aprile in avanti
@@ -51,9 +58,9 @@ di quel giorno, e si sommano.
 
 | | |
 |---|---:|
-| Somma delle finestre giornaliere | **3.460 ore** |
-| Media per giorno attivo | **12,4 ore** |
-| Giorni con finestra superiore a 8 ore | **220 su 278** |
+| Somma delle finestre giornaliere | **3.495 ore** |
+| Media per giorno attivo | **12,5 ore** |
+| Giorni con finestra superiore a 8 ore | **222 su 280** |
 
 **Che cos'è questo numero, esattamente.** È l'arco di tempo fra il primo e
 l'ultimo commit della giornata: comprende le pause, e non comprende il lavoro
@@ -63,7 +70,7 @@ senso preciso: una giornata con una finestra di dodici ore è una giornata in cu
 si è lavorato dalla mattina alla sera, qualunque sia la quota di pause.
 
 ```bash
-git log origin/main --format='%aI' | ...   # script in questo documento, §5
+git log deposito-2026.1.0 --format='%aI' | ...   # script in questo documento, §5
 ```
 
 ## 3. Dimensione del software
