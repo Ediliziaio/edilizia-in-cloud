@@ -140,5 +140,6 @@ export async function disponibilitaAltriCantieri(client: SupabaseClient, azienda
   for (const a of [...assegnazioni, ...assegnazioniSquadre]) registraAssegnazione(a);
   const mappate = new Set(profili.values());
   const assenzeVerificate = disponibilita.complete && !dip.error && !prof.error && ids.every(id => mappate.has(id));
-  return { oreGiornaliere, assenze: disponibilita.assenze, assenzeVerificate, impegni: [...impegni.values()], assegnazioniVerificate };
+  const senzaProfiloAttivo = dip.error || prof.error ? [] : ids.filter(id => !mappate.has(id));
+  return { oreGiornaliere, ...(senzaProfiloAttivo.length ? { senzaProfiloAttivo } : {}), assenze: disponibilita.assenze, assenzeVerificate, impegni: [...impegni.values()], assegnazioniVerificate };
 }

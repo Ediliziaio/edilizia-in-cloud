@@ -16,6 +16,7 @@ export interface DisponibilitaCantiere {
   assegnazioniVerificate: boolean;
   assenze?: Indisponibilita[];
   assenzeVerificate?: boolean;
+  senzaProfiloAttivo?: string[];
 }
 
 /** Nel singolo cantiere la fase include le quote delle voci per persona e giorno. */
