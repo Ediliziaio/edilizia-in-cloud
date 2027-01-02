@@ -174,10 +174,10 @@ function verificaRegolaEsplicita(nome: string, testo: string): boolean {
     const tabella = "public.centralino_prese";
     expect(sql).toContain("alter table " + tabella + " enable row level security;");
     expect(sql).toContain("revoke all on " + tabella + " from public,anon,authenticated;");
-    expect((sql.match(/grant [^;]+;/g) ?? []).filter(g => g.includes(tabella))).toEqual([
+    expect((sql.match(/grant [^;]+;/g) ?? []).filter((g: string) => g.includes(tabella))).toEqual([
       "grant select,insert,delete on " + tabella + " to authenticated;",
     ]);
-    expect((sql.match(/create policy [^;]+;/g) ?? []).filter(p => p.includes(tabella))).toEqual([
+    expect((sql.match(/create policy [^;]+;/g) ?? []).filter((p: string) => p.includes(tabella))).toEqual([
       "create policy prenota_contatto on " + tabella + " for all to authenticated " +
       "using (operatore=auth.uid()) with check (operatore=auth.uid() and scadenza<=now()+interval '15 minutes' " +
       "and not public.utente_bloccato() and not public.utente_sola_lettura(company_id) and exists(select 1 from public.marketing_contacts m " +
