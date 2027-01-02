@@ -19,7 +19,7 @@ import { guideDiTuttiIGiorni } from "@/lib/guide/categorie";
 import type { Dove } from "@/lib/guide/passaggi";
 import { cn } from "@/lib/utils";
 
-interface Corso { id: string; titolo: string; testo: string; gruppi: { titolo?: string; guide: VoceArchivio[] }[]; lezioni: VoceArchivio[] }
+import { CatalogoLezioni, type Corso } from "./CatalogoLezioni";
 
 /** I lavori che si fanno più spesso: una scritta breve che apre subito la guida. */
 const VELOCI: [string, string][] = [
@@ -34,6 +34,7 @@ export default function GuideContenuto() {
   const { viste, vista, ultimoCorso, segnaCorso } = useLezioniViste();
   const { salvate } = useGuideSalvate();
   const preferite = salvate.map(id => guide.find(g => g.id === id)).filter((g): g is VoceArchivio => !!g);
+  const [sezione, scegliSezione] = useState("Tutto");
   const [ricerca, setRicerca] = useState("");
   const [punto, segnaPunto] = useState<{ id: string; dove: Dove }>();
   // Corso e guida stanno nell'indirizzo: il tasto Indietro torna ai corsi, e il link si può mandare a un collega.
@@ -49,6 +50,8 @@ export default function GuideContenuto() {
   })), [guide]);
   const veloci = VELOCI.flatMap(([id, nome]) => { const voce = guide.find(g => g.id === id); return voce ? [{ voce, nome }] : []; });
   const corso = [...ruoli, ...giorni, ...aree].find(c => c.id === corsoAperto);
+  const sezioni = ["Tutto", ...(giorni.length ? ["Argomenti"] : []), ...(ruoli.length ? ["Ruoli"] : []), ...(aree.length ? ["Aree"] : [])];
+  const attiva = sezioni.includes(sezione) ? sezione : "Tutto";
   const domanda = ricerca.trim();
   const cercando = domanda.length >= 3;
   const { esito, segnaAperta, trovati, inArrivo, incompleto } = useRicercaGuide(archivio, guide, domanda);
@@ -118,23 +121,23 @@ export default function GuideContenuto() {
 
   return (
     <div className="space-y-4">
-      <div className={cn("space-y-3", !aperta && !corso && !ricerca && "rounded-2xl border border-orange-200 bg-orange-50 p-4 text-stone-950 sm:p-6 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-50")}>
-        {!aperta && !corso && !ricerca && <div>
+      {(!corso || aperta) && <div className={cn("space-y-3", !aperta && "rounded-2xl bg-[#173962] p-4 text-white sm:p-6")}>
+        {!aperta && <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-bold tracking-tight sm:text-2xl">Cosa vuoi fare?</h2>
-          <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">Scrivi la domanda con parole tue. Puoi indicare anche dove ti sei fermato. Le domande ci aiutano a migliorare le guide: non scrivere dati personali.</p>
+          <p className="text-sm text-blue-100">Le domande ci aiutano a migliorare le guide. Evita i dati personali.</p>
         </div>}
         <div className="relative text-foreground">
           <Search aria-hidden className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-          <Input className="h-12 rounded-xl bg-card pl-11 pr-11 text-base shadow-sm" aria-label="Cerca nelle guide" placeholder="Es. Come registro le ore?" maxLength={150} autoComplete="off"
+          <Input className="h-12 rounded-xl bg-card pl-11 pr-11 text-base shadow-sm" aria-label="Cerca nelle guide" placeholder="Come registro le ore?" maxLength={150} autoComplete="off"
             value={ricerca} onChange={e => { setRicerca(e.target.value); if (corsoAperto || guidaAperta) naviga(); }} />
           {ricerca && <button type="button" aria-label="Cancella la ricerca" className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg hover:bg-muted" onClick={() => { setRicerca(""); if (corsoAperto || guidaAperta) naviga(); }}><X aria-hidden className="h-4 w-4" /></button>}
         </div>
         {!ricerca && !corso && !aperta && veloci.length > 0 && (
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Scorciatoie">
-            {veloci.map(({ voce, nome }) => <button key={voce.id} type="button" onClick={() => apriTrovata(voce)} className="min-h-11 rounded-xl border border-stone-200 bg-white px-2 py-1 text-sm font-medium hover:border-orange-400 hover:bg-orange-100 sm:rounded-full sm:px-3 dark:border-stone-600 dark:bg-stone-800 dark:hover:bg-stone-700">{nome}</button>)}
+            {veloci.map(({ voce, nome }) => <button key={voce.id} type="button" onClick={() => apriTrovata(voce)} className="min-h-10 rounded-lg border border-white/25 max-sm:last:odd:col-span-2 bg-white/10 px-3 py-1 text-sm font-medium hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white">{nome}</button>)}
           </div>
         )}
-      </div>
+      </div>}
 
       {archivio === undefined && <p role="status">Carico le guide…</p>}
       {archivio === null && <p role="alert">Impossibile caricare le guide. Controlla la connessione e ricarica la pagina.</p>}
@@ -147,12 +150,11 @@ export default function GuideContenuto() {
       ) : archivio && (corso ? (
         <div className="space-y-3">
           {indietro(aperta ? "Tutte le lezioni del corso" : "Tutti i corsi", () => aperta ? vai(undefined) : naviga())}
-          <header className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-stone-950 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-50">
+          {aperta && <header className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-stone-950 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-50">
             <h2 className="text-base font-bold">{corso.titolo}</h2>
             <p className="text-sm">{fatte(corso) === 1 ? "1 lezione fatta" : `${fatte(corso)} lezioni fatte`} su {corso.lezioni.length}</p>
             <Progress value={(fatte(corso) / corso.lezioni.length) * 100} aria-label="Avanzamento nel corso" className="h-2 min-w-32 flex-1 bg-orange-200 dark:bg-stone-700" indicatorClassName="bg-orange-700 dark:bg-orange-400" />
-          </header>
-          {!aperta && corso.id.startsWith("ruolo-") && <p className="text-sm text-muted-foreground">{corso.testo}</p>}
+          </header>}
           {aperta ? (
             <div className="space-y-3">
               {guida(aperta, <section aria-label="Lezioni del corso"><h3 className="mb-2 text-sm font-semibold">Lezioni del corso</h3><div className="max-h-80 overflow-y-auto">{elenco(corso)}</div></section>)}
@@ -163,7 +165,8 @@ export default function GuideContenuto() {
                 </Button>
               </div>
             </div>
-          ) : elenco(corso)}
+          ) : <CatalogoLezioni key={corso.id} corso={corso} viste={viste} apri={vai}
+            cercaOvunque={q => { setRicerca(q); naviga(); }} />}
         </div>
       ) : aperta ? (
         <div className="space-y-3">{indietro(cercando ? "Torna ai risultati" : "Tutte le guide", () => vai(undefined))}{guida(aperta)}</div>
@@ -203,11 +206,21 @@ export default function GuideContenuto() {
             </section>
           )}
           {!aree.length && <p className="text-sm">Per questo profilo non ci sono ancora guide.</p>}
-          {ruoli.length > 0 && (
+          {sezioni.length > 2 && <nav aria-label="Sfoglia le guide" className="flex flex-wrap gap-1 border-b">
+            {sezioni.map(nome => <button key={nome} type="button" aria-pressed={attiva === nome} onClick={() => scegliSezione(nome)}
+              className={cn("min-h-11 border-b-2 px-2 text-sm font-semibold sm:px-3", attiva === nome ? "border-orange-600 text-orange-800 dark:text-orange-300" : "border-transparent text-muted-foreground hover:text-foreground")}>{nome}</button>)}
+          </nav>}
+          {giorni.length > 0 && (attiva === "Tutto" || attiva === "Argomenti") && (
+            <section aria-label="I lavori di tutti i giorni">
+              <h2 className="mb-3 text-lg font-bold">I lavori di tutti i giorni</h2>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{giorni.map(scheda)}</div>
+            </section>
+          )}
+          {ruoli.length > 0 && (attiva === "Tutto" || attiva === "Ruoli") && (
             <section aria-label="Percorsi per ruolo" className="space-y-2">
-              <h2 className="font-semibold">Parti dal tuo ruolo</h2>
+              <h2 className="text-lg font-bold">Parti dal tuo ruolo</h2>
               <p className="text-sm text-muted-foreground">Le lezioni che ti servono per prime, in ordine. Trovi i corsi assegnati dall’azienda in «La mia formazione».</p>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{ruoli.map(c => {
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{ruoli.map(c => {
                 const Icona = ({"ruolo-titolare": Landmark, "ruolo-operaio": HardHat, "ruolo-amministrazione": Calculator, "ruolo-tecnico": Ruler} as Record<string, typeof HardHat>)[c.id] ?? BriefcaseBusiness;
                 const fatteQui = fatte(c);
                 return <button key={c.id} type="button" aria-label={c.titolo + " · " + fatteQui + "/" + c.lezioni.length}
@@ -221,15 +234,9 @@ export default function GuideContenuto() {
               })}</div>
             </section>
           )}
-          {giorni.length > 0 && (
-            <section aria-label="I lavori di tutti i giorni">
-              <h2 className="mb-2 font-semibold">I lavori di tutti i giorni</h2>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{giorni.map(scheda)}</div>
-            </section>
-          )}
-          {aree.length > 0 && (
+          {aree.length > 0 && (attiva === "Tutto" || attiva === "Aree") && (
             <section aria-label="Pagina per pagina">
-              <h2 className="mb-2 font-semibold">Tutte le guide per area</h2>
+              <h2 className="mb-3 text-lg font-bold">Tutte le guide per area</h2>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{aree.map(scheda)}</div>
             </section>
           )}
