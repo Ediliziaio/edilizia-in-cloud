@@ -123,6 +123,8 @@ for (const c of cards) {
 const operativo = join(fonte, "Operativo");
 for (const f of existsSync(operativo) ? readdirSync(operativo).filter(f => f.endsWith(".json")).sort() : []) {
   for (const g of perUtente(JSON.parse(readFileSync(join(operativo, f), "utf8")).guide)) {
+    // La revisione del percorso in Margini e costi è ora in integrazioni573.json.
+    if (g.chiave === "costi-commessa-leggere-previsione") continue;
     guide.push({
       indice: { id: g.chiave, titolo: g.titolo, percorso: g.percorso, domande: [...g.domande, ...(modi[g.chiave] ?? [])], faq: [...g.faq, ...g.errori].map(x => x[0]), testo: breve(g.risposta_breve, 500), principale: true, verificata: g.provata === true },
       dettaglio: { passi: g.passi, attenzione: g.attenzione, verifica: g.verifica, risposta: g.risposta_breve, requisiti: g.requisiti, percorsoMenu: g.come_arrivo, esempio: g.esempio, dopo: testo(g.dopo ?? g.e_adesso), ...((sostituti[g.chiave] ?? g.video) && (g.provata === true || sostituti[g.chiave]) ? { video: video("operative", sostituti[g.chiave] ?? g.video) } : {}), errori: g.errori, faq: g.faq, correlate: (g.correlate ?? []).map(String) },
@@ -253,6 +255,20 @@ for (const { indice: i, dettaglio: d } of scelte) {
   if (origine) daCaricare.set(n.nome, origine);
   d.video = n.nome;
   i.video = true;
+}
+// Applica i testi dopo le correzioni delle fonti. I passi restano sincronizzati
+// con le schermate e l'anteprima della ricerca riprende la risposta visibile.
+const risposteOperative = JSON.parse(readFileSync(new URL("./risposteOperative.json", import.meta.url), "utf8"));
+for (const { indice: i, dettaglio: d } of scelte) {
+  const testi = risposteOperative[i.id];
+  if (!testi) continue;
+  for (const [campo, testo] of Object.entries(testi)) {
+    if (!["risposta", "esempio", "verifica", "attenzione", "campi"].includes(campo) || typeof testo !== "string" || !testo.trim()) {
+      throw new Error(`Testo non valido per ${i.id} (${campo})`);
+    }
+    d[campo] = testo;
+  }
+  if (testi.risposta) i.testo = [d.risposta, ...d.passi].join(" ").slice(0, 500);
 }
 integraSchermate(scelte);
 const indice = scelte.map(({ indice: i, dettaglio }, n) => {

@@ -89,3 +89,40 @@ it("cerca in tutto l'archivio: la pagina chiusa si dice, e non si propone una gu
   await aspetta(900);
   expect(result.current).toEqual({ tipo: "scegli", guide: [b, a] });
 });
+
+it("se la domanda ora richiede un chiarimento ignora anche la risposta AI in volo", async () => {
+  let rispondi!: (dati: unknown) => void;
+  invoke.mockReturnValueOnce(new Promise(resolve => { rispondi = resolve; }));
+  const avviso: EsitoRicerca = { tipo: "nessuna", vicine: [], chiedi: "Stai verificando le voci di un bando?" };
+  const { result, rerender } = renderHook(({ gara }) => useSceltaGuida(
+    gara ? avviso : incerto, motore, gara ? "caricare il computo di gara" : "caricare il computo"
+  ), { initialProps: { gara: false } });
+  await aspetta(900);
+  rerender({ gara: true });
+  await act(async () => { rispondi({ data: { scelte: [2] }, error: null }); });
+  await aspetta(900);
+  expect(invoke).toHaveBeenCalledTimes(1);
+  expect(result.current).toBe(avviso);
+});
+
+it("isola le risposte già pronte e in arrivo quando cambia profilo o catalogo", async () => {
+  let rispondi!: (dati: unknown) => void;
+  invoke.mockResolvedValueOnce({ data: { scelte: [2] } })
+    .mockReturnValueOnce(new Promise(resolve => { rispondi = resolve; }))
+    .mockResolvedValueOnce({ data: { scelte: [1] } });
+  const catalogo = [a, b, c];
+  const { result, rerender } = renderHook(({ profilo, tutte }) =>
+    useSceltaGuida(incerto, motore, "stessa domanda", tutte, profilo),
+    { initialProps: { profilo: "ufficio", tutte: catalogo } });
+  await aspetta(900);
+  expect(result.current).toEqual({ tipo: "scegli", guide: [c, a, b] });
+  rerender({ profilo: "campo", tutte: catalogo });
+  expect(result.current).toBe(incerto);
+  await aspetta(900);
+  rerender({ profilo: "campo", tutte: [...catalogo] });
+  await act(async () => { rispondi({ data: { scelte: [2] } }); });
+  expect(result.current).toBe(incerto);
+  await aspetta(900);
+  expect(invoke).toHaveBeenCalledTimes(3);
+  expect(result.current).toEqual({ tipo: "scegli", guide: [b, a] });
+});

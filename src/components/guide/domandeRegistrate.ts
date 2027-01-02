@@ -1,3 +1,4 @@
+import { useMetricheGuide } from "./statisticheGuide";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { LIMITE, normalizza, proposte, type EsitoRicerca } from "@/lib/guide/ricerca";
@@ -6,7 +7,9 @@ import { LIMITE, normalizza, proposte, type EsitoRicerca } from "@/lib/guide/ric
 const ATTESA = 2500;
 
 type Registrata = { id: string; domanda: string; esito: string; guide: string[]; aperta?: string; utile?: boolean };
-let corrente: Registrata | undefined;
+// La domanda dura quanto la sessione dei conteggi. Spegnerli invalida anche gli invii pendenti.
+const senzaContesto = {};
+const domande = new WeakMap<object, Registrata>();
 
 export function tipoEsito(e: EsitoRicerca) {
   if (e.tipo !== "nessuna" || !e.chiedi) return e.tipo;
@@ -22,7 +25,8 @@ async function salva(r: Registrata) {
   } catch { /* si perde una statistica, non la ricerca */ }
 }
 
-function segna(domanda: string, esito: EsitoRicerca) {
+function segna(domanda: string, esito: EsitoRicerca, sessione: object) {
+  const corrente = domande.get(sessione);
   const prima = corrente ? normalizza(corrente.domanda) : "", adesso = normalizza(domanda);
   // Chi riprende a scrivere completa la stessa domanda: non ne nasce una seconda.
   const stessa = !!corrente && (adesso === prima || (!corrente.aperta && (adesso.startsWith(prima) || prima.startsWith(adesso))));
@@ -31,29 +35,37 @@ function segna(domanda: string, esito: EsitoRicerca) {
     domanda, esito: tipoEsito(esito), guide: proposte(esito).slice(0, 5).map(g => g.id),
   };
   if (corrente && JSON.stringify(corrente) === JSON.stringify(nuova)) return;
-  corrente = nuova;
+  domande.set(sessione, nuova);
   void salva(nuova);
 }
 
 /** Che cosa si chiede alle guide e che cosa è uscito. Senza il nome di chi scrive; email e telefoni li copre il database. */
 export function useDomandaRegistrata(esito: EsitoRicerca | undefined, domanda: string, attiva: boolean) {
+  const metriche = useMetricheGuide();
+  const sessione = metriche?.sessione() ?? senzaContesto;
   useEffect(() => {
     if (!attiva || !esito || normalizza(domanda).length < 3) return;
-    const timer = setTimeout(() => segna(domanda, esito), ATTESA);
+    const timer = setTimeout(() => {
+      if (!metriche || (metriche.leggi().attivo && metriche.sessione() === sessione)) segna(domanda, esito, sessione);
+    }, ATTESA);
     return () => clearTimeout(timer);
-  }, [esito, domanda, attiva]);
+  }, [esito, domanda, attiva, metriche, sessione]);
   return (guida: string) => {
-    if (!attiva || !esito) return;
-    segna(domanda, esito);
+    if (!attiva || !esito || (metriche && (!metriche.leggi().attivo || metriche.sessione() !== sessione))) return;
+    segna(domanda, esito, sessione);
+    const corrente = domande.get(sessione);
     if (!corrente || corrente.aperta === guida) return;
-    corrente = { ...corrente, aperta: guida };
-    void salva(corrente);
+    const nuova = { ...corrente, aperta: guida };
+    domande.set(sessione, nuova);
+    void salva(nuova);
   };
 }
 
-/** Il giudizio vale per la domanda solo se la guida è una di quelle uscite, o quella aperta da lì. */
-export function giudizioSullaDomanda(guida: string, utile: boolean) {
+/** Il giudizio vale solo per una guida proposta o aperta nella stessa sessione. */
+export function giudizioSullaDomanda(guida: string, utile: boolean, sessione: object = senzaContesto) {
+  const corrente = domande.get(sessione);
   if (!corrente || (corrente.aperta !== guida && !corrente.guide.includes(guida))) return;
-  corrente = { ...corrente, aperta: guida, utile };
-  void salva(corrente);
+  const nuova = { ...corrente, aperta: guida, utile };
+  domande.set(sessione, nuova);
+  void salva(nuova);
 }

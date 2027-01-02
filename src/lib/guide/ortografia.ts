@@ -1,6 +1,8 @@
 // Vocabolario della formazione. Le abbreviazioni, le cifre, i codici e le
 // negazioni non entrano nella correzione a due errori.
 const dominio = `
+muratore cellulare subappaltatore idraulico prenotazioni meccanico percentuale commercialista
+scontrino automatico requisiti appuntamenti guadagno restituisco cambiato controllare
 deposito agganciare abbonamento abbonarmi attivazione caposquadra squadra squadre rivenditori rivenditore
 quantita primanota guadagnarci bacheca avvisami assegnato telefonata documenti
 magazzino garanzia importando affianco lavorazione lavorazioni arrotondamenti computo

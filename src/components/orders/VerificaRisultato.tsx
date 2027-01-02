@@ -116,7 +116,7 @@ export function VerificaRisultato({fonti, p, chiusa, apri, bozze}: {
         <table className="w-full text-right tabular-nums"><thead><tr><th className="text-left">{t("Voce")}</th>
           <th>{t("Ad oggi")}</th>{mostraFine && <th>{t("Fine lavori")}</th>}</tr></thead>
           <tbody>{righe.map(([nome,a,b])=><tr key={nome} className="border-t last:font-semibold">
-            <th className="py-1 text-left font-medium">{nome}</th><td className="pl-2">{a}</td>{mostraFine && <td className="pl-2">{b}</td>}
+            <th className="py-1 text-left font-medium">{nome}</th><td className={a.startsWith("-") ? "pl-2 text-destructive" : "pl-2"}>{a}</td>{mostraFine && <td className={b.startsWith("-") ? "pl-2 text-destructive" : "pl-2"}>{b}</td>}
           </tr>)}</tbody>
         </table>
       </div>

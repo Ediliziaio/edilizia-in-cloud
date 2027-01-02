@@ -2,6 +2,31 @@
  * nome del comando. Offre scelte, senza confermare operazioni. */
 type Tema = [string, RegExp, RegExp, ...RegExp[]];
 const temi: Tema[] = [
+  // Accessi e visibilità. Sono suggerimenti, la causa può essere anche un filtro.
+  ["1321", /murator|operai|manoval|dipendent/, /utenza|invito|primo accesso/, /mail|link|messaggio/],
+  ["60", /tasto|pulsante|sezione/, /non (?:compare|appare|ved|trov)|manca/, /altri|collegh|solo a/],
+  ["acc-decidere-permessi", /permess|abilit|access/, /costi|importi|margini/, /ved|mostr|nascond/],
+  ["378", /commercialista/, /fattur/, /io no|non (?:ved|trov|arriv|compar)/],
+  // Preventivo, offerta del fornitore e confronto fra ditte.
+  ["acq-chiedere-prezzi", /chied|richied/, /prezz|quotazion/, /(?:piu|due|tre|divers\w*) (?:imprese|ditte|fornitori)/],
+  ["VEN-1843", /computo/, /offerta|preventivo/, /partire|ricav|tirare fuori|trasform|creare/],
+  ["prev-guadagno-prima-di-mandarlo", /sconto/, /guadagn|margine/, /prima|offerta|preventivo/],
+  ["costi-ditta-aggiungere-lavorazione", /subappalt|ditta esterna/, /prezz|cifra|importo/, /a voce|senza (?:un )?file/],
+  ["mag-reso-fornitore", /restituis|rendere|rimand/, /merce|prodott|material/, /aspetto|in attesa|deve ancora/, /nota (?:di )?credito/],
+  ["acq-nota-credito-fornitore", /accredito|nota di credito/, /fornitor|rivenditor/, /agganc|colleg|abbina/],
+  ["cassa-contanti", /scontrin/, /contant|denaro in cassa/],
+  // Pianificazione del lavoro e consuntivi.
+  ["comm-fasi", /\bfasi\b/, /divid|separ|organizz|in fila|in ordine|sequenza/],
+  ["comm-squadra-pubblica", /ufficio/, /cantier|lavoro/, /cellulare|telefono|app\b/, /non ved|non compar|ragazzo no|operaio no/],
+  ["comm-squadra-pubblica", /cambiat|modificat|spostat/, /orario|turno/, /notifica|avviso/, /murator|operai|squadra/],
+  ["comm-squadra-settimana", /chi e libero|disponibilita/, /doppie prenotazioni|sovrappos|gia impegnat/],
+  ["comm-squadra-settimana", /fissare|programmare|pianificare/, /estern[oa]/, /idraulic|elettricist|artigian/],
+  ["1327", /agenda|appuntament/, /planning|programmazione (?:dei )?lavori/, /differenz|confront|insieme/],
+  ["mezzi-guasto-riparazione", /camion|furgone|mezzo/, /meccanic|in officina|in riparazione/, /prenot|indisponib|blocca/],
+  ["comm-sal", /\bsal\b/, /quantita/, /percentual/],
+  ["1769", /cantieri/, /vanno male|in perdita|perdite previste/, /mese|controll|ordinare/],
+  ["1403", /flusso automatico|automazione/, /bloccat|fermat|interrott/, /punto|dove|passaggio/],
+  ["115", /\bgara\b/, /carte|documenti/, /insieme|raccogl|cartella|archivio/],
   ["mag-giacenza-sbagliata", /giacenz|scort/, /sotto (?:lo )?zero|negativ|in rosso/],
   ["cant-tempo-viaggio", /tragitt|tempo di viaggio|ore di viaggio|trasferta/, /rapportin|ore lavorate|furgone/],
   ["acq-bolla-doppia", /\b(bolla|ddt)\b/, /due volte|doppi|duplic/, /stess|caricat|registrat|inserit/],

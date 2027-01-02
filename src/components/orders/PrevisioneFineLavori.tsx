@@ -493,7 +493,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
         )}
         {props.mostraMargini && props.indicatori && <StrumentiPrevisione p={p} trattenuta={trattenuta} mensile={props.quotaMensile ?? null} note={[
           "Celle vuote = dati non disponibili",
-          ...(ritardo ? ["Simulazione con ritardo di " + ritardo + " mesi"] : []),
+          ...(ritardo ? [ritardo === 1 ? "Simulazione con ritardo di 1 mese" : `Simulazione con ritardo di ${ritardo} mesi`] : []),
           ...(props.maturatoStimato ? ["Ricavo ad oggi stimato da avanzamento"] : []),
           ...(props.indicatori.budgetIncompleto ? ["Budget incompleto"] : []),
           ...(props.indicatori.consegneAperte ? ["Verificare consegne e fatture"] : []),
