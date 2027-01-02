@@ -1,3 +1,5 @@
+import { OreMensili } from "./OreMensili";
+import { eccezioniAttive, giorniPersona, type Eccezioni } from "@/lib/orders/oreMensili";
 import type { PropostaCommessaMappa } from "@/components/calendar/mappa/servizio";
 import { DisponibilitaOperai } from "./DisponibilitaOperai";
 import type { DisponibilitaCantiere } from "@/lib/orders/disponibilitaCantiere";
@@ -37,6 +39,7 @@ export interface PassaggioPiano {
   compatibilita?: PassaggioPiano[];
 }
 
+export type BozzaMensile = { persone:string[]; squadre:string[]; dal:string; al:string; ore:string };
 export interface InputPrevisione {
   ambiti: AmbitoLavoro[];
   persone: string[];
@@ -45,6 +48,7 @@ export interface InputPrevisione {
   al: string;
   oreGiorno: number;
   microOrePerAmbito: number[];
+  eccezioni?: Eccezioni;
 }
 
 interface VerificaDisponibilita {
@@ -78,9 +82,11 @@ function Scelta({ nome, dettaglio, scelta, bloccata, onCambia }: {
   </label>;
 }
 
-export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, squadre, calendario, puoPersone, puoSquadre, puoDate, puoVoci, doveAssegnato, onPassaggi, onOccupato, previsionale, proposta }: {
+export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, squadre, calendario, puoPersone, puoSquadre, puoDate, puoVoci, doveAssegnato, onPassaggi, onOccupato, previsionale, proposta, bozza, pianificaMese }: {
   /** Il titolo lo scrive già chi lo contiene. */
   senzaTitolo?: boolean;
+  bozza?: BozzaMensile;
+  pianificaMese?: (b:BozzaMensile) => void;
   ambiti: AmbitoLavoro[];
   persone: ExecutorOption[];
   squadre: Squadra[];
@@ -95,6 +101,7 @@ export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, 
   verifica?: VerificaDisponibilita;
   previsionale?: VerificaDisponibilita & {
     salvato?: PianoPrevisto;
+    modificaSingola?: boolean;
     quoteSalvate?: Record<string, number>;
     salva: (dati: InputPrevisione, operazione: string) => Promise<void>;
   };
@@ -105,20 +112,22 @@ export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, 
   const bersagli = ambitiOperativi(ambiti);
   const iniziale = bersagli.length === 1 ? bersagli[0] : undefined;
   const salvato = previsionale?.salvato;
-  const [dal, setDal] = useState(salvato?.dal ?? iniziale?.dal ?? "");
-  const [al, setAl] = useState(salvato?.al ?? iniziale?.al ?? "");
+  const [variazioniOre, impostaOre] = useState<Eccezioni>(salvato?.eccezioni ?? {});
+  const [erroreOre, segnalaOre] = useState(false);
+  const [dal, setDal] = useState(salvato?.dal ?? bozza?.dal ?? iniziale?.dal ?? "");
+  const [al, setAl] = useState(salvato?.al ?? bozza?.al ?? iniziale?.al ?? "");
   const totaliSalvate = previsionale?.quoteSalvate
     ? Object.values(previsionale.quoteSalvate).reduce((totale, n) => totale + n, 0)
     : salvato?.microOreGiorno;
-  const [oreGiorno, setOreGiorno] = useState(totaliSalvate ? String(totaliSalvate / 1e6).replace(".", ",") : "8");
+  const [oreGiorno, setOreGiorno] = useState(totaliSalvate ? String(totaliSalvate / 1e6).replace(".", ",") : bozza?.ore ?? "8");
   const [quoteScritte, setQuoteScritte] = useState<Record<string, string>>(() => Object.fromEntries(
     Object.entries(previsionale?.quoteSalvate ?? {}).map(([id, ore]) => [id, String(ore / 1e6).replace(".", ",")]),
   ));
   const idPersonaProposta = proposta?.tipo === "operai" && puoPersone ? persone.find(p => p.campoUserId === proposta.id)?.id : undefined;
   const idSquadraProposta = proposta?.tipo === "squadre" && puoSquadre ? squadre.find(s => s.id === proposta.id)?.id : undefined;
   const [cerca, setCerca] = useState("");
-  const [scelte, setScelte] = useState<string[]>(salvato?.persone ?? (idPersonaProposta ? [idPersonaProposta] : []));
-  const [team, setTeam] = useState<string[]>(salvato?.squadre.map((s) => s.id) ?? (idSquadraProposta ? [idSquadraProposta] : []));
+  const [scelte, setScelte] = useState<string[]>(salvato?.persone ?? bozza?.persone ?? (idPersonaProposta ? [idPersonaProposta] : []));
+  const [team, setTeam] = useState<string[]>(salvato?.squadre.map((s) => s.id) ?? bozza?.squadre ?? (idSquadraProposta ? [idSquadraProposta] : []));
   const [salvaDate, setSalvaDate] = useState(false);
   const [inCorso, setInCorso] = useState(false);
   const [esito, setEsito] = useState("");
@@ -160,8 +169,14 @@ export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, 
   const sommaQuote = quote.reduce((totale, n) => totale + Math.max(n, 0), 0) / 1e6;
   const giorniDiLavoro = controllo && periodo && (giorni ?? 0) > 0 && (giorniPrevisti(dal, al, () => true) ?? Infinity) <= 366
     ? dateLavorative(dal, al, calendario.lavorativo) : [];
+  const base = Math.round((ore ?? 0)*1e6);
+  const singola = !!previsionale && bersagli.length === 1;
+  const eccezioni = singola ? eccezioniAttive(giorniDiLavoro, partecipanti, base, variazioniOre) : undefined;
+  const totali = partecipanti.map(id => giorniPersona(giorniDiLavoro, base, eccezioni, id));
+  const vuota = !!eccezioni && totali.some(v => !v);
   const costoRipartito = previsionale && giorni && quoteValide ? partecipanti.reduce((totale, id) => {
     const tariffa = tariffe.data?.get(id);
+    if (eccezioni) return totale + Math.round((plannedLaborCost(giorniPersona(giorniDiLavoro,base,eccezioni,id)/1e6, tariffa) ?? 0)*100);
     return totale + quote.reduce((somma, q) => somma + Math.round((plannedLaborCost(q / 1e6 * giorni, tariffa) ?? 0) * 100), 0);
   }, 0) / 100 : null;
   const senzaSottofase = !previsionale && bersagli.some((a) => a.voceId && !a.sottofaseId);
@@ -190,7 +205,7 @@ export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, 
   const sostituzioni = variazioni.filter(a => a.dal || a.al);
   const erroreTariffe = oreTotali > 0 && tariffe.allowed && tariffe.isError &&
     (!!previsionale || (personeScelte.length > 0 && bersagli.some(a => !a.sottofaseId)));
-  const bloccato = erroreTariffe || !bersagli.length || senzaSottofase || (!previsionale && haVoci && !puoVoci)
+  const bloccato = erroreOre || vuota || previsionale?.modificaSingola || erroreTariffe || !bersagli.length || senzaSottofase || (!previsionale && haVoci && !puoVoci)
     || !puoCalcolare || !valido || mancanoDate || verificaSquadra
     || (!personeScelte.length && !squadreScelte.length && !variazioni.length)
     || (!!oreTotali && tariffe.allowed && caricaTariffe);
@@ -198,6 +213,9 @@ export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, 
   const nessunaScelta = !personeScelte.length && !squadreScelte.length;
   // Il pulsante spento senza un perché fa cercare a caso: accanto c'è sempre la prima cosa che manca.
   const manca = inCorso || inRipresa || !bloccato ? ""
+    : previsionale?.modificaSingola ? t("Modifica una lavorazione alla volta per conservare i calendari personalizzati")
+    : erroreOre ? t("Correggi le ore del mese")
+    : vuota ? t("Assegna almeno un’ora o una frazione a ciascuna persona nel periodo")
     : !bersagli.length ? t("Spunta almeno una lavorazione")
     : senzaSottofase ? t("Crea prima la sottofase della voce")
     : !previsionale && haVoci && !puoVoci ? t("Sottofasi non disponibili")
@@ -217,7 +235,7 @@ export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, 
     let ancoraDaFare = false;
     try {
       if (previsionale && ore && periodo) {
-        const dati = { ambiti: bersagli, persone: personeScelte, squadre: squadreScelte.map((s) => s.id), ...periodo, oreGiorno: ore, microOrePerAmbito: quote };
+        const dati = { ambiti: bersagli, persone: personeScelte, squadre: squadreScelte.map((s) => s.id), ...periodo, oreGiorno: ore, microOrePerAmbito: quote, ...(eccezioni ? { eccezioni } : {}) };
         const chiave = JSON.stringify(dati);
         if (operazionePrevista.current?.chiave !== chiave) operazionePrevista.current = { chiave, id: crypto.randomUUID() };
         await previsionale.salva(dati, operazionePrevista.current.id);
@@ -343,6 +361,11 @@ export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, 
             <label className="space-y-1 text-xs text-muted-foreground max-sm:basis-full">{t("Ore al giorno per persona")}<Input className="text-foreground sm:w-28" inputMode="decimal" value={oreGiorno} onChange={(e) => { setOreGiorno(e.target.value); setQuoteScritte({}); }} /></label>
             <p className="min-w-0 basis-56 text-xs text-muted-foreground sm:flex-1 sm:pb-2">{calendario.sabato ? t("Calendario di cantiere · sabato incluso · festività escluse") : t("Calendario di cantiere · lunedì–venerdì · festività escluse")}</p>
           </div>
+          {pianificaMese && !inRipresa && !inCorso && <Button type="button" variant="outline" size="sm"
+            onClick={()=>pianificaMese({persone:personeScelte,squadre:team,dal,al,ore:oreGiorno})}>{t("Pianifica manodopera per mese")}</Button>}
+          {singola && giorniDiLavoro.length > 0 && partecipanti.length > 0 && valido && <OreMensili
+            giorni={giorniDiLavoro} persone={partecipanti} nomi={nomi} base={base} tariffe={tariffe.allowed ? tariffe.data : undefined}
+            valori={variazioniOre} cambia={impostaOre} segnala={segnalaOre} />}
           {mostraDateFase && <label className="flex w-fit cursor-pointer items-center gap-2 text-[13px]">
             <Checkbox checked={salvaDate} disabled={inCorso || inRipresa} onCheckedChange={(si) => setSalvaDate(si === true)} />{t("Applica il periodo alle lavorazioni selezionate")}
           </label>}
@@ -416,7 +439,7 @@ export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, 
         )}
         {periodo && valido && partecipanti.length > 0 && (
           <div className="space-y-1 text-xs text-muted-foreground" aria-live="polite">
-            <p className="tabular-nums">{!previsionale && <><span className="font-medium text-foreground">{t("Stima dell’intera selezione")}</span> · </>}{t(partecipanti.length === 1 ? "1 persona × {giorni} gg × {ore} h · {totale} h totali" : "{persone} persone × {giorni} gg × {ore} h · {totale} h totali", { persone: partecipanti.length, giorni, ore, totale: (partecipanti.length * oreTotali).toLocaleString(intlCampo()) })}</p>
+            <p className="tabular-nums">{!previsionale && <><span className="font-medium text-foreground">{t("Stima dell’intera selezione")}</span> · </>}{eccezioni ? t("Calendario personalizzato · {ore} h totali", {ore: (totali.reduce((s,n)=>s+n,0)/1e6).toLocaleString(intlCampo())}) : t(partecipanti.length === 1 ? "1 persona × {giorni} gg × {ore} h · {totale} h totali" : "{persone} persone × {giorni} gg × {ore} h · {totale} h totali", { persone: partecipanti.length, giorni, ore, totale: (partecipanti.length * oreTotali).toLocaleString(intlCampo()) })}</p>
             {!previsionale && bersagli.length > 1 && <p>{t("Le ore di ciascuna persona sono ripartite tra {n} lavorazioni.", { n: bersagli.length })}</p>}
             {tariffe.allowed && !caricaTariffe && previsione.mancanti > 0 && <p className={avviso}>{t("Tariffa da verificare per {n} persone.", { n: previsione.mancanti })}</p>}
             {parziali && <p>{t("La stima riguarda l’intero periodo. Il salvataggio aggiunge solo le assegnazioni mancanti.")}</p>}
@@ -437,7 +460,7 @@ export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, 
         {tariffe.allowed && tariffe.isError && <Button size="sm" variant="outline" className="h-8" onClick={() => void tariffe.refetch()}>{t("Riprova a leggere i costi orari")}</Button>}
         {controllo?.disponibilita && controllo.chiaveDisponibilita && !!giorniDiLavoro.length && !!partecipanti.length && !legami.isLoading && !legami.isError && (
           <DisponibilitaOperai chiave={controllo.chiaveDisponibilita} leggi={controllo.disponibilita} persone={partecipanti}
-            nomi={nomi} giorni={giorniDiLavoro} dal={dal} al={al} ore={ore ?? 0} />
+            nomi={nomi} eccezioni={eccezioni} giorni={giorniDiLavoro} dal={dal} al={al} ore={ore ?? 0} />
         )}
       </Passo>
       </div>

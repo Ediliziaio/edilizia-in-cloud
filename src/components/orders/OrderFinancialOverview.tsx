@@ -1,3 +1,4 @@
+import { StimaManodopera } from "./StimaManodopera";
 import { CostoPreventivoOrigine } from "./CostoPreventivoOrigine";
 import { ProiezioneCommessa, type ContestoProiezione } from "./ProiezioneCommessa";
 import { ImportiClienteCommessa } from "./ImportiClienteCommessa";
@@ -456,6 +457,10 @@ function Numeri(props: Props & {
         </div>}
         </>}
       </div>
+      {!mostraCassa && canViewAmounts && canViewCosts && canViewMargins && previstoReady && costiReady && previsto.riconciliaPaghe &&
+        <StimaManodopera ordine={props.orderId} piano={previsto} ricavo={ricavo} costi={actual.costs}
+          budget={budgetCompleto ? numeri.previsto?.costo ?? null : null} impegniExtra={props.subappaltiNonMaturati ?? 0}
+          verificato={realeReady && distinzioneDisponibile && !daVerificare} registrati={registrati ?? null} sal={baseMargine} chiusa={!!props.chiusa} />}
     </PannelloNumeri>
     </VistaConto>
   );

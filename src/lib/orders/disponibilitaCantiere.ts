@@ -1,3 +1,4 @@
+import { oreData, type Eccezioni } from "./oreMensili";
 import type { Indisponibilita } from "./assenzeCantiere";
 import type { PianoPrevisto } from "./previsionaleSalvato";
 
@@ -25,10 +26,12 @@ export function caricoPerGiorno(piani: readonly PianoPrevisto[], persone: Readon
     for (const p of piano.operai) {
       if (!persone.has(p.id)) continue;
       for (const giorno of giorni) {
+        const micro = oreData(piano.microOreGiorno, piano.eccezioni, p.id, giorno);
+        if (!micro) continue;
         const k = `${p.id}/${giorno}/${piano.ambito.faseId}`;
         const carico = perFase.get(k) ?? { persona: p.id, giorno, fase: 0, voci: 0 };
-        if (piano.ambito.tipo === "fase") carico.fase = Math.max(carico.fase, piano.microOreGiorno);
-        else carico.voci += piano.microOreGiorno;
+        if (piano.ambito.tipo === "fase") carico.fase = Math.max(carico.fase, micro);
+        else carico.voci += micro;
         perFase.set(k, carico);
       }
     }
@@ -42,7 +45,7 @@ export function caricoPerGiorno(piani: readonly PianoPrevisto[], persone: Readon
   return [...totale.values()].map(({ persona, giorno, microOre }) => ({ persona, giorno, ore: microOre / 1e6 }));
 }
 
-export function riepilogoDisponibilita(archivio: DisponibilitaCantiere, persone: readonly string[], giorni: readonly string[], oreRichieste: number) {
+export function riepilogoDisponibilita(archivio: DisponibilitaCantiere, persone: readonly string[], giorni: readonly string[], oreRichieste: number, eccezioni?: Eccezioni) {
   const impegni = new Map<string, ImpegnoCantiere[]>();
   for (const i of archivio.impegni) {
     const k = `${i.persona}/${i.giorno}`;
@@ -53,14 +56,15 @@ export function riepilogoDisponibilita(archivio: DisponibilitaCantiere, persone:
   const assenze = new Map(archivio.assenze?.map(a => [a.persona + "/" + a.giorno, a.ore]));
   return persone.map((persona) => {
     const capienza = archivio.oreGiornaliere[persona] ?? 8;
-    const date = giorni.map((giorno) => {
+    const date = giorni.filter(g => oreData(oreRichieste * 1e6, eccezioni, persona, g) > 0).map((giorno) => {
+      const richieste = oreData(oreRichieste * 1e6, eccezioni, persona, giorno) / 1e6;
       const cantieri = impegni.get(`${persona}/${giorno}`) ?? [];
       const assenza = assenze.get(persona + "/" + giorno);
       const oreAssenza = Math.min(capienza, assenza ?? 0);
       const occupate = oreAssenza + cantieri.reduce((totale, i) => totale + (i.ore ?? 0), 0);
       const daVerificare = assenza === null || archivio.assenzeVerificate === false || cantieri.some((i) => i.ore === null);
       const residuo = Math.round(Math.max(0, capienza - occupate) * 1e6) / 1e6;
-      return { giorno, cantieri, assenza, occupate, residuo, daVerificare, eccedenza: Math.round(Math.max(0, occupate + oreRichieste - capienza) * 1e6) / 1e6 };
+      return { giorno, cantieri, assenza, occupate, residuo, daVerificare, eccedenza: Math.round(Math.max(0, occupate + richieste - capienza) * 1e6) / 1e6 };
     });
     return { persona, capienza, date };
   });

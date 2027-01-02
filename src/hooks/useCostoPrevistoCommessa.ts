@@ -40,6 +40,7 @@ export function useCostoPrevistoCommessa(orderId: string, abilitato: boolean) {
     const piani = piano.archivio.piani.filter(p => valide.get(chiavePrevisto(p.ambito)) === p.ambito.faseId);
     return {
       pianiManodopera: riepilogaPrevisioni(piani).fasi,
+      nomiPiano: new Map(piani.flatMap(p => p.operai.map(o => [o.id,o.nome] as const))),
       ambitiPianificati: new Set(piani.map(p => chiavePrevisto(p.ambito))),
     };
   }, [conPiani, phases, sotto.perFase, voci.data, piano.archivio.piani]);
@@ -67,6 +68,9 @@ export function useCostoPrevistoCommessa(orderId: string, abilitato: boolean) {
     // La somma aggregata ignora i NULL quando almeno un operaio ha il budget.
     // Contare le righe solo con accesso al dettaglio, escludendo i piani già valorizzati.
     senzaBudgetPersonale: leggi ? allAssignments.filter(a => mancaBudgetOre(a, lavoro.pianiManodopera)).length : undefined,
+    riconciliaPaghe: leggi && !!perm.isAdmin,
+    pianiManodopera: lavoro.pianiManodopera,
+    nomiPiano: lavoro.nomiPiano,
     fonti: { phases, materials, allAssignments, vociPreviste: voci.data },
     previsto,
     costo: economia.totaleFasi.costoPrevisto + economia.senzaFase.costoPrevisto,

@@ -170,3 +170,19 @@ it("non esegue scritture separate dopo un timeout o quando manca la funzione sen
   fireEvent.click(screen.getByRole("button", { name: "Completa il salvataggio" }));
   await waitFor(() => expect(singola).toHaveBeenCalledOnce());
 });
+
+it("personalizza le ore di febbraio senza toccare gennaio e salva le date lavorative", async () => {
+  const salva = vi.fn().mockResolvedValue(undefined);
+  render(<PianificaAssegnazione ambiti={[{id:"f",nome:"Posa",faseId:"f",dal:"2027-01-31",al:"2027-02-02"}]}
+    persone={[{id:"mario",label:"Mario Rossi"}]} squadre={[]} calendario={{lavorativo:()=>true,sabato:false}}
+    puoPersone puoSquadre puoVoci puoDate previsionale={{salva}} onOccupato={vi.fn()} />);
+  fireEvent.click(screen.getByRole("checkbox",{name:"Mario Rossi"}));
+  fireEvent.click(screen.getByText(/Pianifica per mese e persona/));
+  fireEvent.click(screen.getByRole("button",{name:"febbraio 2027"}));
+  const campo=screen.getByLabelText("Mario Rossi · 2027-02 · ore");
+  fireEvent.change(campo,{target:{value:"2,5"}});
+  fireEvent.blur(campo);
+  expect(screen.getByText(/Calendario personalizzato · 10,5 h/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Salva previsionale"}));
+  await waitFor(()=>expect(salva).toHaveBeenCalledWith(expect.objectContaining({eccezioni:{mario:{"2027-02-01":2500000,"2027-02-02":0}}}),expect.any(String)));
+});

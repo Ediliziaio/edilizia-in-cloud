@@ -1,3 +1,4 @@
+import { giorniPersona } from "@/lib/orders/oreMensili";
 import { useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -55,14 +56,14 @@ export function PrevisioniRegistrate({ piani, nomi, somme, totale, voce, onTogli
         {piani.map((p) => {
           const chiave = chiavePrevisto(p.ambito);
           const effettivo = somme.get(chiave);
-          const dichiarate = p.microOreGiorno * p.giorni.length * p.operai.length / 1e6;
+          const dichiarate = p.operai.reduce((n, o) => n + giorniPersona(p.giorni, p.microOreGiorno, p.eccezioni, o.id), 0) / 1e6;
           const assorbite = p.ambito.tipo === "fase" && (effettivo?.ore ?? 0) + 0.000001 < dichiarate;
           const chi = [...p.squadre.map((s) => s.nome), ...p.operai.filter((o) => p.persone.includes(o.id)).map((o) => o.nome)];
           return <div key={chiave} className="space-y-1 px-3 py-2 text-[13px]">
             <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
               <div className="min-w-0">
                 <p className="font-medium">{nomi.get(chiave) ?? t("Lavorazione")} · {chi.join(", ")}</p>
-                <p className="text-xs text-muted-foreground">{t("{dal} – {al} · {giorni} gg · {ore} h al giorno per persona", { dal: data(p.dal), al: data(p.al), giorni: p.giorni.length, ore: ore.format(p.microOreGiorno / 1e6) })}</p>
+                <p className="text-xs text-muted-foreground">{p.eccezioni ? t("{dal} – {al} · Calendario personalizzato · {ore} h", { dal: data(p.dal), al: data(p.al), ore: ore.format(dichiarate) }) : t("{dal} – {al} · {giorni} gg · {ore} h al giorno per persona", { dal: data(p.dal), al: data(p.al), giorni: p.giorni.length, ore: ore.format(p.microOreGiorno / 1e6) })}</p>
               </div>
               <div className="flex items-center gap-2">
                 <span className="font-semibold tabular-nums">{ore.format(effettivo?.ore ?? 0)} h · {formatCurrency(effettivo?.costo ?? 0)}</span>
