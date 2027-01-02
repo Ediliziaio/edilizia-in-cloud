@@ -27,12 +27,13 @@
 .commessa-workspace .commessa-schede > .commessa-fascia-ferma { margin-bottom: -6px; }
 @media (min-width: 640px) { .commessa-workspace .commessa-schede > .commessa-fascia-ferma { margin-bottom: -8px; } }
 .commessa-heading-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px 24px;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) fit-content(62%);
+  align-items: start;
+  column-gap: 12px;
 }
-.commessa-heading-copy { flex: 1; }
+.commessa-heading-details { grid-column: 2 / -1; grid-row: 2; }
+.commessa-heading-row > .commessa-page-actions { grid-column: 3; grid-row: 1; justify-content: flex-end; }
 .commessa-heading-title {
   /* 25/11/2026: da 19-25px a 17-20px, come i titoli delle pagine (Commesse, Clienti, Magazzino). */
   font-size: clamp(17px, 1.2vw, 20px);
@@ -218,8 +219,6 @@
 }
 .dark :is(.commessa-workspace, .finestra-lavoro) :is(.commessa-sub-navigation button[aria-current="page"], .commessa-main-tabs [role="tab"][data-state="active"]) { color: #fff; }
 @media (max-width: 767px) {
-  .commessa-heading-row { flex-wrap: wrap; gap: 12px; }
-  .commessa-heading-copy { flex-basis: 100%; }
   .commessa-workspace .commessa-main-tabs[role="tablist"] { gap: 2px; }
   .commessa-workspace .commessa-main-tabs [role="tab"] { flex: 1 1 0; font-size: 12px; padding: 9px 4px; gap: 4px; }
   .commessa-section-description { flex-basis: 100%; }

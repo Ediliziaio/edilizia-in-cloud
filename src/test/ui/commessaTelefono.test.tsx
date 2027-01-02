@@ -179,7 +179,8 @@ describe("Testata della commessa dal telefono", () => {
 
   it("mostra il tragitto nella testata anche da telefono", () => {
     testata();
-    expect(screen.getByText("Via Garibaldi · 246,1 km").closest("header")).toBeTruthy();
+    const cliente = screen.getByText("Mario Bianchi");
+    expect(cliente.parentElement).toContainElement(screen.getByText("Via Garibaldi · 246,1 km"));
   });
 
   // 24/12/2026: la testata è quella di tutte le pagine — «+» in fondo a destra, il resto nel «⋯».
@@ -207,6 +208,7 @@ describe("Testata della commessa dal telefono", () => {
   it("dal computer «Modifica» è un bottone in testata e non c'è un secondo menu", () => {
     state.mobile = false;
     testata();
+    expect(screen.getByText("Mario Bianchi").closest(".commessa-heading-details")).toContainElement(screen.getByText("Via Garibaldi · 246,1 km"));
     expect(screen.getByRole("button", { name: "Modifica commessa" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Altre azioni commessa" })).not.toBeInTheDocument();
   });
