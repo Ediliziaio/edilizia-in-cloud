@@ -24,6 +24,10 @@ import type {
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 
+/** Telefono: pulsanti su due colonne, il principale in basso a destra (da solo, a tutta larghezza). */
+const AZIONI_FINESTRA = "max-sm:grid max-sm:grid-cols-2 sm:justify-between";
+const GRUPPO_AZIONI = "flex flex-wrap gap-2 max-sm:contents max-sm:[&>*:last-child:nth-child(even)]:col-span-2";
+
 const statiSAL: Record<StatoSALSub, string> = {
   ricevuto: "Ricevuto",
   verificato: "Verificato",
@@ -282,6 +286,7 @@ export function SALContabilita({
             event.preventDefault();
             apertura.current?.focus();
           }}
+          struttura="contenuta"
           className="flex max-h-[90dvh] max-w-2xl flex-col gap-0 overflow-hidden p-0"
         >
           <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
@@ -353,11 +358,11 @@ export function SALContabilita({
                   </section>
                 )}
               </div>
-              <DialogFooter className="flex-wrap gap-2 border-t bg-background p-4 sm:justify-between">
+              <DialogFooter className={AZIONI_FINESTRA}>
                 <Button variant="outline" onClick={() => setSelezionato(null)}>
                   {t("Torna ai SAL")}
                 </Button>
-                <div className="flex flex-wrap gap-2">
+                <div className={GRUPPO_AZIONI}>
                   <Button variant="outline" onClick={() => onVerbale(corrente)}>
                     <FileText className="mr-2 h-4 w-4" />
                     {t("Verbale e allegati")}
@@ -533,6 +538,7 @@ export function RitenuteContabilita({
             event.preventDefault();
             apertura.current?.focus();
           }}
+          struttura="contenuta"
           className="flex max-h-[90dvh] max-w-xl flex-col gap-0 overflow-hidden p-0"
         >
           <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
@@ -591,11 +597,11 @@ export function RitenuteContabilita({
                   {t("Lo svincolo richiede la verifica dei presupposti e un riferimento documentale. La data prevista non autorizza lo svincolo e non registra un pagamento.")}
                 </p>
               </div>
-              <DialogFooter className="flex-wrap gap-2 border-t p-4 sm:justify-between">
+              <DialogFooter className={AZIONI_FINESTRA}>
                 <Button variant="outline" onClick={() => setSelezionato(null)}>
                   {t("Torna alle ritenute")}
                 </Button>
-                <div className="flex flex-wrap gap-2">
+                <div className={GRUPPO_AZIONI}>
                   {salCollegato && (
                     <Button
                       variant="outline"
