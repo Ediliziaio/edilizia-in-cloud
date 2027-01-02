@@ -11,6 +11,7 @@ const ORDER_FIRST = new Set([
   "commessa-costi-da-completare", "previsto-reale-economia", "previsto-reale-rapportini", "rapportini-sottofase",
 ]);
 const COMPANY_FIRST = new Set([
+  "order-labor-cedolini",
   "giornale-rapportini-giorno", "rendiconto-fonti", "order-events", "costi-materiali-fasi", "campo-rapportino-gia-oggi",
   "campo-materiali-consegnati-rapportino", "campo-materiali-cantiere", "mezzi-arrivi-rapportini",
   // «Quanto è affidabile il conto» conta le ore ancora da approvare, la scheda del lavoro gli ultimi rapportini.

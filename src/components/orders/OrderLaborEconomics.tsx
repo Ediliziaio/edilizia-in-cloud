@@ -1,3 +1,5 @@
+import { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
+import { righeConPiano } from "@/lib/orders/proiezioneManodopera";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useParametriCostoPersonale } from "@/hooks/useParametriCostoPersonale";
@@ -23,7 +25,13 @@ function Value({ label, value }: { label: string; value: string }) {
 type Persona = ReturnType<typeof laborEconomics>["people"][number];
 
 /** Registro giornaliero condiviso; stipendi e pagamenti restano separati. */
-export function OrderLaborEconomics({ orderId }: { orderId: string }) {
+export function ManodoperaCommessa({orderId}:{orderId:string}) {
+  const permessi = usePermissions();
+  const piano = useCostoPrevistoCommessa(orderId, !!permessi.canViewEmployees && !!permessi.canViewCosts);
+  return <OrderLaborEconomics orderId={orderId} piano={piano} />;
+}
+
+export function OrderLaborEconomics({ orderId, piano }: { orderId: string; piano?: ReturnType<typeof useCostoPrevistoCommessa> }) {
   const t = useT();
   const money = (value: number | null) => value == null ? t("Da verificare") : formatCurrency(value);
   const hours = (value: number | null) => value == null ? t("Da verificare") : `${value.toLocaleString(intlCampo(), { maximumFractionDigits: 2 })} h`;
@@ -56,18 +64,20 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
     <p>{t("Impossibile caricare tutti i costi della manodopera. Nessun totale parziale viene mostrato.")}</p>
     <Button className="mt-2" variant="outline" onClick={retry}>{t("Riprova")}</Button>
   </div>;
-  const internal = laborEconomics(righe, readRates, parametriCosto);
+  const conPiano = righeConPiano(righe, piano?.pianiManodopera, piano?.nomiPiano);
+  const internal = laborEconomics(conPiano, readRates, parametriCosto);
+  const attesaPiano = piano?.isLoading || piano?.isError;
   const pendingUnknown = canCheckPending === false || !!pendingReports?.isPending || !!pendingReports?.isError;
   const pending = pendingReports?.data ?? 0;
   const incomplete = internal.unpricedPeople > 0 || pending > 0 || pendingUnknown;
-  const confronto = cedolini.data ? costoDaCedolini({
+  const confronto = isAdmin && !cedolini.isError && cedolini.data ? costoDaCedolini({
     persone: internal.people.map((p) => ({ id: p.id, ore: p.hours, costo: p.cost })),
     rapportini: cedolini.data.rapportini, cedolini: cedolini.data.cedolini,
   }) : null;
   const diCedolino = (id: string) => confronto?.persone.find((p) => p.id === id) ?? null;
   const aperto = dettaglio ? diCedolino(dettaglio) : null;
   const personaAperta = dettaglio ? internal.people.find((p) => p.id === dettaglio) ?? null : null;
-  const scostamento = internal.budget == null || internal.cost == null || incomplete || internal.hours === 0 ? "—" : formatCurrency(internal.cost - internal.budget);
+  const scostamento = attesaPiano || internal.budget == null || internal.cost == null || incomplete || internal.hours === 0 ? "—" : formatCurrency(internal.cost - internal.budget);
   const tariffa = (p: Persona) => !readRates ? t("Riservata") : p.rate?.amount == null ? t("Da impostare") : `${money(p.rate.amount)} / h`;
   const notaTariffa = (p: Persona) => p.rate && p.rate.source !== "manuale" ? (p.rate.source === "calcolato" ? t("Tariffa calcolata dal lordo") : t("Tariffa non determinabile")) : null;
   const oltre = internal.people.filter((p) => p.overBudget).length;
@@ -118,18 +128,19 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
         { titolo: t("Ore registrate"), valore: hours(internal.hours), nota: internal.plannedHours != null ? t("su {ore}", { ore: hours(internal.plannedHours) }) : undefined },
         { titolo: t("Costo registrato"), valore: internal.unpricedPeople ? t("Da completare") : money(internal.cost) },
         ...(confronto ? [{ titolo: t("Costo da cedolino"), valore: confronto.oreCoperte > 0 ? formatCurrency(confronto.costoTotale) : t("Nessun cedolino") }] : []),
-        { titolo: t("Budget"), valore: internal.budget == null ? t("Da completare") : money(internal.budget) },
+        { titolo: t("Budget"), valore: attesaPiano ? t("Da verificare") : internal.budget == null ? t("Da completare") : money(internal.budget) },
         { titolo: t("Scostamento dal budget"), valore: scostamento },
       ]} />}
     >
       <div className="space-y-2">
+        {piano?.isError && <p role="status" className="text-xs">{t("Previsionale non disponibile. I budget individuali possono essere parziali.")}</p>}
         {pendingUnknown && <p role="status" className="rounded-md border px-3 py-1.5 text-xs">{t("Le ore in attesa non sono verificabili in questo momento. Il costo registrato non rappresenta il costo finale della commessa.")}</p>}
         {pending > 0 && <p role="status" className="text-xs font-semibold text-orange-800 dark:text-orange-300">{t("Rapportini in attesa: {n}. Il costo effettivo è ancora parziale. Lo scostamento sarà disponibile dopo la verifica.", { n: pending })}</p>}
         {internal.unpricedPeople > 0 && <p role="alert" className="text-xs font-semibold text-orange-800 dark:text-orange-300">{t("Ore registrate a costo zero per {n} persone: verifica i costi storici. Impostare la tariffa oggi non valorizza retroattivamente le ore già registrate.", { n: internal.unpricedPeople })}</p>}
         {cedolini.isError && <p role="status" className="rounded-md border px-3 py-1.5 text-xs">{t("Cedolini non leggibili: resta visibile il solo costo registrato.")} <button type="button" className="underline" onClick={() => void cedolini.refetch()}>{t("Riprova")}</button></p>}
         {confronto && confronto.oreCoperte > 0 && confronto.differenza != null && <p className="rounded-md border bg-muted/20 px-3 py-1.5 text-xs">
           {Math.abs(confronto.differenza) < 0.005 ? t("Sulle {ore} con un cedolino la stima è giusta.", { ore: hours(confronto.oreCoperte) }) : <>{t(confronto.differenza > 0 ? "Sulle {ore} con un cedolino la stima è bassa di" : "Sulle {ore} con un cedolino la stima è alta di", { ore: hours(confronto.oreCoperte) })} <strong>{formatCurrency(Math.abs(confronto.differenza))}</strong>.</>}
-          {confronto.oreScoperte > 0 && t(" Altre {ore} restano al costo registrato: senza cedolino o inserite a mano.", { ore: hours(confronto.oreScoperte) })} {t("Il margine della commessa usa ancora il costo registrato.")}
+          {confronto.oreScoperte > 0 && t(" Altre {ore} restano al costo registrato: senza cedolino o inserite a mano.", { ore: hours(confronto.oreScoperte) })} {t("In Panoramica trovi il margine stimato con i cedolini. Il registro conserva i costi approvati.")}
         </p>}
         {!internal.people.length ? <>{collegamenti}<p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna ora registrata: compaiono quando un rapportino viene approvato o vengono inserite a mano.")}</p></> : (
           // Il clic sulla persona apre le sue ore e, se ci sono i cedolini, i suoi mesi: in pop-up.

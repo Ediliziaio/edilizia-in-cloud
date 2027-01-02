@@ -1,3 +1,4 @@
+import { oreData, type Eccezioni } from "./oreMensili";
 import { eachDayOfInterval, format, parseISO } from "date-fns";
 import type { AmbitoLavoro } from "./previsionaleLavoro";
 import { plannedLaborCost } from "./laborEconomics";
@@ -29,6 +30,7 @@ export interface BozzaPrevisto {
   oreGiorno: number;
   microOrePerAmbito?: number[];
   sabato: boolean;
+  eccezioni?: Eccezioni;
 }
 export interface PianoPrevisto {
   ambito: DestinazionePrevisto;
@@ -41,6 +43,7 @@ export interface PianoPrevisto {
   oreGiorno: number;
   microOreGiorno: number;
   sabato: boolean;
+  eccezioni?: Eccezioni;
 }
 export interface ArchivioPrevisto { versione: number; piani: PianoPrevisto[] }
 
@@ -63,7 +66,7 @@ interface QuotaGiorno {
  * soltanto l'eventuale differenza. Membro di più squadre: una sola persona.
  */
 export function riepilogaPrevisioni(piani: readonly PianoPrevisto[]) {
-  const fasi = new Map<string, TotalePrevistoSalvato & { orePerPersona: Map<string, number> }>();
+  const fasi = new Map<string, TotalePrevistoSalvato & { orePerPersona: Map<string, number>; costoPerPersona?: Map<string, number> }>();
   const ambiti = new Map<string, TotalePrevistoSalvato>();
   const gruppi = new Map<string, { faseId: string; fase?: QuotaGiorno; voci: QuotaGiorno[] }>();
   for (const p of piani) {
@@ -72,7 +75,7 @@ export function riepilogaPrevisioni(piani: readonly PianoPrevisto[]) {
       for (const giorno of p.giorni) {
         const id = `${p.ambito.faseId}/${dipendente.id}/${giorno}`;
         const gruppo = gruppi.get(id) ?? { faseId: p.ambito.faseId, voci: [] };
-        const quota = { chiave, dipendente, ore: p.microOreGiorno };
+        const quota = { chiave, dipendente, ore: oreData(p.microOreGiorno, p.eccezioni, dipendente.id, giorno) };
         if (p.ambito.tipo === "fase") gruppo.fase = quota;
         else gruppo.voci.push(quota);
         gruppi.set(id, gruppo);
@@ -92,13 +95,16 @@ export function riepilogaPrevisioni(piani: readonly PianoPrevisto[]) {
   }
   for (const { chiave, faseId, dipendente, ore } of quote.values()) {
     const costo = plannedLaborCost(ore / 1e6, dipendente.tariffa);
-    const totaleFase = fasi.get(faseId) ?? { ore: 0, costo: 0, incompleto: false, orePerPersona: new Map<string, number>() };
+    const totaleFase = fasi.get(faseId) ?? { ore: 0, costo: 0, incompleto: false, orePerPersona: new Map<string, number>(), costoPerPersona: new Map<string, number>() };
     const totaleAmbito = ambiti.get(chiave) ?? { ore: 0, costo: 0, incompleto: false };
     for (const totale of [totaleFase, totaleAmbito]) {
       totale.ore += ore;
       totale.costo += Math.round((costo ?? 0) * 100);
       totale.incompleto ||= costo == null;
     }
+    const costi = totaleFase.costoPerPersona ?? new Map<string, number>();
+    costi.set(dipendente.id, (costi.get(dipendente.id) ?? 0) + (costo ?? 0));
+    totaleFase.costoPerPersona = costi;
     totaleFase.orePerPersona.set(dipendente.id, (totaleFase.orePerPersona.get(dipendente.id) ?? 0) + ore / 1e6);
     fasi.set(faseId, totaleFase);
     ambiti.set(chiave, totaleAmbito);
