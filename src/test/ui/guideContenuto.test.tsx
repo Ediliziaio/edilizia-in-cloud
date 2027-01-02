@@ -75,3 +75,16 @@ it("salva una guida, la riapre dal manuale e la rimuove senza perdere il corso",
   fireEvent.click(screen.getByRole("button", { name: "Tutte le guide" }));
   expect(screen.queryByRole("region", { name: "Guide salvate" })).toBeNull();
 });
+
+it("filtra le lezioni nel corso e permette di estendere la ricerca", async () => {
+  render(<MemoryRouter><GuideContenuto /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: "Argomenti" }));
+  fireEvent.click(screen.getByRole("button", { name: /Fatture e pagamenti/ }));
+  const campo = screen.getByLabelText("Cerca nel corso");
+  fireEvent.change(campo, { target: { value: "sollecito" } });
+  expect(screen.getByText("Come sollecito un cliente?")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Con video" }));
+  expect(screen.queryByText("Come sollecito un cliente?")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Cerca in tutte le guide/ }));
+  expect(screen.getByLabelText("Cerca nelle guide")).toHaveValue("sollecito");
+});
