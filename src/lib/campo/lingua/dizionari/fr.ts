@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Verifica chiusura": "Vérifier la clôture",
+  "Apri ogni voce e inserisci 0 solo se non restano spese.": "Ouvrez chaque poste et saisissez 0 uniquement si aucune dépense ne reste à engager.",
+  "Nessuna anomalia rilevata": "Aucune anomalie détectée",
   "Verifica il collegamento al profilo attivo in Personale e HR per {nomi}.": "Vérifiez le lien avec le profil RH actif pour {nomi}.",
   "Media prevista": "Moyenne prévue",
   "Tariffa oraria": "Taux horaire",

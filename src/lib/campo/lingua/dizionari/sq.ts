@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Verifica chiusura": "Verifiko mbylljen",
+  "Apri ogni voce e inserisci 0 solo se non restano spese.": "Hap çdo zë dhe vendos 0 vetëm nëse nuk mbeten shpenzime.",
+  "Nessuna anomalia rilevata": "Nuk u gjet asnjë problem",
   "Verifica il collegamento al profilo attivo in Personale e HR per {nomi}.": "Kontrollo lidhjen me profilin aktiv te Personeli dhe HR për {nomi}.",
   "Media prevista": "Mesatarja e planifikuar",
   "Tariffa oraria": "Tarifa për orë",

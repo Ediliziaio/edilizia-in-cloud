@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Verifica chiusura": "Verifică închiderea",
+  "Apri ogni voce e inserisci 0 solo se non restano spese.": "Deschide fiecare poziție și introdu 0 numai dacă nu mai sunt cheltuieli.",
+  "Nessuna anomalia rilevata": "Nu s-au detectat probleme",
   "Verifica il collegamento al profilo attivo in Personale e HR per {nomi}.": "Verifică legătura cu profilul activ din Personal și HR pentru {nomi}.",
   "Media prevista": "Media planificată",
   "Tariffa oraria": "Tarif orar",

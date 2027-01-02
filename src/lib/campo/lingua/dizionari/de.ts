@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Verifica chiusura": "Abschluss prüfen",
+  "Apri ogni voce e inserisci 0 solo se non restano spese.": "Jeden Posten öffnen und nur dann 0 eingeben, wenn keine Kosten mehr anfallen.",
+  "Nessuna anomalia rilevata": "Keine Auffälligkeiten festgestellt",
   "Verifica il collegamento al profilo attivo in Personale e HR per {nomi}.": "Aktives Personalprofil für {nomi} und Verknüpfung prüfen.",
   "Media prevista": "Geplanter Durchschnitt",
   "Tariffa oraria": "Stundensatz",

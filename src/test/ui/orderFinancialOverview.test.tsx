@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { OrderFinancialOverview } from "@/components/orders/OrderFinancialOverview";
 const state = vi.hoisted(() => ({
   controlli: [] as { codice: string; ids: string[]; frase: string; spiegazione: string }[],
-  pending: false, error: false, costs: 400, margin: 600, pct: 60, commissions: 0, revenue: 1000, variazioni: 0, hook: vi.fn(),
+  budgetAssente:false, pending: false, error: false, costs: 400, margin: 600, pct: 60, commissions: 0, revenue: 1000, variazioni: 0, hook: vi.fn(),
   previsto: { senzaBudgetPersonale: undefined as number | undefined, costo: 300, lavorazioni: 3, lavorazioniSenzaPrevisto: 0, isLoading: false, isError: false, perLavorazione: [] as { id: string; nome: string }[] },
   daPagare: 150,
   impegno: 0,
@@ -21,9 +21,9 @@ vi.mock("@/hooks/useOrderEconomicsBase", () => ({ useOrderEconomicsBase: (...arg
       purchases: 250, warehouseMaterials: 0, labor: 150, directCosts: 0, errors: 0, mileageReimbursements: 0 },
     quality: {
       canShowMargin,
-      status: canShowMargin ? "ready" : "missing",
+      status: state.budgetAssente ? "partial" : canShowMargin ? "ready" : "missing",
       label: canShowMargin ? "Dati attendibili" : "Dati da completare",
-      issues: canShowMargin ? [] : [{ code: "no_registered_costs", label: "Nessun costo registrato" }],
+      issues: state.budgetAssente ? [{code:"labor_without_budget",label:"Manodopera senza costo previsto"}] : canShowMargin ? [] : [{ code: "no_registered_costs", label: "Nessun costo registrato" }],
     },
   };
 } }));
@@ -32,7 +32,7 @@ vi.mock("@/hooks/useAffidabilitaConto", () => ({ useAffidabilitaConto: () => ({ 
 vi.mock("@/hooks/useMerceDaFatturare", () => ({ useMerceDaFatturare: () => ({ data: { bolle: 1, importo: 110, importoFuori: 0 } }) }));
 afterEach(cleanup);
 beforeEach(() => {
-  Object.assign(state, { pending: false, error: false, costs: 400, margin: 600, pct: 60, commissions: 0, daPagare: 150, revenue: 1000, variazioni: 0, impegno: 0,
+  Object.assign(state, { budgetAssente:false, pending: false, error: false, costs: 400, margin: 600, pct: 60, commissions: 0, daPagare: 150, revenue: 1000, variazioni: 0, impegno: 0,
     previsto: { costo: 300, lavorazioni: 3, lavorazioniSenzaPrevisto: 0, isLoading: false, isError: false } });
   state.controlli = [];
   state.hook.mockClear();
@@ -578,4 +578,12 @@ it("in Lavorazioni conserva la riga se la quadratura di cassa cambia durante il 
   }
   rerender(vista("attesa", true, "permessi cambiati"));
   expect(document.querySelector(".commessa-financial-overview")).toBeNull();
+});
+
+it("a cantiere chiuso senza piano mostra il diretto sui costi registrati senza certificare il finale",()=>{
+  state.budgetAssente = true;
+  mount({chiusa:true,canViewCosts:true,salConfermato:1000});
+  expect(cella("Margine diretto")).toHaveTextContent("600,00");
+  expect(cella("Margine diretto")).toHaveTextContent("Sui costi registrati");
+  expect(screen.queryByRole("cell",{name:"Apri dettagli: Margine finale"})).toBeNull();
 });

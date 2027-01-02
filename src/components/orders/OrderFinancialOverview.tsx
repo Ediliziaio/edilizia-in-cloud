@@ -255,7 +255,12 @@ function Numeri(props: Props & {
   const fatturatoSulContratto = quota(props.fatture?.fatturato, grossAmount);
   // Il colore guarda anche gli ordini aperti: sono soldi già impegnati.
   const coloreSpeso: ColoreCerchio = (fine?.spesoPct ?? 0) > 100 ? "rosso" : (fine?.spesoPct ?? 0) > 90 ? "ambra" : "blu";
-  const margineSalVisibile = !!confronto && (!props.chiusa || finaleVerificabile);
+  // L'assenza del piano impedisce il confronto, non il consuntivo.
+  const soloBudget = quality.status === "partial" && quality.issues.length > 0 &&
+    quality.issues.every(i => i.code === "labor_without_budget");
+  const consuntivo = props.chiusa && soloBudget && !!confronto;
+  const titoloConsuntivo = consuntivo ? t("Margine diretto") : props.chiusa ? t("Margine finale") : t("Margine su SAL");
+  const margineSalVisibile = !!confronto && (!props.chiusa || finaleVerificabile || consuntivo);
   const marginePrevistoVisibile = previstoReady && !!numeri.previsto && !margineIgnoto;
 
   // Un dato che manca non è un trattino: se chi guarda può metterlo si legge cosa fare, se dipende da altri
@@ -416,9 +421,9 @@ function Numeri(props: Props & {
               cerchio={{ nome: conImpegni && !soloRegistrati ? t("Previsto coperto da costi e impegni") : t("Previsto già speso"), valore: fine ? spesoPct : null, colore: coloreSpeso, avanzamento: true }}
               onClick={props.onOpenEconomics}
             />
-            <Cella icona={TrendingUp} label={props.chiusa ? t("Margine finale") : t("Margine su SAL")} vuoto={senzaMargineSal} value={confronto && margineSalVisibile ? formatCurrency(confronto.margine) : "—"}
-              cerchio={cerchioMargine(props.chiusa ? t("Margine finale") : t("Margine su SAL"), margineSalVisibile ? confronto?.pct : null, quality.status === "partial")}
-              hint={props.chiusa && !finaleVerificabile ? motivoFinale : !realeReady ? realeHint : !confronto ? t("Verifica SAL e costi") : props.salConfermato == null ? t("Contratto fatturato meno costi registrati") : quality.status === "partial" ? t("Dati parziali · SAL meno costi registrati") : t("SAL meno costi registrati, esclusi ordini aperti")}
+            <Cella icona={TrendingUp} label={titoloConsuntivo} vuoto={senzaMargineSal} value={confronto && margineSalVisibile ? formatCurrency(confronto.margine) : "—"}
+              cerchio={cerchioMargine(titoloConsuntivo, margineSalVisibile ? confronto?.pct : null, quality.status === "partial")}
+              hint={consuntivo ? t("Sui costi registrati")+" · "+(daVerificare || impegno || props.subappaltiNonMaturati ? motivoFinale : t("Budget incompleto")) : props.chiusa && !finaleVerificabile ? motivoFinale : !realeReady ? realeHint : !confronto ? t("Verifica SAL e costi") : props.salConfermato == null ? t("Contratto fatturato meno costi registrati") : quality.status === "partial" ? t("Dati parziali · SAL meno costi registrati") : t("SAL meno costi registrati, esclusi ordini aperti")}
               tone={confronto && margineSalVisibile ? toneMargine(confronto.margine, quality.status === "partial") : "text-[color:var(--blu)]"}
               onClick={props.onOpenEconomics}/>
         </div>

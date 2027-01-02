@@ -1817,6 +1817,10 @@ function OrderDetailInner() {
   const contestoVarianti = { currentNet: permissions.canViewOrderAmounts ? agreedAmount : undefined, vatRate: order.vat_rate ?? undefined, customerName: [order.customer?.first_name, order.customer?.last_name].filter(Boolean).join(" "), customerEmail: order.customer?.email ?? undefined, orderCode: order.order_code, companyName: effectiveCompany?.name, customerAddress: order.customer?.address ?? undefined, siteAddress: order.indirizzo_lavori || order.work_address || undefined };
   const contoProps = {
     aperturaConto,
+    fattureVerificate: lavoriConclusi && !aMisura && !interna && permissions.canViewBilling && permissions.canViewOrderAmounts
+      ? fattureCommessaQuery.isSuccess && !fattureSoloNative && !cassaIncerta &&
+        fatturataPerIntero(totaliFatture, inputIncassi.totalePattuitoLordo ?? calculateGrossFromNet(agreedAmount, order.vat_rate ?? 22).grossAmount)
+      : undefined,
     quoteId: order.quote_id,
     salConfermato: salConfermato,
     fatturataPerIntero: chiusaEFatturata,

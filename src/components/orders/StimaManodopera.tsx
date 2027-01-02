@@ -1,10 +1,8 @@
 import { useAffidabilitaConto } from "@/hooks/useAffidabilitaConto";
 import { margineDaVerificare } from "./margineDaVerificare";
-import { useMemo } from "react";
-import { useCostoDaCedolini } from "@/hooks/useCostoDaCedolini";
+import { useConfrontoPaghe } from "@/hooks/useConfrontoPaghe";
 import type { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
-import { costoDaCedolini } from "@/lib/orders/costoDaCedolini";
-import { residuoManodopera, stimaConPaghe } from "@/lib/orders/proiezioneManodopera";
+import { stimaConPaghe } from "@/lib/orders/proiezioneManodopera";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency } from "@/lib/formatters";
 
@@ -22,13 +20,7 @@ export function ManodoperaConto({merce, ...props}: Props & {merce: Parameters<ty
 
 export function StimaManodopera({ordine,piano,ricavo,costi,budget,impegniExtra,sal,baseContratto,registrati,chiusa,verificato}: Props) {
   const t = useT();
-  const {allAssignments,phases} = piano.fonti;
-  const r = useMemo(() => residuoManodopera(allAssignments, phases, piano.pianiManodopera, chiusa),
-    [allAssignments,phases,piano.pianiManodopera,chiusa]);
-  const ids = r.persone.map(p => p.id);
-  const dati = useCostoDaCedolini(ordine,ids,piano.riconciliaPaghe && r.fatte > 0);
-  const confronto = useMemo(() => dati.data && !dati.isError && r.fatte > 0
-    ? costoDaCedolini({persone:r.persone, ...dati.data}) : null,[dati.data,dati.isError,r]);
+  const {r,dati,confronto} = useConfrontoPaghe(ordine,piano,chiusa);
   if(!piano.riconciliaPaghe || (!r.previste && !r.fatte)) return null;
   if(r.fatte && dati.isPending) return <p role="status" className="text-xs">{t("Verifica dei cedolini…")}</p>;
   const differenza = confronto?.differenza ?? 0;
@@ -72,8 +64,8 @@ export function StimaManodopera({ordine,piano,ricavo,costi,budget,impegniExtra,s
     </div>
     {scoperte > 0 && <p className="mt-1 text-muted-foreground">{ore(scoperte)} {t("alla tariffa registrata")}</p>}
     {dati.isError && <p role="alert">{t("Cedolini non disponibili. Restano i costi registrati.")} <button type="button" className="underline" onClick={()=>void dati.refetch()}>{t("Riprova")}</button></p>}
-    {valori.length > 0 && <dl className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
-      {valori.map(([k,v])=><div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="text-sm font-semibold">{v}</dd></div>)}
+    {valori.length > 0 && <dl className="mt-2 grid text-left grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
+      {valori.map(([k,v])=><div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="!text-left text-sm font-semibold">{v}</dd></div>)}
     </dl>}
     {!chiusa && <div className="mt-2 flex flex-wrap gap-2">
       {s.delta != null && s.delta > 0 && <strong className="text-destructive">{t("Oltre budget di {importo}",{importo:euro(s.delta)})}</strong>}
