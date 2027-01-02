@@ -1,3 +1,5 @@
+import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
+import { posizioneGuida } from "@/lib/silvio/posizioneGuida";
 import { SceltaPercorso } from "./SceltaPercorso";
 import { campiDaCorreggere } from "@/lib/silvio/contestoVisivo";
 import { createPortal } from "react-dom";
@@ -110,6 +112,7 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
     document.addEventListener("invalid", invalido, true);
     return () => document.removeEventListener("invalid", invalido, true);
   }, [avvio, indice, passi, offerta]);
+  const [schermo, ridimensiona] = useState(() => ({width:innerWidth,height:innerHeight}));
   const [box, misura] = useState<DOMRect>();
   const [ascolto, ascolta] = useState(false);
   const [errore, avvisa] = useState("");
@@ -147,6 +150,7 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
     let centrato = false;
     const aggiorna = () => {
       if (!attivo) return;
+      ridimensiona(v => v.width === innerWidth && v.height === innerHeight ? v : {width:innerWidth,height:innerHeight});
       const proprio = typeof passo[2] === "object" ? passo[2] : undefined;
       const el = proprio ? (utilizzabile(proprio) ? proprio : undefined) : bersaglio(passo[0]);
       // Con una finestra aperta il resto della pagina non si può premere: la guida ci entra.
@@ -162,11 +166,13 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
     aggiorna();
     const timer = window.setInterval(aggiorna, 250);
     document.addEventListener("keydown", esci);
+    window.addEventListener("resize", aggiorna);
     document.addEventListener("scroll", aggiorna, true);
     return () => {
       attivo = false;
       window.clearInterval(timer);
       document.removeEventListener("keydown", esci);
+      window.removeEventListener("resize", aggiorna);
       document.removeEventListener("scroll", aggiorna, true);
     };
   }, [passo]);
@@ -266,24 +272,36 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
     <button type="button" className="ml-3" onClick={() => vai(-2)}>Ignora</button>
   </aside>;
   if (!passi || !passo) return null;
+  const {scheda,freccia} = posizioneGuida(box, schermo.width, schermo.height, spazioPiede);
+  const evidenzia = box && !finestra && box.bottom > 0 && box.top < schermo.height && box.left < schermo.width && box.right > 0;
+  const automatico = osservato === "cliente" || osservato === "descrizione" || premi;
   const contenuto = <>
-    {box && !finestra && <div aria-hidden className="pointer-events-none fixed z-[60] rounded-md ring-4 ring-blue-600" style={{
-      top: box.top, left: box.left, width: box.width, height: box.height,
-    }}><span className="absolute -top-5 left-2 text-xl text-blue-700">▼</span></div>}
-    <aside data-silvio-ui aria-label="Silvio passo per passo" className={`${finestra ? "absolute right-3 z-50 max-h-[40%] w-[min(20rem,85%)]" : "fixed left-3 z-40 max-h-[45dvh] w-[min(22rem,92vw)]"} overflow-auto rounded-xl border bg-background p-3 text-sm shadow-lg`}
-      style={box && !finestra && box.top >= 0 && box.bottom < innerHeight && Math.max(box.top, innerHeight-box.bottom-spazioPiede) > 205
-        ? { left: Math.max(12, Math.min(box.left, innerWidth-370)), ...(box.top > innerHeight-box.bottom-spazioPiede
-          ? { bottom: innerHeight-box.top+14, maxHeight: box.top-26 }
-          : { top: box.bottom+14, maxHeight: innerHeight-box.bottom-spazioPiede-26 }) }
-        : box && box.top > innerHeight / 2 ? { top: finestra ? 56 : 12 } : { bottom: finestra ? 72 : Math.max(12, spazioPiede) }}>
-      {percorso && <h2 className="mb-1 text-xs font-semibold text-muted-foreground">{percorso.titolo}</h2>}
-      <p role="status">{indice+1}/{passi.length} · {box || guidati ? passo[1] : "Controllo non visibile o non disponibile."}</p>
+    {evidenzia && <div aria-hidden data-silvio-luce className="pointer-events-none fixed z-[60] rounded-xl" style={{
+      top: box.top-6, left: box.left-6, width: box.width+12, height: box.height+12,
+      boxShadow: "0 0 0 3px #ff8529, 0 0 0 6px #ffffff90, 0 0 0 150vmax rgba(12,30,54,.40)",
+    }} />}
+    {freccia && !finestra && <span aria-hidden className="pointer-events-none fixed z-[72] size-4 rotate-45 bg-background" style={freccia} />}
+    <aside data-silvio-ui aria-label="Silvio passo per passo" className={`${finestra ? "absolute right-3 z-50 max-h-[40%] w-[min(22rem,85%)]" : "fixed z-[71]"} overflow-auto rounded-2xl bg-background p-4 text-sm text-foreground shadow-2xl`}
+      style={finestra ? (box && box.top > innerHeight / 2 ? { top: 56 } : { bottom: 72 }) : scheda}>
+      <div className="flex items-center gap-2.5">
+        <img alt="" src="/silvio-tondo.webp" className="size-10 shrink-0 rounded-full bg-orange-50 object-contain p-1" />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-base font-bold tracking-tight">{pagina === "/azienda/ordini/nuovo" ? "Nuova commessa" : percorso?.titolo || "Guida con Silvio"}</h2>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground"><span>Silvio</span>·<span>Passo {indice+1} di {passi.length}</span></div>
+        </div>
+        <button type="button" aria-label="Chiudi" title="Chiudi la guida" className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={()=>vai(-2)}><X aria-hidden className="size-5"/></button>
+      </div>
+      <div aria-hidden className="my-3 flex gap-1">{passi.map((_, n) =>
+        <span key={n} className={`h-1 flex-1 rounded-full motion-safe:transition-colors ${n<=indice?"bg-orange-500":"bg-muted"}`} />)}</div>
+      <p role="status" aria-live="polite" className="text-[15px] leading-relaxed"><span className="sr-only">{indice+1}/{passi.length} · </span>{box || guidati ? passo[1] : "Controllo non visibile o non disponibile."}</p>
+      {box && automatico && <p className="mt-2 text-xs font-medium text-muted-foreground">
+        {osservato==="cliente" ? "Dopo la scelta passo all’indirizzo." : osservato==="descrizione" ? "Quando esci dal campo passo agli importi." : "Premi il comando evidenziato per continuare."}
+      </p>}
       {guidati && !box && <p className="text-xs text-muted-foreground">Questo controllo ora non si vede: completa il passo precedente.</p>}
-      <div className="flex flex-wrap gap-3 py-2 font-semibold">
+      <div className="mt-4 flex flex-wrap items-center gap-2 pb-3 font-semibold">
         {guide && <span onClick={() => vai(-2)}>{guide}</span>}
-        {indice > 0 && <button type="button" onClick={() => vai(indice-1)}>Indietro</button>}
-        {passi[indice+1] && <button type="button" onClick={() => vai(indice+1)}>Avanti</button>}
-        <button type="button" className="ml-auto rounded-lg bg-primary px-3 py-1.5 text-primary-foreground" onClick={() => vai(-2)}>{passi[indice+1] ? "Chiudi" : "Fine"}</button>
+        {indice > 0 && <button type="button" className="flex min-h-10 items-center gap-1 rounded-lg px-2 hover:bg-muted" onClick={() => vai(indice-1)}><ArrowLeft aria-hidden className="size-4"/>Indietro</button>}
+        <button type="button" className="ml-auto flex min-h-10 items-center gap-2 rounded-xl bg-[#183c65] px-4 py-2 text-white hover:bg-[#102d4f]" onClick={() => vai(passi[indice+1] ? indice+1 : -2)}>{passi[indice+1] ? <>Avanti<ArrowRight aria-hidden className="size-4" /></> : <>Fine<Check aria-hidden className="size-4" /></>}</button>
       </div>
       {(Riconosci || window.speechSynthesis) && <details className="border-t pt-2">
         <summary className="cursor-pointer text-xs text-muted-foreground">Lettura e comandi vocali</summary>
@@ -302,7 +320,7 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
       <p role="status">{errore}</p>
     </aside>
   </>;
-  return finestra?.isConnected ? createPortal(contenuto, finestra) : contenuto;
+  return createPortal(contenuto, finestra?.isConnected ? finestra : document.body);
 }
 
 function CorrezioniPagina() {
