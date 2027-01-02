@@ -41,3 +41,9 @@ it("il riparto percentuale simula la perdita senza sommare di nuovo la quota sto
   expect(screen.getByText(/202,50/)).toBeInTheDocument();
   expect(props.p.struttura.consuntivo).toBe(20);
 });
+it("il pannello senza SAL mostra la spesa registrata anche se non può calcolare il margine",()=>{
+  render(<VerificaRisultato {...props} chiusa={false} fonti={{...props.fonti,sal:null}}
+    p={{...props.p,ricavi:{...props.p.ricavi,consuntivo:null}}}/>);
+  expect(screen.getByRole("row",{name:/Costi diretti 308,00/})).toBeInTheDocument();
+  expect(screen.getByRole("row",{name:"Margine diretto — —"})).toBeInTheDocument();
+});
