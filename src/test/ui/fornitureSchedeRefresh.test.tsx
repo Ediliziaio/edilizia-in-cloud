@@ -1,3 +1,4 @@
+import { refreshExpenseQueries } from "@/lib/orders/financialRefresh";
 import { act, cleanup, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react';
@@ -160,4 +161,42 @@ it.each([['bank-candidati'], ['bank-movimenti-workspace'], ['fatture-ricevute-pa
     await waitFor(()=>expect(client.getQueryData(key)).toBe(39));
     expect(read).toHaveBeenCalledTimes(2);
   } finally { off(); client.clear(); }
+});
+
+it('aggiorna Costi e ufficio dal rimborso in Tesoreria senza trasmettere dati o generare eco', async () => {
+  class Channel {
+    onmessage: ((event: { data: unknown }) => void) | null = null;
+    constructor() { channels.push(this); }
+    postMessage(data: unknown) {
+      post(data);
+      for (const other of channels) if (other !== this) other.onmessage?.({ data });
+    }
+    close() {}
+  }
+  vi.stubGlobal('BroadcastChannel', Channel);
+  const tesoreria = new QueryClient();
+  const costi = new QueryClient();
+  for (const client of [tesoreria, costi]) {
+    render(<QueryClientProvider client={client}><FinancialRefreshBridge /></QueryClientProvider>);
+  }
+  tesoreria.setQueryData(['note-spese', 'azienda'], []);
+  costi.setQueryData(['ufficio-spese-cantiere', 'azienda'], []);
+  costi.setQueryData(['calendar'], []);
+  const key = ['campo-mie-spese', 'costi', 'azienda', 'persona'];
+  const reader = new QueryObserver(costi, {
+    queryKey: key, initialData: 'Da rimborsare', staleTime: Infinity, queryFn: async () => 'Rimborsata',
+  });
+  const stop = reader.subscribe(() => {});
+  try {
+    await refreshExpenseQueries(tesoreria);
+    await waitFor(() => expect(costi.getQueryData(key)).toBe('Rimborsata'));
+    expect(tesoreria.getQueryState(['note-spese', 'azienda'])?.isInvalidated).toBe(true);
+    expect(costi.getQueryState(['ufficio-spese-cantiere', 'azienda'])?.isInvalidated).toBe(true);
+    expect(costi.getQueryState(['calendar'])?.isInvalidated).toBe(false);
+    expect(post).toHaveBeenCalledExactlyOnceWith({ event: 'expenses' });
+  } finally {
+    stop();
+    tesoreria.clear();
+    costi.clear();
+  }
 });

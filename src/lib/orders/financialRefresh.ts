@@ -58,6 +58,7 @@ export function ascoltaSalvataggi(client: QueryClient) {
   canali.set(client, channel);
   channel.onmessage = ({ data }) => {
     if (data?.event === 'purchasing') refreshPurchasingQueries(client, false);
+    else if (data?.event === 'expenses') void refreshExpenseQueries(client, false);
     else if (data?.event === 'commit') refreshFinancialQueries(client, false);
   };
   return () => {
@@ -65,7 +66,7 @@ export function ascoltaSalvataggi(client: QueryClient) {
     channel.close();
   };
 }
-function avvisaSchede(client: QueryClient, event: 'commit' | 'purchasing') {
+function avvisaSchede(client: QueryClient, event: 'commit' | 'purchasing' | 'expenses') {
   if (typeof BroadcastChannel === 'undefined') return;
   const attivo = canali.get(client);
   const channel = attivo ?? new BroadcastChannel('eic-financial-commit');
@@ -127,4 +128,14 @@ export function refreshFinancialQueries(client: QueryClient, broadcast = true) {
   refreshReaders(client, isFinancialQuery, !broadcast);
   if (typeof window !== "undefined") window.dispatchEvent(new Event("eic-financial-refresh"));
   if (broadcast) avvisaSchede(client, 'commit');
+}
+
+// Stato degli anticipi condiviso da Campo, ufficio, Costi e Tesoreria.
+const expenseReaders = new Set(['campo-mie-spese', 'ufficio-spese-cantiere', 'note-spese']);
+export function refreshExpenseQueries(client: QueryClient, broadcast = true) {
+  const update = client.invalidateQueries({
+    predicate: q => typeof q.queryKey[0] === 'string' && expenseReaders.has(q.queryKey[0]),
+  });
+  if (broadcast) avvisaSchede(client, 'expenses');
+  return update;
 }

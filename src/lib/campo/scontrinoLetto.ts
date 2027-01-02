@@ -12,7 +12,7 @@ const TIPI: readonly TipoSpesa[] = ["carburante", "pedaggio", "parcheggio", "pas
 
 export function pulisciScontrino(grezzo: unknown, oggiIso: string): ScontrinoLetto {
   const r = (grezzo && typeof grezzo === "object" ? grezzo : {}) as Record<string, unknown>;
-  const n = typeof r.importo === "number" ? r.importo : typeof r.importo === "string" ? Number(r.importo.replace(",", ".")) : NaN;
+  const n = typeof r.importo === "number" ? r.importo : typeof r.importo === "string" ? Number(r.importo.trim().replace(/^(\d+)[ \u00a0]*[,.][ \u00a0]*(\d{2})$/, "$1.$2").replace(",", ".")) : NaN;
   const importo = Number.isFinite(n) && n > 0 && n < 100_000 ? Math.round(n * 100) / 100 : null;
   // «data» dal modello, «giorno» quando la pagina ripulisce la risposta già ripulita dal server.
   const d = typeof r.data === "string" ? r.data : typeof r.giorno === "string" ? r.giorno : null;
