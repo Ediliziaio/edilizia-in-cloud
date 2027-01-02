@@ -27,8 +27,9 @@ beforeAll(async () => {
       gross_amount numeric default 0, bonus_amount numeric default 0, deduction_amount numeric default 0, status text);
     create table public.valutazioni(ordine uuid, causa text, costo numeric);
     create view private.office_order_economics_base as ${CONTO};
-    create function private.office_order_economics_projection() returns table(id uuid, costo_provvigioni numeric) language sql security definer set search_path to '' as $$
-      ${CONTO.replace("from public.order_salespeople", "FROM public.order_salespeople").replace("where osp", "WHERE osp")} $$;
+    do $d$ begin perform set_config('search_path', '', true);
+      execute 'create function private.office_order_economics_projection() returns table(id uuid, costo_provvigioni numeric) language sql security definer set search_path to '''' as $q$'
+        || pg_get_viewdef('private.office_order_economics_base'::regclass, true) || '$q$'; end $d$;
     create function public.ordine_margine_valuta(p uuid, causa text) returns void language sql security definer set search_path to '' as $$
       insert into public.valutazioni select o.id, causa, (select ${SOMMA} FROM public.order_salespeople osp
         WHERE osp.order_id = o.id) from public.orders o where o.id = p $$;
@@ -111,6 +112,13 @@ describe("i compensi aggiunti entrano nel costo, una volta sola", () => {
   it("aggiungerne uno fa ricalcolare subito il margine della commessa", async () => {
     await aggiunto(TECNICO, "manual", 200, 200, "payable");
     expect((await db.query("select causa, costo::int costo from public.valutazioni")).rows).toEqual([{ causa: "una provvigione", costo: 200 }]);
+  });
+  it("la funzione contiene il testo della vista alla lettera, a capo compresi", async () => {
+    await db.exec("begin; set local search_path to ''");
+    const r = await db.query<{ v: string; f: string }>("select pg_get_viewdef('private.office_order_economics_base'::regclass, true) v, prosrc f from pg_proc where proname = 'office_order_economics_projection'");
+    await db.exec("rollback");
+    expect(r.rows[0].v).toMatch(/private\.compensi_commessa osp\s*\n\s*WHERE/);
+    expect(r.rows[0].f).toContain(r.rows[0].v);
   });
   it("gli utenti collegati non leggono la vista", async () => {
     const { rows } = await db.query<{ ok: boolean }>("select has_table_privilege('authenticated', 'private.compensi_commessa', 'select') ok");

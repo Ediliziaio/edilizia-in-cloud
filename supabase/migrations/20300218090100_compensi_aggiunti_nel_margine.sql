@@ -32,12 +32,13 @@ select a.order_id, a.lordo, a.deduction_amount
 revoke all on private.compensi_commessa from public, anon, authenticated;
 
 -- I tre calcoli del margine leggono la vista al posto della tabella. Cambia solo quella parola: se il punto non si trova
--- una volta esatta ci si ferma, senza toccare niente.
+-- una volta esatta ci si ferma, senza toccare niente. Gli a capo restano: le due funzioni contengono il testo della vista
+-- alla lettera, e la ricostruzione del database lo controlla.
 do $m$
 declare
   v_def text;
   v_nuova text;
-  v_punto constant text := 'FROM\s+(public\.)?order_salespeople osp\s+WHERE osp\.order_id = o\.id';
+  v_punto constant text := 'FROM\s+(public\.)?order_salespeople osp(\s+)WHERE osp\.order_id = o\.id';
   v_f text;
 begin
   v_def := pg_get_viewdef('private.office_order_economics_base'::regclass, true);
@@ -45,7 +46,7 @@ begin
     if (select count(*) from regexp_matches(v_def, v_punto, 'g')) <> 1 then
       raise exception 'office_order_economics_base: punto delle provvigioni non trovato';
     end if;
-    v_nuova := regexp_replace(v_def, v_punto, 'FROM private.compensi_commessa osp WHERE osp.order_id = o.id');
+    v_nuova := regexp_replace(v_def, v_punto, 'FROM private.compensi_commessa osp\2WHERE osp.order_id = o.id');
     execute 'create or replace view private.office_order_economics_base as ' || v_nuova;
   end if;
   foreach v_f in array array['private.office_order_economics_projection', 'public.ordine_margine_valuta'] loop
@@ -54,7 +55,7 @@ begin
     if (select count(*) from regexp_matches(v_def, v_punto, 'g')) <> 1 then
       raise exception '%: punto delle provvigioni non trovato', v_f;
     end if;
-    execute regexp_replace(v_def, v_punto, 'FROM private.compensi_commessa osp WHERE osp.order_id = o.id');
+    execute regexp_replace(v_def, v_punto, 'FROM private.compensi_commessa osp\2WHERE osp.order_id = o.id');
   end loop;
 
   v_def := pg_get_functiondef('public.tg_ordine_margine()'::regprocedure);
