@@ -21,3 +21,16 @@ it("Silvio aspetta una scelta effettiva e lascia finire la descrizione",async()=
   fireEvent.blur(campo);
   expect(screen.getByRole("complementary")).toHaveTextContent("Metti l’importo");
 });
+
+it("lascia libera la scelta del cliente e riprende la guida alla chiusura del menu", async () => {
+  vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockReturnValue(new DOMRect(10,20,110,50));
+  render(<><div data-silvio-passo="cliente"><button role="combobox" aria-expanded="false">Cliente</button></div>
+    <AssistenteVisivo pagina="/azienda/ordini/nuovo" avvio={Date.now()} disponibile /></>);
+  const campo = screen.getByRole("combobox");
+  expect(screen.getByText("Passo 1 di 6")).toBeVisible();
+  await act(async () => { campo.setAttribute("aria-expanded","true"); });
+  expect(screen.queryByRole("complementary")).toBeNull();
+  fireEvent.keyDown(document,{key:"Escape"});
+  await act(async () => { campo.setAttribute("aria-expanded","false"); });
+  expect(screen.getByText("Passo 1 di 6")).toBeVisible();
+});

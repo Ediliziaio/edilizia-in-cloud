@@ -2352,7 +2352,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
             onScegli={(rate,piano) => { setValue("payment_terms",piano??undefined,{shouldDirty:true});setValue("payment_type","standard");setInstallments(rate);setNumInstallments(rate.length); }}
           />
 
-          <div data-silvio-passo="importo" className="min-w-0">
+          <div className="min-w-0">
           <FinancialSummary
             nuova
             azioniTestata={

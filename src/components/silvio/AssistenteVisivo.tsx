@@ -146,6 +146,7 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
     return () => campo.removeEventListener("blur", verifica);
   }, [osservato, indice, passi]);
   const premi = !!guidati && passo?.[2] === "premi";
+  const [sceltaAperta, sospendi] = useState(false);
   const [finestra, ospita] = useState<HTMLElement | null>(null);
   const browser = window as Window & { SpeechRecognition?: Voce; webkitSpeechRecognition?: Voce };
   const Riconosci = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
@@ -175,7 +176,18 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
       const r = el?.getBoundingClientRect();
       misura(old => old?.x === r?.x && old?.y === r?.y && old?.width === r?.width && old?.height === r?.height ? old : r);
     };
-    const esci = (e: KeyboardEvent) => { if (e.key === "Escape") vai(-2); };
+    // Il menu del campo ha la precedenza, soprattutto quando occupa lo schermo del telefono.
+    const menuAperto = () => {
+      const campo = typeof passo[2] === "object" ? passo[2] : bersaglio(passo[0]);
+      const selettore = '[role="combobox"][aria-expanded="true"]';
+      return !!(campo?.matches(selettore) || campo?.querySelector(selettore) ||
+        document.querySelector('[role="listbox"][data-state="open"]'));
+    };
+    const aggiornaMenu = () => sospendi(menuAperto());
+    const menu = new MutationObserver(aggiornaMenu);
+    menu.observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:["aria-expanded","data-state"]});
+    aggiornaMenu();
+    const esci = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !menuAperto()) vai(-2); };
     aggiorna();
     const timer = window.setInterval(aggiorna, 250);
     document.addEventListener("keydown", esci);
@@ -183,6 +195,7 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
     document.addEventListener("scroll", aggiorna, true);
     return () => {
       attivo = false;
+      menu.disconnect();
       window.clearInterval(timer);
       document.removeEventListener("keydown", esci);
       window.removeEventListener("resize", aggiorna);
@@ -265,6 +278,12 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
     if (!attesa) return;
     let tentativi = 0;
     const timer = window.setInterval(() => {
+      if (pagina === "/azienda/ordini/nuovo" && bersaglio("cliente")) {
+        window.clearInterval(timer);
+        attendi(false);
+        imposta(0);
+        return;
+      }
       const elementi = trova();
       if (++tentativi < 24 && !elementi.some(([, , el]) => !el?.matches("h1,h2,[role=heading]"))) return;
       window.clearInterval(timer);
@@ -276,7 +295,7 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
       else avvisa("Questa vista non ha comandi disponibili per il tour.");
     }, 250);
     return () => window.clearInterval(timer);
-  }, [attesa, trova]);
+  }, [attesa, trova, pagina]);
   function avvia(trovati?: PassoVisivo[]) {
     attendi(false);
     misura(undefined);
@@ -297,7 +316,7 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
     </div>;
     return testata ? createPortal(avvio, testata) : avvio;
   }
-  if (!passi || !passo) return null;
+  if (!passi || !passo || sceltaAperta) return null;
   const {scheda,freccia} = posizioneGuida(box, schermo.width, schermo.height, spazioPiede);
   const automatico = osservato === "cliente" || osservato === "descrizione" || premi;
   const filtroAutomatico = passo[2] instanceof HTMLSelectElement && !!passi[indice+1];
@@ -315,6 +334,10 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
       </div>
       <div aria-hidden className="my-3 flex gap-1">{passi.map((_, n) =>
         <span key={n} className={`h-1 flex-1 rounded-full motion-safe:transition-colors ${n<=indice?"bg-orange-500":"bg-muted"}`} />)}</div>
+      {osservato && <h3 className="mb-1 text-[15px] font-semibold">{({
+        cliente:"Cliente", cantiere:"Indirizzo del cantiere", descrizione:"Descrizione del lavoro",
+        importo:"Importo e IVA", "pagamento-commessa":"Modalità di pagamento", "crea-commessa":"Controllo finale"
+      } as Record<string,string>)[osservato]}</h3>}
       <p role="status" aria-live="polite" className="text-[15px] leading-relaxed"><span className="sr-only">{indice+1}/{passi.length} · </span>{box || guidati ? passo[1] : "Controllo non visibile o non disponibile."}</p>
       {box && filtroAutomatico && <p className="mt-2 text-xs text-muted-foreground">Dopo la scelta la guida prosegue.</p>}
       {box && automatico && <p className="mt-2 text-xs font-medium text-muted-foreground">

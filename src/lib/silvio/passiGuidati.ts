@@ -10,11 +10,12 @@ const nuovaCommessa: PassoGuidato[] = [
 ];
 
 const formCommessa: PassoGuidato[] = [
-  ["cliente", "Scegli il cliente della commessa. Controlla che il nominativo sia corretto."],
-  ["cantiere", "Verifica l’indirizzo dei lavori. Può essere diverso dalla sede del cliente."],
-  ["descrizione", "Scrivi in poche parole che lavoro è: è il nome con cui lo ritroverai."],
-  ["importo", "Metti l’importo, controlla l’IVA e scegli come ti paga."],
-  ["crea-commessa", "Controlla cliente e importo, poi premi «Crea commessa». La guida non la crea al posto tuo."],
+  ["cliente", "Scegli il cliente in «Seleziona un cliente». Se non è in elenco, usa il pulsante + per aggiungerlo."],
+  ["cantiere", "Verifica l’indirizzo del cantiere. Scrivi via e città e scegli il suggerimento corretto."],
+  ["descrizione", "Scrivi in poche parole il lavoro da eseguire, ad esempio «Rifacimento bagno piano terra»."],
+  ["importo", "Metti l’importo in «Importo Totale». Scegli «Imponibile» per il prezzo senza IVA oppure «IVA Inclusa» per il totale. Verifica l’aliquota."],
+  ["pagamento-commessa", "Apri «Tipo Pagamento» e scegli la modalità concordata con il cliente. Controlla gli importi delle rate e il saldo."],
+  ["crea-commessa", "Verifica che il riepilogo indichi «Tutto pronto». Premi «Crea commessa» solo se vuoi salvare. «Fine» chiude la guida."],
 ];
 
 const rapportino: PassoGuidato[] = [

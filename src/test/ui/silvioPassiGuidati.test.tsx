@@ -23,7 +23,7 @@ it("ogni passo ha il suo controllo vero nel gestionale", () => {
   const codice = sorgenti("src").join("\n");
   for (const [pagina, ricerca] of pagine)
     for (const [marcatore] of passiGuidati(pagina, ricerca)!)
-      expect(codice, marcatore).toContain(`data-silvio-passo="${marcatore}"`);
+      expect(codice.includes(`data-silvio-passo="${marcatore}"`) || codice.includes(`data-silvio-passo={nuova ? "${marcatore}"`), marcatore).toBe(true);
 }, 120_000);
 
 it("le altre schede non mostrano percorsi di creazione", () => {
