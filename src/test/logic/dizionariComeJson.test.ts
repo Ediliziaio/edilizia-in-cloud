@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { dizionarioDaSorgente } from "../../../scripts/dizionarioInJson.mjs";
+import { dizionarioDaSorgente, frasiUsate } from "../../../scripts/dizionarioInJson.mjs";
 
 /**
  * Nella build i dizionari delle lingue si pubblicano come JSON (plugin `dizionariComeJson`), perché
@@ -22,6 +22,10 @@ describe("dizionari pubblicati come JSON", () => {
       expect(dizionarioDaSorgente(leggi(nome), nome, leggi)).toEqual(vero);
     }, 60_000);
   }
+  it("le prime frasi dell'operaio sono solo quelle scritte nei suoi sorgenti", () => {
+    const d = { "Riprova": "a", "L'ora": "b", "Dice \"sì\"": "c", "Altrove": "d" };
+    expect(frasiUsate(d, ['t("Riprova"); t(\'L\\\'ora\')', 't("Dice \\"sì\\"")'])).toEqual({ "Riprova": "a", "L'ora": "b", "Dice \"sì\"": "c" });
+  });
   it("una forma che non si legge ferma la build col nome del file", () => {
     expect(() => dizionarioDaSorgente("const dizionario = { chiave: 1 };", "rotto")).toThrow(/rotto: il dizionario non si legge come JSON/);
     expect(() => dizionarioDaSorgente('import x from "./x";\nconst dizionario = {\n  ...x,\n};', "eredita")).toThrow(/eredita da «x»/);

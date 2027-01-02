@@ -159,6 +159,7 @@ export async function inviaDocumentoPersistente(input: {
       )
         throw new Error(
           "Caricamento non completato. La copia locale resta disponibile per riprovare.",
+          { cause: error },
         );
     };
     const tipoOriginale = mimeDocumento(originale);

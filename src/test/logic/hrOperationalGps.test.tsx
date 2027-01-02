@@ -51,3 +51,21 @@ it("shows a verified site hint while preserving the original GPS measurement", a
     sede_nome: "Magazzino",
   });
 });
+it("le coordinate valgono appena lette, senza aspettare indirizzo e sede", async () => {
+  let arrivaIndirizzo!: (r: unknown) => void;
+  let arrivaSede!: (r: unknown) => void;
+  api.reverse.mockReturnValue(new Promise((r) => { arrivaIndirizzo = r; }));
+  api.hint.mockReturnValue(new Promise((r) => { arrivaSede = r; }));
+  const { result } = renderHook(() => useGPS("company"));
+  let fine!: Promise<unknown>;
+  await act(async () => { fine = result.current.requestPosition(); });
+  expect(result.current).toMatchObject({ status: "success", lat: 0, lng: 0, accuracy: 10, dettagli_in_arrivo: true });
+  expect(result.current.address).toBeUndefined();
+  await act(async () => {
+    arrivaIndirizzo({ ok: true, json: async () => ({ address: { road: "Via Roma", city: "Verona" } }) });
+    arrivaSede({ in_sede: true, sede: { id: "site", nome: "Magazzino" } });
+    await fine;
+  });
+  expect(result.current).toMatchObject({ status: "success", address: "Via Roma Verona", in_sede: true, sede_nome: "Magazzino" });
+  expect(result.current.dettagli_in_arrivo).toBeUndefined();
+});

@@ -47,6 +47,11 @@ export function minimaDa(corpo: unknown): string | null {
   return typeof valore === "string" && valore.trim() !== "" ? valore : null;
 }
 
+/** La pagina dell'app negli store: «itms-apps» e «market» aprono direttamente l'app dello store. */
+export const storeApp = (iPhone: boolean) => iPhone
+  ? "itms-apps://apps.apple.com/it/app/edilizia-in-cloud/id6773422814"
+  : "market://details?id=com.ediliziaincloud.app";
+
 /** Il sito che pubblica la soglia. */
 export const SITO_APP = "https://app.ediliziaincloud.com";
 

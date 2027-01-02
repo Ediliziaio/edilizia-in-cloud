@@ -63,6 +63,70 @@ it("un prelievo interrotto riparte con la stessa chiave anche dopo molti errori 
   expect(await syncQueue.getAll("prelievo")).toEqual([]);
 });
 
+it.each(["Failed to fetch", "TimeoutError: Supabase request timeout after 25000ms"])(
+  "una timbratura non si ferma dopo cinque errori di rete e riparte da sola: %s", async messaggio => {
+    let inviate = 0;
+    syncQueue.registerProcessor(async () => {
+      if (!rete) throw new Error(messaggio);
+      inviate++;
+    });
+    rete = false;
+    await syncQueue.enqueue({ type: "timbratura", payload: { id: "t1" } });
+    for (let i = 0; i < 7; i++) {
+      await syncQueue.processQueue();
+      ora += 30_000;
+    }
+    expect(await syncQueue.getAll("timbratura")).toMatchObject([{ status: "pending", payload: { id: "t1" } }]);
+    rete = true;
+    await syncQueue.processQueue();
+    expect(inviate).toBe(1);
+    expect(await syncQueue.getAll("timbratura")).toEqual([]);
+  });
+
+it.each(["foto", "spesa", "segnalazione", "sicurezza", "documento_ddt"] as const)("anche %s aspetta la rete senza fermarsi", async tipo => {
+  const invia = vi.fn().mockRejectedValue(new Error("Caricamento non completato.", { cause: { message: "Load failed" } }));
+  syncQueue.registerProcessor(invia);
+  await syncQueue.enqueue({ type: tipo, payload: { id: "x" } });
+  for (let i = 0; i < 7; i++) { await syncQueue.processQueue(); ora += 30_000; }
+  expect(invia).toHaveBeenCalledTimes(7);
+  expect(await syncQueue.getAll(tipo)).toMatchObject([{ status: "pending" }]);
+});
+
+it("un errore che non è la rete si ferma ancora dopo cinque tentativi", async () => {
+  const invia = vi.fn().mockRejectedValue(new Error("formato non valido"));
+  syncQueue.registerProcessor(invia);
+  await syncQueue.enqueue({ type: "foto", payload: { id: "x" } });
+  for (let i = 0; i < 7; i++) { await syncQueue.processQueue(); ora += 30_000; }
+  expect(invia).toHaveBeenCalledTimes(5);
+  expect(await syncQueue.getAll("foto")).toMatchObject([{ status: "failed" }]);
+});
+
+it("quello che la schermata sta già spedendo la coda lo prende solo se lei sparisce o lo lascia", async () => {
+  const invia = vi.fn().mockResolvedValue(undefined);
+  syncQueue.registerProcessor(invia);
+  const [a, b] = await syncQueue.enqueueBatch(["a", "b"].map(id => ({ type: "timbratura" as const, payload: { id }, nonPrima: ora + 30_000 })));
+  await syncQueue.processQueue();
+  expect(invia).not.toHaveBeenCalled();
+  await syncQueue.libera([a]);
+  await syncQueue.processQueue();
+  expect(invia).toHaveBeenCalledOnce();
+  ora += 30_000; // app chiusa a metà: la riserva scade da sola
+  await syncQueue.processQueue();
+  expect(invia).toHaveBeenCalledTimes(2);
+  expect(invia.mock.calls[1][0].id).toBe(b);
+});
+
+it("una timbratura rifiutata dal server si ferma subito e lo dice", async () => {
+  const invia = vi.fn().mockRejectedValue(new SyncPermanentError("permesso negato"));
+  syncQueue.registerProcessor(invia);
+  await syncQueue.enqueue({ type: "timbratura", payload: { id: "t2" } });
+  await syncQueue.processQueue();
+  ora += 30_000;
+  await syncQueue.processQueue();
+  expect(invia).toHaveBeenCalledOnce();
+  expect(await syncQueue.getAll("timbratura")).toMatchObject([{ status: "failed", lastError: "permesso negato" }]);
+});
+
 it("mostra la ricevuta privata senza conservare gli allegati nella cronologia", async () => {
   syncQueue.registerProcessor(async () => {});
   const id = await syncQueue.enqueue({ type: "documento_ddt", payload: {

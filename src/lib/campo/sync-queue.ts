@@ -46,6 +46,8 @@ export interface SyncItem<TPayload = unknown> {
   target?: string;
   /** Identità stabile anche per gli elementi delle vecchie versioni. */
   operationId?: string;
+  /** Fino a quest'ora la sta spedendo la schermata che l'ha creata: la coda la riprende solo dopo. */
+  nonPrima?: number;
 }
 
 const DB_NAME = "campo-sync-queue";
@@ -57,6 +59,8 @@ const MAX_RICEVUTE = 40;
 const MAX_RETRY = 5;
 const BACKOFF_BASE_MS = 1000;
 const SYNC_LEASE_MS = 5 * 60_000;
+/** Oltre, `nonPrima` è un orologio spostato all'indietro: la voce non deve restare ferma. */
+const RISERVA_MASSIMA_MS = 60_000;
 
 export class SyncPermanentError extends Error {
   constructor(message: string, readonly code?: string) { super(message); }
@@ -103,6 +107,7 @@ function ricevutaCampo(item: SyncItem, result?: CampoSyncResult): RicevutaCampo 
 }
 export function canProcessSyncItem(item: SyncItem, now = Date.now(), lockEsclusivo = false): boolean {
   if (item.status === "done" || item.retryCount >= MAX_RETRY) return false;
+  if (item.nonPrima && item.nonPrima > now && item.nonPrima - now <= RISERVA_MASSIMA_MS) return false;
   if (item.status === "syncing") return lockEsclusivo || now - item.updatedAt >= SYNC_LEASE_MS;
   return item.retryCount === 0 || now - item.updatedAt >= BACKOFF_BASE_MS * 2 ** (item.retryCount - 1);
 }
@@ -216,7 +221,7 @@ function generateId(): string {
   return crypto.randomUUID();
 }
 
-type VoceDaAccodare<T> = Pick<SyncItem<T>, "type" | "payload" | "target" | "operationId"> & { dedupKey?: string };
+type VoceDaAccodare<T> = Pick<SyncItem<T>, "type" | "payload" | "target" | "operationId" | "nonPrima"> & { dedupKey?: string };
 
 async function enqueueBatch<T>(items: ReadonlyArray<VoceDaAccodare<T>>): Promise<string[]> {
   if (!items.length) return [];
@@ -420,15 +425,35 @@ async function riaccodaFallito<T>(voce: SyncItem<T>, payload = voce.payload): Pr
   return riaccodato;
 }
 
-async function remove(id: string): Promise<void> {
+async function remove(id: string | readonly string[]): Promise<void> {
   const db = await openDB();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readwrite");
-    tx.objectStore(STORE_NAME).delete(id);
+    for (const uno of typeof id === "string" ? [id] : id) tx.objectStore(STORE_NAME).delete(uno);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
   emit("change");
+}
+
+/** La schermata ha smesso di aspettare: la voce torna alla coda, che la spedisce subito. */
+async function libera(ids: readonly string[]): Promise<void> {
+  const db = await openDB();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    for (const id of ids) {
+      const req = store.get(id);
+      req.onsuccess = () => {
+        const voce = req.result as SyncItem | undefined;
+        if (voce?.nonPrima) store.put({ ...voce, nonPrima: undefined });
+      };
+    }
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
+  emit("change");
+  emit("enqueued");
 }
 
 async function clearCompleted(): Promise<number> {
@@ -513,6 +538,9 @@ async function terminaTentativo(item: SyncItem, inizio: number, result?: CampoSy
   return aggiornata;
 }
 
+/** Chi riscrive l'errore in parole semplici lascia quello vero in `cause`. */
+const causaErrore = (e: unknown) => String(((e as { cause?: { message?: unknown } } | null)?.cause)?.message ?? "");
+
 async function processQueueUnlocked(lockEsclusivo = false): Promise<void> {
   if (isProcessing) return;
   if (!processor) {
@@ -543,10 +571,8 @@ async function processQueueUnlocked(lockEsclusivo = false): Promise<void> {
           continue;
         }
         const message = testoGrezzoErrore(error);
-        const inCampo = item.type === "prelievo" || item.type === "reso" || item.type === "rapportino" || isInvioTecnico(item.type);
-        const reteInterrotta = inCampo && !(
-          error instanceof SyncPermanentError
-        ) && (!isOnline() || /failed to fetch|load failed|network|timeout|timed out|tempo scaduto/i.test(message));
+        // La rete che manca non consuma i tentativi, per nessun tipo di invio: si fermano solo i rifiuti del server.
+        const reteInterrotta = !(error instanceof SyncPermanentError) && (!isOnline() || /failed to fetch|load failed|network|timeout|timed out|tempo scaduto/i.test(`${message} ${causaErrore(error)}`));
         item.retryCount = error instanceof SyncTransientError || reteInterrotta
           ? Math.min(item.retryCount + 1, MAX_RETRY - 1)
           : item.retryCount + 1;
@@ -595,6 +621,8 @@ export const syncQueue = {
   getPending,
   getQueueCount,
   remove,
+  libera,
+  avvisa: () => emit("change"),
   clearCompleted,
   retryFailed,
   riaccodaFallito,
