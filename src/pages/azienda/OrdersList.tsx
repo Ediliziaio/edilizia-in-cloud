@@ -5,8 +5,7 @@ import { accessoSchedeCommesse } from "@/lib/menu/pagineInterne";
 import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import {AvvisoAttesaCommesse} from "@/components/orders/AvvisoAttesaCommesse";
 import {withAbortableClientTimeout} from "@/lib/query-timeout";
-import { useBillingMode } from "@/contexts/BillingModeContext";
-import { useDashboardBillingKPI } from "@/hooks/billing/useDashboardBillingKPI";
+import { useFatturatoCommesse } from "@/hooks/billing/useFatturatoCommesse";
 import { leggiModalitaCommesse } from "@/lib/finanziamenti/leggiModalitaCommesse";
 import {OrdersCarryoverSummary} from "@/components/orders/OrdersAnnualScope";
 import { OrdersTrashDialog } from '@/components/orders/OrdersTrashDialog';
@@ -186,7 +185,6 @@ function OrdersListInner() {
   const moneyAccess = useOrderMoneyAuthorization();
   const orderPerms = moneyAccess.scoped ? { ...nativeOrderPerms, canViewOrderAmounts: nativeOrderPerms.canViewOrderAmounts && moneyAccess.full } : nativeOrderPerms;
   const orderAccess = useOrderAuthorization();
-  const { isNative } = useBillingMode();
   const { toast } = useToast();
   const { remainingOrders, currentPlan } = useSubscriptionLimits({ includeUsageCounts: "orders" });
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1151,8 +1149,11 @@ function OrdersListInner() {
   const showingTo = Math.min(page * pageSize, totalCount);
 
   // Da telefono la parte blu è il riassunto dei soldi. Fatturato: il registro vendite, come nel cruscotto.
-  const { data: kpiFatturazione, isLoading: billingLoading } = useDashboardBillingKPI(
-    effectiveCompany?.id ?? null, elencoInizializzato && orderPerms.canViewBilling && sceltaRiepilogo.riquadri.includes("fatturato"));
+  const periodoFatture = selectedMonth ?? (isYearCorrente ? String(currentYear) : hasSelectedYear ? String(selectedYear) : null);
+  const etichettaPeriodo = selectedMonthLabel ?? periodoFatture ?? t("Tutti gli anni");
+  const { data: kpiFatturazione, isLoading: billingLoading } = useFatturatoCommesse(
+    effectiveCompany?.id ?? null, elencoInizializzato && orderPerms.canViewBilling && sceltaRiepilogo.riquadri.includes("fatturato"),
+    periodoFatture);
   const costiSostenuti = useMemo(() => {
     if (!scopeMargins || !riepilogoPeriodo) return null;
     const delPeriodo = new Set(riepilogoPeriodo.ids);
@@ -1589,9 +1590,9 @@ function OrdersListInner() {
       completate: { titolo: t("Completate"), valore: String(riepilogoPeriodo?.completed ?? 0), icona: CheckCircle2, nota: t("arrivate all'ultima fase") },
       pregresso: { titolo: t("Pregresso da gestire"), valore: String(globalStats?.previous.count ?? 0), icona: History,
         nota: t("{lavori} lavori · {assistenze} assistenze · {saldi} saldi", { lavori: globalStats?.reasons.work ?? 0, assistenze: globalStats?.reasons.support ?? 0, saldi: globalStats?.reasons.payment ?? 0 }) },
-      fatturato: { titolo: t("Fatturato {anno}", { anno: String(currentYear ?? "") }),
-        valore: kpiFatturazione?.fatturato_ytd_ivato != null ? euro(kpiFatturazione.fatturato_ytd_ivato) : kpiFatturazione?.fatturato_ytd == null ? "—" : euro(kpiFatturazione.fatturato_ytd),
-        icona: ReceiptEuro, nota: !isNative && kpiFatturazione && !kpiFatturazione.fatturato_ytd ? t("Nessuna fattura importata.") : kpiFatturazione?.fatturato_ytd_ivato != null ? t("fatture emesse") : t("fatture emesse · senza IVA") },
+      fatturato: { titolo: t("Fatturato {anno}", { anno: etichettaPeriodo }),
+        valore: soldi(kpiFatturazione?.totale),
+        icona: ReceiptEuro, nota: t("fatture emesse") },
       appalti_valore: { titolo: t("Valore appalti in corso"), valore: soldi(ta?.valore), icona: Landmark,
         nota: t(ta?.appalti === 1 ? "{n} appalto · eseguito {eseguito}" : "{n} appalti · eseguito {eseguito}", { n: ta?.appalti ?? 0, eseguito: soldi(ta?.eseguito) }) },
       appalti_da_eseguire: { titolo: t("Lavori da eseguire"), valore: soldi(ta?.daEseguire), icona: Hammer, nota: t("su {valore} di appalti", { valore: String(soldi(ta?.valore) ?? "") }) },
@@ -1606,7 +1607,7 @@ function OrdersListInner() {
       operazioni_margine: { titolo: t("Margine a finire operazioni"), valore: soldi(to?.margineAFinire), icona: Percent, nota: t("stima su {n} operazioni con il piano", { n: to?.conPiano ?? 0 }) },
     };
     return valori;
-  }, [globalStats, riepilogoPeriodo, selectedMonthLabel, isYearCorrente, currentYear, lastStatusId, supportStatusId, scopeMargins, costiSostenuti, ordersPerMonth, numeriGenerali, kpiFatturazione, quotaIncassata, isNative, t]);
+  }, [globalStats, riepilogoPeriodo, selectedMonthLabel, isYearCorrente, currentYear, lastStatusId, supportStatusId, scopeMargins, costiSostenuti, ordersPerMonth, numeriGenerali, kpiFatturazione, quotaIncassata, etichettaPeriodo, t]);
 
   const opzioniTabella = viewMode === "table" ? (
     <div role="group" aria-label={t("Opzioni tabella commesse")} className="flex shrink-0 flex-wrap items-center gap-1.5 max-md:p-3">
@@ -1938,7 +1939,7 @@ function OrdersListInner() {
                 <Target aria-hidden="true" className="size-5 shrink-0 text-orange-500" />
                 <div className="min-w-0">
                   <h2 id="titolo-riepilogo-commesse" className="titolo-pannello text-base font-bold text-foreground">
-                    {t("Riepilogo commesse · {periodo}", { periodo: selectedMonthLabel ?? (isYearCorrente ? currentYear : selectedYear ?? t("Tutti gli anni")) })}
+                    {t("Riepilogo commesse · {periodo}", { periodo: etichettaPeriodo })}
                   </h2>
                 </div>
               </div>
@@ -1985,7 +1986,7 @@ function OrdersListInner() {
                       + (orderPerms.canViewMargins ? " " + t("Il cerchio è la parte del totale acquisito che se ne va in costi diretti a fine lavori, su {n} commesse; il resto è il margine cantieri, che trovi sul Totale acquisito. Sulle commesse completate il margine è {margine} · {percentuale}.", {
                         n: String(margineAFine?.count ?? 0), margine: euro0(margineConseguito.margin), percentuale: pct1(margineConseguito.percentage) }) : "")
                   : id === "fatturato"
-                    ? t("Fatture emesse da tutta l'azienda, non solo sulle commesse. Senza IVA: {importo}.", { importo: euro0(kpiFatturazione?.fatturato_ytd) })
+                    ? t("Fatture emesse da tutta l'azienda, non solo sulle commesse. Senza IVA: {importo}.", { importo: kpiFatturazione ? euro0(kpiFatturazione.imponibile) : "—" })
                   : id === "margine" ? t(TITOLO_CONTRATTO_MENO_COSTI)
                   : undefined;
                 return <OrdersSummaryCard key={id} id={id} title={v.titolo} value={v.valore}

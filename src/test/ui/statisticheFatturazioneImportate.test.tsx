@@ -1,3 +1,4 @@
+import { useFatturatoCommesse } from "@/hooks/billing/useFatturatoCommesse";
 import { Blob as NodeBlob } from "node:buffer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
@@ -38,6 +39,23 @@ beforeEach(()=>{
 });
 afterEach(()=>{cleanup();client.clear();vi.unstubAllGlobals();vi.useRealTimers();});
 describe("Statistiche reali: nativo + importato",()=>{
+  it("ricalcola il fatturato aziendale cambiando periodo nelle commesse", async () => {
+    vi.setSystemTime(new Date("2027-01-02T12:00:00Z"));
+    mock.db.tabelle.documenti_fiscali.push({
+      ...mock.db.tabelle.documenti_fiscali[0], id: "storica", numero: "12/25", data_emissione: "2025-12-31",
+    });
+    const { result, rerender } = renderHook(
+      (periodo: string | null) => useFatturatoCommesse("a", true, periodo),
+      { wrapper, initialProps: "2027" as string | null },
+    );
+    await waitFor(() => expect(result.current.data?.imponibile).toBe(7777));
+    rerender("2025");
+    await waitFor(() => expect(result.current.data).toEqual({ totale: 1100, imponibile: 1000 }));
+    rerender("2026-09");
+    await waitFor(() => expect(result.current.data).toEqual({ totale: 550, imponibile: 500 }));
+    rerender(null);
+    await waitFor(() => expect(result.current.data?.imponibile).toBe(10177));
+  });
   it("fatturato netto, bozze escluse, NC sottratte, incassi non a zero e scaduto parziale incluso",async()=>{
     const {result}=renderHook(()=>useDashboardBillingKPI("a"),{wrapper});
     await waitFor(()=>expect(result.current.isSuccess).toBe(true));
