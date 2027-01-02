@@ -50,7 +50,7 @@ export function RipartizioneFatturaCommesse({ fatturaId, ordineId, sospesa = fal
   const [scelti, setScelti] = useState<Record<string, string>>({});
   const inSalvataggio = useRef(false);
   const { data: riferimenti = [], isLoading: riferimentiInCaricamento, isError: riferimentiFalliti, refetch: rileggiRiferimenti } = useOrdiniByFattura(fatturaId);
-  const { data: risultati = [], isLoading: cercaInCorso, isError: ricercaFallita } = useSearchOrders(companyId, ricerca);
+  const { data: risultati = [], isPending: cercaInCorso, isPaused: ricercaSospesa, isError: ricercaFallita } = useSearchOrders(companyId, ricerca);
   const query = useQuery({
     queryKey: ["fattura-quote-economiche", companyId, fatturaId],
     enabled: !!companyId && !!fatturaId,
@@ -159,10 +159,10 @@ export function RipartizioneFatturaCommesse({ fatturaId, ordineId, sospesa = fal
           <Button type="button" variant="ghost" size="sm" aria-label={t("Rimuovi commessa {n}", { n: i + 1 })} onClick={() => { setRighe(rs => rs.filter((_, k) => k !== i)); setConfermaVuota(false); }}>×</Button>
         </div>)}</div>
         <Input aria-label={t("Cerca una commessa")} placeholder={t("Cerca per codice o descrizione...")} value={ricerca} onChange={e => setRicerca(e.target.value)} />
-        {cercaInCorso && <p role="status" className="text-xs text-muted-foreground">{t("Ricerca commesse in corso...")}</p>}
+        {ricercaSospesa ? <p role="status">{t("Ricerca sospesa. Controlla la connessione.")}</p> : cercaInCorso && <p role="status" className="text-xs text-muted-foreground">{t("Ricerca commesse in corso...")}</p>}
         {ricercaFallita && <p role="alert" className="text-xs text-destructive">{t("Ricerca delle commesse non disponibile. Riprova.")}</p>}
-        {!cercaInCorso && !ricercaFallita && candidati.length === 0 && <p className="text-xs text-muted-foreground">{t("Nessuna commessa trovata.")}</p>}
-        <div className="max-h-36 overflow-y-auto space-y-1">{candidati.map(([id, nome]) => <button key={id} type="button" onClick={() => scegli(id, nome)} className="w-full rounded-md p-2 text-left text-sm hover:bg-muted">{nome || t("Commessa senza nome")}</button>)}</div>
+        {!ricercaSospesa && !cercaInCorso && !ricercaFallita && candidati.length === 0 && <p className="text-xs text-muted-foreground">{t("Nessuna commessa trovata.")}</p>}
+        <div className="max-h-36 overflow-y-auto space-y-1">{!ricercaSospesa && !cercaInCorso && !ricercaFallita && candidati.map(([id, nome]) => <button key={id} type="button" onClick={() => scegli(id, nome)} className="w-full rounded-md p-2 text-left text-sm hover:bg-muted">{nome || t("Commessa senza nome")}</button>)}</div>
         <p className={somma > totale ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>{t("Attribuito {attribuito} · Da attribuire {residuo}", { attribuito: formatCurrency(somma / 100), residuo: formatCurrency(Math.max(0, totale - somma) / 100) })}</p>
         {righe.length === 0 && <label className="flex items-start gap-2 rounded-md border segno-avviso border-orange-300 bg-orange-50 p-3 text-sm text-orange-800"><input type="checkbox" checked={confermaVuota} onChange={e => setConfermaVuota(e.target.checked)} /><span>{t("Confermo che nessun importo della fattura sarà attribuito alle commesse. I riferimenti fiscali non cambiano.")}</span></label>}
         {sospesa && <p role="status" className="text-sm text-destructive">{t("Salva prima le modifiche alla fattura.")}</p>}

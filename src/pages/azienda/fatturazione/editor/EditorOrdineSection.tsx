@@ -39,7 +39,7 @@ export function EditorOrdineSection({ state, disabled }: Props) {
 
   const [search, setSearch] = useState("");
   const [popoverOpen, setPopoverOpen] = useState(false);
-  const { data: searchResults = [] } = useSearchOrders(companyId, search);
+  const { data: searchResults = [], isPending, isPaused, isError: ricercaFallita } = useSearchOrders(companyId, search);
   const ordiniCollegati = new Set(linkedOrdini.map((link: { ordine_id: string }) => link.ordine_id));
   if (state.ordine_id) ordiniCollegati.add(state.ordine_id);
   // Qui non esiste un editor delle quote: associare l'intero documento a più
@@ -182,12 +182,15 @@ export function EditorOrdineSection({ state, disabled }: Props) {
                 autoFocus
               />
               <div className="max-h-48 overflow-y-auto space-y-1">
-                {filteredResults.length === 0 && (
+                {isPaused ? <p role="status">{t("Ricerca sospesa. Controlla la connessione.")}</p>
+                  : ricercaFallita ? <p role="alert">{t("Ricerca delle commesse non disponibile.")}</p>
+                  : isPending ? <p role="status">{t("Ricerca in corso…")}</p>
+                  : filteredResults.length === 0 && (
                   <p className="text-xs text-muted-foreground text-center py-3">
                     {search ? t("Nessun ordine trovato") : t("Digita per cercare")}
                   </p>
                 )}
-                {filteredResults.map((o) => (
+                {!isPaused && !ricercaFallita && filteredResults.map((o) => (
                   <button
                     key={o.id}
                     className="w-full text-left p-2 rounded-md hover:bg-accent text-xs space-y-0.5"

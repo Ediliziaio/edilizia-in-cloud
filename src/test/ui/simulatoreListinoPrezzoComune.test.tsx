@@ -104,7 +104,9 @@ describe("simulatore listino: stessi importi del preventivo generico", () => {
     expect(screen.queryByText(/Totale vendita/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Usa una misura presente in griglia" }));
     expect(screen.getByLabelText("Larghezza (mm)")).toHaveValue(1000);
+    expect(screen.getByRole("combobox", { name: "Larghezza standard (mm)" })).toHaveTextContent("1000 mm");
     expect(screen.getByLabelText("Altezza (mm)")).toHaveValue(2500);
+    expect(screen.getByRole("combobox", { name: "Altezza standard (mm)" })).toHaveTextContent("2500 mm");
     total("1", 650);
   });
 

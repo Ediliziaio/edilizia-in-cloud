@@ -84,6 +84,7 @@ it("mostra l’anteprima e salva insieme le versioni solo dopo conferma", async 
     />,
   );
   fireEvent.click(screen.getByText("Ripianifica"));
+  expect(screen.getAllByText(/^31 \w+ 2026$/)).toHaveLength(2);
   expect(screen.getAllByText(/^1 \w+ 2027$/)).toHaveLength(2);
   expect(db.move).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Applica scadenze"));

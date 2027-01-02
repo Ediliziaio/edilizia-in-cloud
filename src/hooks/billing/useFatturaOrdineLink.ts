@@ -295,8 +295,10 @@ export function useUnlinkFatturaOrdine() {
 export function useSearchOrders(companyId: string | null, testo: string) {
   // Il ritardo sta qui: i tre campi dell'editor fattura interrogavano il database a ogni lettera.
   const search = useDebounce(testo.trim());
+  // Finché il testo non si stabilizza, nessuna riga della ricerca precedente è selezionabile.
+  const inAttesa = search !== testo.trim();
   return useQuery({
-    queryKey: ["orders-search-for-link", companyId, search],
+    queryKey: ["orders-search-for-link", companyId, inAttesa ? null : search],
     queryFn: async () => {
       const ricerca = ricercaCommesse(search, ["order_code", "description", "client_name"]);
       const query = supabase
@@ -311,6 +313,6 @@ export function useSearchOrders(companyId: string | null, testo: string) {
       if (error) throw error;
       return (data ?? []) as unknown as OrderJoined[];
     },
-    enabled: !!companyId,
+    enabled: !!companyId && !inAttesa,
   });
 }
