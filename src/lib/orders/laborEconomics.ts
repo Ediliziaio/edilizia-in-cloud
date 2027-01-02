@@ -88,3 +88,13 @@ export function righeCostoPersonale(dato: { cost: number; budget: number | null;
   if (!dato || (dato.cost === 0 && dato.budget === null && dato.unpriced === false)) return [];
   return [{ total_cost: dato.cost, cost_preventivo: dato.budget, unpriced: dato.unpriced }];
 }
+
+/** La previsione di fase copre le ore della stessa persona fino alla quantità pianificata. */
+export function mancaBudgetOre(a: {
+  source: string; cost_preventivo: number; phase_id?: string | null; employee_id?: string | null; planned_hours?: number | null;
+}, piani?: ReadonlyMap<string, { incompleto: boolean; orePerPersona: ReadonlyMap<string, number> }>) {
+  if (a.source !== "employee" || a.cost_preventivo > 0) return false;
+  const fase = a.phase_id && piani?.get(a.phase_id);
+  const ore = fase && !fase.incompleto && a.employee_id ? fase.orePerPersona.get(a.employee_id) : null;
+  return !ore || ore < (a.planned_hours ?? 0);
+}

@@ -231,3 +231,25 @@ it("filtra anche due SAL per stato e apre la verifica senza approvare",()=>{
   expect(screen.getByRole("dialog")).toHaveTextContent("SAL #2");
   expect(p.onApprova).not.toHaveBeenCalled();
 });
+
+it("col contratto in bozza il SAL non si approva: lo dice, porta al contratto, e si può ancora contestare", () => {
+  const p = props();
+  const apri = vi.fn();
+  const ricevuto = { ...base, stato: "ricevuto" as const };
+  render(<SALContabilita {...p} sal={[ricevuto]} contrattoInBozza onApriContratto={apri} />);
+  fireEvent.click(screen.getByRole("button", { name: /Verifica SAL/ }));
+  expect(screen.getByRole("button", { name: "Approva SAL" })).toBeDisabled();
+  expect(screen.getByText(/ancora in bozza: fallo firmare/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Apri contratto" }));
+  expect(apri).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: "Contesta" }));
+  expect(p.onContesta).toHaveBeenCalledWith(ricevuto);
+  expect(p.onApprova).not.toHaveBeenCalled();
+});
+
+it("un SAL già approvato si paga anche se il contratto è rimasto in bozza", () => {
+  const p = props();
+  render(<SALContabilita {...p} contrattoInBozza />);
+  fireEvent.click(screen.getByRole("button", { name: "Registra versamento" }));
+  expect(p.onPagamento).toHaveBeenCalledWith(base);
+});

@@ -9,6 +9,7 @@ export default defineConfig({
     name: "edge-npm-runtime-external",
     enforce: "pre",
     resolveId(id) {
+      if (id === "npm:jpeg-js@0.4.4") return { id, external: true }; // Il codec reale è verificato in Deno.
       if (id === "npm:pdfjs-dist@4.0.379/legacy/build/pdf.mjs" || id === "npm:pdfjs-dist@4.0.379/legacy/build/pdf.worker.mjs") {
         return { id, external: true };
       }

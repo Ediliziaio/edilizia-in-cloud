@@ -31,7 +31,11 @@ export function usePedaggi(dal: string, al: string, abilitato: boolean, tipo: Ti
   return useQuery({
     queryKey: ["pedaggi", company, utente, tipo, dal, al],
     enabled: abilitato && !!company && !!utente,
-    queryFn: () => chiama<ElencoPedaggi>("pedaggi_elenco", { p_company: company, p_dal: dal, p_al: al, ...conTipo(tipo) }),
+    queryFn: async () => {
+      const elenco = await chiama<ElencoPedaggi | null>("pedaggi_elenco", { p_company: company, p_dal: dal, p_al: al, ...conTipo(tipo) });
+      if (!elenco) throw new Error("Elenco dei movimenti non disponibile.");
+      return elenco;
+    },
     retry: false,
     staleTime: 15_000,
   });

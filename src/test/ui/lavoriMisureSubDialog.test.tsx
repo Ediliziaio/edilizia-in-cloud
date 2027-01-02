@@ -1,5 +1,5 @@
 import { changeFormControl } from "@/test/helpers/changeFormControl";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 const t = vi.hoisted(() => ({
@@ -62,7 +62,7 @@ const quadro = {
   importo_lavori: 1000,
   motivo: "Impostazione demo",
 };
-function mostra(sezioneIniziale: "lavori" | "misure" | "sal" = "lavori") {
+function mostra(sezioneIniziale: "lavori" | "misure" | "sal" = "lavori", contratto: Record<string, unknown> = {}) {
   render(
     <QueryClientProvider
       client={
@@ -77,7 +77,7 @@ function mostra(sezioneIniziale: "lavori" | "misure" | "sal" = "lavori") {
       <LavoriMisureSubDialog
         sezioneIniziale={sezioneIniziale}
         companyId="company"
-        contratto={c}
+        contratto={{ ...c, ...contratto }}
         onClose={t.close}
         onApriVerbale={t.verbale}
         onApriStorico={t.storico}
@@ -238,6 +238,24 @@ describe("flusso lavori e quantità sub", () => {
       await screen.findByRole("button", { name: "Prepara verbale SAL" }),
     );
     await waitFor(() => expect(t.verbale).toHaveBeenCalledWith("saved"));
+  });
+  it("col contratto in bozza le misure si rivedono ma il SAL non si registra; firmato sì", async () => {
+    t.tables.subappalto_quadri_lavori = [quadro];
+    t.tables.subappalto_misure = [{
+      id: "m", quadro_id: "q", voce_id: "v", data_rilievo: "2026-10-27", quantita_dichiarata: 0.5, quantita_riconosciuta: 0.5,
+      importo_riconosciuto: 500, stato: "riconosciuta", riferimento: "Rilievo demo", revisione: 2, sal_id: null,
+    }];
+    mostra("sal", { stato: "bozza", firmato_il: null });
+    fireEvent.click(await screen.findByRole("checkbox"));
+    expect(screen.getByText(/ancora in bozza: fallo firmare/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Rivedi SAL" }));
+    expect(screen.getByRole("button", { name: "Registra SAL verificato" })).toBeDisabled();
+    cleanup();
+    mostra("sal", { stato: "bozza", firmato_il: "2027-01-01T10:00:00Z" });
+    fireEvent.click(await screen.findByRole("checkbox"));
+    expect(screen.queryByText(/ancora in bozza/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Rivedi SAL" }));
+    expect(screen.getByRole("button", { name: "Registra SAL verificato" })).toBeEnabled();
   });
   it("mostra errore di lettura e non un elenco falsamente vuoto", async () => {
     t.error = true;

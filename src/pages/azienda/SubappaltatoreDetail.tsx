@@ -15,6 +15,7 @@ import { SchedaCommessaDialog } from "@/components/sicurezza/SchedaCommessaDialo
 import { PercorsiSubappaltatore } from "@/components/subappaltatori/PercorsiSubappaltatore";
 import { LavoriMisureSubDialog } from "@/components/subappaltatori/LavoriMisureSubDialog";
 import { FiscalReleaseDialog } from "@/components/fatturazione/FiscalReleaseDialog";
+import { contrattoDaFirmare } from "@/lib/subappaltatori/salDaContratto";
 import { VerbaleSalSubDialog } from "@/components/subappaltatori/VerbaleSalSubDialog";
 import { ContestoSchedaCommessa } from "@/components/sicurezza/ContestoSchedaCommessa";
 import { ImportaArchivioFascicolo } from "@/components/sicurezza/ImportaArchivioFascicolo";
@@ -911,6 +912,7 @@ export default function SubappaltatoreDetail() {
 
   const selezionato=contratti.find(c=>c.id===contratto?.id);
   const conti=selezionato && !salCaricamento && !salErrore ? riepilogoContratto(selezionato,salList,[],[]) : null;
+  const contrattoInBozza=contrattoDaFirmare(selezionato);
   const avvisoSal=selezionato && conti && (["completato","risolto","sospeso"].includes(selezionato.stato)||(conti.valore>0&&conti.eseguito>=conti.valore));
   const supera=salForm.stato!=="contestato" && conti && conti.valore>0 && (parseDecimalITStrict(salForm.importo_lordo)||0)>conti.residuo;
   const lordoInserito=parseDecimalITStrict(salForm.importo_lordo);
@@ -919,6 +921,7 @@ export default function SubappaltatoreDetail() {
   const erroreSalForm=salForm.numero_sal.trim()&&(!Number.isInteger(Number(salForm.numero_sal))||Number(salForm.numero_sal)<1)?t("Indica un numero SAL intero e positivo"):
     salForm.numero_sal.trim()&&salList.some(x=>Number(x.numero_sal)===Number(salForm.numero_sal)&&x.id!==salRichiestaId)?t("Questo numero SAL è già presente sul contratto."):
     !salForm.data_emissione||!dataPlausibile(salForm.data_emissione)?t("Controlla la data di emissione."):
+    passoSal>0&&salForm.stato==="verificato"&&contrattoInBozza?t("Il contratto con la ditta è ancora in bozza: fallo firmare, poi approva il SAL."):
     passoSal>0&&salForm.stato==="contestato"&&!salForm.note.trim()?t("Indica il motivo della contestazione nelle note."):
     lordoInserito>0&&Math.abs(lordoInserito*100-Math.round(lordoInserito*100))>1e-6?t("Usa al massimo due decimali per il lordo."):
     !(percentualeInserita>=0&&percentualeInserita<=100)?t("Indica una ritenuta da 0 a 100."):
@@ -1377,6 +1380,8 @@ export default function SubappaltatoreDetail() {
             <SALContabilita key={`${companyId}:${contratto?.id}`} sal={salList} contratto={contratto?.numero_contratto || 'Contratto'}
               canWrite={permessi.canEditOrders && permessi.canViewSubappaltatoriAmministrazione && permessi.canViewCosts && !permessi.solaLettura}
               approvazioneInCorso={approvaSALMutation.isPending}
+              contrattoInBozza={contrattoInBozza}
+              onApriContratto={()=>{const cid=contratto?.id;if(!cid)return;setSezione("panoramica");setContrattoDaAprire(cid);cambia("contratto",cid)}}
               onVerbale={setSalVerbale} onApprova={(sal) => approvaSALMutation.mutate(sal)} onContesta={setSalDaContestare}
               onPagamento={setPaymentSAL} />
           )}
@@ -1700,7 +1705,7 @@ export default function SubappaltatoreDetail() {
                 <SelectTrigger id="stato-sal"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ricevuto">{salForm.origine==="preparato_impresa"?t("Da verificare"):t("Ricevuto")}</SelectItem>
-                  <SelectItem value="verificato">{t("Verificato")}</SelectItem>
+                  <SelectItem value="verificato" disabled={contrattoInBozza}>{t("Verificato")}</SelectItem>
                   {salForm.origine==="ricevuto_dalla_ditta"&&<SelectItem value="contestato">{t("Contestato")}</SelectItem>}
                 </SelectContent>
               </Select>

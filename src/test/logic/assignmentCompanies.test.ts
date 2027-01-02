@@ -11,6 +11,9 @@ describe('elenco unico ditte e subappaltatori', () => {
     const result=assignmentCompanyOptions('company',[team('linked',{subappaltatore_id:'s1'}),team('homonym',{name:'Ditta s2'})],[sub('s1'),sub('s2')]);
     expect(result.map(option=>option.id)).toEqual(expect.arrayContaining(['linked','homonym','subappaltatore:s2'])); expect(result).toHaveLength(3);
   });
+  it('mostra la ragione sociale, la stessa dei contratti, e non il nome della squadra', () => {
+    expect(assignmentCompanyOptions('company',[team('linked',{subappaltatore_id:'s1'})],[sub('s1')])[0]).toMatchObject({id:'linked',label:'Ditta s1'});
+  });
   it('esclude altre aziende, squadre interne e subappaltatori disattivati', () => {
     expect(assignmentCompanyOptions('company',[team('foreign',{company_id:'other'}),team('internal',{kind:'interna'}),team('inactive-sub',{subappaltatore_id:'off'})],[sub('foreign',{company_id:'other'}),sub('off',{is_active:false})])).toEqual([]);
   });

@@ -71,7 +71,7 @@ export function useAutomationBuilder(flowId: string | undefined, nuova = false) 
   const companyId = effectiveCompany?.id;
 
   // Load flow — Bug 2 fix: add company_id filter
-  const { data: flowSalvato, isLoading: flowLoading } = useQuery({
+  const { data: flowSalvato, isLoading: flowLoading, error: flowError, isEnabled: flowEnabled, refetch: rileggiFlusso } = useQuery({
     queryKey: queryKeys.automations.flow(flowId),
     queryFn: async () => {
       if (!flowId || flowId === "nuova" || !companyId) return null;
@@ -82,6 +82,7 @@ export function useAutomationBuilder(flowId: string | undefined, nuova = false) 
         .eq("company_id", companyId)
         .single();
       if (error) throw error;
+      if (!data) throw new Error("Automazione non disponibile");
       return data as AutomationFlow;
     },
     enabled: !!flowId && flowId !== "nuova" && !!companyId && !daCreare,
@@ -476,15 +477,15 @@ export function useAutomationBuilder(flowId: string | undefined, nuova = false) 
   // per distinguere "il flusso è davvero vuoto" da "i nodi stanno ancora arrivando":
   // senza questo, una race mostrava il placeholder vuoto su flussi che HANNO nodi.
   const remoteEmpty =
-    !!companyId && !!flowId && !isLoading && dbNodes !== undefined && dbConnections !== undefined
+    !!companyId && !!flowId && !flowError && !isLoading && dbNodes !== undefined && dbConnections !== undefined
     && dbNodes.length === 0 && dbConnections.length === 0;
 
   return {
     flow, nodes, connections, isLoading, remoteEmpty, isSaving, hasUnsavedChanges, canPersist, daCreare,
     letto: !!flowId && letto === flowId,
     /** La lettura dei passi non è riuscita: non è un flusso vuoto. */
-    erroreLettura: nodesError ?? connectionsError ?? null,
-    rileggi: () => Promise.all([rileggiPassi(), rileggiCollegamenti()]),
+    erroreLettura: flowError ?? nodesError ?? connectionsError ?? null,
+    rileggi: () => Promise.all([flowError && flowEnabled ? rileggiFlusso() : undefined, rileggiPassi(), rileggiCollegamenti()]),
     applica, undo, redo, canUndo, canRedo,
     saveAll, saveImmediate, scartaBozza, updateFlowMutation, togglePublish, validateForPublish, applyRestoredGraph,
     effectiveCompany, user,

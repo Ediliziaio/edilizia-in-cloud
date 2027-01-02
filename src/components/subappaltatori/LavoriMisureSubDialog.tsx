@@ -2,6 +2,7 @@ import { ConfrontoSalDitta } from "@/components/subappaltatori/ConfrontoSalDitta
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useRef, useState } from "react";
 import { avanzamentoVociSalSub, type RigaAvanzamentoSalSub } from "../../../supabase/functions/_shared/righeLavoriSalSub";
+import { contrattoDaFirmare } from "@/lib/subappaltatori/salDaContratto";
 import { puoConsultareSalSub, puoScrivereSalSub } from "@/lib/permessi/contabilitaSubappalto";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -65,6 +66,10 @@ type Contratto = {
   ritenuta_garanzia_pct: number;
   /** Allegato A: se c'è e torna all'importo, l'elenco lavori parte da qui. */
   elenco_lavori?: unknown;
+  /** Per sapere se il contratto è ancora da firmare: il SAL dalle misure nasce già approvato. */
+  stato?: string;
+  firmato_il?: string | null;
+  senza_documento?: boolean | null;
 };
 type Bozza = {
   id: string;
@@ -442,6 +447,7 @@ export function LavoriMisureSubDialog({
   const ritenutaValida=percentualeSal>=0&&percentualeSal<=100;
   const trattenutaSal=Math.round(totaleSal*percentualeSal)/100;
   const selezioneValida = selezionate.length>0 && selezionate.every(id=>disponibiliSal.some(m=>m.id===id));
+  const daFirmare = contrattoDaFirmare(c);
   const creaSal = () =>
     esegui(async () => {
       misurePerSalSub(misure, selezionate);
@@ -1262,6 +1268,9 @@ export function LavoriMisureSubDialog({
                   </div>
                 ) : (
                   <fieldset disabled={busy} className="space-y-4">
+                    {daFirmare && <p role="note" id="misure-contratto-in-bozza" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                      {tTesto("Il contratto con la ditta è ancora in bozza: fallo firmare, poi approva il SAL.")}
+                    </p>}
                     {riepilogoMisure ? <div className="space-y-2 text-sm">
                       <h3 className="font-semibold">{tTesto("Verifica il SAL prima di registrarlo")}</h3>
                       <p>{tTesto("Data SAL")} · {dataSal.split("-").reverse().join("/")}</p>
@@ -1387,8 +1396,9 @@ export function LavoriMisureSubDialog({
                       {riepilogoMisure && <Button variant="outline" disabled={busy} onClick={()=>setRiepilogoMisure(false)}>{tTesto("Modifica selezione")}</Button>}
                       <Button
                         disabled={
-                          busy || !scrittura || !selezioneValida || !(totaleSal > 0) || !dataSal || dataSal>oggi() || !ritenutaValida
+                          busy || !scrittura || !selezioneValida || !(totaleSal > 0) || !dataSal || dataSal>oggi() || !ritenutaValida || (riepilogoMisure && daFirmare)
                         }
+                        aria-describedby={daFirmare ? "misure-contratto-in-bozza" : undefined}
                         onClick={() => riepilogoMisure ? void creaSal() : setRiepilogoMisure(true)}
                       >
                         {busy ? tTesto("Registrazione…") : riepilogoMisure ? tTesto("Registra SAL verificato") : tTesto("Rivedi SAL")}

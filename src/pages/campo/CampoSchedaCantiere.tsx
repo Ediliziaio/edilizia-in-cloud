@@ -117,7 +117,7 @@ export default function CampoSchedaCantiere() {
           {visibili.map(t => <TabsTrigger key={t.id} value={t.id} className="min-h-11 px-0.5 text-[11px] min-[375px]:text-xs sm:text-sm">{tr(t.titolo)}</TabsTrigger>)}
         </TabsList>
         {visibili.map(t => <TabsContent key={t.id} value={t.id} className="mt-3">
-          {query.isError ? <StatoScheda messaggio={tr("Non riesco a caricare questa sezione.")}
+          {query.isError || (query.isSuccess && !scheda) ? <StatoScheda messaggio={tr("Non riesco a caricare questa sezione.")}
             riprova={() => void query.refetch()} />
             : !scheda ? <Skeleton className="h-28 rounded-xl" role="status" aria-label={tr("Carico la scheda")} />
             : t.id === "documenti" ? <DocumentiSchedaCantiere documenti={scheda.documenti ?? []} />

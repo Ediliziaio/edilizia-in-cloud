@@ -8,7 +8,7 @@ export function ConsumiAcquisti({ orderId, ordini }: { orderId: string; ordini: 
   const { attivo, lettura } = useConsumiOrdine(orderId, true);
   if (!attivo) return null;
   if (lettura.isError) return <button type="button" className="min-h-10 underline" onClick={() => void lettura.refetch()}>{t("Materiali")} · {t("Riprova")}</button>;
-  if (!lettura.data || lettura.isFetching || lettura.isPaused) return <p role="status">{t("Aggiornamento in corso…")}</p>;
+  if (!lettura.data || lettura.isPaused) return <p role="status">{t("Aggiornamento in corso…")}</p>;
   const dati = lettura.data;
   return <ul className="space-y-2 py-2">{ordini.map(o => {
     const d = riconcilia(o,dati);

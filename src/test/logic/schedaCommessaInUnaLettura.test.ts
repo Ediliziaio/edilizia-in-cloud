@@ -86,6 +86,18 @@ describe("semina della scheda", () => {
     expect(qc.getQueryData(["commessa-fasi-ufficio", "o1", "riepilogo"])).toHaveLength(1);
   });
 
+  it("il costo zero senza ore richiede il controllo aggregato, uno zero verificato resta leggibile", () => {
+    const qc = new QueryClient();
+    const economia: Omit<NonNullable<import("@/lib/orders/schedaCommessa").SchedaCommessa["economia"]>, "dipendenti"> = { canonica: null, mezzi: null, squadre: [], venditori: [], errori: [] };
+    const ordine = { ...ids, ambitoEconomico: "demo" };
+    const key = ["oes-employees", "o1", "demo"];
+    seminaSchedaCommessa(qc, scheda({ economia: { ...economia, dipendenti: [{ total_cost: 208 }, { total_cost: 0 }] } }), ordine);
+    expect(qc.getQueryData(key)).toBeUndefined();
+    const verificate = [{ total_cost: 0, unpriced: true }];
+    seminaSchedaCommessa(qc, scheda({ economia: { ...economia, dipendenti: verificate } }), ordine);
+    expect(qc.getQueryData(key)).toEqual(verificate);
+  });
+
   it("margini, assistenza e documenti del cliente solo quando sono arrivati", () => {
     const qc = new QueryClient();
     seminaSchedaCommessa(qc, scheda(), ids);

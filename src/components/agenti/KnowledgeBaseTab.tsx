@@ -90,7 +90,7 @@ export function KnowledgeBaseTab() {
     staleTime: 60_000,
   });
 
-  const { data: docs = [], isPending, isFetching, isError, refetch } = useQuery({
+  const { data: docs = [], isPending, isFetching, isFetchedAfterMount, isError, refetch } = useQuery({
     queryKey: ["kb-docs-v2", companyId, filtroSync, cercata],
     enabled: !!companyId,
     queryFn: async () => {
@@ -109,7 +109,7 @@ export function KnowledgeBaseTab() {
     },
   });
 
-  const inLettura = isPending || isFetching || cerca.trim() !== cercata;
+  const inLettura = isPending || (isFetching && !isFetchedAfterMount) || cerca.trim() !== cercata;
 
   const addDoc = useMutation({
     mutationFn: async () => {

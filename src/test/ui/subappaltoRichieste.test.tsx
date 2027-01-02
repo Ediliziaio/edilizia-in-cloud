@@ -133,7 +133,7 @@ it("apre il contratto collegato dalla richiesta", () => {
   stubs.richieste = [{ ...richiesta, contrattoId: "c1" }];
   disegna();
   fireEvent.click(screen.getByRole("button", { name: "Apri contratto" }));
-  expect(screen.getByRole("tab", { name: "Contratti", selected: true })).toBeVisible();
+  expect(screen.getByRole("tab", { name: "Contratti e SAL", selected: true })).toBeVisible();
   expect(screen.getByText("Contratto aperto c1")).toBeVisible();
 });
 
@@ -344,4 +344,22 @@ it("una ditta che non partecipa non è più «in attesa», e la voce torna da ch
   disegna();
   expect(await screen.findByText("Ha rinunciato il 04/01/2026: Siamo pieni")).toBeVisible();
   expect(screen.queryByText("In attesa di offerta")).toBeNull();
+});
+
+it("nei dettagli dell’offerta mostra le versioni precedenti, dalla più recente", () => {
+  stubs.richieste = [{ ...richiesta, inviataIl: "2026-01-03", offerta: { data: "2026-01-10", riferimento: "tel.", prezzi: { scavo: 22, trasporto: 50 } },
+    revisioni: [
+      { offerta: { data: "2026-01-05", riferimento: "mail", prezzi: { scavo: 30 } }, il: "2026-01-08T09:00:00Z" },
+      { offerta: { data: "2026-01-08", riferimento: "", prezzi: { scavo: 25, trasporto: 50 } }, il: "2026-01-10T09:00:00Z", chi: "Ada Bianchi" },
+    ] }];
+  disegna();
+  fireEvent.click(screen.getByRole("tab", { name: /Richieste d’offerta/ }));
+  expect(screen.queryByText("Versioni precedenti")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Dettagli" }));
+  const versioni = within(screen.getByRole("region", { name: "Versioni precedenti" })).getAllByRole("group");
+  expect(versioni).toHaveLength(2);
+  expect(versioni[0]).toHaveTextContent("Sostituita il 10/01/2026 da Ada Bianchi");
+  expect(versioni[0]).toHaveTextContent(/350,00/);
+  expect(versioni[1]).toHaveTextContent("1 di 2 voci quotate");
+  expect(versioni[1]).toHaveTextContent(/Trasporto—/);
 });

@@ -167,6 +167,7 @@ describe("Testata della commessa dal telefono", () => {
       <MemoryRouter>
         <OrdineDetailHeader
           orderCode="ORD-001" descrizione="Bagno completo" dataCreazione="2026-07-02T10:00:00Z" nomeCliente="Mario Bianchi"
+          indirizzo={<span>Via Garibaldi · 246,1 km</span>}
           onModifica={modifica}
           azioniTelefono={azioni}
           onNuovaAttivita={onNuovaAttivita}
@@ -175,6 +176,11 @@ describe("Testata della commessa dal telefono", () => {
     );
     return { modifica };
   };
+
+  it("mostra il tragitto nella testata anche da telefono", () => {
+    testata();
+    expect(screen.getByText("Via Garibaldi · 246,1 km").closest("header")).toBeTruthy();
+  });
 
   // 24/12/2026: la testata è quella di tutte le pagine — «+» in fondo a destra, il resto nel «⋯».
   it("«Nuova attività» è il «+» della testata; documenti e «Modifica» stanno nel «⋯», senza «Registra incasso»", () => {

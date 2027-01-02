@@ -1,4 +1,6 @@
+import { OrePrevisteLavorazioni } from "@/components/orders/BudgetManodopera";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrderDitteEconomics, OrderLaborEconomics } from "@/components/orders/OrderLaborEconomics";
@@ -13,7 +15,7 @@ vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => mocks.admin }))
 vi.mock("@/hooks/useOrderLaborEconomics", () => ({ useOrderLaborEconomics: mocks.read }));
 // La tabella ricorda le colonne scelte per persona e azienda.
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "co" }, user: { id: "u" } }) }));
-vi.mock("@/hooks/useParametriCostoPersonale", () => ({ useParametriCostoPersonale: () => ({ data: {} }) }));
+vi.mock("@/hooks/useParametriCostoPersonale", () => ({ useParametriCostoPersonale: () => ({ data: {}, isSuccess: true }) }));
 const employee = { id: "e1", user_id: "u1", first_name: "Mario", last_name: "Rossi", costo_orario: 30 };
 const ledger = { id: "r1", employee_id: "e1", employee, hours_worked: 4, total_cost: 100, cost_preventivo: 120, hourly_rate: 25 };
 const query = (data: unknown[], refetch: unknown) => ({ data, refetch, isPending: false, isFetching: false, isError: false });
@@ -22,6 +24,20 @@ const view = () => render(<MemoryRouter><OrderLaborEconomics orderId="order" /><
 afterEach(cleanup);
 beforeEach(() => { vi.clearAllMocks(); mocks.admin.isAdmin = false; mocks.cedolini.mockReturnValue({ data: undefined, isError: false, refetch: vi.fn() }); mocks.read.mockReturnValue(state()); });
 describe("Manodopera in Fatture e costi", () => {
+  it("lascia i costi in lettura e raggruppa le ore da pianificare per lavorazione", () => {
+    const riga = { ...ledger, cost_preventivo: null as number | null, phase_id: "f", fase: { name: "Posa" } } as const;
+    mocks.read.mockReturnValue({ ...state(), employees: { ...query([riga, { ...riga, id: "r2", phase_id: null }], vi.fn()), isSuccess: true } });
+    view();
+    expect(screen.queryByLabelText("Ore previste")).toBeNull();
+    expect(screen.getByText("Budget nelle lavorazioni")).toBeVisible();
+    render(<QueryClientProvider client={new QueryClient()}>
+      <OrePrevisteLavorazioni orderId="order" ids={["r1", "r2"]} aperto cambia={vi.fn()} />
+    </QueryClientProvider>);
+    const pannello = within(screen.getByRole("dialog"));
+    expect(pannello.getByText("Posa")).toBeVisible();
+    expect(pannello.getByText("Ore generali della commessa")).toBeVisible();
+    expect(pannello.getAllByLabelText("Ore previste")).toHaveLength(2);
+  });
   it("collega il confronto HR alla stessa commessa, mantenendo isolato il relativo pannello", () => {
     view();
     expect(screen.getByTestId("confronto-ore-fatturabili")).toHaveAttribute("data-order-id", "order");

@@ -19,7 +19,7 @@ export function SpazioArchiviazioneCard({ compatta = false }: { compatta?: boole
   const t = useT();
   const { data, isLoading, error } = useSpazioArchiviazione();
 
-  if (error) return null;
+  if (error || (!isLoading && !data)) return null;
 
   const limiteByte = data?.limite_mb != null && data.limite_mb > 0 ? data.limite_mb * 1024 * 1024 : null;
   const quota = data && limiteByte ? Math.min(1, data.byte_usati / limiteByte) : 0;

@@ -510,7 +510,7 @@ export function TabDashboard({ anno }: Props) {
   ];
   const inCorso = fonti.some(({ q }) => q.isFetching || q.isLoading);
   const parziale = hasPartialDataError || fonti.some(({ q }) => q.isError);
-  const statoFonti = inCorso ? t("Aggiornamento in corso") : parziale ? t("Dati parziali")
+  const statoFonti = fonti.some(({ q }) => q.isLoading) ? t("Aggiornamento in corso") : parziale ? t("Dati parziali")
     : daVerificare ? t("Dati da riconciliare.") : t("Fonti caricate");
 
   // MP-DIR-001 Fase 2.1 — Empty state quando la company ha la feature attiva
@@ -908,7 +908,7 @@ export function TabDashboard({ anno }: Props) {
               <div key={f.nome} className="flex flex-wrap items-center justify-between gap-2 border-t py-2">
                 <Link className="hover:underline" to={`/azienda/controllo-gestione/${f.pagina}`}>{f.nome}</Link>
                 <span className="text-muted-foreground">
-                  {f.q.isFetching || f.q.isLoading || ("isPending" in f.q && f.q.isPending) ? t("Aggiornamento in corso")
+                  {f.q.isLoading || ("isPending" in f.q && f.q.isPending) ? t("Aggiornamento in corso")
                     : f.q.isError ? t("Non disponibile")
                     : "parziale" in f && f.parziale ? t("Dati parziali")
                     : "verifica" in f && f.verifica ? t("Dati da riconciliare.") : ""}

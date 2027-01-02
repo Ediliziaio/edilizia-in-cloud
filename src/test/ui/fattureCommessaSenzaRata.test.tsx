@@ -1,5 +1,6 @@
+import { statoLetturaConto } from "@/lib/orders/statoLetturaConto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useFattureByOrdine } from "@/hooks/billing/useFatturaOrdineLink";
@@ -223,4 +224,31 @@ it('riesamina una commessa già aperta quando i documenti cambiano e nasconde i 
  await waitFor(() => expect(result.current.isError).toBe(true));
  expect(result.current.isSuccess).toBe(false);
  expect(result.current.error?.message).toContain('sovrapposti');
+});
+
+it("il controllo periodico delle fatture non sospende il conto già letto", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  vi.useFakeTimers();
+  const { unmount } = apri(client);
+  const leggi = () => statoLetturaConto(client, "commessa-demo", "azienda-demo");
+  const stati = new Set<string>();
+  const stop = client.getQueryCache().subscribe(() => stati.add(leggi()));
+  try {
+    expect(leggi()).toBe("attesa");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(leggi()).toBe("pronto");
+    stati.clear();
+    const prima = stato.chiamate.length;
+    await act(async () => { await vi.advanceTimersByTimeAsync(45_000); });
+    expect(stato.chiamate.length - prima).toBe(3);
+    expect([...stati]).toEqual(["pronto"]);
+    await client.invalidateQueries({ queryKey: ["ordine-fatture"] });
+    expect(stati.has("attesa")).toBe(true);
+    expect(leggi()).toBe("pronto");
+  } finally {
+    stop();
+    unmount();
+    client.clear();
+    vi.useRealTimers();
+  }
 });

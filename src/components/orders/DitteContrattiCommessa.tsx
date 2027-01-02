@@ -12,6 +12,7 @@ import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
  * Il contratto nasce in bozza: firma, SAL e pagamenti restano nella scheda del
  * subappaltatore, dove c'erano già.
  */
+import { COLONNA_SCHEDA_DITTA, nomeDittaSquadra } from "@/lib/subappaltatori/nomeDitta";
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -125,7 +126,7 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
       const [fasi, assegnazioni, ditte, storico, varianti, contratti, schede, sottofasi, anagrafiche] = await Promise.all([
         db.from("order_work_phases").select("id, name, position, start_date, end_date").eq("order_id", orderId).eq("company_id", companyId).order("position"),
         db.from("order_external_teams").select("id, external_team_id, phase_id, cost_preventivo, vat_rate, costo_origine").eq("order_id", orderId),
-        db.from("external_teams").select("id, name, vat_rate, subappaltatore_id, kind, is_active").eq("company_id", companyId).order("name"),
+        db.from("external_teams").select(`id, name, vat_rate, subappaltatore_id, kind, is_active, ${COLONNA_SCHEDA_DITTA}`).eq("company_id", companyId).order("name"),
         // Le fasi date alle ditte nelle altre commesse: chi fa sempre quel lavoro.
         db.from("order_external_teams").select("external_team_id, fase:order_work_phases(name), ordine:orders!inner(company_id)")
           .eq("ordine.company_id", companyId).neq("order_id", orderId).not("phase_id", "is", null).limit(3000),
@@ -142,7 +143,7 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
         sottofasi: ((sottofasi.data ?? []) as Array<{ sottofasi: SottofaseLavoro[] | null }>).flatMap((f) => f.sottofasi ?? []),
         fasi: (fasi.data ?? []) as Fase[],
         assegnazioni: (assegnazioni.data ?? []) as Assegnazione[],
-        ditte: ((ditte.data ?? []) as Array<Ditta & { kind: string }>).filter((d) => d.kind !== "interna"),
+        ditte: ((ditte.data ?? []) as Array<Ditta & { kind: string }>).filter((d) => d.kind !== "interna").map((d) => ({ ...d, name: nomeDittaSquadra(d) ?? d.name })),
         storico: ((storico.data ?? []) as Array<{ external_team_id: string | null; fase: { name: string } | null }>)
           .filter((s) => s.external_team_id && s.fase?.name)
           .map((s) => ({ external_team_id: s.external_team_id!, fase: s.fase!.name })) as FaseStorica[],
@@ -646,13 +647,13 @@ function ContrattoDitta({ orderId, companyId, ditta, elenco, periodo, nomiFasi, 
   const [bozzaElenco, setBozzaElenco] = useState<RigaElencoLavori[] | null>(null);
   const [varianteAperta, setVarianteAperta] = useState(false);
   // Misure e SAL dalla commessa (11/11/2026): prima solo dalla scheda della ditta.
-  const [misure, setMisure] = useState<{ id: string; order_id: string; numero_contratto: string | null; descrizione_lavori: string; importo_contrattuale: number; oneri_sicurezza: number; ritenuta_garanzia_pct: number; elenco_lavori?: unknown } | null>(null);
+  const [misure, setMisure] = useState<{ id: string; order_id: string; numero_contratto: string | null; descrizione_lavori: string; importo_contrattuale: number; oneri_sicurezza: number; ritenuta_garanzia_pct: number; elenco_lavori?: unknown; stato?: string; firmato_il?: string | null; senza_documento?: boolean | null } | null>(null);
   const [verbale, setVerbale] = useState<SALSubappaltatore | null>(null);
   const apriMisure = useMutation({
     mutationFn: async () => {
       if (!contratto) return null;
       const { data, error } = await db.from("contratti_subappalto")
-        .select("id, order_id, numero_contratto, descrizione_lavori, importo_contrattuale, oneri_sicurezza, ritenuta_garanzia_pct, elenco_lavori")
+        .select("id, order_id, numero_contratto, descrizione_lavori, importo_contrattuale, oneri_sicurezza, ritenuta_garanzia_pct, elenco_lavori, stato, firmato_il, senza_documento")
         .eq("id", contratto.id).eq("company_id", companyId).single();
       if (error) throw error;
       return { ...data, importo_contrattuale: Number(data.importo_contrattuale) || 0, oneri_sicurezza: Number(data.oneri_sicurezza) || 0, ritenuta_garanzia_pct: Number(data.ritenuta_garanzia_pct) || 0 };

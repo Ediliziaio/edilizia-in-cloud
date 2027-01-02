@@ -29,7 +29,7 @@ export default function AnagraficaDetail() {
   const telefono = useIsMobile();
   const { id } = useParams();
   const navigate = useNavigate();
-  const { data: rawData, isLoading } = useAnagraficaNative(id);
+  const { data: rawData, isLoading, isEnabled, refetch } = useAnagraficaNative(id);
   const anagrafica = rawData as unknown as AnagraficaNative | null;
 
   const { documenti, movimenti, errore, riprova } = useStoricoAnagrafica(id);
@@ -44,7 +44,14 @@ export default function AnagraficaDetail() {
   const anaPa = (rawData as { tipo_cliente?: string } | undefined)?.tipo_cliente === "PA";
   const { tutti: uffici } = useUfficiPa(anaPa ? id : null);
 
-  if (isLoading || !anagrafica) {
+  if (!anagrafica && !isLoading) {
+    return <div role="alert" className="space-y-3 p-6 text-center">
+      <p>{t("Anagrafica non disponibile")}</p>
+      {id && isEnabled && <Button variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button>}
+    </div>;
+  }
+
+  if (!anagrafica) {
     return (
       <div className="flex items-center justify-center h-96">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />

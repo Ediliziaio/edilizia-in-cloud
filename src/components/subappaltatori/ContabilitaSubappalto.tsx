@@ -24,6 +24,10 @@ import type {
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 
+/** Telefono: pulsanti su due colonne, il principale in basso a destra (da solo, a tutta larghezza). */
+const AZIONI_FINESTRA = "max-sm:grid max-sm:grid-cols-2 sm:justify-between";
+const GRUPPO_AZIONI = "flex flex-wrap gap-2 max-sm:contents max-sm:[&>*:last-child:nth-child(even)]:col-span-2";
+
 const statiSAL: Record<StatoSALSub, string> = {
   ricevuto: "Ricevuto",
   verificato: "Verificato",
@@ -151,6 +155,8 @@ export function SALContabilita({
   contratto,
   canWrite,
   approvazioneInCorso,
+  contrattoInBozza = false,
+  onApriContratto,
   onVerbale,
   onApprova,
   onContesta,
@@ -160,6 +166,9 @@ export function SALContabilita({
   contratto: string;
   canWrite: boolean;
   approvazioneInCorso: boolean;
+  /** Contratto in bozza e non firmato: il SAL si legge e si contesta, ma non si approva. */
+  contrattoInBozza?: boolean;
+  onApriContratto?: () => void;
   onVerbale: (sal: SALSubappaltatore) => void;
   onApprova: (sal: SALSubappaltatore) => void;
   onContesta: (sal: SALSubappaltatore) => void;
@@ -277,6 +286,7 @@ export function SALContabilita({
             event.preventDefault();
             apertura.current?.focus();
           }}
+          struttura="contenuta"
           className="flex max-h-[90dvh] max-w-2xl flex-col gap-0 overflow-hidden p-0"
         >
           <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
@@ -292,7 +302,12 @@ export function SALContabilita({
                   <div className="flex flex-wrap items-center gap-2"><Stato stato={corrente.stato}>{t(nomeStato(corrente))}</Stato>{corrente.origine&&<span className="text-sm text-muted-foreground">{t(originiSAL[corrente.origine])}</span>}</div>
                   {corrente.stato!=="contestato"&&<strong className="text-sm tabular-nums">{t("Da pagare")} · {euroSub(residuoSal(corrente))}</strong>}
                 </div>
-                {corrente.stato==="ricevuto"&&<p className="text-sm">{t("Controlla importi, note e verbale. Puoi approvare il SAL oppure contestarlo indicando il motivo.")}</p>}
+                {corrente.stato==="ricevuto"&&(contrattoInBozza
+                  ? <div role="note" id="sal-contratto-in-bozza" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                      <p className="min-w-0 flex-1 basis-56">{t("Il contratto con la ditta è ancora in bozza: fallo firmare, poi approva il SAL.")}</p>
+                      {onApriContratto&&<Button size="sm" variant="outline" onClick={onApriContratto}>{t("Apri contratto")}</Button>}
+                    </div>
+                  : <p className="text-sm">{t("Controlla importi, note e verbale. Puoi approvare il SAL oppure contestarlo indicando il motivo.")}</p>)}
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Importo
                     titolo={t("Lordo")}
@@ -343,11 +358,11 @@ export function SALContabilita({
                   </section>
                 )}
               </div>
-              <DialogFooter className="flex-wrap gap-2 border-t bg-background p-4 sm:justify-between">
+              <DialogFooter className={AZIONI_FINESTRA}>
                 <Button variant="outline" onClick={() => setSelezionato(null)}>
                   {t("Torna ai SAL")}
                 </Button>
-                <div className="flex flex-wrap gap-2">
+                <div className={GRUPPO_AZIONI}>
                   <Button variant="outline" onClick={() => onVerbale(corrente)}>
                     <FileText className="mr-2 h-4 w-4" />
                     {t("Verbale e allegati")}
@@ -361,7 +376,8 @@ export function SALContabilita({
                         {t("Contesta")}
                       </Button>
                       <Button
-                        disabled={approvazioneInCorso}
+                        disabled={approvazioneInCorso || contrattoInBozza}
+                        aria-describedby={contrattoInBozza ? "sal-contratto-in-bozza" : undefined}
                         onClick={() => onApprova(corrente)}
                       >
                         {approvazioneInCorso ? t("Verifica…") : t("Approva SAL")}
@@ -522,6 +538,7 @@ export function RitenuteContabilita({
             event.preventDefault();
             apertura.current?.focus();
           }}
+          struttura="contenuta"
           className="flex max-h-[90dvh] max-w-xl flex-col gap-0 overflow-hidden p-0"
         >
           <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
@@ -580,11 +597,11 @@ export function RitenuteContabilita({
                   {t("Lo svincolo richiede la verifica dei presupposti e un riferimento documentale. La data prevista non autorizza lo svincolo e non registra un pagamento.")}
                 </p>
               </div>
-              <DialogFooter className="flex-wrap gap-2 border-t p-4 sm:justify-between">
+              <DialogFooter className={AZIONI_FINESTRA}>
                 <Button variant="outline" onClick={() => setSelezionato(null)}>
                   {t("Torna alle ritenute")}
                 </Button>
-                <div className="flex flex-wrap gap-2">
+                <div className={GRUPPO_AZIONI}>
                   {salCollegato && (
                     <Button
                       variant="outline"

@@ -38,6 +38,8 @@ export async function condizioniAcquisto(companyId: string, dati: DatiAutomatici
 /** Le condizioni di QUESTO ordine o richiesta d'offerta; rapportini, trasporti e rendiconti non ne hanno. */
 export async function condizioniDellOrdine(d: DocumentoOperativo, a: AziendaDocumento): Promise<string | null> {
   if (!["materiali", "richiesta", "servizi"].includes(d.tipo)) return null;
+  // La richiesta d'offerta a una ditta per dei lavori non compra merce: le condizioni stanno nel contratto di subappalto.
+  if (d.tipo === "richiesta" && d.riguardaLavori) return null;
   return condizioniAcquisto(a.id, {
     quote: { quote_number: d.numero, created_at: d.data ?? undefined, indirizzo_lavori: d.indirizzoCantiere ?? d.luogo ?? undefined },
     company: a as unknown as Record<string, unknown>,

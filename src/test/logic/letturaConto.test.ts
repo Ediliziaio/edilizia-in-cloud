@@ -85,3 +85,22 @@ it("limita la simulazione alle demo e al pilota e ne consente il ripristino", ()
   expect(consumiInProva("c","c")).toBe(true);
   expect(consumiInProva("altra","c")).toBe(false);
 });
+
+it("lo stato di invio allo SDI non blocca il conto neanche se il servizio è in errore", async () => {
+  const client = new QueryClient();
+  const leggi = () => statoLetturaConto(client, "o", "c");
+  const observer = new QueryObserver(client, {
+    queryKey: ["ordine-fatture", "o", "c", "trasmissione", ["f"], false],
+    retry: false, queryFn: async () => { throw new Error("SDI"); },
+  });
+  const stop = observer.subscribe(() => {});
+  try {
+    expect(leggi()).toBe("pronto");
+    const esito = await observer.refetch();
+    expect(esito.isError).toBe(true);
+    expect(leggi()).toBe("pronto");
+  } finally {
+    stop();
+    client.clear();
+  }
+});

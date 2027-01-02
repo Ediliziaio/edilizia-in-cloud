@@ -1,3 +1,4 @@
+import { ScattoGuidato } from "./ScattoGuidato";
 // ============================================================================
 // DDTAttachmentUploader — Zona drag-drop + camera mobile + file picker
 // ----------------------------------------------------------------------------
@@ -83,7 +84,7 @@ export function DDTAttachmentUploader({
   const limiteMB = Number.isFinite(maxSizeMB) && maxSizeMB > 0 ? maxSizeMB : DEFAULT_MAX_SIZE_MB;
 
   const validateAndSubmit = useCallback(
-    (files: FileList | null) => {
+    (files: FileList | File[] | null) => {
       if (!files || files.length === 0) return;
       if (isUploading) { setRejected([t("Attendi la fine del caricamento prima di aggiungere altri file.")]); return; }
       const valid: { file: File; kind: DDTAttachmentKind }[] = [];
@@ -246,6 +247,7 @@ export function DDTAttachmentUploader({
               compact && "mt-0",
             )}
           >
+            {defaultKind === "ddt" && !compact && <ScattoGuidato disabled={isUploading} acquisisci={file => validateAndSubmit([file])} />}
             {/* Camera (prioritario su mobile) */}
             <Button
               type="button"
