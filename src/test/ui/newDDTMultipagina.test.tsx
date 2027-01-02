@@ -58,7 +58,13 @@ it.each([false, true])("la data AI riempie il default e rispetta la modifica man
   let resolve!: (r: Risposta) => void;
   m.invoke.mockImplementationOnce(() => new Promise<Risposta>(r => {resolve = r;}));
   apri(); await waitFor(() => expect(m.invoke).toHaveBeenCalledOnce());
-  if (manuale) fireEvent.change(screen.getByLabelText("Data manuale"), {target: {value: "2027-01-02"}});
+  if (manuale) {
+    const campo = screen.getByLabelText<HTMLInputElement>("Data manuale");
+    // Il 2 gennaio 2027 il valore iniziale coincide con quello scelto.
+    // Una modifica intermedia garantisce un vero onChange anche quel giorno.
+    fireEvent.change(campo, { target: { value: "2027-01-01" } });
+    fireEvent.change(campo, { target: { value: "2027-01-02" } });
+  }
   await act(async () => resolve({data: {success: true, ddt: {intestazione: {numero_ddt: "OK", data_ddt: "2026-11-10"}}}, error: null}));
   expect(screen.getByLabelText("Data manuale")).toHaveValue(manuale ? "2027-01-02" : "2026-11-10");
 });

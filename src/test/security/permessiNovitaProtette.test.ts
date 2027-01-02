@@ -151,6 +151,40 @@ function migrazioniNuove(): { nome: string; testo: string; codice: string }[] {
 // Le tabelle hanno regole specifiche. Riconoscerle solo se la
 // migrazione definisce esattamente il perimetro di lettura previsto.
 function verificaRegolaEsplicita(nome: string, testo: string): boolean {
+  if (nome === "portal_course_spunte") {
+    // Il corso può essere aziendale, ma la spunta è personale anche fra colleghi.
+    const sql = senzaCommenti(testo).toLowerCase().replace(/\s+/g, " ");
+    const tabella = "public.portal_course_spunte";
+    const proprie = "user_id = (select auth.uid()) and public.user_can_access_company(company_id)";
+    const attivo = "not (select public.utente_bloccato())";
+    expect(sql).toContain("alter table " + tabella + " enable row level security;");
+    expect(sql).toContain("revoke all on " + tabella + " from public, anon;");
+    expect(sql.match(/create policy [^;]+;/g)).toEqual([
+      `create policy spunte_corsi_mie on ${tabella} for all to authenticated using (${proprie}) with check (${proprie});`,
+      `create policy blocco_utente_bloccato on ${tabella} as restrictive for all to authenticated using (${attivo}) with check (${attivo});`,
+    ]);
+    expect(sql.match(/grant [^;]+;/g)).toEqual([
+      `grant select, insert, update, delete on ${tabella} to authenticated;`,
+      `grant all on ${tabella} to service_role;`,
+    ]);
+    return true;
+  }
+  if (nome === "centralino_prese") {
+    const sql = senzaCommenti(testo).toLowerCase().replace(/\s+/g, " ");
+    const tabella = "public.centralino_prese";
+    expect(sql).toContain("alter table " + tabella + " enable row level security;");
+    expect(sql).toContain("revoke all on " + tabella + " from public,anon,authenticated;");
+    expect((sql.match(/grant [^;]+;/g) ?? []).filter(g => g.includes(tabella))).toEqual([
+      "grant select,insert,delete on " + tabella + " to authenticated;",
+    ]);
+    expect((sql.match(/create policy [^;]+;/g) ?? []).filter(p => p.includes(tabella))).toEqual([
+      "create policy prenota_contatto on " + tabella + " for all to authenticated " +
+      "using (operatore=auth.uid()) with check (operatore=auth.uid() and scadenza<=now()+interval '15 minutes' " +
+      "and not public.utente_bloccato() and not public.utente_sola_lettura(company_id) and exists(select 1 from public.marketing_contacts m " +
+      "where m.id=centralino_prese.contact_id and m.company_id=centralino_prese.company_id));",
+    ]);
+    return true;
+  }
   const policies = new Map<string, string[]>([
     ["admin_client_owner_audit", []],
     ["admin_client_owners", [
@@ -228,6 +262,7 @@ describe("le novità nascono con un permesso", () => {
         // anziché cercare un permesso applicativo su un oggetto senza accesso diretto.
         const tabellaInterna = "public." + m[1].toLowerCase();
         if (["wa_care_block","wa_care_inbox","distyra_renewals","distyra_arricchimenti","company_openwa_team","company_openwa_marks",
+             "planimetria_clip_cinema","centralino_tratte","guide_domande","magazzino_conte","magazzino_conte_righe",
              "wa_personale_accessi","wa_personale_avvisi","paghe_prospetti","free_signup_audit",
              "ordine_margine_storico","pedaggi_movimenti","pedaggi_apparati","gps_connessioni","gps_soste",
              "google_drive_connessioni","google_drive_elementi","unita_affitti",
@@ -249,6 +284,10 @@ describe("le novità nascono con un permesso", () => {
           for (const sql of istruzioni) {
             // Una funzione può chiamarsi come la tabella (unita_affitti_leggi): dare la funzione non apre la tabella.
             if (!sql.startsWith("grant ") || sql.startsWith("grant execute on function ") || !sql.includes(tabellaInterna)) continue;
+            if (m[1] === "magazzino_conte" || m[1] === "magazzino_conte_righe") {
+              expect(sql).toBe("grant all on public.magazzino_conte,public.magazzino_conte_righe to service_role");
+              continue;
+            }
             expect(sql).toMatch(/^grant (select|insert|update|delete)(,(select|insert|update|delete))* on (table )?[\w.,]+ to service_role$/);
           }
           continue;
