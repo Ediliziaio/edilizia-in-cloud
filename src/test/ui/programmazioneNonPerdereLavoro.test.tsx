@@ -381,12 +381,14 @@ describe("la giornata salvata non si riesce a leggere", () => {
 /** «Programma turni» nella scheda commessa scrive nella stessa giornata, con lo stesso salvataggio. */
 describe("anche i turni messi dalla scheda commessa", () => {
   async function aggiungiTurno() {
+    Element.prototype.scrollIntoView ??= vi.fn();
     finto.righe.manodopera_persone = [{ id: "marco", nome: "Marco", cognome: "Bianchi", operaio: true }];
     render(<TurniLavorazione orderId="tigli" faseId="posa" titolo="Posa" lavorativo={() => true} />, { wrapper });
     fireEvent.click(screen.getByRole("button", { name: /Programma turni/ }));
     fireEvent.change(screen.getByLabelText("Giorno del turno"), { target: { value: G } });
     fireEvent.click(await screen.findByRole("button", { name: "Continua con questa proposta" }));
-    fireEvent.change(screen.getByLabelText("Operaio del turno"), { target: { value: "marco" } });
+    fireEvent.keyDown(screen.getByRole("combobox",{ name:"Operaio del turno" }), {key:"ArrowDown"});
+    fireEvent.click(await screen.findByRole("option",{ name:/Marco Bianchi/ }));
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi alla bozza" }));
   }
   const turno = () => riga(G)?.interventi.find((i) => i.faseId === "posa");

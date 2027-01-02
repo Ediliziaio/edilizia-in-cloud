@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { SettimanaSquadra } from "./SettimanaSquadra";
 import { useState } from "react";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -70,16 +71,16 @@ function Giorno({data,orderId,faseId,titolo,lavorativo,completata}:Props & {data
     <legend className="font-medium">{titolo}</legend>
     {righe.map(r=><div key={r.id} className="flex flex-wrap items-center gap-2 border-b py-2">
       {r.inizio||t("In giornata")} {r.fine&&"– "+r.fine}
-      {r.persone.map(id=><label key={id}>{nome(id)} {r.capoId!==id && !r.richiede?.length && <select className={campi} value="" onChange={e=>{
+      {r.persone.map(id=><label key={id}>{nome(id)} {r.capoId!==id && !r.richiede?.length && <UniformSelect disabled={busy} aria-label={t("Sostituisci per questo giorno") + " · " + nome(id)} className={campi} value="" onChange={e=>{
         const nuovo=e.target.value;
         if(!disponibile(nuovo,r,r.id)||r.persone.includes(nuovo))return;
         d.cambia(base=>({...base,interventi:base.interventi.map(i=>i.id===r.id?{...i,persone:i.persone.map(v=>v===id?nuovo:v)}:i)}));
-      }}><option value="">{t("Sostituisci per questo giorno")}</option>{persone.filter(x=>!r.persone.includes(x.id)&&disponibile(x.id,r,r.id)).map(x=><option key={x.id} value={x.id}>{nome(x.id)}</option>)}</select>}</label>)}
+      }}><option value="">{t("Sostituisci per questo giorno")}</option>{persone.filter(x=>!r.persone.includes(x.id)&&disponibile(x.id,r,r.id)).map(x=><option key={x.id} value={x.id}>{nome(x.id)}</option>)}</UniformSelect>}</label>)}
     </div>)}
     <div className="flex flex-wrap items-center gap-2">
-      <select aria-label={t("Operaio del turno")} className={campi} value={persona} onChange={e=>scegli(e.target.value)}><option value="">{t("Scegli operaio")}</option>{opzioni({inizio,fine})}
+      <UniformSelect disabled={busy} aria-label={t("Operaio del turno")} className={campi} value={persona} onChange={e=>scegli(e.target.value)}><option value="">{t("Scegli operaio")}</option>{opzioni({inizio,fine})}
         {d.squadre?.map(x=><option key={x.id} value={"team-"+x.id}>{t("Squadra")} · {x.nome}</option>)}
-      </select>
+      </UniformSelect>
       <input type="time" aria-label={t("Inizio turno")} className={campi} value={inizio} onChange={e=>da(e.target.value)}/>
       <input type="time" aria-label={t("Fine turno")} className={campi} value={fine} onChange={e=>a(e.target.value)}/>
       <Button type="button" size="sm" variant="outline" className="h-8" disabled={!inizio||!fine||fine<=inizio||!gruppo.length||bloccati.length>0} onClick={()=>{
