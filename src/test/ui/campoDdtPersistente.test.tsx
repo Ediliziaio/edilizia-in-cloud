@@ -393,3 +393,20 @@ it("prepara le pagine condivise in ordine senza inviare la bolla", async () => {
   expect(screen.getByText("2. retro.jpg")).toBeVisible();
   expect(m.enqueue).not.toHaveBeenCalled();
 });
+
+it.each(["CAMERA_DENIED","SCAN_FAILED","UNAVAILABLE"])("scanner nativo %s: offre fotocamera e archivio senza perdere pagine", async codice => {
+  const scanner = await import("@/lib/mobile/scannerBolle");
+  const disponibile = vi.spyOn(scanner, "scannerBolleDisponibile").mockReturnValue(true);
+  const avvia = vi.spyOn(scanner, "scansionaBolla").mockRejectedValue({ code: codice });
+  try {
+    apri();
+    const foto = new File(["pagina"], "prima.jpg", {type:"image/jpeg"});
+    changeFormControl(screen.getByLabelText("Scegli le pagine della bolla"), {target:{files:[foto]}});
+    await screen.findByText("1. prima.jpg");
+    fireEvent.click(screen.getByRole("button", {name:"Altre pagine"}));
+    expect(await screen.findByRole("button", {name:"Altra foto"})).toBeEnabled();
+    expect(screen.getByRole("button", {name:"Foto o PDF"})).toBeEnabled();
+    expect(screen.getByText("1. prima.jpg")).toBeVisible();
+    expect(m.enqueue).not.toHaveBeenCalled();
+  } finally { disponibile.mockRestore(); avvia.mockRestore(); }
+});

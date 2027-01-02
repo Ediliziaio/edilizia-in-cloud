@@ -278,7 +278,8 @@ export function CampoDDTEditor({ companyId, cantiereFisso, condivisi }: { condiv
         });
       });
     } catch (errore) {
-      if ((errore as { code?: string } | null)?.code === "UNAVAILABLE") setScannerFuoriUso(true);
+      const codice = (errore as { code?: string } | null)?.code;
+      if (codice === "UNAVAILABLE" || codice === "SCAN_FAILED" || codice === "CAMERA_DENIED") setScannerFuoriUso(true);
       const messaggio = typeof errore === "object" && errore !== null && "message" in errore && typeof errore.message === "string"
         ? errore.message
         : t("Scanner non disponibile. Riprova, o scegli Foto o PDF.");
@@ -593,7 +594,7 @@ export function CampoDDTEditor({ companyId, cantiereFisso, condivisi }: { condiv
         <input
           ref={camera}
           type="file"
-          accept="image/*,.heic,.heif"
+          accept="image/*"
           capture="environment"
           hidden
           aria-label={t("Fotografa la bolla")}

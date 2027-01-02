@@ -61,3 +61,11 @@ python3 scripts/scanner/benchmark.py /percorso/cartella
 - Prima della diffusione verificare su dispositivi fisici PWA già installata e installazione nuova, uscita e rientro, file da WhatsApp e da File, foto lunghe, HEIC, pieghe, scontrini termici sbiaditi e assenza di rete. Controllare che manchino scritture prima della conferma. Usare un numero e un’azienda di prova per il percorso WhatsApp effettivo.
 - Misurare su documenti autorizzati gli errori su importo, data, esercente, righe e unità con e senza correzione, ritagli incompleti, tempo e costo. Bloccare l’estensione in caso di tagli o peggioramento. Per fatture e preventivi predisporre anteprima e verifica dei permessi specifici prima di proporre la destinazione. Nessuna registrazione contabile automatica.
 - Per ritirare la condivisione rimuovere prima il target dal manifest, mantenendo il ricevitore durante l’aggiornamento delle installazioni. Le funzioni Galleria e fotocamera restano indipendenti.
+
+### Collaudo della fotocamera mobile
+
+Dopo la build eseguire `node scripts/prova-fotocamera-mobile.mjs`. La prova monta i componenti React con i fogli di stile compilati. Fornisce a Chromium e WebKit un video sintetico da canvas al posto della fotocamera fisica. Salva le schermate in `work/prova-fotocamera` o nella cartella indicata da `SCANNER_SCREENSHOTS`. Nessun accesso a webcam, microfono, API OCR o azienda.
+
+Verificare che «Scatta foto» apra il selettore singolo con fotocamera posteriore richiesta e «Galleria» permetta più pagine per le bolle. Lo scatto guidato richiede cinque campioni stabili del video. «Scatta ora» permette di acquisire anche un foglio dai bordi incerti. All’anteprima la fotocamera è già spenta. «Rifai» riavvia la ripresa, «Usa foto» passa una sola immagine al modulo. Il rientro dopo una sospensione richiede un tocco su «Riprova».
+
+Completare il controllo fisico con un iPhone e un Android. Provare Safari, Chrome e app installata, consentire e negare i permessi, passare a WhatsApp durante la ripresa, ruotare il telefono, ripetere una foto e annullare il selettore. Controllare orientamento, nitidezza del totale e spegnimento della fotocamera. Alla chiusura senza conferma verificare che gli allegati precedenti siano ancora presenti.
