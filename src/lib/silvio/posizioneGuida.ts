@@ -29,3 +29,11 @@ export function posizioneGuida(box: DOMRect | undefined, width: number, height: 
       top: sopra ? box.top-30 : box.bottom+14} : undefined,
   };
 }
+
+// Su elenchi molto alti lascia spazio alla scheda senza coprire la parte indicata.
+export function areaLuce(r: DOMRect, width: number, height: number) {
+  if (r.height <= height * 0.55 || r.left >= 400 || width - r.right >= 400 ||
+      r.bottom <= 0 || r.top >= height) return r;
+  const top = Math.max(0, r.top);
+  return new DOMRect(r.left, top, r.width, Math.min(120, r.bottom - top));
+}

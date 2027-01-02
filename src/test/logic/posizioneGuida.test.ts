@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { posizioneGuida } from "@/lib/silvio/posizioneGuida";
+import { areaLuce, posizioneGuida } from "@/lib/silvio/posizioneGuida";
 
 it("lascia disponibili il campo e il menu a discesa su entrambi i lati", () => {
   const cliente = new DOMRect(90, 275, 610, 80);
@@ -18,4 +18,12 @@ it("su telefono rispetta la barra inferiore e si sposta sopra i campi bassi", ()
 
 it("non punta a un campo fuori schermo", () => {
   expect(posizioneGuida(new DOMRect(10, -300, 240, 40), 390, 840, 0).freccia).toBeUndefined();
+});
+
+it("lascia leggibile l’inizio di una sezione più alta dello schermo", () => {
+  const box = areaLuce(new DOMRect(12, -300, 366, 1350), 390, 844);
+  expect(box.top).toBe(0);
+  expect(Number(posizioneGuida(box, 390, 844, 72).scheda.top)).toBeGreaterThan(box.bottom);
+  const laterale = new DOMRect(12, 14, 420, 1200);
+  expect(areaLuce(laterale, 1240, 900)).toBe(laterale);
 });

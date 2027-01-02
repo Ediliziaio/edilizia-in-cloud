@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
-import { posizioneGuida } from "@/lib/silvio/posizioneGuida";
+import { areaLuce, posizioneGuida } from "@/lib/silvio/posizioneGuida";
 import { LuceGuida } from "./LuceGuida";
 import { SceltaPercorso } from "./SceltaPercorso";
 import { campiDaCorreggere } from "@/lib/silvio/contestoVisivo";
@@ -171,9 +171,9 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
       ospita(el?.closest<HTMLElement>('[role=dialog]') ?? document.querySelector<HTMLElement>('[role=dialog][data-state=open]'));
       if (el && centrato !== el) {
         centrato = el;
-        el.scrollIntoView?.({ block: "center", behavior: "instant" });
+        el.scrollIntoView?.({ block: el.getBoundingClientRect().height > innerHeight * 0.55 ? "start" : "center", behavior: "instant" });
       }
-      const r = el?.getBoundingClientRect();
+      const r = el && areaLuce(el.getBoundingClientRect(), innerWidth, innerHeight);
       misura(old => old?.x === r?.x && old?.y === r?.y && old?.width === r?.width && old?.height === r?.height ? old : r);
     };
     // Il menu del campo ha la precedenza, soprattutto quando occupa lo schermo del telefono.
@@ -310,7 +310,7 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
     const testata = sede && !confronto && !/\/sopralluoghi\/[^/]+\/firma\/?$|\/planimetrie\/[^/]+\/modifica\/?$/.test(pagina)
       ? sede : null;
     const avvio = <div data-silvio-ui data-silvio-navigazione={navigazione}
-      className={testata ? "relative flex" : "flex fixed right-3 z-30 rounded-full bg-background shadow-sm max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] md:top-16"}>
+      className={testata ? "relative flex" : "flex fixed right-3 z-40 rounded-full bg-background shadow-sm max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] md:top-16"}>
       <SceltaPercorso titolo={percorso?.titolo} dedicato={dedicati?.[0]?.[0]} trova={trova}
         avvia={avvia} guide={guide} risorse={risorse} />
     </div>;

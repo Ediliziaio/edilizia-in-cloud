@@ -13,6 +13,8 @@ const gruppi = {
   titolo: "h1,h2,[role=heading]",
   ricerca: '[role=searchbox],input[type=search],[role=search],input[placeholder*="cerca" i],input[aria-label*="cerca" i]',
   schede: "[role=tablist]",
+  vista: '[role=group]:has(button[aria-pressed])',
+  espandi: 'details > summary,button[aria-expanded]:not([aria-haspopup],[role=combobox],[role=tab])',
   filtro: 'select,[role=combobox],button[aria-label^=Filtra i],button[aria-label^=Ordina i]',
   errore: "[aria-invalid=true]",
   campo: "input[type=text],input:not([type]),input[type=email],input[type=tel],input[type=url]",
@@ -27,7 +29,11 @@ const gruppi = {
 type Controllo = keyof typeof gruppi;
 
 export function utilizzabile(el: HTMLElement) {
-  if (!el.isConnected || el.closest('[hidden],[inert],[aria-hidden=true],:disabled,[aria-disabled=true],[data-silvio-ui],dialog,[role=dialog],[role=alertdialog],[data-private],[data-sensitive],[contenteditable=true],video,iframe')) return false;
+  // Chromium può restituire dimensioni anche per i figli di un details chiuso.
+  for (let d = el.parentElement?.closest("details:not([open])"); d; d = d.parentElement?.closest("details:not([open])")) {
+    if (!d.querySelector(":scope > summary")?.contains(el)) return false;
+  }
+  if (el.matches(".sr-only") || !el.isConnected || el.closest('[hidden],[inert],[aria-hidden=true],:disabled,[aria-disabled=true],[data-silvio-ui],dialog,[role=dialog],[role=alertdialog],[data-private],[data-sensitive],[contenteditable=true],video,iframe')) return false;
   if (el.matches('input[type=password],input[type=hidden],input[type=file],[autocomplete*=password],[autocomplete=one-time-code],[autocomplete^=cc-]')) return false;
   if (el.closest("form")?.querySelector('input[type=password],[autocomplete=one-time-code],[autocomplete^=cc-]')) return false;
   const r = el.getBoundingClientRect();
@@ -42,6 +48,8 @@ export function controlliPagina(p?: Percorso, ordine: readonly Controllo[] = [],
   const istruzioni: Record<Controllo,string> = {
     titolo: p?.obiettivo ?? "Qui trovi il titolo della sezione.",
     ricerca: "Cerca nell’elenco per restringere i risultati. Riferimento utile — " + criterio + ".",
+    vista: "Scegli una delle opzioni evidenziate. Il pulsante selezionato indica la scelta attiva.",
+    espandi: "Usa la freccia o il pulsante per aprire o richiudere i dettagli.",
     schede: "Cambia scheda per passare a un’altra vista. " + verifica,
     filtro: "Apri questo elenco e scegli tra le opzioni disponibili. Controlla " + criterio + ".",
     errore: "Correggi il campo segnalato. " + verifica,
@@ -60,6 +68,7 @@ export function controlliPagina(p?: Percorso, ordine: readonly Controllo[] = [],
   const presi = new Set<HTMLElement>();
   function disponibile(el: HTMLElement) {
     if (el.closest("aside,nav,footer,[role=navigation]") || !utilizzabile(el)) return false;
+    if (el.closest('[data-variant=destructive],button.bg-destructive,button.text-destructive')) return false;
     if (el.matches('input[type=submit],button[type=submit],button[type=reset],input[type=reset]')) return false;
     if (el instanceof HTMLButtonElement && el.form && el.type === "submit") return false;
     if (el.matches("button,a") && el.closest("[role=tablist],[role=toolbar]")) return false;
@@ -79,14 +88,22 @@ export function controlliPagina(p?: Percorso, ordine: readonly Controllo[] = [],
     if (passi.length >= 10) break;
     const selettore = gruppi[tipo];
     if (tipo === "comando" && passi.some(([, , target]) => target && !target.matches(gruppi.titolo))) continue;
-    const elementi = radice.querySelectorAll<HTMLElement>(selettore);
+    let elementi = radice.querySelectorAll<HTMLElement>(selettore);
+    if (tipo === "titolo" && !Array.from(elementi).some(disponibile)) {
+      elementi = radice.querySelectorAll<HTMLElement>("h3,[data-slot=card-title]");
+    }
+    // Un comando anonimo non deve nascondere le istruzioni dei campi noti.
+    let generico = false;
     for (const el of elementi) {
       if (!disponibile(el)) continue;
+      const specifica = istruzioneComando(el);
+      if (!specifica && generico) continue;
+      if (!specifica) generico = true;
       presi.add(el);
-      const passo: PassoVisivo = ["pagina", istruzioneComando(el) ?? istruzioni[tipo], el];
+      const passo: PassoVisivo = ["pagina", specifica ?? istruzioni[tipo], el];
       if (tipo === "titolo") passi.unshift(passo);
       else passi.push(passo);
-      if (!istruzioneComando(el) || passi.length >= 8) break;
+      if (passi.length >= 8 || (!specifica && tipo !== "campo" && tipo !== "data")) break;
     }
   }
   return passi;

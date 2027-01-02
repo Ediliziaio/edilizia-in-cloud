@@ -30,6 +30,26 @@ const istruzioni = new Map<string,string>([
   ["Cerca corso o procedura", "Digita parte del titolo e controlla i corsi disponibili."],
   ["Cerca azienda", "Cerca l’azienda e verifica la ragione sociale prima di aprirla."],
 ]);
+// Solo identificatori definiti dal gestionale. Non usare il contenuto dei campi.
+const campi = new Map([
+  ["firstName", "Inserisci il nome della persona. Scrivi il cognome nel campo separato."],
+  ["lastName", "Inserisci il cognome e verifica che corrisponda al nome indicato."],
+  ["businessName", "Riporta la denominazione completa dell’azienda o dell’ente."],
+  ["vatNumber", "Controlla la partita IVA sui documenti dell’azienda."],
+  ["fiscalCode", "Verifica il codice fiscale dell’intestatario prima di continuare."],
+  ["phone", "Indica il numero di telefono e controlla il prefisso."],
+  ["email", "Controlla l’indirizzo email, soprattutto la parte dopo la @."],
+  ["address", "Indica via e numero civico e verifica il comune."],
+  ["startDate", "Scegli il giorno di inizio del periodo."],
+  ["endDate", "Scegli il giorno finale e confrontalo con la data di inizio."],
+  ["quantity", "Inserisci la quantità nell’unità di misura indicata."],
+  ["amount", "Verifica l’importo e il separatore dei decimali."],
+  ["title", "Scegli un titolo breve che riconoscerai nell’elenco."],
+  ["description", "Descrivi in poche parole cosa riguarda questa voce."],
+  ["notes", "Aggiungi qui i dettagli utili che non trovano posto negli altri campi."],
+]);
+
 export function istruzioneComando(el: HTMLElement) {
-  return istruzioni.get(el.getAttribute("aria-label") ?? "");
+  return istruzioni.get(el.getAttribute("aria-label") ?? "")
+    ?? (el.matches("input,textarea") ? campi.get(el.id) : undefined);
 }

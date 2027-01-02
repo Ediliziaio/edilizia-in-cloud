@@ -98,3 +98,32 @@ it("verifica le destinazioni apribili dall’archivio delle guide",()=>{
   console.info("Destinazioni delle guide",paths.length);
   expect(mancanti).toEqual([]);
 });
+
+it("spiega i campi conosciuti anche dopo un campo generico senza ripeterne i valori", () => {
+  const root = document.createElement("main");
+  root.innerHTML = '<input><input id="firstName" value="Privato"><input id="email" type="email"><input id="phone" data-private><button class="sr-only"></button>';
+  document.body.append(root);
+  try {
+    for (const el of [root, ...Array.from(root.querySelectorAll("*"))])
+      el.getBoundingClientRect = () => new DOMRect(0,0,50,24);
+    const passi = controlliPagina();
+    expect(passi.map(p => p[2]?.id)).toEqual(["","firstName","email"]);
+    expect(passi[1][1]).toContain("nome");
+    expect(passi[2][1]).toContain("email");
+    expect(passi.map(p => p[1]).join(" ")).not.toContain("Privato");
+  } finally { root.remove(); }
+});
+
+it("indica il riepilogo ed evita i campi dentro sezioni chiuse anche con dimensioni non nulle", () => {
+  const root = document.createElement("main");
+  root.innerHTML = "<details><summary>Opzioni</summary><details><summary>Altro</summary><input></details><textarea></textarea></details>";
+  document.body.append(root);
+  try {
+    for (const el of [root, ...Array.from(root.querySelectorAll("*"))])
+      el.getBoundingClientRect = () => new DOMRect(0,0,50,24);
+    expect(controlliPagina().map(p => p[2]?.tagName)).toEqual(["SUMMARY"]);
+    root.querySelector("details")!.open = true;
+    expect(controlliPagina().map(p => p[2]?.tagName)).toContain("TEXTAREA");
+    expect(controlliPagina().map(p => p[2]?.tagName)).not.toContain("INPUT");
+  } finally { root.remove(); }
+});
