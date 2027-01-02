@@ -1,4 +1,4 @@
-import { StimaManodopera } from "./StimaManodopera";
+import { margineDaVerificare } from "./margineDaVerificare";
 import { CostoPreventivoOrigine } from "./CostoPreventivoOrigine";
 import { ProiezioneCommessa, type ContestoProiezione } from "./ProiezioneCommessa";
 import { ImportiClienteCommessa } from "./ImportiClienteCommessa";
@@ -212,9 +212,7 @@ function Numeri(props: Props & {
     ? confrontoSal(baseMargine, actual.costs, impegno) : null;
   const m = props.merce;
   const verifiche = props.controlli;
-  const daVerificare = !!verifiche && (!m || m.bolle > 0 || m.bolleFuori > 0 || m.righeSenzaValore > 0 ||
-    verifiche.parziale || verifiche.isError || verifiche.isLoading || !verifiche.esito ||
-    verifiche.esito.nonControllati.length > 0 || verifiche.esito.controlli.some(c => c.gravita === "margine" || c.codice === "oda_ricevuti_senza_fattura"));
+  const daVerificare = margineDaVerificare(m, verifiche);
   const stima = realeReady && registrati != null ? maturatoMenoCosti({ contratto: actual.revenue,
     costi: registrati, avanzamentoPct: props.avanzamentoPct }) : null;
   const finaleVerificabile = !daVerificare && (!verifiche || props.subappaltiNonMaturati === 0) && quality.status === "ready" && impegno === 0 &&
@@ -467,10 +465,6 @@ function Numeri(props: Props & {
         </div>}
         </>}
       </div>
-      {!mostraCassa && canViewAmounts && canViewCosts && canViewMargins && previstoReady && costiReady && previsto.riconciliaPaghe &&
-        <StimaManodopera ordine={props.orderId} piano={previsto} ricavo={ricavo} costi={actual.costs}
-          budget={budgetCompleto ? numeri.previsto?.costo ?? null : null} impegniExtra={props.subappaltiNonMaturati ?? 0}
-          verificato={realeReady && distinzioneDisponibile && !daVerificare} registrati={registrati ?? null} sal={baseMargine} chiusa={!!props.chiusa} />}
     </PannelloNumeri>
     </VistaConto>
   );

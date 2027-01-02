@@ -1,3 +1,5 @@
+import { useAffidabilitaConto } from "@/hooks/useAffidabilitaConto";
+import { margineDaVerificare } from "./margineDaVerificare";
 import { useMemo } from "react";
 import { useCostoDaCedolini } from "@/hooks/useCostoDaCedolini";
 import type { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
@@ -9,10 +11,16 @@ import { formatCurrency } from "@/lib/formatters";
 type Props = {
   ordine: string; piano: ReturnType<typeof useCostoPrevistoCommessa>;
   ricavo: number; costi: number; budget: number | null; impegniExtra: number;
-  sal: number | null; registrati: number | null; chiusa: boolean; verificato: boolean;
+  baseContratto?: boolean; sal: number | null; registrati: number | null; chiusa: boolean; verificato: boolean;
 };
 
-export function StimaManodopera({ordine,piano,ricavo,costi,budget,impegniExtra,sal,registrati,chiusa,verificato}: Props) {
+export function ManodoperaConto({merce, ...props}: Props & {merce: Parameters<typeof margineDaVerificare>[0]}) {
+  const controlli = useAffidabilitaConto(props.ordine);
+  return <StimaManodopera {...props} verificato={props.verificato && !margineDaVerificare(merce, controlli)}
+    budget={controlli.esito?.controlli.some(c => c.codice === "lavorazioni_senza_previsto") ? null : props.budget} />;
+}
+
+export function StimaManodopera({ordine,piano,ricavo,costi,budget,impegniExtra,sal,baseContratto,registrati,chiusa,verificato}: Props) {
   const t = useT();
   const {allAssignments,phases} = piano.fonti;
   const r = useMemo(() => residuoManodopera(allAssignments, phases, piano.pianiManodopera, chiusa),
@@ -40,29 +48,49 @@ export function StimaManodopera({ordine,piano,ricavo,costi,budget,impegniExtra,s
     tot.delta += quota - m.costoRegistrato;
     mesi.set(m.mese,tot);
   }
-  const valori = [
-    [t("Ore registrate"),ore(r.fatte)], [t("Ore residue stimate"),r.incompleto ? "—" : ore(r.residue)],
-    [t("Manodopera maturata"),euro(s.maturato)], [t("Costo residuo"),r.incompleto ? "—" : euro(r.costoResiduo)],
-    [t("Manodopera a fine lavori"),euro(s.aFine)], [t("Margine sul SAL con cedolini"),euro(margineSal)],
-  ];
-  return <details className="mt-1 rounded-lg border bg-background px-3 py-2 text-xs tabular-nums">
-    <summary className="cursor-pointer font-medium">
-      {t("Manodopera")} · {ore(confronto?.oreCoperte ?? 0)} {t("con cedolino")}
-      {s.delta != null && s.delta > 0 && <strong className="ml-2 text-destructive">{t("Oltre budget di {importo}",{importo:euro(s.delta)})}</strong>}
-      {s.margine != null ? <strong className="ml-2">{t("Margine stimato a fine lavori")} {euro(s.margine)} · {(100*s.margine/ricavo).toLocaleString(intlCampo(),{maximumFractionDigits:2})}%</strong>
-        : <span className="ml-2 text-muted-foreground">{t("Stima parziale")}</span>}
-    </summary>
-    <dl className="my-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">{valori.map(([k,v])=><div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="text-sm font-semibold">{v}</dd></div>)}</dl>
+  const coperte = confronto?.oreCoperte ?? 0;
+  const scoperte = confronto?.oreScoperte ?? r.fatte;
+  if (chiusa && !coperte && !dati.isError) return null;
+  const effetto = -differenza;
+  const segno = (n: number) => (n > 0 ? "+" : "") + euro(n || 0);
+  const mese = new Intl.DateTimeFormat(intlCampo(), {month:"long",year:"numeric",timeZone:"UTC"});
+  const valori: [string,string][] = [];
+  if (coperte) {
+    valori.push([t("Costo registrato"),euro(registrato)], [t("Manodopera maturata"),euro(s.maturato)]);
+    if (margineSal != null) valori.push([baseContratto ? t("Margine stimato")+" · "+t("Contratto fatturato") : t("Margine sul SAL con cedolini"),euro(margineSal)]);
+  }
+  if (!chiusa && !r.incompleto && r.residue > 0) {
+    valori.push([t("Ore residue stimate"),ore(r.residue)], [t("Costo residuo"),euro(r.costoResiduo)]);
+    if (s.aFine != null) valori.push([t("Manodopera a fine lavori"),euro(s.aFine)]);
+  }
+  return <section aria-label={t("Cedolini")} className="mb-3 rounded-lg border bg-background p-3 text-left text-xs tabular-nums">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <strong>{coperte ? <>{t("Cedolini")} · {ore(coperte)}</> : t("Manodopera")}</strong>
+      {coperte > 0 && <strong className={effetto < 0 ? "text-destructive" : effetto > 0 ? "text-emerald-700 dark:text-emerald-400" : ""}>
+        {t("Effetto sul margine")} {segno(effetto)}
+      </strong>}
+    </div>
+    {scoperte > 0 && <p className="mt-1 text-muted-foreground">{ore(scoperte)} {t("alla tariffa registrata")}</p>}
     {dati.isError && <p role="alert">{t("Cedolini non disponibili. Restano i costi registrati.")} <button type="button" className="underline" onClick={()=>void dati.refetch()}>{t("Riprova")}</button></p>}
-    <p>{t("Costo registrato del personale")} {euro(registrato)} · {t("Rettifica da cedolini")} {euro(differenza)} · {ore(confronto?.oreScoperte ?? r.fatte)} {t("alla tariffa registrata")}</p>
-    {confronto?.oreCoperte ? <p className="my-1 font-medium">{t("Costi e impegni con cedolini")} {euro(s.costiRiconciliati)} · {t("Effetto sul margine")} {euro(-differenza)}</p> : null}
-    {mesi.size > 0 && <details className="my-2">
+    {valori.length > 0 && <dl className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
+      {valori.map(([k,v])=><div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="text-sm font-semibold">{v}</dd></div>)}
+    </dl>}
+    {!chiusa && <div className="mt-2 flex flex-wrap gap-2">
+      {s.delta != null && s.delta > 0 && <strong className="text-destructive">{t("Oltre budget di {importo}",{importo:euro(s.delta)})}</strong>}
+      {s.margine != null ? <strong>{t("Margine stimato a fine lavori")} {euro(s.margine)} · {(100*s.margine/ricavo).toLocaleString(intlCampo(),{maximumFractionDigits:2})}%</strong>
+        : <span className="text-muted-foreground">{t("Stima parziale")} · {t("Verifica ore, budget e costi delle lavorazioni prima di usare la stima finale.")}</span>}
+    </div>}
+    {coperte > 0 && mesi.size > 0 && <details className="mt-2">
       <summary className="cursor-pointer text-primary">{t("Rapportini mese per mese")}</summary>
-      <table className="mt-2 w-full text-right"><thead><tr><th className="text-left">{t("Mese")}</th><th>{t("Ore")}</th><th>{t("Costo")}</th><th>{t("Rettifica")}</th></tr></thead>
-        <tbody>{[...mesi].sort(([a],[b])=>a.localeCompare(b)).map(([m,v])=><tr key={m} className="border-t"><th className="py-1 text-left">{m.split("-").reverse().join("/")}</th><td>{ore(v.ore)}</td><td>{euro(v.costo)}</td><td>{euro(v.delta)}</td></tr>)}</tbody>
-      </table>
+      <div className="overflow-x-auto">
+        <table className="mt-2 w-full whitespace-nowrap text-right">
+          <thead><tr><th className="text-left">{t("Mese")}</th><th>{t("Ore")}</th><th>{t("Costo registrato")}</th><th>{t("Manodopera maturata")}</th><th>{t("Rettifica")}</th></tr></thead>
+          <tbody>{[...mesi].sort(([a],[b])=>a.localeCompare(b)).map(([m,v])=><tr key={m} className="border-t">
+            <th className="py-1 text-left font-medium">{/^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? mese.format(new Date(m+"-01T00:00:00Z")) : m}</th>
+            <td>{ore(v.ore)}</td><td>{euro(v.costo-v.delta)}</td><td>{euro(v.costo)}</td><td>{segno(v.delta)}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
     </details>}
-    <p className="mt-1 text-muted-foreground">{t("Le ore residue seguono il piano o il ritmo della lavorazione se superiore. Restano le tariffe pianificate. Per gli altri costi vale il maggiore tra budget e costi già sostenuti o impegnati. Importi senza IVA.")}</p>
-    {s.margine == null && <p className="mt-1">{t("Verifica ore, budget e costi delle lavorazioni prima di usare la stima finale.")}</p>}
-  </details>;
+  </section>;
 }
