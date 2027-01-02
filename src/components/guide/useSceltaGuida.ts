@@ -2,8 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { conAccesso, incerta, normalizza, proposte, voceGuida, type creaRicerca, type EsitoRicerca, type GuidaIndicizzata } from "@/lib/guide/ricerca";
 
-/** La stessa domanda sulle stesse guide non si chiede due volte: si ricordano le risposte finché la pagina è aperta. */
-const ricordate = new Map<string, Promise<string[] | undefined>>();
 const ATTESA = 800;
 /** Su 130 domande difficili di dettaglio la guida giusta c'era 109 volte con le 20 di prima, 125 con queste. Oltre non migliora. */
 const CANDIDATE = 60;
@@ -20,8 +18,13 @@ async function chiedi(domanda: string, candidate: GuidaIndicizzata[]): Promise<s
  * La ricerca risponde subito da sola. Se è incerta, un modello piccolo sceglie fra i titoli che ha già trovato e le
  * guide giuste passano davanti. Se non risponde, resta il risultato di prima: nessuno se ne accorge.
  */
-export function useSceltaGuida(esito: EsitoRicerca | undefined, motore: ReturnType<typeof creaRicerca> | undefined, domanda: string, tutte?: GuidaIndicizzata[]) {
-  const [arrivata, segna] = useState<{ chiave: string; scelte: string[] }>();
+export function useSceltaGuida(esito: EsitoRicerca | undefined, motore: ReturnType<typeof creaRicerca> | undefined, domanda: string, tutte?: GuidaIndicizzata[], ambito = "") {
+  // Ogni cambio di profilo o archivio invalida anche le risposte ancora in volo.
+  const sessione = useMemo(() => ({
+    ambito, tutte, ricordate: new Map<string, Promise<string[] | undefined>>(),
+  }), [ambito, tutte]);
+  const { ricordate } = sessione;
+  const [arrivata, segna] = useState<{ sessione: typeof sessione; chiave: string; scelte: string[] }>();
   // Conta cosa si chiede e cosa si è trovato, non l'oggetto: la pagina può ricreare motore e risultati a ogni disegno, e
   // confrontando quelli la risposta sembrava sempre vecchia e la richiesta ripartiva senza fine.
   const chiave = esito && motore && incerta(esito, domanda) ? JSON.stringify([domanda, proposte(esito).map(g => g.id)]) : "";
@@ -39,16 +42,17 @@ export function useSceltaGuida(esito: EsitoRicerca | undefined, motore: ReturnTy
       let risposta = ricordate.get(memoria);
       if (!risposta) {
         risposta = chiedi(testo, candidate).catch((): undefined => undefined);
+        if (ricordate.size >= 32) ricordate.delete(ricordate.keys().next().value!);
         ricordate.set(memoria, risposta);
-        void risposta.then(s => { if (!s) ricordate.delete(memoria); });
+        void risposta.then(s => { if (!s && ricordate.get(memoria) === risposta) ricordate.delete(memoria); });
       }
-      void risposta.then(scelte => { if (vivo && scelte) segna({ chiave, scelte }); });
+      void risposta.then(scelte => { if (vivo && scelte) segna({ sessione, chiave, scelte }); });
     }, ATTESA);
     return () => { vivo = false; clearTimeout(timer); };
-  }, [chiave]);
+  }, [chiave, sessione, ricordate]);
   return useMemo(() => {
-    if (!esito || !motore || !chiave || arrivata?.chiave !== chiave) return esito;
+    if (!esito || !motore || !chiave || arrivata?.sessione !== sessione || arrivata.chiave !== chiave) return esito;
     // Si riprendono dal motore di adesso: una guida che non si può aprire, o non più, non compare.
     return conAccesso(esito, arrivata.scelte, motore.trova);
-  }, [esito, motore, arrivata, chiave]);
+  }, [esito, motore, arrivata, chiave, sessione]);
 }

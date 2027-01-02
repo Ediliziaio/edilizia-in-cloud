@@ -22,6 +22,7 @@ type Stato = { attivo: boolean; conteggi: Partial<Record<Evento, number>>; tempo
 // Una sola istanza in memoria per il contesto utente/azienda corrente.
 // Nessun testo libero, percorso, identificativo, orario assoluto o elenco di eventi.
 export function creaMetricheGuide() {
+  let sessione = {};
   let stato: Stato = { attivo: true, conteggi: {}, tempoFeedback: 0 };
   const osservatori = new Set<() => void>();
   function aggiorna(nuovo: Stato) {
@@ -29,12 +30,14 @@ export function creaMetricheGuide() {
     osservatori.forEach(fn => fn());
   }
   return {
+    sessione: () => sessione,
     leggi: () => stato,
     osserva(fn: () => void) {
       osservatori.add(fn);
       return () => { osservatori.delete(fn); };
     },
     attiva(attivo: boolean) {
+      sessione = {};
       aggiorna({ attivo, conteggi: {}, tempoFeedback: 0 });
     },
     registra(evento: Evento, durata = 0) {

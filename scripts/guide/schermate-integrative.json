@@ -102,5 +102,15 @@
  "643": {"2":["72b76c9a2285eec2","esistente"],"0":["9a5c7472d3e357e4","ingresso"]},
  "guida-066": {"2":["6c12d8b2b30449f6","listinoditta"]},
  "guida-127": {"1":["9cfe482fcd2e14d1","stato"]},
- "guida-224": {"0":["9a7d9928c8643970","seriali"]}
+ "guida-224": {"0":["9a7d9928c8643970","seriali"]},
+ "guida-169": {"0":["6ac1855d878f030a","schema-169-1"],"1":["23b1a9f09efef345","schema-169-2"],"2":["4879245cdb8835c4","schema-169-3"]},
+ "guida-175": {"0":["7c55b441cd5630ed","schema-175-1"],"1":["988af1ce0f9daba8","schema-175-2"],"2":["972a7f24d9a35efc","schema-175-3"]},
+ "guida-226": {"0":["4c0261eb67e96bac","schema-226-1"],"1":["878535eda20b479a","schema-226-2"],"2":["8f5885370383cf29","schema-226-3"]},
+ "guida-539": {"0":["424e9c2591c61508","schema-539-1"],"1":["bbf4f0bbdf4d0653","schema-539-2"],"2":["ed7548396159207a","schema-539-3"]},
+ "guida-548": {"0":["1aa6685622a61196","schema-548-1"],"1":["af214c551a1c99a2","schema-548-2"],"2":["349110fab20e417f","schema-548-3"]},
+ "guida-557": {"0":["97f99fe692132979","schema-557-1"],"1":["fd7984ccf8975bed","schema-557-2"],"2":["76dc99edc5c00958","schema-557-3"]},
+ "guida-568": {"0":["3f4abb6a0bd87775","schema-568-1"],"1":["2409de0778a97cca","schema-568-2"],"2":["7849dc031cecb86e","schema-568-3"]},
+ "guida-571": {"0":["92e1430174e16407","schema-571-1"],"1":["4f61ff533ff54aa2","schema-571-2"],"2":["f14056852a394163","schema-571-3"]},
+ "guida-572": {"0":["c5f3d54df37a2870","schema-572-1"],"1":["08520b2e4a32387e","schema-572-2"],"2":["ee935a5b85d4310e","schema-572-3"]},
+ "costi-commessa-leggere-previsione": {"0":["57c481d36f5b503c","schema-budget-1"],"1":["60d5d299702fdabe","schema-budget-2"],"2":["267857478d3437b7","schema-budget-3"]}
 }
