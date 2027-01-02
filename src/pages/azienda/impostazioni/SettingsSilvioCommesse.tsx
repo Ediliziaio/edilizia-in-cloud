@@ -75,11 +75,15 @@ function erroreBozza(b: Bozza, t: (testo: string, valori?: Record<string, string
 }
 
 export default function SettingsSilvioCommesse({ db }: { db?: ClientAutonomia } = {}) {
-  const t = useT();
   const companyId = useEffectiveCompanyId();
+  return <ScelteAzienda key={companyId} db={db} companyId={companyId} />;
+}
+
+function ScelteAzienda({ db, companyId }: { db?: ClientAutonomia; companyId: ReturnType<typeof useEffectiveCompanyId> }) {
+  const t = useT();
   const permissions = usePermissions();
   const attivo = useCreaConSilvioAttivo(companyId);
-  const puoModificare = permissions.isAdmin || permissions.canEditSettingsOrders;
+  const puoModificare = !permissions.isLoading && (permissions.isAdmin || permissions.canEditSettingsOrders);
   const queryClient = useQueryClient();
   const lettura = useQuery({
     queryKey: ["silvio-commessa", "impostazioni", companyId],
@@ -97,15 +101,18 @@ export default function SettingsSilvioCommesse({ db }: { db?: ClientAutonomia } 
   if (!attivo) {
     return <p className="text-sm text-muted-foreground">{t("«Crea con Silvio» non è ancora attivo per la tua azienda: queste scelte arrivano con lui.")}</p>;
   }
-  if (lettura.isLoading || !bozza) return <Skeleton className="h-96 w-full" />;
-  if (lettura.data && !lettura.data.lette) {
-    return <p className="text-sm text-muted-foreground">{t("Non riesco a leggere le impostazioni di Silvio: riprova tra poco. Finché non si leggono, Silvio chiede sempre.")}</p>;
+  if (lettura.isLoading) return <Skeleton className="h-96 w-full" />;
+  if (lettura.isError || !lettura.data?.lette || !bozza) {
+    return <div role="alert" className="space-y-2 text-sm">
+      <p>{t("Non riesco a leggere le impostazioni di Silvio: riprova tra poco. Finché non si leggono, Silvio chiede sempre.")}</p>
+      {companyId && <button type="button" className="min-h-11 underline" disabled={lettura.isFetching} onClick={() => void lettura.refetch()}>{t("Riprova")}</button>}
+    </div>;
   }
 
   const errore = erroreBozza(bozza, t);
   const metti = (patch: Partial<Bozza>) => setModifiche({ ...bozza, ...patch });
   const salva = async () => {
-    if (!companyId || errore) return;
+    if (!companyId || !puoModificare || salvando || !cambiata || errore) return;
     setSalvando(true);
     try {
       const soglia = bozza.soglia.trim() ? Math.round(Number(bozza.soglia.replace(",", ".")) * 100) / 100 : null;
@@ -115,8 +122,8 @@ export default function SettingsSilvioCommesse({ db }: { db?: ClientAutonomia } 
           chiusura_dal: giornoDaTesto(bozza.chiusuraDal), chiusura_al: giornoDaTesto(bozza.chiusuraAl),
           patrono: giornoDaTesto(bozza.patrono), patrono_nome: bozza.patronoNome.trim() || null, sabato_lavorativo: bozza.sabato,
         }, db);
-      setModifiche(null);
       await queryClient.invalidateQueries({ queryKey: ["silvio-commessa", "impostazioni", companyId] });
+      setModifiche(null);
       toast.success(t("Scelte salvate: valgono dalla prossima commessa che apri con Silvio."));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("Non sono riuscito a salvare."));
@@ -138,7 +145,7 @@ export default function SettingsSilvioCommesse({ db }: { db?: ClientAutonomia } 
           {a.soglia && scelto === "da_sola" && (
             <Label className="flex items-center gap-1 text-xs font-normal text-muted-foreground">
               {t("fino a")}
-              <Input value={bozza.soglia} inputMode="decimal" aria-label={t("Soglia degli ordini in euro")} disabled={!puoModificare}
+              <Input value={bozza.soglia} inputMode="decimal" aria-label={t("Soglia degli ordini in euro")} disabled={!puoModificare || salvando}
                 className="h-8 w-20 text-right" placeholder="500" onChange={(e) => metti({ soglia: e.target.value })} />
               €
             </Label>
@@ -147,7 +154,7 @@ export default function SettingsSilvioCommesse({ db }: { db?: ClientAutonomia } 
           <div className="sm:w-[12.75rem]">
             <div role="radiogroup" aria-label={t(a.etichetta)} className="inline-flex overflow-hidden rounded-md border">
               {livelli.map((l) => (
-                <button key={l} type="button" role="radio" aria-checked={scelto === l} disabled={!puoModificare}
+                <button key={l} type="button" role="radio" aria-checked={scelto === l} disabled={!puoModificare || salvando}
                   onClick={() => metti({ livelli: { ...bozza.livelli, [a.azione]: l } })}
                   className={cn("h-11 w-[4.25rem] text-sm transition-colors sm:h-8 sm:text-xs disabled:cursor-not-allowed disabled:opacity-40",
                     l !== "vietata" && "border-l",
@@ -205,24 +212,24 @@ export default function SettingsSilvioCommesse({ db }: { db?: ClientAutonomia } 
             <legend className="text-xs font-medium">{t("Chiusura estiva")}</legend>
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               {t("dal")}
-              <Input value={bozza.chiusuraDal} placeholder="GG/MM" disabled={!puoModificare} className="h-8 w-20" aria-label={t("Chiusura estiva dal")}
+              <Input value={bozza.chiusuraDal} placeholder="GG/MM" disabled={!puoModificare || salvando} className="h-8 w-20" aria-label={t("Chiusura estiva dal")}
                 onChange={(e) => metti({ chiusuraDal: e.target.value })} />
               {t("al")}
-              <Input value={bozza.chiusuraAl} placeholder="GG/MM" disabled={!puoModificare} className="h-8 w-20" aria-label={t("Chiusura estiva al")}
+              <Input value={bozza.chiusuraAl} placeholder="GG/MM" disabled={!puoModificare || salvando} className="h-8 w-20" aria-label={t("Chiusura estiva al")}
                 onChange={(e) => metti({ chiusuraAl: e.target.value })} />
             </div>
           </fieldset>
           <fieldset className="space-y-1">
             <legend className="text-xs font-medium">{t("Patrono")}</legend>
             <div className="flex items-center gap-1.5">
-              <Input value={bozza.patrono} placeholder="GG/MM" disabled={!puoModificare} className="h-8 w-20" aria-label={t("Giorno del patrono")}
+              <Input value={bozza.patrono} placeholder="GG/MM" disabled={!puoModificare || salvando} className="h-8 w-20" aria-label={t("Giorno del patrono")}
                 onChange={(e) => metti({ patrono: e.target.value })} />
-              <Input value={bozza.patronoNome} placeholder={t("Nome del santo")} disabled={!puoModificare} className="h-8 w-40" aria-label={t("Nome del patrono")}
+              <Input value={bozza.patronoNome} placeholder={t("Nome del santo")} disabled={!puoModificare || salvando} className="h-8 w-40" aria-label={t("Nome del patrono")}
                 onChange={(e) => metti({ patronoNome: e.target.value })} />
             </div>
           </fieldset>
           <Label className="flex h-8 items-center gap-2 text-xs font-medium">
-            <Switch checked={bozza.sabato} disabled={!puoModificare} onCheckedChange={(v) => metti({ sabato: v })} aria-label={t("Si lavora il sabato")} />
+            <Switch checked={bozza.sabato} disabled={!puoModificare || salvando} onCheckedChange={(v) => metti({ sabato: v })} aria-label={t("Si lavora il sabato")} />
             {t("Si lavora il sabato")}
           </Label>
           <p className="text-xs text-muted-foreground sm:col-span-3">

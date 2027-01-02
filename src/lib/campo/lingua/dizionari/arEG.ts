@@ -20647,6 +20647,8 @@ const dizionario: Dizionario = {
   "Prova il prezzo con misure e varianti: prezzi IVA esclusa, posa esclusa.": "جرّب السعر بالمقاسات والاختيارات: الأسعار من غير IVA، ومن غير التركيب.",
   "Unità:": "الوحدة:",
   "Griglia: {n}W × {n2}H": "الجدول: {n}W × {n2}H",
+  "Larghezza standard ({unit})": "العرض القياسي ({unit})",
+  "Altezza standard ({unit})": "الارتفاع القياسي ({unit})",
   "Larghezza ({unit})": "العرض ({unit})",
   "Standard…": "قياسي…",
   "personalizzata": "مخصص",

@@ -397,6 +397,7 @@ describe("margine finale e IVA del SAL", () => {
     cleanup(); mount(chiusa);
     expect(cella("Margine finale")).toHaveTextContent("Da calcolare");
     cleanup(); state.impegno = 100; mount({ ...chiusa, fatturataPerIntero: true });
+    expect(cella("Margine finale")).toHaveTextContent("Ordini aperti");
     expect(cella("Margine finale")).toHaveTextContent("Da calcolare");
   });
   it("il contratto non diventa margine finché la commessa è aperta", () => {
@@ -558,4 +559,23 @@ it("mantiene la tabella durante le riletture e la rimuove al cambio di ambito o 
     rerender(vista("attesa"));
     expect(screen.queryByRole("table")).toBeNull();
   }
+});
+
+it("in Lavorazioni conserva la riga se la quadratura di cassa cambia durante il controllo", () => {
+  const vista = (stato: "attesa" | "pronto", cassa?: boolean, ambitoEconomico = "a") =>
+    <OrderFinancialOverview orderId="o" totalAmount={1000} vatRate={22} items={[]} installments={[]}
+      suUnaRiga andamento={false} collectedGross={200} cashTotalGross={1220} canViewAmounts canViewCosts canViewMargins
+      onOpenEconomics={vi.fn()} onOpenPayments={vi.fn()}
+      proiezione={cassa == null ? undefined : { azienda: "a", inizio: null, fine: null, cassa }}
+      letturaConto={{ stato, ambitoEconomico, aggiorna: vi.fn(async () => {}) }} />;
+  const { rerender } = render(vista("pronto", true));
+  const riga = document.querySelector(".commessa-financial-overview");
+  expect(riga).toBeTruthy();
+  for (const cassa of [false, undefined, true]) {
+    rerender(vista("attesa", cassa));
+    expect(screen.queryByText(/Aggiornamento in corso/)).toBeNull();
+    expect(document.querySelector(".commessa-financial-overview")).toBe(riga);
+  }
+  rerender(vista("attesa", true, "permessi cambiati"));
+  expect(document.querySelector(".commessa-financial-overview")).toBeNull();
 });

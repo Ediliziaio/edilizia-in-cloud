@@ -38,6 +38,7 @@ describe("caselle mittenti: cosa va sistemato", () => {
     const c = casella({ status: "paused", last_imap_check_at: "2026-10-04T08:00:00Z" });
     expect(letturaFerma(c, adesso)).toBe("2026-10-04T08:00:00Z");
     expect(problemiCasella(c, adesso)).toEqual(["posta in arrivo non letta dal 04/10"]);
+    expect(problemiCasella(c, new Date("2027-01-02T12:00:00Z"))).toEqual(["posta in arrivo non letta dal 04/10/26"]);
   });
 
   it("senza IMAP non si segnala la lettura; disattivata nemmeno", () => {

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -53,12 +54,12 @@ function EditorRisorse({ companyId, orderId, computoId, userId, dati, puoModific
   return <div className="space-y-3" aria-label={tr("Proposte di noleggi e servizi")}>
     <div className="flex flex-wrap items-center gap-2 text-xs">
       <span>{tr("{proposte} proposte · {daRivedere} da rivedere", { proposte: proposte.length, daRivedere: proposte.filter(p => p.da_rivedere).length })}</span>
-      <select aria-label={tr("Filtra risorse per fase")} className="rounded border bg-background p-1" value={fase} onChange={e => setFase(e.target.value)}>
+      <UniformSelect aria-label={tr("Filtra risorse per fase")} className="rounded border bg-background p-1" value={fase} onChange={e => setFase(e.target.value)}>
         <option value="">{tr("Tutte le fasi")}</option>{dati.fasi.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-      </select>
-      <select aria-label={tr("Filtra tipo risorsa")} className="rounded border bg-background p-1" value={tipo} onChange={e => setTipo(e.target.value)}>
+      </UniformSelect>
+      <UniformSelect aria-label={tr("Filtra tipo risorsa")} className="rounded border bg-background p-1" value={tipo} onChange={e => setTipo(e.target.value)}>
         <option value="">{tr("Tutte le risorse")}</option>{Object.entries(TIPI).map(([k, v]) => <option key={k} value={k}>{tr(v)}</option>)}
-      </select>
+      </UniformSelect>
       {puoModificare && <Button size="sm" className="ml-auto" disabled={salvando || (!modificata && !!dati.salvato)} onClick={salva}>
         {salvando ? tr("Salvataggio…") : tr("Salva proposte")}
       </Button>}
@@ -82,8 +83,8 @@ function EditorRisorse({ companyId, orderId, computoId, userId, dati, puoModific
             {m.libero ? tr("L'azienda ce l'ha: {motivo} — puoi assegnarlo invece di noleggiare.", { motivo: m.motivo }) : tr("L'azienda ce l'ha, ma: {motivo}", { motivo: m.motivo })}
           </p>)}
         <fieldset disabled={!puoModificare || salvando} className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-          <label>{tr("Stato proposta")}<select className="mt-1 h-8 w-full rounded border bg-background px-2" value={p.scelta.stato} onChange={e => cambia(p.id, { stato: e.target.value as StatoPropostaRisorsa })}>
-            {Object.entries(STATI).map(([k, v]) => <option key={k} value={k}>{tr(v)}</option>)}</select></label>
+          <label>{tr("Stato proposta")}<UniformSelect className="mt-1 h-8 w-full rounded border bg-background px-2" value={p.scelta.stato} onChange={e => cambia(p.id, { stato: e.target.value as StatoPropostaRisorsa })}>
+            {Object.entries(STATI).map(([k, v]) => <option key={k} value={k}>{tr(v)}</option>)}</UniformSelect></label>
           <label>{tr("Fornitore o ditta")}<Input aria-label={tr("Fornitore voci {numeri}", { numeri: p.fonti.map(f => f.numero).join(", ") })} value={p.scelta.fornitore} onChange={e => cambia(p.id, { fornitore: e.target.value })} /></label>
           <label>{tr("Dal")}<Input type="date" value={p.scelta.dal} onChange={e => cambia(p.id, { dal: e.target.value })} /></label>
           <label>{tr("Al")}<Input type="date" value={p.scelta.al} onChange={e => cambia(p.id, { al: e.target.value })} /></label>
@@ -129,7 +130,7 @@ export function PianoRisorseComputo({ companyId, orderId, integrato = false, fas
   return <section className="space-y-3 rounded-lg border bg-card p-3" aria-label={t("Piano noleggi e servizi dal computo")}>
     <Button type="button" size="sm" variant="outline" aria-expanded={aperto} onClick={() => setAperto(v => !v)}>{aperto ? t("Chiudi piano noleggi e servizi") : t("Noleggi e servizi dal computo")}</Button>
     {aperto && <>
-      {letti.length > 1 && <select aria-label={t("Computo del piano risorse")} value={computo.id} onChange={e => setScelto(e.target.value)}>{letti.map(c => <option key={c.id} value={c.id}>{c.titolo ?? c.file_name}</option>)}</select>}
+      {letti.length > 1 && <UniformSelect aria-label={t("Computo del piano risorse")} value={computo.id} onChange={e => setScelto(e.target.value)}>{letti.map(c => <option key={c.id} value={c.id}>{c.titolo ?? c.file_name}</option>)}</UniformSelect>}
       <RisorseDelComputo key={computo.id} companyId={companyId} orderId={orderId} computoId={computo.id} />
     </>}
   </section>;

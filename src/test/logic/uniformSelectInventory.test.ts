@@ -9,7 +9,7 @@ import { expect, it } from "vitest";
  * in 289 file. Finché non si convertono, il numero può solo scendere: un menu nuovo usa `UniformSelect`, e
  * chi ne converte qualcuno abbassa il tetto.
  */
-const MENU_NATIVI_DA_CONVERTIRE = 524;
+const MENU_NATIVI_DA_CONVERTIRE = 522;
 
 it("i menu nativi non aumentano: quelli nuovi usano il componente condiviso", () => {
   const unexpected: string[] = [];

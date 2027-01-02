@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import {useState} from "react";
 import {useMutation,useQuery} from "@tanstack/react-query";
 import {supabase} from "@/integrations/supabase/client";
@@ -26,17 +27,17 @@ function Registro({id,ordine,azienda,utente,righeOrdine,modifica,versione,misure
     <p>Le verifiche restano in cronologia. Una rettifica richiede una nuova registrazione. Le quantità e i prezzi originali restano invariati.</p>
     {modifica&&<fieldset disabled={salva.isPending} className="my-2 grid min-w-0 gap-2">
       <legend>Verifica una misura della versione {versione}</legend>
-      <select aria-label="Riga della commessa" className="min-w-0 rounded border bg-background p-2" value={riga} onChange={e=>seleziona(e.target.value)}>
+      <UniformSelect aria-label="Riga della commessa" className="min-w-0 rounded border bg-background p-2" value={riga} onChange={e=>seleziona(e.target.value)}>
         <option value="">Scegli una riga di commessa</option>
         {righeOrdine.map((r,i)=><option key={r.id} value={r.id}>{i+1} · {r.nome}</option>)}
-      </select>
-      <select aria-label="Misura da verificare" className="min-w-0 rounded border bg-background p-2" value={chiave} onChange={e=>scegli(e.target.value)}>
+      </UniformSelect>
+      <UniformSelect aria-label="Misura da verificare" className="min-w-0 rounded border bg-background p-2" value={chiave} onChange={e=>scegli(e.target.value)}>
         <option value="">Scegli la misura</option>
         {misure.map(m=>m.aOggi&&<option key={m.chiave} value={m.chiave}>{m.aOggi.descrizione} · {numero(m.aOggi.valore)} {m.aOggi.unita} · {m.chiave}</option>)}
-      </select>
-      <select aria-label="Esito verifica" className="rounded border bg-background p-2" value={esito} onChange={e=>imposta(e.target.value)}>
+      </UniformSelect>
+      <UniformSelect aria-label="Esito verifica" className="rounded border bg-background p-2" value={esito} onChange={e=>imposta(e.target.value)}>
         <option value="">Scegli l’esito</option><option value="conferma">Confermo il riferimento</option><option value="escludi">Escludo il riferimento</option>
-      </select>
+      </UniformSelect>
       <textarea aria-label="Documento e motivazione" placeholder="Indica documento e motivazione, almeno 8 caratteri" className="rounded border bg-background p-2" maxLength={500} value={nota} onChange={e=>scrivi(e.target.value)}/>
       <button type="button" className="rounded bg-primary p-2 text-primary-foreground disabled:opacity-50" onClick={()=>salva.mutate()}
         disabled={!righeOrdine.some(r=>r.id===riga)||!misure.some(m=>m.chiave===chiave&&m.aOggi)||!esito||nota.trim().length<8}>Registra verifica</button>
@@ -75,9 +76,9 @@ function Revisioni({id,ordine,azienda,utente,modifica,righeOrdine}:{id:string}&C
     [r.chiave,r.da?.descrizione,r.aOggi?.descrizione].join(" ").toLowerCase().includes(cerca.trim().toLowerCase()));
   function selettore(label:string,v:number,cambia:(n:number)=>void){
     return <label className="flex flex-wrap items-center gap-2">{label}
-      <select className="rounded border bg-background p-1" value={v} onChange={e=>cambia(Number(e.target.value))}>
+      <UniformSelect className="rounded border bg-background p-1" value={v} onChange={e=>cambia(Number(e.target.value))}>
         {elenco.map(r=><option key={r.numero} value={r.numero}>v{r.numero} · {new Date(r.created_at).toLocaleString("it-IT")}</option>)}
-      </select>
+      </UniformSelect>
       <a className="underline" href={percorsiPlanimetrie.pianta(id,undefined,"fatto")+"&versione="+v}>Apri v{v}</a>
     </label>;
   }
@@ -118,9 +119,9 @@ export function StoricoMisure(props:Contesto){
     <summary className="cursor-pointer font-medium">Storico misure della commessa</summary>
     {aperto&&(q.isPending?<p role="status">Lettura piante…</p>:q.isError?<p role="alert">Storico non disponibile.</p>:!id?<p>Nessuna pianta collegata direttamente alla commessa.</p>:<>
       <p className="my-2">Il confronto descrive l’intera pianta. Le righe a corpo senza riferimenti restano da verificare.</p>
-      <select aria-label="Pianta collegata" className="mb-2 max-w-full rounded border bg-background p-1" value={id} onChange={e=>scegli(e.target.value)}>
+      <UniformSelect aria-label="Pianta collegata" className="mb-2 max-w-full rounded border bg-background p-1" value={id} onChange={e=>scegli(e.target.value)}>
         {piante.map(p=><option key={p.id} value={p.id}>{p.titolo}</option>)}
-      </select>
+      </UniformSelect>
       <Revisioni key={id} id={id} {...props}/>
     </>)}
   </details>;

@@ -56,7 +56,9 @@ it('l’archivio conserva ritiri e bandi scaduti mai avviati con uno stato disti
  expect(screen.getByRole('link',{name:'Gara scaduta'})).toBeInTheDocument();
  expect(within(screen.getByRole('table',{name:'Gare archiviate'})).getByText('Scaduta · valutazione non avviata')).toBeInTheDocument();
  expect(screen.queryByRole('button',{name:'Fasi'})).not.toBeInTheDocument();
- fireEvent.change(screen.getByLabelText('Stato archivio'),{target:{value:'scaduta'}});
+ Element.prototype.scrollIntoView = vi.fn();
+ fireEvent.click(screen.getByRole('combobox',{name:'Stato archivio'}));
+ fireEvent.click(screen.getByRole('option',{name:/^Scaduta/}));
  expect(screen.queryByRole('link',{name:'Gara ritirata'})).not.toBeInTheDocument();
  expect(screen.getByRole('link',{name:'Gara scaduta'})).toBeInTheDocument();
 });

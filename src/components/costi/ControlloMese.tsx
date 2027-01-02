@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { ProvaCassa } from "./ScenariAnno";
 import { useEffect, useMemo, useState } from "react";
@@ -530,7 +531,7 @@ export function ControlloMese({
           {prova && (
             <label className="block text-xs">
               Spesa di riferimento per gli esempi
-              <select
+              <UniformSelect
                 className="mt-1 block w-full rounded-md border bg-background p-2 text-sm"
                 value={prova.id}
                 onChange={(e) => modifica(e.target.value)}
@@ -540,7 +541,7 @@ export function ControlloMese({
                     {x.name} · {formatCurrency(Number(x.amount))}
                   </option>
                 ))}
-              </select>
+              </UniformSelect>
             </label>
           )}
           <p className="text-xs text-muted-foreground">
@@ -558,7 +559,7 @@ export function ControlloMese({
               <div className="my-3 flex flex-wrap gap-4">
                 <label>
                   Giorni da 8 ore{" "}
-                  <select
+                  <UniformSelect
                     className="rounded border bg-background p-1"
                     value={giorni}
                     onChange={(e) => setGiorni(Number(e.target.value))}
@@ -566,11 +567,11 @@ export function ControlloMese({
                     {Array.from({ length: 23 }, (_, i) => (
                       <option key={i}>{i + 1}</option>
                     ))}
-                  </select>
+                  </UniformSelect>
                 </label>
                 <label>
                   Commesse attive{" "}
-                  <select
+                  <UniformSelect
                     className="rounded border bg-background p-1"
                     value={Math.min(limite, squadre)}
                     onChange={(e) => setSquadre(Number(e.target.value))}
@@ -578,7 +579,7 @@ export function ControlloMese({
                     {Array.from({ length: limite }, (_, i) => (
                       <option key={i}>{i + 1}</option>
                     ))}
-                  </select>
+                  </UniformSelect>
                 </label>
               </div>
               {provaOre.righe.map((r) => (
@@ -610,7 +611,7 @@ export function ControlloMese({
           )}
           <label className="block text-sm font-medium">
             Cosa vuoi simulare?
-            <select
+            <UniformSelect
               className="mt-1 block w-full rounded-md border bg-background p-2"
               value={simulazioni[esempio] ? esempio : 0}
               onChange={(e) => scegliEsempio(+e.target.value)}
@@ -620,7 +621,7 @@ export function ControlloMese({
                   {nome}
                 </option>
               ))}
-            </select>
+            </UniformSelect>
           </label>
           {[simulazioni[esempio] ?? simulazioni[0]].map(
             ([nome, nota, esito]) => (

@@ -21,6 +21,10 @@ it("conteggia la rata SAL parziale soltanto con un collegamento univoco",async()
   const link = {id:"1",installment_id:"r"};
   expect(rateSal([sal(1,100)],[link],[rata])).toEqual({incassato:22,residuo:100});
   expect(rateSal([sal(1,100)],[],[rata])).toBeNull();
+  expect(rateSal([sal(1,100)],[{...link,installment_id:"altra"},link],[rata])).toBeNull();
+  expect(rateSal([sal(1,100)],[link],[rata,rata])).toBeNull();
+  expect(rateSal([sal(1,100)],[link],[{...rata,residuo:99.99}])).toBeNull();
+  expect(rateSal([sal(1,100)],[link],[{...rata,incassato:-1,residuo:123}])).toBeNull();
   expect(rateSal([sal(1,100),sal(2,200)],[link,{...link,id:"2"}],[rata])).toBeNull();
 });
 

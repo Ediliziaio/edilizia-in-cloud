@@ -22,7 +22,15 @@ vi.mock("@/integrations/supabase/client", () => ({
       if (tabella !== "orders") throw Error(tabella);
       return {
         select: () => ({
-          eq: () => ({ neq: () => ({ order: () => ({ limit: () => ({ data: [] as never[], or: dati.cerca }) }) }) }),
+          eq: () => ({ neq: () => ({ order: () => ({ limit: () => {
+            const filtri: unknown[][] = [];
+            return {
+              or(...args: unknown[]) { filtri.push(args); return this; },
+              then(resolve: (result: unknown) => void, reject: (error: unknown) => void) {
+                return Promise.resolve(filtri.length ? dati.cerca(filtri) : { data: [] }).then(resolve, reject);
+              },
+            };
+          } }) }) }),
           in: () => ({ eq: () => ({ data: [] as never[] }) }),
         }),
       };
@@ -66,6 +74,8 @@ describe("Ricerca commessa dalla fattura", () => {
     cerca();
     expect(screen.queryByText(vuoto)).toBeNull();
     expect(screen.getByText("Ricerca in corso…")).toHaveAttribute("role", "status");
+    await waitFor(() => expect(dati.cerca).toHaveBeenCalledOnce());
+    expect(dati.cerca.mock.calls[0][0]).toHaveLength(4);
     completa({ data: [] });
     expect(await screen.findByText(vuoto)).toBeVisible();
   });
@@ -116,6 +126,16 @@ describe("Ricerca commessa dalla fattura", () => {
     cerca();
     expect(screen.getByRole("alert")).toHaveTextContent("Azienda non disponibile");
     expect(dati.cerca).not.toHaveBeenCalled();
+  });
+
+  it("mentre si digita non consente di collegare la commessa della ricerca precedente", async () => {
+    dati.cerca.mockResolvedValueOnce({ data: [commessa] });
+    const campo = cerca();
+    expect(await screen.findByText("DEMO-27")).toBeVisible();
+    fireEvent.change(campo, { target: { value: "Altra commessa" } });
+    expect(screen.queryByText("DEMO-27")).toBeNull();
+    expect(screen.getByText("Ricerca in corso…")).toBeVisible();
+    expect(await screen.findByText(vuoto)).toBeVisible();
   });
 
   it("mostra solo i risultati disponibili e permette di uscire senza selezionarli", async () => {

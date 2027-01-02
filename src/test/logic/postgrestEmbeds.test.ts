@@ -32,10 +32,11 @@ function relazioniDaiTipi(): Map<string, Rel[]> {
     if (apri) { tabella = apri[1]; if (!out.has(tabella)) out.set(tabella, []); continue; }
     if (!tabella) continue;
     const fk = /foreignKeyName: "([^"]+)"/.exec(r);
-    if (fk) { corrente = { fk: fk[1] }; continue; }
+    // Alcune relazioni hanno nome, colonne e tabella di arrivo sulla stessa riga.
+    if (fk) corrente = { fk: fk[1] };
     if (!corrente) continue;
     const cols = /columns: \[([^\]]*)\]/.exec(r);
-    if (cols) { corrente.columns = [...cols[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]); continue; }
+    if (cols) corrente.columns = [...cols[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
     const tgt = /referencedRelation: "([^"]+)"/.exec(r);
     if (tgt) {
       corrente.target = tgt[1];
