@@ -19,5 +19,13 @@ it("impedisce risultati fittizi con dati ignoti o valori non validi",()=>{
   for (const valore of ["","-2","1.2.3","NaN","1e4"]) expect(risultatoCantiere({...base,criterio:"importo",valore})?.dopo).toBeNull();
   expect(risultatoCantiere({...base,criterio:"ore",ore:null,valore:"22"})?.quota).toBeNull();
   expect(risultatoCantiere({...base,costi:null})).toBeNull();
-  expect(risultatoCantiere({...base,ricavi:0})).toBeNull();
+  expect(risultatoCantiere({...base,ricavi:0})?.diretto).toBeNull();
+});
+
+it("prima del primo SAL espone i costi senza inventare ricavi o margini",()=>{
+  const senza = {...base, ricavi:null as number|null, costi:758, valore:"8"};
+  expect(risultatoCantiere({...senza, criterio:"ricavi"}))
+    .toEqual({costi:758,diretto:null,quota:null,dopo:null,pct:null});
+  expect(risultatoCantiere({...senza, criterio:"costi",rettifica:2}))
+    .toEqual({costi:760,diretto:null,quota:60.8,dopo:null,pct:null});
 });
