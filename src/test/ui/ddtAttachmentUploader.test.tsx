@@ -61,3 +61,19 @@ it("il drag/drop non avvia nuovi caricamenti quando l'upload è già in corso", 
   expect(submit).not.toHaveBeenCalled(); expect(screen.getByRole("alert")).toHaveTextContent("Attendi la fine del caricamento");
   expect(within(container).getByRole("button", {name: /Scegli file/})).toBeDisabled();
 });
+
+it("fotocamera singola posteriore e galleria multipla distinte, annullamento senza invio", () => {
+  const submit = vi.fn();
+  render(<DDTAttachmentUploader multiple onFilesSelected={submit} />);
+  const camera = screen.getByLabelText("Fotografa documento");
+  const galleria = screen.getByLabelText("Scegli foto dalla galleria");
+  expect(camera).toHaveAttribute("capture", "environment");
+  expect(camera).not.toHaveAttribute("multiple");
+  expect(galleria).toHaveAttribute("multiple");
+  expect(galleria).not.toHaveAttribute("capture");
+  fireEvent.change(camera, {target:{files:[]}});
+  expect(submit).not.toHaveBeenCalled();
+  const file = new File(["immagine"],"foto.jpg",{type:"image/jpeg"});
+  fireEvent.change(camera,{target:{files:[file]}});
+  expect(submit).toHaveBeenCalledExactlyOnceWith([{file,kind:"ddt"}]);
+});
