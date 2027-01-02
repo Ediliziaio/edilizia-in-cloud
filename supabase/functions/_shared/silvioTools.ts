@@ -1,3 +1,4 @@
+import { schedaOperativaSilvio } from "./silvioGuideOperative.ts";
 import {staffToolRoleAllowed,SILVIO_PERMISSION_CONTRACTS} from "./silvioPermissionContracts.ts";
 import { silvioDataPermissionIssue, silvioVerifiedToolPermission } from "./silvioDataPermission.ts";
 import { usaPermessiStaff } from "./ruoloSilvio.ts";
@@ -8463,8 +8464,10 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
 
   // ── MP-SILVIO-COPILOT-01 — copilota app + memoria preferenze (entrambi safe) ──
   guida_a: {
-    schema: { type: "function", function: { name: "guida_a", description: "Spiega come fare un'operazione nell'app (passi) e fornisce il deep-link (route_path + query_params) per aprire la schermata giusta, eventualmente pre-compilata. Usalo quando l'utente chiede 'come faccio a...' o 'dove sta...'.", parameters: { type: "object", properties: { operazione: { type: "string", description: "es: creare una nota di credito" }, precompila: { type: "boolean", default: false }, entita_id: { type: "string", description: "id entità per pre-compilare (es. fattura da stornare, cliente)" } }, required: ["operazione"] } } },
-    executor: async (args, ctx) => callRpc(ctx.supabase, "silvio_tool_guida_a", { p_company_id: ctx.companyId, p_operazione: args?.operazione, p_precompila: args?.precompila ?? false, p_entita_id: args?.entita_id ?? null }),
+    schema: { type: "function", function: { name: "guida_a", description: "Spiega come fare un'operazione nell'app (passi) e fornisce il deep-link (route_path + query_params) per aprire la schermata giusta, eventualmente pre-compilata. Usalo quando l'utente chiede 'come faccio a...' o 'dove sta...'.", parameters: { type: "object", properties: { operazione: { type: "string", description: "Descrivi l’operazione con il contesto, ad esempio ritrovare le guide salvate o recuperare un rapportino in bozza" }, precompila: { type: "boolean", default: false }, entita_id: { type: "string", description: "id entità per pre-compilare (es. fattura da stornare, cliente)" } }, required: ["operazione"] } } },
+    executor: async (args, ctx) =>
+      (ctx.companyId && !args?.precompila ? schedaOperativaSilvio(args?.operazione) : undefined)
+      ?? callRpc(ctx.supabase, "silvio_tool_guida_a", { p_company_id: ctx.companyId, p_operazione: args?.operazione, p_precompila: args?.precompila ?? false, p_entita_id: args?.entita_id ?? null }),
     allowedRoles: ["*"],
     allowedPersonas: ["silvio", "assistente_imprenditore", "*"], riskLevel: "safe", domain: "support", estimatedCostEur: 0.005,
   },
@@ -9380,6 +9383,8 @@ export function getToolsForChannel(opts: {
   soloLettura?: boolean;
   /** Gruppo fisso: questi nomi piu' i soli domini in `domains` (quelli ricaricati). */
   gruppoFisso?: ReadonlySet<string>;
+  /** Mantiene la sola guida pertinente anche nel catalogo ridotto. Restano validi i controlli di accesso. */
+  guidaOperativa?: boolean;
 }): SilvioTool[] {
   const out: SilvioTool[] = [];
   const permissions=usaPermessiStaff(opts.role)?opts.staffPermissions??{}:opts.staffPermissions;
@@ -9402,6 +9407,7 @@ export function getToolsForChannel(opts: {
     // Domain filter (singolo, back-compat)
     if (opts.domain && tool.domain !== opts.domain) continue;
     // Domain-set filter (token-opt): tool senza domain = sempre incluso
+    const guidaRichiesta = opts.guidaOperativa && opts.channel === "internal_chat" && tool.schema.function.name === "guida_a";
     if (opts.gruppoFisso) {
       const ricaricato = !!(domainSet && tool.domain && domainSet.has(tool.domain));
       // Fuori dal gruppo entrano da soli solo gli strumenti di servizio con contratto (attività
@@ -9409,8 +9415,8 @@ export function getToolsForChannel(opts: {
       // contratto hanno la loro area e arrivano con `carica_strumenti`, come tutti (07/12/2026):
       // prima entravano tutti e il gruppo fisso era salito a ~13.400 token, oltre il tetto di 10.000.
       const diServizio = !!SILVIO_PERMISSION_CONTRACTS[tool.schema.function.name] && (!tool.domain || tool.domain === "meta");
-      if (!ricaricato && !opts.gruppoFisso.has(tool.schema.function.name) && !diServizio) continue;
-    } else if (domainSet && tool.domain && !domainSet.has(tool.domain)) continue;
+      if (!guidaRichiesta && !ricaricato && !opts.gruppoFisso.has(tool.schema.function.name) && !diServizio) continue;
+    } else if (!guidaRichiesta && domainSet && tool.domain && !domainSet.has(tool.domain)) continue;
     // RBAC granulare per-utente (MVP): esclude il tool SOLO se il permesso
     // staff mappato sul suo dominio è esplicitamente false.
     if (permissions && tool.domain && (silvioVerifiedToolPermission(tool.schema.function.name,permissions,opts.role) ?? !areaSpentaPerPermessi(permissions,tool.domain)) === false) continue;

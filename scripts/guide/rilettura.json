@@ -611,6 +611,11 @@
    "campo": "requisiti",
    "vecchio": " Il permesso «Approva ordini» si può assegnare ma oggi non blocca nulla.",
    "nuovo": ""
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "Non c'è un'approvazione degli acquisti: chi ha il permesso «Acquisti» può spedire l'ordine.",
+   "nuovo": "Il permesso «Acquisti» consente di inviare l’ordine. Prima dell’invio verifica chi può autorizzare la spesa per quell’importo nella tua azienda. Il via libera tecnico sui materiali da solo non basta."
   }
  ],
  "acq-chiudere-ordine-parziale": [
@@ -757,6 +762,11 @@
    "campo": "errori",
    "vecchio": "È già arrivato tutto, oppure l'ordine è ancora in bozza. Prima segna che l'hai mandato al fornitore.",
    "nuovo": "Guarda in «Altre azioni»: finché il fornitore non ha confermato sta lì. Se non c'è neanche lì, è già arrivato tutto oppure l'ordine è ancora in bozza. Se è in bozza, prima segna che l'hai mandato al fornitore."
+  },
+  {
+   "campo": "attenzione",
+   "vecchio": "Conta i pezzi prima di confermare: la giacenza del magazzino sale subito.",
+   "nuovo": "Conta i pezzi prima di confermare. La giacenza aumenta subito. Una bolla collegata da sola non prova l’arrivo della merce. Confronta «Ordinato», «Ricevuto» e «Da ricevere» nella stessa unità di misura."
   }
  ],
  "fornitore-quanto-devo": [
@@ -2062,6 +2072,13 @@
    "campo": "errori",
    "vecchio": "Scegli «In percentuale», ricontrolla il numero e cerca",
    "nuovo": "Scegli «In percentuale», riscrivi 10 e cerca"
+  }
+ ],
+ "cli-cancellare-cliente": [
+  {
+   "campo": "attenzione",
+   "vecchio": "La conferma è definitiva. Se hai trovato due schede della stessa persona, verifica i dati e i documenti su entrambe prima di valutare la riunione dei duplicati.",
+   "nuovo": "La cancellazione è definitiva. Se trovi due schede dello stesso cliente, apri «Documenti / Fatture» su entrambe. Conserva le schede con fatture emesse anche se la colonna «Ordini» è vuota."
   }
  ]
 }

@@ -16,13 +16,16 @@ export function useIndirizzoVideo(file?: string) {
   }, [file, tentativo]);
   const riprova = useCallback(() => { segna(undefined); ritenta(n => n + 1); }, []);
   const suo = esito?.file === file ? esito : undefined;
-  return { url: suo?.url, errore: !!suo && !suo.url, riprova };
+  const erroreLettore = useCallback(() => {
+    segna(attuale => attuale?.url && attuale === suo ? { file: attuale.file } : attuale);
+  }, [suo]);
+  return { url: suo?.url, errore: !!suo && !suo.url, riprova, erroreLettore };
 }
 
 /** Il video si vede subito, fermo: parte solo se si preme, e prima di allora scarica solo l'inizio. */
-export function VideoGuida({ url, errore, riprova, titolo, lettore }: { url?: string; errore: boolean; riprova: () => void; titolo: string; lettore?: Ref<HTMLVideoElement> }) {
+export function VideoGuida({ url, errore, riprova, erroreLettore, titolo, lettore }: { url?: string; errore: boolean; riprova: () => void; erroreLettore: () => void; titolo: string; lettore?: Ref<HTMLVideoElement> }) {
   if (url) {
-    return <video ref={lettore} className="aspect-[16/10] max-h-[68dvh] w-full rounded-xl border object-contain shadow-sm bg-slate-900" controls playsInline preload="metadata" crossOrigin="anonymous"
+    return <video ref={lettore} onError={erroreLettore} className="aspect-[16/10] max-h-[68dvh] w-full rounded-xl border object-contain shadow-sm bg-neutral-900" controls playsInline preload="metadata" crossOrigin="anonymous"
       src={url + "#t=0.1"} aria-label={`Video: ${titolo}`} />;
   }
   return (
