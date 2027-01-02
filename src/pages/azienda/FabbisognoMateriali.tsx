@@ -127,11 +127,13 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
     enabled: !!effectiveCompany?.id && puoScegliere,
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const colonne = canViewCosts
-        ? "id, name, tipo, lead_time_days, min_order_amount, is_active"
-        : "id, name, tipo, lead_time_days, is_active";
-      return readAllPages<AnagraficaFornitore>((da, a) => supabase.from("suppliers").select(colonne)
-        .eq("company_id", effectiveCompany!.id).order("name").order("id").range(da, a));
+      return readAllPages<AnagraficaFornitore>((da, a) => {
+        const tabella = supabase.from("suppliers");
+        const query = canViewCosts
+          ? tabella.select("id, name, tipo, lead_time_days, min_order_amount, is_active")
+          : tabella.select("id, name, tipo, lead_time_days, is_active");
+        return query.eq("company_id", effectiveCompany!.id).order("name").order("id").range(da, a);
+      });
     },
   });
   // Per proporre il fornitore ai materiali che non l'hanno: cosa l'azienda ha già comprato e da chi, e i listini attivi.
