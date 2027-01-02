@@ -1,8 +1,10 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, Check, Maximize2, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import type { DettaglioGuida } from "@/lib/guide/archivio";
+import { useSchermate } from "./useSchermate";
+import { useIndirizzoVideo } from "./VideoGuida";
+import type { DettaglioGuida, FonteSchermata } from "@/lib/guide/archivio";
 import { cn } from "@/lib/utils";
 
 // Mantiene il numero del passo e il riferimento alla schermata anche nei testi lunghi.
@@ -36,6 +38,35 @@ function Schermata({ src, momento, alt, grande }: { src: string; momento: Moment
   );
 }
 
+// I video delle guide collegate si caricano solo avvicinandosi al passo.
+function ImmagineIntegrativa({ fonte, alt, grande, apri }: {
+  fonte: FonteSchermata; alt: string; grande?: boolean; apri?: () => void;
+}) {
+  const nodo = useRef<HTMLDivElement>(null);
+  const [vicina, mostra] = useState(!!grande || typeof IntersectionObserver === "undefined");
+  const file = typeof fonte === "string" ? undefined : fonte[1];
+  useEffect(() => {
+    if (!file || vicina || !nodo.current) return;
+    const osservatore = new IntersectionObserver(voci => {
+      if (voci.some(v => v.isIntersecting)) mostra(true);
+    }, { rootMargin: "240px" });
+    osservatore.observe(nodo.current);
+    return () => osservatore.disconnect();
+  }, [vicina, file]);
+  const video = useIndirizzoVideo(vicina ? file : undefined);
+  const tempi = useMemo<DettaglioGuida["schermate"]>(() => typeof fonte === "string" ? undefined : [[fonte[2]]], [fonte]);
+  const { foto, errore } = useSchermate(video.url, tempi);
+  const src = typeof fonte === "string" ? "/guide/schermate/" + fonte + ".jpg" : foto[0];
+  const immagine = src && <Schermata src={src} momento={null} alt={alt} grande={grande} />;
+  return <div ref={nodo} className="space-y-1">
+    {immagine ? <>
+      {apri ? <button type="button" className="block w-full cursor-zoom-in" aria-label={"Ingrandisci " + alt.toLowerCase()} onClick={apri}>{immagine}</button> : immagine}
+      <p className="text-center text-xs text-muted-foreground">{file ? "Dalla guida collegata" : "Esempio con dati dimostrativi"}</p>
+    </> : video.errore || errore ? <button type="button" className="text-sm underline" onClick={video.riprova}>Riprova a caricare la schermata</button>
+      : <div className="aspect-video rounded-lg bg-muted" aria-label="Caricamento schermata" />}
+  </div>;
+}
+
 function leggiFatti(chiave: string): number[] {
   try {
     const valori: unknown = JSON.parse(localStorage.getItem(chiave) ?? "[]");
@@ -43,10 +74,30 @@ function leggiFatti(chiave: string): number[] {
   } catch { return []; }
 }
 
+function Riferimento({ indice, testo, fonte, src, momento, grande }: {
+  indice: number; testo: string; fonte?: FonteSchermata; src?: string; momento: Momento; grande: boolean;
+}) {
+  const [aperto, imposta] = useState(false);
+  const alt = `Schermata del passo ${indice + 1}`;
+  return <div className="space-y-2 pl-9">
+    <button type="button" aria-expanded={aperto} onClick={() => imposta(!aperto)}
+      className="min-h-9 text-sm font-medium text-primary underline underline-offset-4">
+      {aperto ? "Nascondi" : "Vedi"} la schermata del passo {indice + 1}
+    </button>
+    {aperto && <>
+      <p className="text-sm text-muted-foreground">Passo {indice + 1} · {testoLeggibile(testo)}</p>
+      {fonte ? <ImmagineIntegrativa fonte={fonte} alt={alt} grande={grande} />
+        : src && <Schermata src={src} momento={momento} alt={alt} grande={grande} />}
+    </>}
+  </div>;
+}
+
 /** I passi spuntati restano su questo dispositivo: chi chiude la guida a metà riparte da dove era. */
-export function PassiGuida({ passi, momenti, foto, chiave, vaiAlVideo }: {
+export function PassiGuida({ passi, momenti, foto, chiave, vaiAlVideo, immagini, erroreFoto }: {
+  immagini?: DettaglioGuida["immagini"]; erroreFoto?: boolean;
   passi: string[]; momenti?: Momento[]; foto: Record<number, string>; chiave: string; vaiAlVideo?: (secondo: number) => void;
 }) {
+  const [visibili, mostra] = useState(true);
   const [aperta, apri] = useState<number>();
   const [fatti, imposta] = useState(() => leggiFatti(chiave).filter(i => i < passi.length));
   function segna(nuovi: number[]) {
@@ -59,6 +110,14 @@ export function PassiGuida({ passi, momenti, foto, chiave, vaiAlVideo }: {
     if (!fatti.includes(aperta)) segna([...fatti, aperta]);
     apri(aperta + 1 < passi.length ? aperta + 1 : undefined);
   }
+  function riferimento(i: number, grande = false) {
+    if (immagini?.[i] || momenti?.[i] || foto[i]) return null;
+    // A parità di distanza mostra prima il passo precedente.
+    const j = passi.map((_, n) => n).filter(n => immagini?.[n] || foto[n])
+      .sort((a, b) => Math.abs(a - i) - Math.abs(b - i))[0];
+    return j === undefined ? null : <Riferimento key={i + "-" + j} indice={j} testo={passi[j]}
+      fonte={immagini?.[j]} src={foto[j]} momento={momenti?.[j] ?? null} grande={grande} />;
+  }
   const primo = passi.findIndex((_, i) => !fatti.includes(i));
   return (
     <section aria-label="Come si fa" className="space-y-3">
@@ -66,6 +125,10 @@ export function PassiGuida({ passi, momenti, foto, chiave, vaiAlVideo }: {
         <h4 className="text-sm font-semibold">Come si fa</h4>
         {fatti.length === 0 ? <p className="text-xs text-muted-foreground">Premi il numero quando hai fatto un passo</p>
           : <p className="text-xs text-muted-foreground" role="status">{fatti.length} di {passi.length} fatti · <button type="button" className="underline" onClick={() => segna([])}>Ricomincia</button></p>}
+        {(momenti?.some(Boolean) || Object.keys(immagini ?? {}).length > 0) &&
+          <button type="button" className="text-xs font-medium text-primary underline" onClick={() => mostra(!visibili)}>
+            {visibili ? "Nascondi schermate" : "Mostra schermate"}
+          </button>}
         {passi.length > 1 && (
           <Button type="button" size="sm" variant="outline" onClick={() => apri(Math.max(0, primo))}><Maximize2 aria-hidden className="mr-1.5 h-3.5 w-3.5" />Un passo alla volta</Button>
         )}
@@ -77,6 +140,7 @@ export function PassiGuida({ passi, momenti, foto, chiave, vaiAlVideo }: {
         {passi.map((testo, i) => {
           const fatto = fatti.includes(i);
           const momento = momenti?.[i];
+          const extra = immagini?.[i];
           return (
             <li key={i} data-dove={`passo-${i}`} className="scroll-mt-24 space-y-2 rounded-lg data-[trovato=si]:ring-2 data-[trovato=si]:ring-orange-500 data-[trovato=si]:ring-offset-4">
               <div className="flex gap-2.5">
@@ -94,11 +158,12 @@ export function PassiGuida({ passi, momenti, foto, chiave, vaiAlVideo }: {
                 </div>
               </div>
               {/* Un passo fatto si richiude: per rivedere la schermata basta togliere la spunta. */}
-              {!fatto && (foto[i] ? (
+              {visibili && !fatto && (extra ? <ImmagineIntegrativa fonte={extra} alt={`Schermata del passo ${i+1}`} apri={() => apri(i)} /> : foto[i] ? (
                 <button type="button" className="block w-full cursor-zoom-in" aria-label={`Ingrandisci la schermata del passo ${i + 1}`} onClick={() => apri(i)}>
                   <Schermata src={foto[i]} momento={momento ?? null} alt={`Schermata del passo ${i + 1}`} />
                 </button>
-              ) : momento && <span aria-hidden className="block aspect-video w-full rounded-lg bg-muted" />)}
+              ) : momento && !erroreFoto && <span aria-hidden className="block aspect-video w-full rounded-lg bg-muted" />)}
+              {visibili && !fatto && riferimento(i)}
             </li>
           );
         })}
@@ -115,6 +180,8 @@ export function PassiGuida({ passi, momenti, foto, chiave, vaiAlVideo }: {
               <span aria-hidden className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white", fatti.includes(aperta) ? "bg-emerald-600" : "bg-primary")}>{aperta + 1}</span>
               <DialogTitle className="whitespace-pre-line pt-1 text-base font-medium leading-snug">{testoLeggibile(passi[aperta])}</DialogTitle>
             </div>
+            {riferimento(aperta, true)}
+            {immagini?.[aperta] && <ImmagineIntegrativa key={aperta} fonte={immagini[aperta]} grande alt={`Schermata del passo ${aperta+1}`} />}
             {foto[aperta] && <div className="flex min-h-0 flex-1 items-center justify-center">
               <Schermata key={aperta} grande src={foto[aperta]} momento={momenti?.[aperta] ?? null} alt={`Schermata del passo ${aperta + 1}`} />
             </div>}

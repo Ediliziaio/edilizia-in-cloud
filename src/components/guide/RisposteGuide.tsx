@@ -76,7 +76,9 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
   }, [archivio, voce, tentativo]);
   const d = letta?.id === voce.id ? letta.d : undefined;
   const video = useIndirizzoVideo(d?.video);
-  const foto = useSchermate(video.url, d?.schermate);
+  const schermate = useSchermate(video.url, d?.schermate);
+  const immagini = Object.fromEntries(Object.entries(d?.immagini ?? {}).filter(([, fonte]) =>
+    typeof fonte === "string" || vicine.some(g => g.id === fonte[0] && g.verificata && g.video)));
   const utente = useAuth().user?.id ?? "";
   const lettore = useRef<HTMLVideoElement>(null);
   function vaiAlVideo(secondo: number) {
@@ -154,7 +156,10 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
           {d.risposta && <p data-dove="risposta" className={"rounded-md text-base " + TROVATO}>{d.risposta}</p>}
           {d.requisiti && <p data-dove="requisiti" className={"rounded-lg bg-blue-50 px-3 py-2.5 text-blue-900 dark:bg-blue-500/10 dark:text-blue-200 " + TROVATO}><strong>Prima di iniziare</strong> {d.requisiti}</p>}
           {d.attenzione && <p data-dove="attenzione" className={"rounded-md border-l-4 border-orange-500 bg-orange-50 px-3 py-2 dark:bg-orange-500/10 " + TROVATO}><strong>Attenzione</strong> {d.attenzione}</p>}
-          <PassiGuida key={"passi-" + voce.id} passi={d.passi} momenti={d.schermate} foto={foto}
+          {schermate.errore && <p role="status" className="text-sm text-muted-foreground">
+            Alcune schermate non si sono caricate. <button type="button" className="underline" onClick={schermate.riprova}>Riprova</button>
+          </p>}
+          <PassiGuida immagini={immagini} erroreFoto={!!schermate.errore || video.errore} key={"passi-" + voce.id} passi={d.passi} momenti={d.schermate} foto={schermate.foto}
             chiave={`eic-passi:${utente}:${voce.id}`} vaiAlVideo={d.video && video.url ? vaiAlVideo : undefined} />
           {d.verifica && <p data-dove="verifica" className={"rounded-lg bg-emerald-50 px-3 py-2.5 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200 " + TROVATO}><strong>Come sai che è riuscito</strong> {d.verifica}</p>}
           <div className="space-y-2">
