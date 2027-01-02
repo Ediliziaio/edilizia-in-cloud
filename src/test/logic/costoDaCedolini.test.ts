@@ -56,6 +56,8 @@ describe("Costo della manodopera dal cedolino", () => {
   it("segnala più ore in commessa di quelle sul cedolino", () => {
     const r = costoDaCedolini({ persone: [{ id: "e1", ore: 120, costo: 2400 }], rapportini: [rapportino("2026-03-10", "e1", 120, 2400)], cedolini: [cedolino("e1", 2026, 3, 2000, 0, 100)] }).persone[0];
     expect(r.mesi[0].oltreIlCedolino).toBe(true);
+    expect(r.costoTotale).toBe(2400);
+    expect(r.oreCoperte).toBe(0);
   });
   it("somma più persone e ignora gli altri dipendenti del rapportino", () => {
     const r = costoDaCedolini({
@@ -69,7 +71,7 @@ describe("Costo della manodopera dal cedolino", () => {
     const r = costoDaCedolini({
       persone: [{ id: "e1", ore: 10, costo: 200 }],
       rapportini: [{ data_lavoro: "2026-03-10", presenze_registrate: null }, { data_lavoro: "2026-03-11", presenze_registrate: [{ employee_id: "e1", ore: "x", costo: 5 }, null] }, rapportino("2026-03-12", "e1", 10, 200)],
-      cedolini: [cedolino("e1", 2026, 3, 3000, null, 100)],
+      cedolini: [cedolino("e1", 2026, 3, 3000, 0, 100)],
     }).persone[0];
     expect(r.oreCoperte).toBe(10);
     expect(r.costoCedolino).toBe(300);

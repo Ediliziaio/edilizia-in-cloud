@@ -20727,6 +20727,8 @@ const dizionario: Dizionario = {
   "Prova il prezzo con misure e varianti: prezzi IVA esclusa, posa esclusa.": "Încearcă prețul cu dimensiuni și variante: prețuri fără TVA, fără montaj.",
   "Unità:": "Unitate:",
   "Griglia: {n}W × {n2}H": "Grilă: {n}W × {n2}H",
+  "Larghezza standard ({unit})": "Lățime standard ({unit})",
+  "Altezza standard ({unit})": "Înălțime standard ({unit})",
   "Larghezza ({unit})": "Lățime ({unit})",
   "Standard…": "Standard…",
   "personalizzata": "personalizată",

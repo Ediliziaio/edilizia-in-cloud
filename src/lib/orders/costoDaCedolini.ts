@@ -6,7 +6,7 @@
  *   costo orario = (lordo + contributi del datore) / ore lavorate sul cedolino
  *   costo in commessa = ore fatte in commessa quel mese × costo orario
  * Le ore senza cedolino, o senza data perché inserite a mano, restano al costo registrato.
- * È una lettura di confronto: non scrive niente e non cambia il margine della commessa.
+ * La proiezione usa solo lo scarto sulle ore coperte, senza riscrivere il registro.
  */
 import { laborAmount } from "./laborEconomics";
 
@@ -69,10 +69,23 @@ function personaDaCedolino(p: PersonaCosto, rapportini: RapportinoOre[], cedolin
     const lordo = laborAmount(trovati[0].lordo);
     if (oreMese == null || oreMese <= 0) return { ...base, coperto: false, motivo: "Il cedolino non ha le ore" };
     if (lordo == null || lordo <= 0) return { ...base, coperto: false, motivo: "Il cedolino non ha il lordo" };
-    const costoMese = cent(lordo + (laborAmount(trovati[0].contributi_datore) ?? 0));
+    const contributi = laborAmount(trovati[0].contributi_datore);
+    if (contributi == null) return { ...base, coperto: false, motivo: "Contributi da verificare" };
+    if (v.ore > oreMese + 0.000001) return { ...base, oreMese, coperto: false, oltreIlCedolino: true, motivo: "Ore superiori al cedolino" };
+    const costoMese = cent(lordo + contributi);
     const orario = costoMese / oreMese;
     return { ...base, oreMese, costoMese, orario: cent(orario), costo: cent(v.ore * orario), coperto: true, motivo: null, oltreIlCedolino: v.ore > oreMese };
   });
+  const oreRapporti = cent(mesi.reduce((s,m) => s + m.oreCommessa, 0));
+  const costoRapporti = cent(mesi.reduce((s,m) => s + m.costoRegistrato, 0));
+  if (p.ore == null || p.costo == null || oreRapporti > cent(p.ore) || costoRapporti > cent(p.costo)
+    || (oreRapporti === cent(p.ore) && costoRapporti !== cent(p.costo))) {
+    for (const m of mesi) if (m.coperto) {
+      m.coperto = false;
+      m.costo = null;
+      m.motivo = "Rapportini e registro da riconciliare";
+    }
+  }
   const coperti = mesi.filter((m) => m.coperto);
   const oreCoperte = cent(coperti.reduce((s, m) => s + m.oreCommessa, 0));
   const costoCedolino = cent(coperti.reduce((s, m) => s + (m.costo ?? 0), 0));

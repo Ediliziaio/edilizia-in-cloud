@@ -9,7 +9,7 @@ import { PrevisioniRegistrate } from "./PrevisioniRegistrate";
 import { usePrevisionaleCantiereLocale } from "@/hooks/usePrevisionaleCantiereLocale";
 import { chiavePrevisto, destinazionePrevisto, riepilogaPrevisioni, type DestinazionePrevisto } from "@/lib/orders/previsionaleSalvato";
 import { OrganizzaLavoroDialog, type AperturaLavoro, type SezioneLavoro } from "./OrganizzaLavoroDialog";
-import { PianificaAssegnazione, type PassaggioPiano, type PianoAssegnazione } from "./PianificaAssegnazione";
+import { PianificaAssegnazione, type BozzaMensile, type PassaggioPiano, type PianoAssegnazione } from "./PianificaAssegnazione";
 import { SubappaltoLavorazioni, type AperturaSubappalto } from "./SubappaltoLavorazioni";
 import { INTERA_COMMESSA, incarichiSottofasi, type AmbitoLavoro } from "@/lib/orders/previsionaleLavoro";
 import { righeDistinta } from "@/lib/orders/distintaLavorazioni";
@@ -237,6 +237,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     propostaMappa.orderId === orderId && !solaLettura &&
     (propostaMappa.tipo === "operai" ? canEditOrders : propostaMappa.tipo === "squadre" && puoSquadre)
     ? propostaMappa : undefined);
+  const [bozzaMensile, setBozzaMensile] = useState<{id:string; dati:BozzaMensile}>();
   const [organizza, setOrganizza] = useState<AperturaLavoro | null>(() => {
     if (proposta) return { attiva: INTERA_COMMESSA, ids: [INTERA_COMMESSA], sezione: "chi" };
     if (faseIniziale) return { attiva: faseIniziale, ids: [faseIniziale], sezione: "sottofasi" };
@@ -370,7 +371,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     setTipoAssegnazione("interni");
     setOrganizza({ attiva, ids: ids.length ? ids : [attiva], sezione: assegna ? "chi" : "sottofasi" });
   };
-  const chiudiOrganizza = () => { setOrganizza(null); setAvanzate(false); setProposta(undefined); };
+  const chiudiOrganizza = () => { setBozzaMensile(undefined); setOrganizza(null); setAvanzate(false); setProposta(undefined); };
   const setAssegnaPersona = () => apriOrganizza([], true);
   const setFaseAperta = (id: string | null) => id ? apriOrganizza([id], false) : chiudiOrganizza();
 
@@ -981,11 +982,12 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
           {puoModificare && !previsionale.carica && !previsionale.errore && <>
             <p className="text-xs text-muted-foreground">{bersagli.length > 1
               ? tr("Il salvataggio aggiorna una previsione per ciascuna lavorazione selezionata.")
-              : tr("Seleziona più lavorazioni nell’elenco per ripartire le ore.")}</p>
+              : tr("Scegli persone e periodo, poi personalizza le ore mese per mese. Il piano aggiorna il budget. Le presenze effettive arrivano dai rapportini.")}</p>
             <PianificaAssegnazione key={organizza.ids.join("|")} ambiti={bersagli}
+              bozza={bersagli.length === 1 && bozzaMensile?.id === organizza.attiva ? bozzaMensile.dati : undefined}
               persone={employees} squadre={squadreDisponibili.data ?? []} calendario={calendario}
               puoPersone puoSquadre={puoSquadre} puoDate puoVoci onOccupato={setOccupato}
-              previsionale={{ salvato: pianoSalvato, quoteSalvate, disponibilita: previsionale.disponibilita, chiaveDisponibilita: previsionale.chiaveDisponibilita, salva: async (dati, operazione) => {
+              previsionale={{ modificaSingola: bersagli.length > 1 && pianiPerSelezione.some(v => !!v.piano?.eccezioni), salvato: pianoSalvato, quoteSalvate, disponibilita: previsionale.disponibilita, chiaveDisponibilita: previsionale.chiaveDisponibilita, salva: async (dati, operazione) => {
                 const ambiti = dati.ambiti.map(destinazionePrevisto).filter((a): a is DestinazionePrevisto => a !== null);
                 if (ambiti.length !== dati.ambiti.length) throw new Error(tr("Seleziona una fase o una voce."));
                 await previsionale.salva({ ...dati, ambiti, sabato: calendario.sabato }, operazione);
@@ -1047,6 +1049,8 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
             {(consentiPersone || consentiSquadre) && (isLoading || elencoOperai?.isLoading || membriAssegnati.isLoading || squadreQuery.isLoading || squadreDisponibili.isLoading
               ? <p role="status" className="text-sm text-muted-foreground">{tr("Caricamento risorse…")}</p>
               : <PianificaAssegnazione senzaTitolo key={`assegnazione:${organizza.attiva}:${organizza.ids.join("|")}`} ambiti={bersagli} persone={employees} squadre={squadreDisponibili.data ?? []}
+              pianificaMese={previsionale.disponibile && puoModificare && fase && bersagli.length === 1 && !pianoSalvato && !previsionale.carica && !previsionale.errore
+                ? dati => {setBozzaMensile({id:organizza.attiva,dati}); vaiA("previsionale");} : undefined}
               proposta={proposta?.company === effectiveCompany?.id ? proposta : undefined}
               calendario={calendario} puoPersone={consentiPersone} puoSquadre={consentiSquadre} puoDate={puoModificare}
               verifica={previsionale.disponibile ? previsionale : undefined}

@@ -79,7 +79,11 @@ describe("popup del preventivo: i pulsanti per mandarlo li vede chi può modific
   it("invio in firma, reinvio, PDF via email, WhatsApp e copia del link", () => {
     expect(dettaglio).toContain("const puoMandare = preventivoInviabile(quote.status) && puoInviare && !rigaDiModulo;");
     expect(dettaglio).toContain("{puoMandare && (");
-    expect(dettaglio).toContain("{quote.status === \"inviata\" && quote.signature_token && puoInviare && (");
+    // La firma FEA può avere un link anche in assenza del vecchio signature_token.
+    expect(dettaglio).toContain("canSend={puoInviare}");
+    const link = dettaglio.match(/\{quote\.status === "inviata" && puoInviare && \(([\s\S]*?)<\/>/)?.[1];
+    expect(link).toContain("openWhatsApp(quote)");
+    expect(link).toContain("copySignatureLink(quote)");
     const invioPdf = dettaglio.indexOf("onClick={() => inviaPdfSemplice(quote.client_email, quote.validity_days)}");
     const guardia = dettaglio.lastIndexOf("{puoInviare && (", invioPdf);
     expect(guardia).toBeGreaterThan(-1);

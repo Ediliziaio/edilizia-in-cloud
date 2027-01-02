@@ -18,7 +18,9 @@ import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { senzaRete } from "@/lib/campo/timbra";
 import { syncQueue } from "@/lib/campo/sync-queue";
 import { compressImage } from "@/lib/campo/compressImage";
-import { pulisciScontrino } from "@/lib/campo/scontrinoLetto";
+import { ScannerScontrino } from "@/components/campo/ScannerScontrino";
+import { useScannerScontrino } from "@/lib/campo/useScannerScontrino";
+import { copiaLeggibileDocumento } from "@/lib/files/qualitaDocumento";
 import {
   COLONNE_SPESA, STATI_SPESA, TIPI_SPESA, euro, leggiImporto, leggiSpostamentoSpesa, percorsoScontrino, totaliSpese,
   type PagataCon, type Spesa, type SpesaInCoda, type TipoSpesa,
@@ -38,7 +40,7 @@ function AnteprimaScontrino({ file }: { file: File }) {
   return <img ref={foto} alt="" className="h-full w-full object-cover" />;
 }
 
-export default function CampoSpese() {
+export default function CampoSpese({ condivisa }: { condivisa?: File }) {
   const t = useT();
   const qc = useQueryClient();
   const { user, profile } = useAuth();
@@ -50,7 +52,7 @@ export default function CampoSpese() {
     return [...visti.values()];
   }, [assegnazioni]);
 
-  const [foto, setFoto] = useState<File | null>(null);
+
   const [tipo, setTipo] = useState<TipoSpesa>("carburante");
   const [importoTesto, setImportoTesto] = useState("");
   const [orderId, setOrderId] = useState("");
@@ -63,7 +65,22 @@ export default function CampoSpese() {
   const oggi = format(new Date(), "yyyy-MM-dd");
   const [giorno, setGiorno] = useState(oggi);
   // La foto dello scontrino compila la spesa (24/11): importo, data e tipo letti dall'AI, poi controlla l'operaio.
-  const [lettura, setLettura] = useState<"no" | "leggo" | "letto" | "non_letto">("no");
+  const modificati = useRef(new Set<string>());
+  const scanner = useScannerScontrino(oggi, dati => {
+    const m = modificati.current;
+    if (!m.has("importo")) setImportoTesto(dati?.importo ? dati.importo.toFixed(2).replace(".", ",") : "");
+    if (!m.has("tipo")) setTipo(dati?.tipo ?? "carburante");
+    if (!m.has("giorno")) setGiorno(dati?.giorno ?? oggi);
+    if (!m.has("nota")) setNota(dati?.esercente ?? "");
+  });
+  const { foto, lettura } = scanner;
+  const iniziale = useRef(scanner.scegli);
+  useEffect(() => {
+    let attivo = true;
+    // Un solo invio anche se React rimonta subito gli effetti.
+    if (condivisa) queueMicrotask(() => { if (attivo) void iniziale.current(condivisa); });
+    return () => { attivo = false; };
+  }, [condivisa]);
   const importo = leggiImporto(importoTesto);
   const spostamento = leggiSpostamentoSpesa(minuti, km);
   const cantiereScelto = orderId || (cantieri.length === 1 ? cantieri[0].id : "");
@@ -98,7 +115,10 @@ export default function CampoSpese() {
       }
       const id = tentativo.current.id;
       const riga = { id, ...dati };
-      const allegato = foto ? { path: percorsoScontrino(companyId, user.id, id, foto.name), blob: foto, contentType: foto.type || "image/jpeg" } : undefined;
+      // L'allegato resta a pagina intera anche dopo un ritaglio per l'OCR.
+      const intera = foto ? await copiaLeggibileDocumento(foto).catch(() => foto) : null;
+      const blob = intera ? await compressImage(intera, 1600, 0.8).catch(() => intera) : null;
+      const allegato = blob && intera ? { path: percorsoScontrino(companyId, user.id, id, blob.type === "image/jpeg" ? "foto.jpg" : intera.name), blob, contentType: blob.type || "image/jpeg" } : undefined;
       // Senza rete la spesa va in coda sul telefono e parte da sola appena torna il segnale (piano 1.7).
       if (senzaRete()) {
         const payload: SpesaInCoda = { company_id: companyId, user_id: user.id, riga, foto: allegato };
@@ -121,41 +141,12 @@ export default function CampoSpese() {
     },
     onSuccess: (esito) => {
       toast.success(esito === "in_coda" ? t("Sei senza rete: la spesa parte da sola appena torna il segnale.") : t("Spesa inviata all'ufficio"));
-      setFoto(null); setImportoTesto(""); setNota(""); setGiorno(oggi); setLettura("no");
+      modificati.current.clear(); scanner.rimuovi();
       setPartenzaId(""); setMinuti(""); setKm(""); tentativo.current = null;
       void qc.invalidateQueries({ queryKey: ["campo-mie-spese"] });
     },
     onError: (e: unknown) => toast.error(e instanceof Error && e.message ? e.message : t("Non sono riuscito a inviare. Riprova.")),
   });
-
-  const scegliFoto = async (f: File) => {
-    let file = f;
-    try {
-      const ridotta = await compressImage(f, 1600, 0.8);
-      file = new File([ridotta], f.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
-    } catch { /* si tiene l'originale */ }
-    setFoto(file);
-    if (senzaRete()) return;
-    setLettura("leggo");
-    try {
-      const base64 = await new Promise<string>((ok, ko) => {
-        const r = new FileReader();
-        r.onload = () => ok(String(r.result).split(",")[1] ?? "");
-        r.onerror = () => ko(r.error);
-        r.readAsDataURL(file);
-      });
-      const { data, error } = await supabase.functions.invoke("campo-scontrino-leggi", { body: { base64, mime: file.type || "image/jpeg" } });
-      if (error) throw error;
-      const letto = pulisciScontrino(data, oggi);
-      if (letto.importo) setImportoTesto(letto.importo.toFixed(2).replace(".", ","));
-      if (letto.tipo) setTipo(letto.tipo);
-      if (letto.giorno) setGiorno(letto.giorno);
-      if (letto.esercente) setNota(n => n || letto.esercente!);
-      setLettura(letto.importo ? "letto" : "non_letto");
-    } catch {
-      setLettura("non_letto");
-    }
-  };
 
   const togli = useMutation({
     mutationFn: async (s: Spesa) => {
@@ -177,8 +168,8 @@ export default function CampoSpese() {
       <section className={cn(RIQUADRO, "space-y-3")} aria-label={t("Nuova spesa")}>
         <div className="flex gap-3">
           <label className={casellaCaricamento("relative flex size-24 shrink-0 flex-col items-center justify-center gap-1 overflow-hidden text-xs font-semibold")}>
-            <input type="file" accept="image/*" capture="environment" aria-label={t("Foto dello scontrino")} className="sr-only"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) void scegliFoto(f); e.target.value = ""; }} />
+            <input type="file" accept="image/*" capture="environment" disabled={invia.isPending} aria-label={t("Foto dello scontrino")} className="sr-only"
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) void scanner.scegli(f); e.target.value = ""; }} />
             {foto ? <AnteprimaScontrino file={foto} /> : <><Camera className="size-6" aria-hidden="true" />{t("Scontrino")}</>}
           </label>
           <div className="min-w-0 flex-1 space-y-1">
@@ -186,17 +177,18 @@ export default function CampoSpese() {
             <div className="flex min-h-14 items-center rounded-xl border bg-background px-3 focus-within:ring-2 focus-within:ring-primary/30">
               <span className="text-lg font-bold text-muted-foreground" aria-hidden="true">€</span>
               <input id="importo-spesa" inputMode="decimal" autoComplete="off" value={importoTesto}
-                onChange={(e) => setImportoTesto(e.target.value)} placeholder="0,00"
+                onChange={(e) => { modificati.current.add("importo"); setImportoTesto(e.target.value); }} placeholder="0,00"
                 className="min-w-0 flex-1 bg-transparent px-2 text-2xl font-bold outline-none" />
             </div>
             {foto && (
-              <button type="button" onClick={() => { setFoto(null); setLettura("no"); }} className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-muted-foreground">
+              <button type="button" disabled={invia.isPending} onClick={scanner.rimuovi} className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-muted-foreground">
                 <X className="size-3.5" aria-hidden="true" />{t("Togli la foto")}
               </button>
             )}
           </div>
         </div>
 
+        <ScannerScontrino scanner={scanner} disabled={invia.isPending} />
         {lettura !== "no" && (
           <p role="status" className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
             {lettura === "leggo" ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5 text-primary" aria-hidden="true" />}
@@ -206,13 +198,13 @@ export default function CampoSpese() {
 
         <label className="flex items-center justify-between gap-3 text-xs font-semibold text-muted-foreground">
           {t("Data dello scontrino")}
-          <input type="date" value={giorno} max={oggi} onChange={(e) => setGiorno(e.target.value || oggi)}
+          <input type="date" value={giorno} max={oggi} onChange={(e) => { modificati.current.add("giorno"); setGiorno(e.target.value || oggi); }}
             className="min-h-11 rounded-xl border bg-background px-3 text-sm text-foreground" />
         </label>
 
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Che spesa è")}>
           {TIPI_SPESA.map(x => (
-            <button key={x.value} type="button" aria-pressed={tipo === x.value} onClick={() => setTipo(x.value)}
+            <button key={x.value} type="button" aria-pressed={tipo === x.value} onClick={() => { modificati.current.add("tipo"); setTipo(x.value); }}
               className={cn(PILL, tipo === x.value ? PILL_ON : "bg-background")}>{t(x.label)}</button>
           ))}
         </div>
@@ -258,11 +250,11 @@ export default function CampoSpese() {
           ))}
         </div>
 
-        <input value={nota} onChange={(e) => setNota(e.target.value.slice(0, 500))} aria-label={t("Nota (facoltativa)")}
+        <input value={nota} onChange={(e) => { modificati.current.add("nota"); setNota(e.target.value.slice(0, 500)); }} aria-label={t("Nota (facoltativa)")}
           placeholder={t("Nota (facoltativa)")} className="min-h-11 w-full rounded-xl border bg-background px-3 text-sm" />
 
         <div className="max-md:sticky max-md:bottom-[calc(env(safe-area-inset-bottom)-1.25rem)] max-md:z-30 max-md:rounded-2xl max-md:bg-background">
-          <button type="button" onClick={() => invia.mutate()} disabled={!importo || !spostamento || invia.isPending}
+          <button type="button" onClick={() => invia.mutate()} disabled={!importo || !spostamento || lettura === "leggo" || invia.isPending}
             className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-base font-bold text-primary-foreground disabled:opacity-50">
             {invia.isPending && <Loader2 className="size-5 animate-spin" aria-hidden="true" />}
             {importo ? t("Invia {importo} all'ufficio", { importo: euro(importo) }) : t("Invia all'ufficio")}

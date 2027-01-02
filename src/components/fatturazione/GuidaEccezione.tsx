@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import {problemaRipartizione} from "@/lib/fatturazione/ripartizioneFattura";
 import {useState} from "react";
 import {supabase} from "@/integrations/supabase/client";
@@ -71,10 +72,10 @@ export function GuidaEccezione({r,xml,company,blocca,fine}:{r:Riga;xml?:Riga;com
    {(Object.keys(nomi) as (keyof typeof nomi)[]).map(k=><label key={k} className="block">{nomi[k]}
     <input className="block w-full" type={k==="data"?"date":"text"} readOnly={!!xml&&["numero","data","totale","paese","partitaIva"].includes(k)} value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value})}/>
    </label>)}
-   <label className="block">Operazione<select className="block w-full" value={op} onChange={e=>setOp(e.target.value)}>
+   <label className="block">Operazione<UniformSelect className="block w-full" value={op} onChange={e=>setOp(e.target.value)}>
     <option value="">Scegli</option>{(["servizi","spediti","italia"] as const).map(k=><option key={k} value={k} disabled={extra&&k==="spediti"}>{operazioni[k]}</option>)}
-   </select></label>
-   <label className="block">Aliquota<select value={iva} onChange={e=>setIva(e.target.value)}><option value="">Scegli</option>{[4,5,10,22].map(v=><option key={v} value={v}>{v}%</option>)}<option value="multi">Più aliquote</option></select></label>
+   </UniformSelect></label>
+   <label className="block">Aliquota<UniformSelect value={iva} onChange={e=>setIva(e.target.value)}><option value="">Scegli</option>{[4,5,10,22].map(v=><option key={v} value={v}>{v}%</option>)}<option value="multi">Più aliquote</option></UniformSelect></label>
    {iva==="multi"&&[4,5,10,22].map(a=><label key={a}>Imponibile al {a}%<input inputMode="decimal" value={basi[a]??""} onChange={e=>setBasi({...basi,[a]:e.target.value})}/></label>)}
    {imposta===null&&<p role="alert">Ripartisci l’intero imponibile tra almeno due aliquote.</p>}
    <label className="block">Ricevuta il<input type="date" value={ricezione} onChange={e=>setRicezione(e.target.value)}/></label>
@@ -84,13 +85,13 @@ export function GuidaEccezione({r,xml,company,blocca,fine}:{r:Riga;xml?:Riga;com
    </div>
    {r.scadenza&&<small>Scadenza proposta dal PDF · verifica prima di confermare</small>}
    <label className="block"><input type="checkbox" checked={contabilizza} onChange={e=>{setContabilizza(e.target.checked);if(e.target.checked)void caricaCantieri()}}/> Registra anche il costo nello scadenzario</label>
-   {contabilizza&&<><label>Cantiere<select className="block w-full" value={ordine} onChange={e=>setOrdine(e.target.value)}>
-   <option value="">Costo generale</option><option value="riparto">Ripartisci tra cantieri</option>{cantieri.map(c=><option key={c.id} value={c.id}>{c.order_code} · {c.description}</option>)}</select></label>
+   {contabilizza&&<><label>Cantiere<UniformSelect className="block w-full" value={ordine} onChange={e=>setOrdine(e.target.value)}>
+   <option value="">Costo generale</option><option value="riparto">Ripartisci tra cantieri</option>{cantieri.map(c=><option key={c.id} value={c.id}>{c.order_code} · {c.description}</option>)}</UniformSelect></label>
    {dividi&&<div className="space-y-2">
     {parti.map((q,i)=><div key={i} className="flex items-center gap-2">
-      <select aria-label={"Commessa "+(i+1)} value={q.id} onChange={e=>setParti(parti.map((x,j)=>i===j?{...x,id:e.target.value}:x))}>
+      <UniformSelect aria-label={"Commessa "+(i+1)} value={q.id} onChange={e=>setParti(parti.map((x,j)=>i===j?{...x,id:e.target.value}:x))}>
        <option value="">Scegli commessa</option>{cantieri.map(c=><option key={c.id} value={c.id}>{c.description}</option>)}
-      </select>
+      </UniformSelect>
       <input aria-label={"Quota "+(i+1)} inputMode="decimal" placeholder="Importo €" value={q.valore} onChange={e=>setParti(parti.map((x,j)=>i===j?{...x,valore:e.target.value}:x))}/>
       {parti.length>2&&<button type="button" onClick={()=>setParti(parti.filter((_,j)=>i!==j))}>Rimuovi</button>}
     </div>)}

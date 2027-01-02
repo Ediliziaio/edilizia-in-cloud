@@ -20650,6 +20650,8 @@ const dizionario: Dizionario = {
   "Prova il prezzo con misure e varianti: prezzi IVA esclusa, posa esclusa.": "Prueba el precio con medidas y variantes: precios sin IVA, colocación excluida.",
   "Unità:": "Unidad:",
   "Griglia: {n}W × {n2}H": "Cuadrícula: {n}An × {n2}Al",
+  "Larghezza standard ({unit})": "Ancho estándar ({unit})",
+  "Altezza standard ({unit})": "Altura estándar ({unit})",
   "Larghezza ({unit})": "Ancho ({unit})",
   "Standard…": "Estándar…",
   "personalizzata": "personalizada",

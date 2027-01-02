@@ -123,9 +123,12 @@ describe("Il mio profilo: gli avvisi si regolano in un posto solo", () => {
     const sezione = await screen.findByRole("heading", { level: 2, name: "Avvisi" });
     expect(schede()).toContain("Notifiche");
     const avvisi = sezione.closest("section") as HTMLElement;
-    // Cinque avvisi nell'app + tre email: otto interruttori, tutti accesi o spenti davvero.
+    expect(within(avvisi).getAllByRole("switch", { name: /, nell'app$/ })).toHaveLength(7);
+    expect(within(avvisi).getAllByRole("switch", { name: /, sul telefono$/ })).toHaveLength(9);
+    expect(within(avvisi).getAllByRole("switch", { name: /, per email$/ })).toHaveLength(3);
+    expect(within(avvisi).getByRole("switch", { name: "Suono degli avvisi su questo dispositivo" })).toBeEnabled();
     const interruttori = within(avvisi).getAllByRole("switch");
-    expect(interruttori).toHaveLength(8);
+    expect(interruttori).toHaveLength(20);
     await waitFor(() => { for (const i of interruttori) expect(i).toBeEnabled(); });
     for (const sparito of ["Nuovo ordine", "Aggiornamento ordine", "Nuovo appuntamento", "Promemoria appuntamento", "Nuovo lead", "Report giornaliero", "Report settimanale", "Report mensile", "non ancora"]) {
       expect(screen.queryByText(new RegExp(sparito, "i")), sparito).toBeNull();

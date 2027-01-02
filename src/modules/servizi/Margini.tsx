@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { Fragment, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -105,7 +106,7 @@ export function Margini({ dati }: { dati: Dati }) {
           </p>
         </div>
         <div className="flex gap-2 flex-wrap items-center">
-          <select
+          <UniformSelect
             aria-label="Registro"
             className={campo.replace("w-full", "w-auto")}
             value={demo ? "demo" : "manuale"}
@@ -116,8 +117,8 @@ export function Margini({ dati }: { dati: Dati }) {
           >
             <option value="manuale">Registro manuale</option>
             {import.meta.env.DEV && <option value="demo">Dati di esempio</option>}
-          </select>
-          <select
+          </UniformSelect>
+          <UniformSelect
             aria-label="Periodo contabile"
             className={campo.replace("w-full", "w-auto")}
             value={periodo}
@@ -126,7 +127,7 @@ export function Margini({ dati }: { dati: Dati }) {
             <option value="Tutto">Tutto il periodo</option>
             <option value="Mese">Mese corrente</option>
             <option value="Anno">Anno corrente</option>
-          </select>
+          </UniformSelect>
           <Button
             variant="brand"
             disabled={!q.data || !dati.richieste.length}
@@ -351,7 +352,7 @@ export function Margini({ dati }: { dati: Dati }) {
           >
             <label>
               Pratica
-              <select
+              <UniformSelect
                 required
                 className={campo + " min-w-0"}
                 value={scelta}
@@ -363,7 +364,7 @@ export function Margini({ dati }: { dati: Dati }) {
                     {codice(r.id)} · {r.voce} · {r.nome}
                   </option>
                 ))}
-              </select>
+              </UniformSelect>
             </label>
             {pratica && (
               <div className="p-3 rounded-xl bg-muted space-y-1">
@@ -383,11 +384,11 @@ export function Margini({ dati }: { dati: Dati }) {
             <div className="grid grid-cols-2 gap-3">
               <label>
                 Movimento
-                <select className={campo} name="tipo">
+                <UniformSelect className={campo} name="tipo">
                   {tipiMovimento.map((t) => (
                     <option key={t}>{t}</option>
                   ))}
-                </select>
+                </UniformSelect>
               </label>
               <label>
                 Data

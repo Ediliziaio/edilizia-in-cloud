@@ -20727,6 +20727,8 @@ const dizionario: Dizionario = {
   "Prova il prezzo con misure e varianti: prezzi IVA esclusa, posa esclusa.": "Provo çmimin me përmasa dhe variante: çmime pa TVSH, pa montim.",
   "Unità:": "Njësia:",
   "Griglia: {n}W × {n2}H": "Rrjeta: {n}W × {n2}H",
+  "Larghezza standard ({unit})": "Gjerësia standard ({unit})",
+  "Altezza standard ({unit})": "Lartësia standard ({unit})",
   "Larghezza ({unit})": "Gjerësia ({unit})",
   "Standard…": "Standarde…",
   "personalizzata": "e personalizuar",

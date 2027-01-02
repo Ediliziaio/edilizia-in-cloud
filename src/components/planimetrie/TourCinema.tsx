@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { StudioFotografico } from "./StudioFotografico";
 import { Camera } from "lucide-react";
 import { ClipAI } from "./ClipAI";
@@ -275,7 +276,7 @@ export function TourCinema({
             </div>
             <label>
               Regia
-              <select
+              <UniformSelect
                 className={campo}
                 value={programma}
                 onChange={(e) => regia(e.target.value as Programma)}
@@ -287,11 +288,11 @@ export function TourCinema({
                 <option value="confronto" disabled={!progetto}>
                   Prima e dopo{!progetto && " · apri un progetto"}
                 </option>
-              </select>
+              </UniformSelect>
             </label>
             <label>
               Qualità cinema
-              <select
+              <UniformSelect
                 className={campo}
                 value={qualita}
                 onChange={(e) => scegli(e.target.value as QualitaCinema)}
@@ -301,11 +302,11 @@ export function TourCinema({
                 <option value="full">Full HD · 30 fps</option>
                 <option value="fluida">Full HD · 60 fps</option>
                 <option value="uhd">4K · 30 fps</option>
-              </select>
+              </UniformSelect>
             </label>
             <label>
               Arredo cinema
-              <select
+              <UniformSelect
                 className={campo}
                 disabled={confronto}
                 value={confronto ? "originale" : stile}
@@ -314,16 +315,16 @@ export function TourCinema({
                 <option value="organico">Rovere e lino</option>
                 <option value="contemporaneo">Contemporaneo</option>
                 <option value="originale">Da pianta</option>
-              </select>
+              </UniformSelect>
             </label>
             <label>
               Luce cinema
-              <select className={campo} value={illuminazione} onChange={(e) => illumina(e.target.value)}>
+              <UniformSelect className={campo} value={illuminazione} onChange={(e) => illumina(e.target.value)}>
                 <option value="giorno">Giorno</option>
                 <option value="tramonto">Tramonto</option>
                 <option value="diffusa">Diffusa</option>
                 <option value="sera">Sera</option>
-              </select>
+              </UniformSelect>
             </label>
             {!confronto && (
               <label className="col-span-2 flex items-center gap-2 text-sm text-foreground">

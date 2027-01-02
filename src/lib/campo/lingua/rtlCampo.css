@@ -174,8 +174,8 @@ html[dir="rtl"] body .text-right { text-align: left; }
   html[dir="rtl"] .max-sm\:pr-1 { padding-right: 0px; }
 }
 @media not all and (min-width: 640px) {
-  html[dir="rtl"] body .max-sm\:right-2 { left: 0.5rem; }
-  html[dir="rtl"] .max-sm\:right-2 { right: auto; }
+  html[dir="rtl"] body .max-sm\:right-1 { left: 0.25rem; }
+  html[dir="rtl"] .max-sm\:right-1 { right: auto; }
 }
 @media not all and (min-width: 640px) {
   html[dir="rtl"] body .max-sm\:text-left { text-align: right; }

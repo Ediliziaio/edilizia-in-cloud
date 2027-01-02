@@ -6,7 +6,7 @@ import { riepilogoDisponibilita, type DisponibilitaCantiere } from "@/lib/orders
 
 const data = (g: string) => g.split("-").reverse().slice(0, 2).join("/");
 
-export function DisponibilitaOperai({ chiave, leggi, persone, nomi, giorni, dal, al, ore }: {
+export function DisponibilitaOperai({ chiave, leggi, persone, nomi, giorni, dal, al, ore, eccezioni }: {
   chiave: readonly unknown[];
   leggi: (dati: { persone: string[]; dal: string; al: string }) => Promise<DisponibilitaCantiere>;
   persone: string[];
@@ -15,6 +15,7 @@ export function DisponibilitaOperai({ chiave, leggi, persone, nomi, giorni, dal,
   dal: string;
   al: string;
   ore: number;
+  eccezioni?: import("@/lib/orders/oreMensili").Eccezioni;
 }) {
   const t = useT();
   const fmt = new Intl.NumberFormat(intlCampo(), { maximumFractionDigits: 2 });
@@ -41,7 +42,8 @@ export function DisponibilitaOperai({ chiave, leggi, persone, nomi, giorni, dal,
           {ricerca.data.assenzeVerificate !== true && <p role="status" className="text-xs font-medium text-orange-800 dark:text-orange-300">{t("Verifica delle assenze incompleta. Controlla il calendario del personale.")}</p>}
           {!ricerca.data.assegnazioniVerificate && <p role="status" className="text-xs font-medium text-orange-800 dark:text-orange-300">{t("La lettura delle assegnazioni è parziale. Verifica gli impegni prima di confermare.")}</p>}
           <div className="divide-y rounded-lg border">
-            {riepilogoDisponibilita(ricerca.data, persone, giorni, ore).map(({ persona, capienza, date }) => {
+            {riepilogoDisponibilita(ricerca.data, persone, giorni, ore, eccezioni).map(({ persona, capienza, date }) => {
+              if (!date.length) return null;
               const impegni = date.filter((g) => g.cantieri.length || g.assenza !== undefined || g.eccedenza > 0);
               const eccedenza = date.filter((g) => g.eccedenza > 0).length;
               const daVerificare = date.filter((g) => g.daVerificare).length;

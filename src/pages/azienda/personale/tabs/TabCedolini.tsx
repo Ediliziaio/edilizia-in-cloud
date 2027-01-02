@@ -259,7 +259,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
     onSuccess: () => toast.success(t("Documenti pubblicati")),
     onError: () => toast.error(t("Pubblicazione non riuscita. Riprova tra poco.")),
     onSettled: () => {
-      for (const queryKey of [["paghe-documenti", companyId], ["cedolini", companyId], ["my-cedolini"], ["my-documenti-paghe"]]) {
+      for (const queryKey of [["order-labor-cedolini", companyId], ["paghe-documenti", companyId], ["cedolini", companyId], ["my-cedolini"], ["my-documenti-paghe"]]) {
         void queryClient.invalidateQueries({ queryKey });
       }
     },
@@ -466,6 +466,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
     onSuccess: () => {
       toast.success(t("Prospetto interno salvato in bozza: non è una busta paga validata"));
       queryClient.invalidateQueries({ queryKey: ["cedolini", companyId] });
+      queryClient.invalidateQueries({ queryKey: ["order-labor-cedolini", companyId] });
       setDialogOpen(false);
       setForm(nuovoModulo());
     },
@@ -521,6 +522,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["cedolini", companyId] });
+      queryClient.invalidateQueries({ queryKey: ["order-labor-cedolini", companyId] });
       // Il ritorno in bozza ritira anche il PDF.
       queryClient.invalidateQueries({ queryKey: ["paghe-documenti", companyId] });
     },

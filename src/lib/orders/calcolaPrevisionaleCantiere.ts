@@ -1,3 +1,4 @@
+import { giorniPersona, eccezioniAttive } from "./oreMensili";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { calendarioCantiere } from "./sottofasi";
 import { giorniPrevisti } from "./previsionaleLavoro";
@@ -75,8 +76,15 @@ export async function preparaPiani(client: SupabaseClient, azienda: string, comm
   if (!validaRipartizione(quote, bozza.oreGiorno, bozza.ambiti.length)) {
     throw new Error("Distribuisci tutte le ore giornaliere tra le lavorazioni selezionate.");
   }
+  if (bozza.eccezioni) {
+    const attive = eccezioniAttive(giorni, operai.map(p => p.id), microOre, bozza.eccezioni);
+    if (quote.length !== 1 || !attive || operai.some(p => !giorniPersona(giorni, microOre, attive, p.id))
+      || Object.entries(bozza.eccezioni).some(([id, date]) => Object.entries(date).some(([g,v]) => attive[id]?.[g] !== v))) {
+      throw new Error("Il calendario o la squadra sono cambiati. Verifica le ore mensili.");
+    }
+  }
   return bozza.ambiti.map((ambito, i) => ({
     ambito, persone, squadre, operai, dal: bozza.dal, al: bozza.al, giorni, oreGiorno: bozza.oreGiorno, sabato: bozza.sabato,
-    microOreGiorno: quote[i],
+    microOreGiorno: quote[i], ...(bozza.eccezioni ? { eccezioni: bozza.eccezioni } : {}),
   }));
 }

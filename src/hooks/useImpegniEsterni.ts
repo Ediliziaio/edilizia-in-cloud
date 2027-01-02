@@ -5,9 +5,9 @@ import type { GoogleBusySlot } from "@/types/calendar";
 
 const campi = "id,start_at,end_at,summary,is_all_day,user_id";
 const fonti = {
-  google: () => supabase.from("google_calendar_busy_slots").select(`${campi},google_calendar_id,google_event_id`),
-  apple: () => supabase.from("apple_calendar_busy_slots").select(`${campi},google_calendar_id:caldav_calendar_url`),
-  outlook: () => supabase.from("outlook_calendar_busy_slots").select(`${campi},google_calendar_id:outlook_event_id`),
+  google: (azienda: string) => supabase.from("google_calendar_busy_slots").select(`${campi},google_calendar_id,google_event_id`).eq("company_id", azienda),
+  apple: (azienda: string) => supabase.from("apple_calendar_busy_slots").select(`${campi},google_calendar_id:caldav_calendar_url`).eq("company_id", azienda),
+  outlook: (azienda: string) => supabase.from("outlook_calendar_busy_slots").select(`${campi},google_calendar_id:outlook_event_id`).eq("company_id", azienda),
 };
 const vuoto: GoogleBusySlot[] = [];
 
@@ -22,8 +22,7 @@ export function useImpegniEsterni(provider: keyof typeof fonti, ambito: AmbitoIm
       if (!azienda || !utente || !attivo) return vuoto;
       const { da, fino } = finestraImpegni(ambito);
       const righe = await leggiPagine<GoogleBusySlot>((inizio, fine) => {
-        const q = fonti[provider]()
-          .eq("company_id", azienda).lt("start_at", fino).gt("end_at", da);
+        const q = fonti[provider](azienda).lt("start_at", fino).gt("end_at", da);
         if (visibilita === "personale") q.eq("user_id", utente);
         return q.order("start_at").order("id").range(inizio, fine).abortSignal(signal);
       }, signal);

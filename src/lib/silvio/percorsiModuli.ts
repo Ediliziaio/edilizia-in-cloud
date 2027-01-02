@@ -162,6 +162,7 @@ registra("elenco","cliente/ordini","I tuoi lavori","Individua il lavoro affidato
 registra("elenco","commercialista/clienti commercialista/aziende","Clienti dello studio","Apri la posizione contabile dell’azienda assistita.","ragione sociale o partita IVA","Verifica la delega e il periodo di competenza.");
 registra("analisi","agenzia/clienti","Portafoglio agenzia","Ricostruisci i risultati del cliente.","cliente o canale di acquisizione","Confronta contatti gestiti e appuntamenti fissati.");
 registra("agenda","agenzia/percorso","Percorso commerciale","Segui i passaggi del contatto fino alla vendita.","fase e commerciale","Individua i contatti che attendono la prossima azione.");
+registra("verifica","campo/condividi","File condivisi","Scegli come usare i file ricevuti dal telefono.","bolla, scontrino o foto di cantiere","Per una spesa scegli una sola foto. Controlla i dati o il cantiere prima di inviare.");
 registra("verifica","campo/sicurezza","Sicurezza della squadra","Verifica le comunicazioni del cantiere.","squadra e lavorazione","Controlla i rischi segnalati prima di iniziare.");
 registra("config","campo/impostazioni","Preferenze sul campo","Controlla le preferenze operative del tuo dispositivo.","funzione e canale","Verifica gli avvisi per le variazioni di turno.");
 registra("agenda","tecnico/interventi","Interventi assegnati","Scegli la prossima visita tecnica.","data e cliente","Verifica indirizzo, ricambi e finestra di accesso.");

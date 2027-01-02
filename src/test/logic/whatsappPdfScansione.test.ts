@@ -1,12 +1,14 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 const m = vi.hoisted(() => ({
   ai: vi.fn(),
+  prepara: vi.fn(),
   acquisisci: vi.fn(),
   download: vi.fn(),
   fetch: vi.fn(),
   visioneBreve: vi.fn(),
   contaPagine: vi.fn(),
 }));
+vi.mock("../../../supabase/functions/_shared/scannerJpeg.ts", () => ({ preparaJpeg: m.prepara }));
 vi.mock(
   "../../../supabase/functions/_shared/ddtWhatsappPersistente.ts",
   () => ({
@@ -39,6 +41,7 @@ const db = {
   storage: { from: () => ({ download: m.download }) },
 } as unknown as Parameters<typeof leggiDocumentoOperativo>[0];
 beforeEach(() => {
+  m.prepara.mockReset().mockImplementation(async bytes => bytes);
   m.contaPagine.mockReset().mockResolvedValue(1);
   m.acquisisci.mockReset().mockResolvedValue({ id: "job", status: "queued", stessoOperatore: true });
   m.visioneBreve.mockReset().mockResolvedValue({ choices: [{ message: { content: "DDT\nFornitore prova" } }] });
@@ -142,4 +145,21 @@ it("riconosce la foto di una bolla senza didascalia e mette l'originale in coda"
   expect(m.acquisisci).toHaveBeenCalledExactlyOnceWith(db, expect.objectContaining({ file, accodaLettura: true }));
   expect(m.ai).not.toHaveBeenCalled();
   expect(ricordaBolla).toHaveBeenCalledExactlyOnceWith("job", "queued");
+});
+
+it.each(["SCONTRINO", "RAPPORTINO", "FOTO"])("WhatsApp %s classifica sull'originale e corregge solo i documenti", async tipo => {
+  const file = new Blob(["originale"], { type: "image/jpeg" });
+  m.download.mockResolvedValue({ data: file, error: null });
+  m.visioneBreve.mockResolvedValue({ choices: [{ message: { content: tipo + "\nProva" } }] });
+  m.prepara.mockResolvedValue(new TextEncoder().encode("corretta"));
+  m.ai.mockResolvedValue({ content: JSON.stringify({ document_type: "receipt", total: 14.5 }) });
+  await leggiFotoOperativa(db, { ...opts, storagePath: "azienda/prova.jpg", didascalia: null });
+  expect(m.visioneBreve.mock.calls[0][0].messages[0].content[1].image_url.url).toBe("data:image/jpeg;base64," + btoa("originale"));
+  if (tipo === "FOTO") {
+    expect(m.prepara).not.toHaveBeenCalled();
+    expect(m.ai).not.toHaveBeenCalled();
+  } else {
+    expect(m.prepara).toHaveBeenCalledTimes(1);
+    expect(m.ai.mock.calls[0][0].messages[1].content[1].image_url.url).toBe("data:image/jpeg;base64," + btoa("corretta"));
+  }
 });

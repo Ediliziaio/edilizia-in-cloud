@@ -155,7 +155,12 @@ describe("cronoprogramma di un computo lungo", () => {
   it("con poche fasi la ricerca non occupa spazio", () => {
     draw(); expect(screen.queryByRole("searchbox", {name: "Cerca una fase"})).toBeNull();
   });
-  it("il bordo della barra propone la fine nuova; Esc annulla e niente si salva senza conferma", async () => {
+  it.each([
+    ["2027-01-01", "2027-02-19"],
+    ["2027-01-02", "2027-02-22"], // Dal venerdì si passa al lunedì.
+  ])("il bordo propone il prossimo giorno lavorativo, Esc annulla e niente si salva senza conferma (%s)", async (oggi, fine) => {
+    vi.useFakeTimers({toFake: ["Date"]});
+    vi.setSystemTime(new Date(oggi + "T12:00:00Z"));
     m.edit = true; m.phases = lungo(); draw();
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({width: 10_000, height: 30, top: 0, left: 0, right: 10_000, bottom: 30, x: 0, y: 0, toJSON: () => ({})});
     Object.assign(HTMLElement.prototype, {setPointerCapture: vi.fn()});
@@ -167,9 +172,9 @@ describe("cronoprogramma di un computo lungo", () => {
       fireEvent.keyDown(bordo, {key: "Escape"}); fireEvent(bordo, evento("pointerup", 900));
       expect(within(grafico()).queryByRole("status")).toBeNull(); expect(screen.queryByRole("dialog")).toBeNull();
       fireEvent.keyDown(bordo, {key: "ArrowRight"});
-      expect(await screen.findByLabelText("Fine prevista")).toHaveValue(giorno(49));
+      expect(await screen.findByLabelText("Fine prevista")).toHaveValue(fine);
       expect(screen.getByLabelText("Inizio previsto")).toHaveValue(giorno(45));
       expect(m.salva).not.toHaveBeenCalled();
-    } finally { vi.restoreAllMocks(); delete (HTMLElement.prototype as {setPointerCapture?: unknown}).setPointerCapture; }
+    } finally { vi.useRealTimers(); vi.restoreAllMocks(); delete (HTMLElement.prototype as {setPointerCapture?: unknown}).setPointerCapture; }
   });
 });

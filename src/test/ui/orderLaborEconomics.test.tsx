@@ -100,7 +100,7 @@ describe("Manodopera in Fatture e costi", () => {
     // (3.000 + 840) / 160 = 24 €/h × 4 h = 96 €, contro 100 € registrati.
     expect(screen.getByText("24,00 € / h", { exact: false })).toBeInTheDocument();
     expect(screen.getByText(/la stima è alta di/)).toHaveTextContent("4,00");
-    expect(screen.getByText(/Il margine della commessa usa ancora il costo registrato/)).toBeInTheDocument();
+    expect(screen.getByText(/In Panoramica trovi il margine stimato con i cedolini/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Mese per mese di Mario Rossi" }));
     expect(within(screen.getByRole("table", { name: "Costo mese per mese" })).getByText("03/2026")).toBeInTheDocument();
   });

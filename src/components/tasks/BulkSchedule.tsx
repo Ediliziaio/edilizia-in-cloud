@@ -5,6 +5,7 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
+  DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
 import { movePlan } from "@/lib/attivita/operazioni";
@@ -93,9 +94,9 @@ export function BulkSchedule({
       >
         <DialogContent {...ritorno} struttura="scorrevole">
           <DialogTitle>{t("Ripianifica")} · {snapshot.length} {t("attività")}</DialogTitle>
-          <p className="text-sm text-muted-foreground">
+          <DialogDescription>
             {t("Sposta le scadenze delle attività aperte. Le date di inizio restano invariate.")}
-          </p>
+          </DialogDescription>
           <fieldset
             disabled={save.isPending}
             className="flex flex-wrap gap-3 text-sm"
@@ -125,19 +126,22 @@ export function BulkSchedule({
             </label>
           </fieldset>
           <ul className="max-h-64 divide-y overflow-auto text-sm">
-            {changes.map((c) => (
-              <li
-                key={c.id}
-                className="flex items-baseline justify-between gap-3 py-2"
-              >
-                <span className="min-w-0 [overflow-wrap:anywhere]">{c.title}</span>
-                <span className={"inline-flex shrink-0 items-center gap-1.5 " + (c.valid ? "tabular-nums" : "text-destructive")}>
-                  <span className="text-muted-foreground">{c.before ? dataBreve(c.before) : t("Senza data")}</span>
-                  <ArrowRight size={13} aria-hidden className="text-muted-foreground rtl:rotate-180" />
-                  {c.valid && c.end ? dataBreve(c.end) : t("Verifica date e versione")}
-                </span>
-              </li>
-            ))}
+            {changes.map((c) => {
+              const cambiaAnno = !!c.before && !!c.end && c.before.slice(0, 4) !== c.end.slice(0, 4);
+              return (
+                <li
+                  key={c.id}
+                  className="flex items-baseline justify-between gap-3 py-2"
+                >
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{c.title}</span>
+                  <span className={"inline-flex shrink-0 items-center gap-1.5 " + (c.valid ? "tabular-nums" : "text-destructive")}>
+                    <span className="text-muted-foreground">{c.before ? dataBreve(c.before, undefined, cambiaAnno) : t("Senza data")}</span>
+                    <ArrowRight size={13} aria-hidden className="text-muted-foreground rtl:rotate-180" />
+                    {c.valid && c.end ? dataBreve(c.end, undefined, cambiaAnno) : t("Verifica date e versione")}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
           <DialogFooter>
             <Button

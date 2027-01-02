@@ -137,6 +137,8 @@ describe("indirizzi: una ricerca sola", () => {
       if (ECCEZIONI[f]) continue;
       const testo = leggi(f);
       for (const m of testo.matchAll(ELEMENTO)) {
+        // Il riferimento cerca tra i cantieri aziendali per nome o indirizzo tramite Riferimenti.
+        if (f === "src/modules/servizi/Dettaglio.tsx" && m[2].includes('list="eic-rif-Cantiere"')) continue;
         if (SEGNAPOSTO_INDIRIZZO.test(m[2]) || REGISTRATO_INDIRIZZO.test(m[2])) {
           senza.push(`${f}:${testo.slice(0, m.index).split("\n").length}`);
         }

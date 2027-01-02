@@ -335,7 +335,7 @@ export function FamilyPricePreview({ family }: Props) {
                       if (v !== "_custom") setLarghezzaMm(parseFloat(v));
                     }}
                   >
-                    <SelectTrigger className="h-8 mb-1">
+                    <SelectTrigger className="h-8 mb-1" aria-label={t("Larghezza standard ({unit})", { unit })}>
                       <SelectValue placeholder={t("Standard…")} />
                     </SelectTrigger>
                     <SelectContent>
@@ -371,7 +371,7 @@ export function FamilyPricePreview({ family }: Props) {
                       if (v !== "_custom") setAltezzaMm(parseFloat(v));
                     }}
                   >
-                    <SelectTrigger className="h-8 mb-1">
+                    <SelectTrigger className="h-8 mb-1" aria-label={t("Altezza standard ({unit})", { unit })}>
                       <SelectValue placeholder={t("Standard…")} />
                     </SelectTrigger>
                     <SelectContent>

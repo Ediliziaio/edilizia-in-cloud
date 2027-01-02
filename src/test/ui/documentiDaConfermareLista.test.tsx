@@ -174,10 +174,10 @@ describe("l'elenco", () => {
     expect(screen.queryByRole("link", { name: "Apri email" })).not.toBeInTheDocument();
   });
 
-  it("«Apri PDF» apre il file della bozza", async () => {
+  it("«Apri originale» apre il file della bozza", async () => {
     mostra();
     fireEvent.click(await screen.findByRole("button", { name: /Fornitore a/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /Apri PDF/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Apri originale/ }));
     expect(db.apriPdf).toHaveBeenCalledWith("email-attachments", "azienda/a/documento.pdf");
   });
 
@@ -185,9 +185,9 @@ describe("l'elenco", () => {
     db.apriPdf.mockRejectedValue(new Error("Object not found"));
     mostra();
     fireEvent.click(await screen.findByRole("button", { name: /Fornitore a/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /Apri PDF/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Apri originale/ }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(toast.error).toHaveBeenCalledWith("Non riesco ad aprire il PDF", {
+    expect(toast.error).toHaveBeenCalledWith("Non riesco ad aprire il documento", {
       description: "Il file non è disponibile, o non hai il permesso di aprirlo.",
     });
   });
@@ -196,9 +196,9 @@ describe("l'elenco", () => {
     db.apriPdf.mockRejectedValue(new Error("Il browser ha bloccato l’apertura. Consenti la nuova scheda e riprova."));
     mostra();
     fireEvent.click(await screen.findByRole("button", { name: /Fornitore a/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /Apri PDF/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Apri originale/ }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(toast.error).toHaveBeenCalledWith("Non riesco ad aprire il PDF", {
+    expect(toast.error).toHaveBeenCalledWith("Non riesco ad aprire il documento", {
       description: "Il browser ha bloccato l’apertura. Consenti la nuova scheda e riprova.",
     });
   });
@@ -208,7 +208,7 @@ describe("l'elenco", () => {
     mostra();
     fireEvent.click(await screen.findByRole("button", { name: /Fornitore n/ }));
     await screen.findByText("Fattura n");
-    expect(screen.queryByRole("button", { name: /Apri PDF/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Apri originale/ })).not.toBeInTheDocument();
   });
 });
 

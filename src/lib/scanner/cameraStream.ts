@@ -90,7 +90,7 @@ export async function openScannerStream(
 
   // Fire-and-forget: applica AF appena il track è ready.
   // Non await-iamo per non rallentare l'avvio del rendering.
-  void applyContinuousAutoFocus(stream);
+  void applyContinuousAutoFocus(stream).catch(() => { /* autofocus non disponibile */ });
 
   return stream;
 }
@@ -112,6 +112,7 @@ export async function applyContinuousAutoFocus(
   // tempo al driver di popolarle.
   await new Promise((r) => setTimeout(r, 50));
 
+  if (track.readyState === "ended") return;
   const caps = (track.getCapabilities?.() ?? {}) as MediaCapabilitiesLike;
   const advanced: MediaTrackConstraintSet[] = [];
 

@@ -191,7 +191,7 @@ function ModificaIndirizzo({ orderId, indirizzo, onClose }: { orderId: string; i
 export function IndirizzoCommessa({ orderId, compatto = false }: { orderId: string; compatto?: boolean }) {
   const t = useT();
   const perms = usePermissions();
-  const icona = "size-10 p-0 md:size-8 [&_svg]:m-0 [&_svg]:size-4";
+  const icona = "size-10 p-0 md:size-7 [&_svg]:m-0 [&_svg]:size-4";
   const sede = useCompanyBase();
   const indirizzo = useIndirizzoCantiere(orderId);
   const cantiere = indirizzo.data;
@@ -204,10 +204,10 @@ export function IndirizzoCommessa({ orderId, compatto = false }: { orderId: stri
   const percorso = strada && `${kmIt(strada.km)} km${tempo ? " · " + tempo : ""}`;
   return (
     <section aria-label={t("Indirizzo e indicazioni")} className={compatto ? "min-w-0" : undefined}>
-      <div className={compatto ? "flex min-w-0 items-center gap-2" : "flex flex-wrap items-center justify-between gap-3"}>
+      <div className={compatto ? "flex min-w-0 items-center gap-1" : "flex flex-wrap items-center justify-between gap-3"}>
         <div className={compatto ? "flex min-w-0 items-start gap-1.5" : "flex min-w-0 grow basis-full items-center max-md:basis-0 gap-2.5 sm:basis-56"}>
           {compatto ? <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-orange-700 dark:text-orange-300" /> : <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg max-md:hidden bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300"><MapPin className="size-4" /></span>}
-          <div className="min-w-0">
+          <div className={compatto ? "flex min-w-0 flex-wrap items-baseline gap-x-2" : "min-w-0"}>
             <h3 className={compatto ? "sr-only" : "text-[15px] font-bold leading-6"}>{t("Indirizzo del cantiere")}</h3>
             {indirizzo.isError ? <p role="alert" className="text-sm text-muted-foreground">{t("Indirizzo non disponibile.")} <button type="button" onClick={() => void indirizzo.refetch()} className="underline">{t("Riprova")}</button></p>
               : <p dir="auto" className={cn("text-[13px] [overflow-wrap:anywhere]", compatto && "font-medium")}>{indirizzo.isPending ? t("Carico l’indirizzo…") : cantiere?.indirizzo ?? t("Da inserire")}</p>}

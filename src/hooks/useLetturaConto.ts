@@ -1,14 +1,14 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { fonteConto, statoLetturaConto } from "@/lib/orders/statoLetturaConto";
+import { fonteConto, osservaConto } from "@/lib/orders/statoLetturaConto";
 
 export function useLetturaConto(ordine?: string, azienda?: string | null) {
   const client = useQueryClient();
+  const conto = useMemo(() => ordine && azienda ? osservaConto(client, ordine, azienda) : null,
+    [client, ordine, azienda]);
   const subscribe = useCallback((notify: () => void) => {
-    if (!ordine || !azienda) return () => {};
-    const unsubscribe = client.getQueryCache().subscribe(event => {
-      if (event.type !== "observerResultsUpdated" && fonteConto(event.query.queryKey, ordine, azienda)) notify();
-    });
+    if (!conto) return () => {};
+    const unsubscribe = conto.subscribe(notify);
     window.addEventListener("offline", notify);
     window.addEventListener("online", notify);
     return () => {
@@ -16,9 +16,9 @@ export function useLetturaConto(ordine?: string, azienda?: string | null) {
       window.removeEventListener("offline", notify);
       window.removeEventListener("online", notify);
     };
-  }, [client, ordine, azienda]);
-  const stato = useSyncExternalStore(subscribe, () => !ordine || !azienda ? "pronto" :
-    !navigator.onLine ? "offline" : statoLetturaConto(client, ordine, azienda));
+  }, [conto]);
+  const stato = useSyncExternalStore(subscribe, () => !conto ? "pronto" :
+    !navigator.onLine ? "offline" : conto.stato());
   const aggiorna = () => client.invalidateQueries({
     predicate: ({ queryKey: k }) => !!ordine && !!azienda && (
       fonteConto(k, ordine, azienda) ||

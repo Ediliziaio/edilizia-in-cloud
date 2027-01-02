@@ -172,7 +172,7 @@ export function DDTAttachmentUploader({
           aria-label={t("Fotografa documento")}
           accept="image/*"
           capture="environment"
-          multiple={multiple}
+          disabled={isUploading}
           className="sr-only"
           onChange={(e) => {
             validateAndSubmit(e.target.files);
@@ -185,6 +185,7 @@ export function DDTAttachmentUploader({
           aria-label={t("Scegli foto dalla galleria")}
           accept="image/*"
           multiple={multiple}
+          disabled={isUploading}
           className="sr-only"
           onChange={(e) => {
             validateAndSubmit(e.target.files);
@@ -197,6 +198,7 @@ export function DDTAttachmentUploader({
           aria-label={t("Scegli documenti da caricare")}
           accept={accept}
           multiple={multiple}
+          disabled={isUploading}
           className="sr-only"
           onChange={(e) => {
             validateAndSubmit(e.target.files);

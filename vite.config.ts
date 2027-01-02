@@ -365,7 +365,7 @@ export default defineConfig(({ command, mode }) => {
       workbox: {
         // sw-push-handler.js: gestione eventi push Web Push API (MP5)
         // Incluso via importScripts nel SW generato da Vite PWA.
-        importScripts: ["/sw-push-handler.js"],
+        importScripts: ["/sw-push-handler.js", "/sw-campo-share.js"],
         // Only precache icons, images and fonts — NOT JS/CSS bundles.
         // JS/CSS chunks already have content-hash filenames and are cached
         // by Cloudflare edge (immutable, 1 year). Precaching them in the SW
