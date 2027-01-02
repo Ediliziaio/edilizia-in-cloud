@@ -35,6 +35,7 @@ import { zipOriginaliSdi, scaricaXmlFattura } from "@/lib/fatturazione/scaricaXm
 import { siPuoRipristinare } from "@/lib/fatturazione/cestino";
 import { creaNotaCredito } from "@/lib/fatturazione/noteCredito";
 import { creaNotaCreditoDaImportata } from "@/lib/fatturazione/notaCreditoImportata";
+import { periodoElencoFatture } from "@/lib/fatturazione/periodoFiltro";
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
 import { useRicercaUrl } from "@/hooks/useRicercaUrl";
 import { documentoEliminabile, emessaMaiUscita } from "@/lib/fatturazione/correggibile";
@@ -252,7 +253,7 @@ function DocumentiFiscaliListInner() {
   // diversa. I due interruttori diventano "1"/"0": nell'indirizzo ci vanno solo stringhe.
   const filtriUrl = useFiltriUrl("emesse", {
     sdi: "all", incasso: "all", cliente: "", commessa: "", dal: "", al: "",
-    note: "0", allegati: "0", mese: "", ordina: "progressivo", cerca: "",
+    note: "0", allegati: "0", anno: "", mese: "", ordina: "progressivo", cerca: "",
   // Il cestino si ricorda ma non si ripristina (26/11/2026): chi apre i documenti eliminati ci
   // resta dentro, e da lì in poi l'elenco si riapriva sempre sul Cestino — anche dopo essere
   // usciti e rientrati, perché la memoria è della scheda del browser. Impresa Vulcano ha
@@ -306,9 +307,10 @@ function DocumentiFiscaliListInner() {
     : soloBozzeFatture && doc.stato === "bozza" && puoCreare ? `/azienda/documenti/${doc.id}` : `/azienda/documenti/${doc.id}/dettaglio`;
   const apriDocumento = (doc: DocumentoFiscale) => navigate(indirizzoDocumento(doc));
 
-  const selectedMonth = filtriUrl.valori.mese || null;
-  const setSelectedMonth = (v: string | null) => filtriUrl.imposta("mese", v ?? "");
-  const [timelineYear, setTimelineYear] = useState(new Date().getFullYear());
+  const { meseAttivo: selectedMonth, annoEmesse: timelineYear } = periodoElencoFatture(
+    { ...filtriUrl.valori, dal: elencoEmesse ? filtriEmesse.dal : "", al: elencoEmesse ? filtriEmesse.al : "" },
+    String(new Date().getFullYear()),
+  );
   // «?cerca=» arriva da Clienti fiscali: le fatture di quel cliente. Il campo segue
   // l'indirizzo nei due versi (01/12/2026): prima era inizializzato una volta sola al
   // montaggio, e la ricerca che la memoria dell'elenco rimetteva nell'indirizzo subito
@@ -366,7 +368,7 @@ function DocumentiFiscaliListInner() {
   /** `anche` finisce nella stessa scrittura dell'indirizzo: vedi `azzeraCon` nel hook. */
   const azzeraFiltriElenco = (anche?: Record<string, string>) => {
     setSearchRaw("");
-    filtriUrl.azzeraCon({ cerca: "", ...anche });
+    filtriUrl.azzeraCon({ cerca: "", anno: String(timelineYear), ...anche });
     clearSelection();
   };
 
@@ -609,7 +611,7 @@ function DocumentiFiscaliListInner() {
     }
     if ("dal" in patch || "al" in patch) cambi.mese = "";
     // La striscia e i numeri in alto si portano sull'anno da cui parte il periodo.
-    if (patch.dal && /^\d{4}-/.test(patch.dal)) setTimelineYear(Number(patch.dal.slice(0, 4)));
+    if (patch.dal && /^\d{4}-/.test(patch.dal)) cambi.anno = patch.dal.slice(0, 4);
     filtriUrl.impostaPiu(cambi);
     clearSelection();
   };
@@ -852,14 +854,12 @@ function DocumentiFiscaliListInner() {
             onSelectMonth={(m) => {
               // Mese e intervallo di date sono due modi di dire la stessa cosa: scegliendo
               // il mese l'intervallo si toglie, in una scrittura sola dell'indirizzo.
-              filtriUrl.impostaPiu({ mese: m ?? "", dal: "", al: "" });
+              filtriUrl.impostaPiu({ anno: String(timelineYear), mese: m ?? "", dal: "", al: "" });
               clearSelection();
             }}
             year={timelineYear}
             onYearChange={(y) => {
-              setTimelineYear(y);
-              setSelectedMonth(null);
-              vaiAPagina(0);
+              filtriUrl.impostaPiu({ anno: String(y), mese: "", dal: "", al: "" });
               clearSelection();
             }}
           />
