@@ -70,7 +70,7 @@ export function OrdineDetailHeader({
     <header className="commessa-detail-header pb-1">
       <TestataScheda titolo={<span dir="auto">{descrizione || t("Commessa senza descrizione")}</span>} icona={ClipboardList} azioni={azioniTelefono}
         nuovo={onNuovaAttivita ? { etichetta: t("Nuova attività"), onClick: onNuovaAttivita } : canEdit ? { etichetta: t("Modifica commessa"), icona: Pencil, onClick: onModifica } : undefined} />
-      <div className="flex flex-wrap items-center gap-x-3 px-1 text-[13px]">
+      <div className="mt-2 flex flex-wrap items-start gap-x-3 min-[440px]:items-center px-1 text-[13px]">
         <span dir="auto" className="min-w-0 break-words font-semibold">{nomeCliente}</span>
         {indirizzo && <div className="min-w-0 flex-[1_1_12rem]">{indirizzo}</div>}
       </div>
