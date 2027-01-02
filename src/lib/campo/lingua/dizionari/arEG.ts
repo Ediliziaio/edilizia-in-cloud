@@ -85619,5 +85619,8 @@ const dizionario: Dizionario = {
   "Il contratto {numero} non è ancora firmato: completa condizioni e firma.": "العقد {numero} لم يُوقَّع بعد: أكمل الشروط والتوقيع.",
   "Il contratto {numero} è firmato: quando i lavori avanzano, prepara il SAL.": "العقد {numero} موقَّع: عندما تتقدم الأعمال حضّر SAL.",
   "Vai alla richiesta": "اذهب إلى الطلب",
+  "Spese e ricevute": "المصاريف والإيصالات",
+  "Caricamento spese…": "جاري تحميل المصاريف…",
+  "Dopo la conferma, gli scontrini degli operai vanno in Magazzino → Merce presa in negozio. Quelli di ufficio e amministratori vanno in Prima nota.": "بعد التأكيد، إيصالات العمال بتروح للمخزن → بضاعة اتاخدت من المحل. إيصالات موظفي المكتب والمسؤولين بتروح لليومية.",
 };
 export default dizionario;

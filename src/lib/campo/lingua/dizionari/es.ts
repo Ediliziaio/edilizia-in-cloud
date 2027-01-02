@@ -85619,5 +85619,8 @@ const dizionario: Dizionario = {
   "Il contratto {numero} non è ancora firmato: completa condizioni e firma.": "El contrato {numero} aún no está firmado: completa condiciones y firma.",
   "Il contratto {numero} è firmato: quando i lavori avanzano, prepara il SAL.": "El contrato {numero} está firmado: cuando avancen los trabajos, prepara el SAL.",
   "Vai alla richiesta": "Ir a la solicitud",
+  "Spese e ricevute": "Gastos y recibos",
+  "Caricamento spese…": "Cargando gastos…",
+  "Dopo la conferma, gli scontrini degli operai vanno in Magazzino → Merce presa in negozio. Quelli di ufficio e amministratori vanno in Prima nota.": "Tras la confirmación, los recibos de los operarios van a Almacén → Material recogido en tienda. Los del personal de oficina y los administradores van al Libro de caja.",
 };
 export default dizionario;

@@ -85619,5 +85619,8 @@ const dizionario: Dizionario = {
   "Il contratto {numero} non è ancora firmato: completa condizioni e firma.": "Contract {numero} is not signed yet: complete terms and signature.",
   "Il contratto {numero} è firmato: quando i lavori avanzano, prepara il SAL.": "Contract {numero} is signed: as work progresses, prepare the SAL.",
   "Vai alla richiesta": "Go to the request",
+  "Spese e ricevute": "Expenses and receipts",
+  "Caricamento spese…": "Loading expenses…",
+  "Dopo la conferma, gli scontrini degli operai vanno in Magazzino → Merce presa in negozio. Quelli di ufficio e amministratori vanno in Prima nota.": "Once confirmed, workers’ receipts go to Warehouse → Goods picked up in store. Receipts from office staff and administrators go to the Cash book.",
 };
 export default dizionario;
