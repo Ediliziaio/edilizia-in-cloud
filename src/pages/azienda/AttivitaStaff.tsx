@@ -1874,7 +1874,8 @@ export function TabAttivita({ openTeam, teamContent }: {
           (area di piattaforma) restano qui, su una riga. */}
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
       <AccantoPagina>
-      <nav className={gruppoViste} aria-label={tr("Attività")}>
+      {/* Col testo ingrandito i tre nomi non stanno in larghezza: la riga scorre, come il selettore delle viste. */}
+      <nav className={cn(gruppoViste, "min-w-0 overflow-x-auto scrollbar-hide")} aria-label={tr("Attività")}>
         {AMBITI.filter(([key]) => key !== "team" || openTeam).map(([key,label,nome,spiega,Icon]) =>
           <button type="button" key={key} aria-label={tr(nome)} title={tr(spiega)} aria-pressed={ambito === key}
             onPointerEnter={() => preparaVista(key)} onFocus={() => preparaVista(key)} onClick={() => vai(key)} className={taskViewButton}>
