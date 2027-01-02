@@ -77,6 +77,8 @@ export interface PrevisioneAFinire {
 }
 
 export interface InputPrevisione {
+  /** Senza un piano attendibile non si misura lo scostamento contro zero. */
+  budgetIncompleto?: boolean;
   ricavi: {
     budget: number;
     /** null = ricavo maturato da confermare (SAL assente): il margine ad oggi resta sospeso. */
@@ -123,14 +125,14 @@ export function previsioneAFinire(input: InputPrevisione): PrevisioneAFinire {
     cA = somma(cA, aFinire);
     noti += c + i + (l ?? 0);
     // Senza stima del libero, lo sforamento certo è solo quello che maturato e coperto già superano.
-    if (l == null) sforiCerti.set(v.key, Math.max(0, c + i - (b ?? 0)));
+    if (l == null && !input.budgetIncompleto) sforiCerti.set(v.key, Math.max(0, c + i - (b ?? 0)));
     const riga = colonne({ budget: b, consuntivo: c, aFinire, finale: somma(c, aFinire) });
     return {
       key: v.key, label: v.label, coperto: euro(i), libero: l == null ? null : euro(l),
-      fuoriBudget: b == null && c + i + (l ?? 0) !== 0,
+      fuoriBudget: !input.budgetIncompleto && b == null && c + i + (l ?? 0) !== 0,
       ...riga,
       // Senza budget il confronto è con zero: tutto il finale è scostamento.
-      delta: riga.finale == null ? null : euro(cent(riga.finale) - cent(riga.budget)),
+      delta: input.budgetIncompleto || riga.finale == null ? null : euro(cent(riga.finale) - cent(riga.budget)),
     };
   });
   const costi = { budget: haBudget ? cB : null, consuntivo: cC, aFinire: cA, finale: somma(cC, cA) };
@@ -172,7 +174,7 @@ export function previsioneAFinire(input: InputPrevisione): PrevisioneAFinire {
     ricavi: colonne(ricavi), voci, costiDiretti: colonne(costi), margineDiretto: colonne(diretto),
     struttura: colonne(strutt), margineDopoStruttura: colonne(dopo), marginePct,
     stimaCompleta: vociDaStimare.length === 0 && sA != null && sC != null && dopo.finale != null,
-    vociDaStimare, cause: tutte,
+    vociDaStimare, cause: input.budgetIncompleto ? [] : tutte,
     costiFinaliNoti: euro(noti), margineDirettoMassimo: euro(rF - noti),
     margineDopoStrutturaMassimo: strutt.finale == null ? null : euro(rF - noti - strutt.finale),
   };

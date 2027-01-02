@@ -1,3 +1,5 @@
+import { OfficeSelect } from "./OfficeSelect";
+import { CriterioRipartoAzienda } from "@/components/orders/CriterioRipartoAzienda";
 import { ManodoperaConto } from "./StimaManodopera";
 import { importiClienteCommessa, type BaseIvaCommessa } from "@/lib/orders/importiClienteCommessa";
 import { AttesaConto, VistaConto, type Lettura } from "./LetturaConto";
@@ -188,13 +190,13 @@ export function OrderEconomicsSummary({
   const lavoriTerminati = (avanzamentoPct ?? 0) >= 100 || fulfillmentStatus === "completed" ||
     !!(currentStatusId && structure.data?.statiChiusi?.has(currentStatusId));
   const mensileSimulazione = storico?.totale != null && storico.mesi > 0 && lavoriTerminati
-    ? storico.totale / storico.mesi : structure.data?.monthlyPerActiveOrder;
+    ? storico.totale / storico.mesi : (structure.data?.mensili?.get(orderId) ?? structure.data?.monthlyPerActiveOrder);
   const structureImpact = useMemo(
     () => calculateOrderStructureImpact({
       storico,
       directMargin: actual.margin,
       revenue: actual.revenue,
-      monthlyPerActiveOrder: structure.data?.monthlyPerActiveOrder ?? null,
+      monthlyPerActiveOrder: (structure.data?.mensili?.get(orderId) ?? structure.data?.monthlyPerActiveOrder) ?? null,
       workStartDate,
       workEndDate,
       progressPercent: avanzamentoPct,
@@ -203,7 +205,7 @@ export function OrderEconomicsSummary({
       statiChiusi: structure.data?.statiChiusi,
       today: structure.data?.today ?? "",
     }),
-    [storico, actual.margin, actual.revenue, avanzamentoPct, currentStatusId, fulfillmentStatus, structure.data, workEndDate, workStartDate],
+    [orderId, storico, actual.margin, actual.revenue, avanzamentoPct, currentStatusId, fulfillmentStatus, structure.data, workEndDate, workStartDate],
   );
   const manodoperaIncompleta = previsto.senzaBudgetPersonale == null
     ? baseQuality.issues.some(issue => issue.code === "labor_without_budget")
@@ -235,13 +237,13 @@ export function OrderEconomicsSummary({
     previsto: budgetIncompleto ? null : { ...previsto.previsto, provvigioni: actual.commissions },
     struttura: {
       budgetPreventivo,
-      mensile: structure.data?.monthlyPerActiveOrder ?? null,
+      mensile: (structure.data?.mensili?.get(orderId) ?? structure.data?.monthlyPerActiveOrder) ?? null,
       // Una commessa collegata a un preventivo non deve ereditare il budget corrente in caso di accesso negato.
       mesiPrevisti: quoteId ? null : mesiStruttura(workStartDate, workEndDate),
       quotaStorica: structureImpact.allocatedStructure,
       mesiMaturati: structureImpact.months,
     },
-  }), [actual, budgetPreventivo, quoteId, salIncluso, budgetIncompleto, salConfermato, avanzamentoPct, employees, direttiPerTipo.data, previsto.previsto, structure.data, structureImpact.allocatedStructure, structureImpact.months, workEndDate, workStartDate, direttiPerVoce.data]);
+  }), [orderId, actual, budgetPreventivo, quoteId, salIncluso, budgetIncompleto, salConfermato, avanzamentoPct, employees, direttiPerTipo.data, previsto.previsto, structure.data, structureImpact.allocatedStructure, structureImpact.months, workEndDate, workStartDate, direttiPerVoce.data]);
   const conto = useMemo(() => calcolaConto(actual.purchases, ordiniPerVoce.tutto), [calcolaConto, actual.purchases, ordiniPerVoce]);
   const verifiche = useMemo(() => verificaPersonale(previsto.fonti?.allAssignments ?? [],
     previsto.fonti?.phases ?? [], direttiPerVoce.personale ?? []),
@@ -310,9 +312,9 @@ export function OrderEconomicsSummary({
     budget: conto.struttura.preventivo,
     maturata: conto.struttura.consuntivo,
     futura: strutturaResidua(workStartDate, workEndDate, structure.data?.today ?? "",
-      structure.data?.monthlyPerActiveOrder ?? null,
+      (structure.data?.mensili?.get(orderId) ?? structure.data?.monthlyPerActiveOrder) ?? null,
       lavoriTerminati),
-  }), [conto.struttura, workStartDate, workEndDate, structure.data, lavoriTerminati]);
+  }), [orderId, conto.struttura, workStartDate, workEndDate, structure.data, lavoriTerminati]);
   // «Scarica conto economico»: macro-voci, fasi, incassi e pagamenti in un documento da stampare o salvare in PDF.
 
   const quality = { ...baseQuality, canShowMargin: baseQuality.canShowMargin && permessi.canViewMargins };
@@ -337,7 +339,7 @@ export function OrderEconomicsSummary({
       const db = supabase as any;
       const [dossier, azienda] = await Promise.all([
         caricaDossierEconomico(db, orderId, {
-          strutturaMensile: structure.data?.monthlyPerActiveOrder ?? null,
+          strutturaMensile: (structure.data?.mensili?.get(orderId) ?? structure.data?.monthlyPerActiveOrder) ?? null,
           conUscite: permessi.canViewCosts,
           acquistiPerVoce: ordiniPerVoce.tutto,
           consuntivoAttuale: !basePending && !baseError && permessi.canViewCosts && permessi.canViewOrderAmounts ? actual : undefined,
@@ -444,6 +446,14 @@ export function OrderEconomicsSummary({
   const indicatori: IndicatoriCommessa = {
     avanzamento: avanzamentoPct,
     budgetIncompleto,
+    escluse: structure.data?.storico?.esclusi,
+    // Solo per la lettura. Non alimentare le stime a finire con un piano incompleto.
+    parziale: budgetIncompleto && !previsto.isError && !previsto.isLoading && previsto.costo > 0 &&
+      permessi.canViewCosts && permessi.canViewOrderAmounts ? {
+        materiali: previsto.previsto.materiali, manodopera: previsto.previsto.manodopera,
+        subappalti: previsto.previsto.ditte, provvigioni: Math.max(0, actual.commissions || 0),
+        costi: Math.round((previsto.costo + Math.max(0, actual.commissions || 0))*100)/100,
+      } : undefined,
     consegneAperte: !!daFatturare && (daFatturare.importo > 0 || daFatturare.importoFuori > 0 || daFatturare.righeSenzaValore > 0),
     cassa: !cassaIncerta && permessi.canViewOrderAmounts && permessi.canViewOrderPayables && quadro ? totaliQuadro(quadro) : null,
     fatturato: quadro?.crediti_misura?.fatturato,
@@ -628,6 +638,15 @@ export function OrderEconomicsSummary({
             <p role="alert">{t("Previsione sospesa. Verifica gli ordini e gli importi dei subappalti.")}</p>
           : quadroPagamenti.isLoading || impegniOda.isLoading ? <Skeleton className="h-24" /> :
           <PrevisioneFineLavori suPrevisione={suPrevisione} aperturaConto={aperturaConto} lavoriTerminati={lavoriTerminati} indicatori={permessi.canViewOrderAmounts && permessi.canViewCosts ? indicatori : undefined} key={aperturaConto?.chiave ?? orderId} quotaMensile={mensileSimulazione} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
+            fontiGrafico={aziendaId && permessi.canViewMargins && permessi.canViewCosts && permessi.canViewOrderAmounts && quality.canShowMargin ? {
+              azienda:aziendaId, ordine:orderId, ambito:ambitoPdf, personale:!!dettaglioPersonale,
+              ordini:permessi.canViewWarehouse && permessi.canViewOrderPayables && impegniOda.isSuccess
+                ? (impegniOda.data?.dettaglio ?? []).flatMap(o=>o.issue_date ? [{giorno:o.issue_date,valore:o.subtotal == null ? null : Number(o.subtotal)}] : []) : [],
+              sal:permessi.canViewOrderPayables && quadroPagamenti.isSuccess ? (quadro?.sal_cliente ?? [])
+                .filter(s=>s.data_emissione && (s.stato==="firmato" || s.stato==="approvato"))
+                .sort((a,b)=>(a.numero_sal??0)-(b.numero_sal??0))
+                .map(s=>({giorno:s.data_emissione!,valore:s.importo_totale})) : [],
+            } : undefined}
             verifica={previsto.fonti && previsto.riconciliaPaghe && dettaglioPersonale && permessi.isAdmin &&
               permessi.canViewOrderAmounts && permessi.canViewCosts && quality.canShowMargin &&
               !previsto.isError && !previsto.isLoading ? {
@@ -777,6 +796,7 @@ export function OrderEconomicsSummary({
 
               </>,
               struttura: <>
+                {structure.data?.criterio && <CriterioRipartoAzienda criterio={structure.data.criterio} />}
                 <p className="text-xs font-medium">{origineBudget}{conto.struttura.preventivo != null && " · " + formatCurrency(conto.struttura.preventivo)}</p>
                 {structure.isLoading && <Skeleton className="h-8" />}
                 {quality.canShowMargin && structure.data && storico?.totale == null && structure.data.fixedCostsMonthly === 0 && (
@@ -880,14 +900,14 @@ function ScenarioStruttura({ margine, mesi, mensile, sal }: { sal: number; margi
   return (
     <details className="mt-3 rounded-lg border p-4 text-sm">
       <summary className="cursor-pointer font-semibold">Simula il margine dopo i costi di struttura</summary>
-      <p className="my-2 text-muted-foreground">Importi senza IVA. Le prove restano in questa finestra e non modificano la commessa.</p>
+      <p className="my-2 text-muted-foreground">Simulazione temporanea · Senza IVA</p>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-3">
-          <label className="block">Criterio di simulazione
-            <select className={campo} value={criterio} onChange={e=>{scegli(e.target.value);cambiaParte("");cambiaTotale("")}}>
-              {["Storico o quota mensile","Ricavi maturati (€)","Ore lavorate","Costi diretti (€)","Giorni di attività","Percentuale personalizzata"].map(x=><option key={x}>{x}</option>)}
-            </select>
-          </label>
+          <div>Criterio di simulazione
+            <OfficeSelect label="Criterio di simulazione" className="mt-1 w-full" value={criterio}
+              onValueChange={v=>{scegli(v);cambiaParte("");cambiaTotale("")}}
+              options={["Storico o quota mensile","Ricavi maturati (€)","Ore lavorate","Costi diretti (€)","Giorni di attività","Percentuale personalizzata"].map(x=>({value:x,label:x}))}/>
+          </div>
           {!storico ? <>
             <label className="block">Spese generali aziendali del periodo (€)
               <input className={campo} inputMode="decimal" value={azienda} onChange={e=>cambiaAzienda(e.target.value)}/>

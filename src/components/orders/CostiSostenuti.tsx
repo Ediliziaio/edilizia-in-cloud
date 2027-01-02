@@ -1,3 +1,4 @@
+import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { controlliProspetto } from "@/lib/orders/controlliProspetto";
 import { prospettoDocumenti, type Ripartizione } from "@/lib/orders/prospettoDocumenti";
@@ -619,22 +620,12 @@ export function FornitoriMateriali(props: React.ComponentProps<typeof ElencoCost
     <div className="space-y-2 text-xs">
       <div className="flex items-center justify-between gap-3 flex-wrap text-muted-foreground">
         {!props.raggruppa && (
-          <label>
-            Raggruppa per{" "}
-            <select
-              className="rounded border bg-background p-1 text-foreground"
-              value={modo}
-              onChange={(e) => {
-                cambia(e.target.value as Ripartizione);
-                mostra(undefined);
-                leggi(undefined);
-              }}
-            >
-              {["Documento", "Conto", "Fase", "Fornitore", "Mese"].map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
+          <div className="flex items-center gap-2">
+            Raggruppa per
+            <OfficeSelect label="Raggruppa per" className="h-9 w-auto text-xs" value={modo}
+              onValueChange={v=>{cambia(v as Ripartizione); mostra(undefined); leggi(undefined);}}
+              options={["Documento", "Conto", "Fase", "Fornitore", "Mese"].map(value=>({value,label:value}))}/>
+          </div>
         )}
         <span>Costi netti imputati alla commessa</span>
         {!caricamento && (controlli.fase + controlli.fornitore + controlli.eccessi.length > 0) && <details className="text-orange-800 dark:text-orange-300" open={controlli.eccessi.length>0}>

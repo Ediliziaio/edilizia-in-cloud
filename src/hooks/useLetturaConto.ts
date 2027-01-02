@@ -8,10 +8,22 @@ export function useLetturaConto(ordine?: string, azienda?: string | null) {
     [client, ordine, azienda]);
   const subscribe = useCallback((notify: () => void) => {
     if (!conto) return () => {};
-    const unsubscribe = conto.subscribe(notify);
+    // React Query può aggiungere una fonte durante il render della commessa.
+    // Aggreghiamo gli eventi nello stesso turno, senza notificare dopo lo smontaggio.
+    let attivo = true;
+    let inCoda = false;
+    const unsubscribe = conto.subscribe(() => {
+      if (inCoda) return;
+      inCoda = true;
+      queueMicrotask(() => {
+        inCoda = false;
+        if (attivo) notify();
+      });
+    });
     window.addEventListener("offline", notify);
     window.addEventListener("online", notify);
     return () => {
+      attivo = false;
       unsubscribe();
       window.removeEventListener("offline", notify);
       window.removeEventListener("online", notify);

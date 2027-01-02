@@ -346,3 +346,25 @@ describe("Riepilogo fatture verificato", () => {
   expect(d.nonLette).toContain('Fatture'); expect(d.fatture).toEqual([]);
  });
 });
+
+describe("Sintesi economica del PDF completo", () => {
+  const ordine = { ...base.order, vat_breakdown: { version: 1, input_mode: "net", quota_10: 600, quota_22: 400 } };
+  it("usa lo stesso indirizzo prioritario della testata della commessa", () => {
+    const t = leggi(createOrdinePDFDocument({ ...base, order: { ...ordine, work_address: "Via Nuova 7" } }));
+    expect(t).toContain("Via Nuova 7");
+    expect(t).not.toContain("Via Roma 1");
+  });
+  it("riporta il totale misto e la quota delle rate saldate, senza duplicare le provvigioni", () => {
+    const t = leggi(createOrdinePDFDocument({ ...base, order: ordine, installments: [{ is_paid: true, amount: 574 }] }));
+    expect(t).toContain("IVA mista");
+    expect(t).toContain("1.148,00");
+    expect(t).toContain("50,0%");
+    expect(t.match(/855,00/g)).toHaveLength(2);
+  });
+  it("se le quote non tornano o manca il conto evita di presentare stime come dati certi", () => {
+    const t = leggi(createOrdinePDFDocument({ ...base, order: { ...ordine, total_amount: 2000 }, dati: { ...dati, nonLette: ["Conto economico"] } }));
+    expect(t).toContain("IVA da verificare");
+    expect(t).toContain("Da verificare");
+    expect(t).not.toContain("ANALISI MARGINE");
+  });
+});

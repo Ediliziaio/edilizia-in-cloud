@@ -33,20 +33,23 @@ export function SintesiCommessa({ p, vista, dati, stimato, margine, apri }: {
   const soloMassimo = fine && margine?.finale == null;
   const voci: Array<{ nome: string; valore: ReactNode; nota?: ReactNode; tono?: string; apri?: () => void; a?: string }> = [
     {
-      nome: t("Vale"), valore: formatCurrency(p.ricavi.finale), apri: () => apri("ricavi"),
-      nota: [
+      nome: t("Contratto"), valore: formatCurrency(p.ricavi.finale), apri: () => apri("ricavi"),
+      nota: <>
+        <span className="sm:hidden">{t("Senza IVA")}{dati.avanzamento != null && " · " + Math.round(dati.avanzamento) + "%"}</span>
+        <span className="hidden sm:inline">{[
         p.ricavi.consuntivo == null ? t("maturato da confermare") : t(stimato ? "maturati {importo} (stima)" : "maturati {importo}", { importo: formatCurrency(p.ricavi.consuntivo) }),
         dati.avanzamento != null ? t("lavori al {n}%", { n: Math.round(dati.avanzamento) }) : null,
-      ].filter(Boolean).join(" · "),
+      ].filter(Boolean).join(" · ")}</span></>,
     },
     ...(dati.incassi ? [{
       nome: t("Incassato"), valore: formatCurrency(dati.incassi.incassato), a: dati.incassi.a,
-      nota: <>{dati.incassi.manca > 0.005 ? t("mancano {importo}", { importo: formatCurrency(dati.incassi.manca) }) : t("tutto incassato")} · {t("IVA inclusa")}</>,
+      nota: <>{dati.incassi.manca > 0.005 ? t("mancano {importo}", { importo: formatCurrency(dati.incassi.manca) }) + " · " : <span className="hidden sm:inline">{t("tutto incassato")} · </span>}{t("IVA inclusa")}</>,
     }] : []),
     {
       nome: fine ? t("Costi a fine lavori") : t("Speso"), apri: () => apri("costi"),
       valore: fine ? (costoChiuso ? formatCurrency(costi.finale!) : `≥ ${formatCurrency(p.costiFinaliNoti)}`) : costi.consuntivo == null ? "—" : formatCurrency(costi.consuntivo),
-      nota: dati.budgetIncompleto || costi.budget == null ? t("budget incompleto")
+      nota: dati.parziale ? t("Budget") + " · " + t("{importo} · Parziale", {importo:formatCurrency(dati.parziale.costi)})
+        : dati.budgetIncompleto || costi.budget == null ? t("budget incompleto")
         : fine ? t("previsti {importo}", { importo: formatCurrency(costi.budget) })
           : `${perc(costi.consuntivo, costi.budget) ?? "—"} ${t("dei {importo} previsti", { importo: formatCurrency(costi.budget) })}`,
       tono: !dati.budgetIncompleto && costi.budget != null && (fine ? (costi.finale ?? p.costiFinaliNoti) : costi.consuntivo ?? 0) > costi.budget ? "text-orange-800 dark:text-orange-300" : undefined,
@@ -54,7 +57,7 @@ export function SintesiCommessa({ p, vista, dati, stimato, margine, apri }: {
     ...(margine ? [{
       nome: fine ? t("Guadagno a fine lavori") : t("Guadagno ad oggi"), apri: () => apri("margine"),
       valore: guadagno == null ? "—" : `${soloMassimo ? "≤ " : ""}${formatCurrency(guadagno)}`,
-      nota: [perc(guadagno, fine ? p.ricavi.finale : p.ricavi.consuntivo), margine.titolo.toLowerCase()].filter(Boolean).join(" · "),
+      nota: !fine && p.ricavi.consuntivo == null ? t("maturato da confermare") : [perc(guadagno, fine ? p.ricavi.finale : p.ricavi.consuntivo), margine.titolo.toLowerCase()].filter(Boolean).join(" · "),
       tono: guadagno == null ? undefined : guadagno < 0 ? "text-red-700 dark:text-red-400" : soloMassimo ? "text-orange-800 dark:text-orange-300" : "text-emerald-700 dark:text-emerald-400",
     }] : []),
   ];

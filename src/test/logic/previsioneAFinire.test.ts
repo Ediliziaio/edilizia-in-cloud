@@ -193,3 +193,15 @@ it("quota struttura maturata ignota: anche «a finire» resta vuoto, non zero", 
   const nota = previsioneAFinire({ ricavi: { budget: 100, maturati: 100, finali: 100 }, voci: [], struttura: { budget: null, maturata: 10, futura: 0 } });
   expect(nota.struttura).toMatchObject({ aFinire: 0, finale: 10 });
 });
+
+it("un piano parziale non fa passare ogni costo per uno sforamento", () => {
+  const p = previsioneAFinire({
+    ...prospetto, budgetIncompleto: true,
+    voci: prospetto.voci.map(v => ({...v, budget: null as number | null})),
+  });
+  expect(p.costiDiretti.finale).toBe(97000);
+  expect(p.margineDopoStruttura.finale).toBe(8000);
+  expect(p.margineDopoStruttura.delta).toBeNull();
+  expect(p.voci.every(v => !v.fuoriBudget && v.delta === null)).toBe(true);
+  expect(p.cause).toEqual([]);
+});

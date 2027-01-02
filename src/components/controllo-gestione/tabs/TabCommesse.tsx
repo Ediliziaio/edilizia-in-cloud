@@ -1,3 +1,4 @@
+import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
 import { Dato } from "@/components/shared/FasciaNumeri";
 import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
@@ -381,7 +382,7 @@ export function TabCommesse({ anno }: Props) {
               { colonna: "Ore di manodopera", valore: (r) => r.ore_manodopera },
               { colonna: "Mesi di apertura", valore: mesi },
               { colonna: "Margine al mese (€)", valore: (r) => { const m = mesi(r); return m === null || !r.dati_economici_completi ? null : margineAlMese(r.margine, m); } },
-              { colonna: "Costo del ritardo (€)", valore: (r) => costoRitardo(oggi ? mesiRitardo(promesse?.get(r.id) ?? null, r.work_end, oggi) : 0, quotaStruttura) },
+              { colonna: "Costo del ritardo (€)", valore: (r) => costoRitardo(oggi ? mesiRitardo(promesse?.get(r.id) ?? null, r.work_end, oggi) : 0, structure.data?.mensili?.get(r.id) ?? quotaStruttura) },
             ])];
           }} />
         </CardHeader>
@@ -485,7 +486,7 @@ export function TabCommesse({ anno }: Props) {
                         riga={r}
                         promessa={promesse?.get(r.id) ?? null}
                         oggi={oggi}
-                        quotaStruttura={quotaStruttura}
+                        quotaStruttura={structure.data?.mensili?.get(r.id) ?? quotaStruttura}
                       />
                       <td
                         className={cn(
@@ -649,13 +650,11 @@ function SimulaCosti({ righe }: { righe: CommessaRiga[] }) {
     <details className="space-y-3 rounded-xl border p-4 text-sm">
       <summary className="cursor-pointer font-medium">Simula il costo a finire</summary>
       <p>La simulazione resta su questo dispositivo e si azzera cambiando cantiere. Usa la stessa base IVA del consuntivo.</p>
-      <label className="block">Cantiere
-        <select className="mt-1 block w-full rounded-md border bg-background p-2" value={id}
-          onChange={e => { scegli(e.target.value); setImpegni(""); setAltri(""); }}>
-          <option value="">Scegli una commessa</option>
-          {righe.map(r => <option key={r.id} value={r.id}>{r.order_code} · {r.description}</option>)}
-        </select>
-      </label>
+      <div>Cantiere
+        <OfficeSelect label="Cantiere" className="mt-1 w-full" value={id || "nessuna"}
+          onValueChange={v=>{scegli(v==="nessuna"?"":v); setImpegni(""); setAltri("");}}
+          options={[{value:"nessuna",label:"Scegli una commessa"},...righe.map(r=>({value:r.id,label:[r.order_code,r.description].filter(Boolean).join(" · ") || r.id}))]}/>
+      </div>
       {base && (!base.dati_economici_completi ? <p role="status">Servono ricavi e costi registrati.</p> : <>
         <p>Ricavo previsto {formatCurrency(base.preventivo)} · Costi già registrati {formatCurrency(base.consuntivo)}</p>
         <p>Escludi gli importi già nel consuntivo. Inserisci ogni costo una sola volta, anche se hai già versato un acconto.</p>

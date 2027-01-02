@@ -357,11 +357,11 @@ function Numeri(props: Props & {
     <VistaConto key={chiaveVista} attesa={false}>
     <PannelloNumeri appendice={props.proiezione ? null : dettagli} label={t("Riepilogo economico commessa")} className="commessa-financial-overview" suUnaRiga={props.suUnaRiga}
       testata={(riduci) => <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-x-4">
-        <h2 className="text-sm font-semibold">{t("La commessa in numeri")}</h2>
+        <h2 className="text-sm font-semibold max-sm:sr-only">{t("La commessa in numeri")}</h2>
         {!mostraCassa && conImpegni && distinzioneDisponibile && <button type="button" onClick={props.onOpenOrders ?? props.onOpenCosts ?? props.onOpenEconomics}
           className="inline-flex min-h-6 items-center gap-0.5 text-xs font-semibold tabular-nums text-[color:var(--blu)] underline-offset-2 hover:underline max-sm:order-last max-sm:px-1">{t("Ordini aperti · imponibile {importo}", {importo:formatCurrency(impegno)})}<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></button>}
-        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
-        {props.onOpenStatement && canViewAmounts && canViewMargins && canViewCosts && <button type="button" onClick={props.onOpenStatement} aria-haspopup="dialog" title={t("Conto economico")} className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium hover:border-slate-400 max-sm:w-8 max-sm:justify-center max-sm:px-0 dark:border-white/30 dark:bg-transparent"><Table2 className="h-3.5 w-3.5 sm:hidden" aria-hidden="true" /><span className="max-sm:sr-only">{t("Conto economico")}</span></button>}
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 max-sm:w-full max-sm:justify-center max-sm:gap-1">
+        {props.onOpenStatement && canViewAmounts && canViewMargins && canViewCosts && <button type="button" onClick={props.onOpenStatement} aria-haspopup="dialog" title={t("Conto economico")} className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium hover:border-slate-400 max-sm:h-10 max-sm:gap-1 max-sm:px-2 dark:border-white/30 dark:bg-transparent"><Table2 className="h-3.5 w-3.5 sm:hidden" aria-hidden="true" /><span>{t("Conto economico")}</span></button>}
       {props.andamento && verifiche && props.proiezione && props.letturaConto?.foto && realeReady && registrati != null &&
         <ProiezioneCommessa dettagli={dettagli} {...props.proiezione} key={props.letturaConto.ambitoEconomico + props.orderId}
           ordine={props.orderId} ambito={props.letturaConto.ambitoEconomico ?? ""} foto={props.letturaConto.foto}
@@ -380,14 +380,14 @@ function Numeri(props: Props & {
         <div role="row" className={`numeri-voci grid gap-1.5 sm:gap-2 ${colonne}`}>
           <Etichetta titolo={t("Previsto")} sotto={conIva && canViewMargins ? t("Costi e margini senza IVA") : t("Imponibile")} />
           {canViewAmounts && (
-            <Cella icona={FileText} aside={imposta(importi.contratto?.iva)} label={contrattoLordo ? t("Contratto con IVA") : t("Contratto")} value={formatCurrency(contrattoLordo ? contrattoConIva : ricavo)} vuoto={senzaImporto} hint={senzaImporto ? (props.onSetAmount ? t("Inserisci il totale concordato per il contratto.") : "") : `${contrattoLordo ? t("Imponibile {importo}", { importo: formatCurrency(ricavo) }) : contrattoConIva == null ? t("Importo da verificare") : t("IVA inclusa {importo}", { importo: formatCurrency(contrattoConIva) })} · ${etichettaIva}${Math.abs(actual.approvedVariations) > 0.005 ? ` · ${t("lavori extra {segno}{importo}", { segno: actual.approvedVariations > 0 ? "+" : "−", importo: formatCurrency(Math.abs(actual.approvedVariations)) })}` : ""}`} onClick={senzaImporto && props.onSetAmount ? props.onSetAmount : props.onOpenPayments} />
+            <Cella icona={FileText} notaEstesa aside={imposta(importi.contratto?.iva)} label={contrattoLordo ? t("Contratto con IVA") : t("Contratto")} value={formatCurrency(contrattoLordo ? contrattoConIva : ricavo)} vuoto={senzaImporto} hint={senzaImporto ? (props.onSetAmount ? t("Inserisci il totale concordato per il contratto.") : "") : `${contrattoLordo ? t("Imponibile {importo}", { importo: formatCurrency(ricavo) }) : contrattoConIva == null ? t("Importo da verificare") : t("IVA inclusa {importo}", { importo: formatCurrency(contrattoConIva) })} · ${etichettaIva}${Math.abs(actual.approvedVariations) > 0.005 ? ` · ${t("lavori extra {segno}{importo}", { segno: actual.approvedVariations > 0 ? "+" : "−", importo: formatCurrency(Math.abs(actual.approvedVariations)) })}` : ""}`} onClick={senzaImporto && props.onSetAmount ? props.onSetAmount : props.onOpenPayments} />
           )}
           {canViewMargins && <>
-            <Cella icona={Calculator} label={t("Costo previsto")} secondario vuoto={senzaBudget} tone={parziale ? "text-amber-800 dark:text-amber-300" : undefined} value={parziale ?? (budgetCompleto && numeri.previsto ? formatCurrency(numeri.previsto.costo) : "—")} hint={conQuota(costoSulContratto, previstoHint)}
+            <Cella icona={Calculator} notaEstesa={budgetCompleto || !!parziale} label={t("Costo previsto")} secondario vuoto={senzaBudget} tone={parziale ? "text-amber-800 dark:text-amber-300" : undefined} value={parziale ?? (budgetCompleto && numeri.previsto ? formatCurrency(numeri.previsto.costo) : "—")} hint={conQuota(costoSulContratto, previstoHint)}
               cerchio={canViewAmounts ? { nome: `${t("Costo previsto")} · ${delContratto}`, valore: costoSulContratto, colore: (costoSulContratto ?? 0) > 100 ? "rosso" : "blu" } : undefined} quotaRidotta={null} onClick={props.onOpenBudget ?? props.onOpenEconomics} />
             <Cella
               icona={TrendingUp}
-              label={t("Margine previsto")}
+              label={t("Margine previsto")} notaEstesa={!!avvisoFine || marginePrevistoVisibile}
               secondario
               vuoto={senzaMargine}
               value={previstoReady && numeri.previsto && !margineIgnoto ? formatCurrency(numeri.previsto.margine) : "—"}
@@ -409,7 +409,7 @@ function Numeri(props: Props & {
 
         <div role="row" className={`numeri-voci grid gap-1.5 sm:gap-2 ${colonne}`}>
           <Etichetta titolo={props.chiusa ? t("Consuntivo") : t("Reale")} sotto={conIva ? t("Costi e margini senza IVA") : t("Imponibile")} />
-          {canViewAmounts && <Cella icona={ClipboardCheck} aside={imposta(importi.sal?.iva)} evidenza={alternativaSal} evidenzaSempre evidenzaTono="text-foreground"
+          {canViewAmounts && <Cella icona={ClipboardCheck} notaEstesa={!!props.rateSal} aside={imposta(importi.sal?.iva)} evidenza={alternativaSal} evidenzaSempre evidenzaTono="text-foreground"
             label={salLordo ? t("SAL confermato con IVA") : t("Ultimo SAL confermato")} secondario vuoto={senzaSal}
             cerchio={{ nome: `${t("Ultimo SAL confermato")} · ${delContratto}`, valore: salSulContratto, colore: "blu", avanzamento: true }} value={props.salConfermato == null ? "—" : formatCurrency(salLordo ? importi.sal!.lordo! : props.salConfermato)}
             hint={props.rateSal ? t("Rate SAL IVA inclusa · incassato {incassato} · residuo {residuo}", {incassato:formatCurrency(props.rateSal.incassato),residuo:formatCurrency(props.rateSal.residuo)}) : importi.sal?.media ? t("IVA alla media del contratto") : conQuota(salSulContratto, t("Cumulativo approvato o firmato"))} onClick={props.onOpenSal ?? props.onOpenPayments} />}
@@ -486,8 +486,8 @@ function Etichetta({ titolo, sotto }: { titolo: string; sotto: string }) {
   );
 }
 
-function Cella({ icona, label, value, vuoto, aside, hint, tone, evidenza, evidenzaTono = "text-orange-700 dark:text-orange-300", evidenzaSempre, cifraRidotta, quotaRidotta, cerchio, secondario, onClick }: {
-  icona: LucideIcon; label: string; value: string; vuoto?: Vuoto; aside?: string; secondario?: boolean; hint: string; tone?: string;
+function Cella({ notaEstesa, icona, label, value, vuoto, aside, hint, tone, evidenza, evidenzaTono = "text-orange-700 dark:text-orange-300", evidenzaSempre, cifraRidotta, quotaRidotta, cerchio, secondario, onClick }: {
+  notaEstesa?: boolean; icona: LucideIcon; label: string; value: string; vuoto?: Vuoto; aside?: string; secondario?: boolean; hint: string; tone?: string;
   evidenza?: string; evidenzaTono?: string;
   /** L'evidenza resta anche su telefono: è un avviso, non un dettaglio. */
   evidenzaSempre?: boolean;
@@ -502,7 +502,7 @@ function Cella({ icona, label, value, vuoto, aside, hint, tone, evidenza, eviden
       dettaglio={[aside, evidenza, hint].filter(Boolean).join(" · ")}
       onClick={onClick} nomeAzione={t("Apri dettagli: {voce}", { voce: label })}>
       {evidenza && <span className={`mt-0.5 block text-xs font-semibold tabular-nums ${evidenzaTono} ${evidenzaSempre ? "" : "max-sm:hidden"}`}>{evidenza}</span>}
-      {hint && <NotaRiquadro>{hint}</NotaRiquadro>}
+      {hint && <NotaRiquadro>{notaEstesa ? <span className="max-sm:sr-only">{hint}</span> : hint}</NotaRiquadro>}
     </RiquadroNumero>
   );
 }

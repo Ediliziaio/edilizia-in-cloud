@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Riparto aziendale": "Répartition de l’entreprise",
+  "Solo mesi aperti. Se manca un valore, quel giorno si divide in parti uguali.": "Mois ouverts uniquement. Si une valeur manque, la répartition du jour est égale.",
+  "Date da verificare · {n} commesse escluse": "Dates à vérifier · {n} chantiers exclus",
+  "del contratto": "du contrat",
   "Verifica chiusura": "Vérifier la clôture",
   "Apri ogni voce e inserisci 0 solo se non restano spese.": "Ouvrez chaque poste et saisissez 0 uniquement si aucune dépense ne reste à engager.",
   "Nessuna anomalia rilevata": "Aucune anomalie détectée",

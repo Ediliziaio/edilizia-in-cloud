@@ -1,3 +1,4 @@
+import { calcolaIvaContratto, IVA_MISTA, ivaMistaDaOrdine } from "@/lib/orders/ivaMista";
 import { misureRigaCommessa } from "@/lib/acquisti/misureSuDocumenti";
 import React from "react";
 import type { DossierEconomico } from "@/lib/orders/dossierEconomico";
@@ -85,7 +86,7 @@ function creaStili(C: Tavolozza) {
   value: { fontSize: 9, color: colore.inchiostro, fontFamily: "Helvetica-Bold" },
   valueNormal: { fontSize: 9, color: colore.inchiostro },
 
-  // Table: intestazione grigia, righe con filetto, niente righe alternate né bordi verticali
+  // Righe alternate con fondo leggero per seguire gli importi in orizzontale.
   table: { marginBottom: 4 },
   tableHeader: { flexDirection: "row" as const, backgroundColor: colore.fondoIntestazione, padding: `4 ${tabella.paddingOrizzontale}` },
   tableHeaderText: { fontSize: tabella.intestazioneCorpo, fontFamily: "Helvetica-Bold", color: colore.testoTenue, textTransform: "uppercase" as const },
@@ -94,6 +95,7 @@ function creaStili(C: Tavolozza) {
     padding: `3 ${tabella.paddingOrizzontale}`, borderBottom: `${tabella.filetto}pt solid ${colore.linea}`,
   },
   tableRowAlt: {
+    backgroundColor: C.gray50,
     flexDirection: "row" as const, alignItems: "center" as const, minHeight: tabella.altezzaRigaMin,
     padding: `3 ${tabella.paddingOrizzontale}`, borderBottom: `${tabella.filetto}pt solid ${colore.linea}`,
   },
@@ -132,9 +134,9 @@ function creaStili(C: Tavolozza) {
   statusText: { fontSize: 7, color: colore.testoTenue },
 
   // KPI: riquadri dei numeri chiave
-  kpiRow: { flexDirection: "row" as const, gap: 8, marginBottom: 12 },
-  kpiBox: { ...st.riquadro, flex: 1, padding: 8, alignItems: "center" as const },
-  kpiValue: { fontSize: riquadro.numeroCorpo, fontFamily: "Helvetica-Bold", color: colore.inchiostro },
+  kpiRow: { flexDirection: "row" as const, gap: 6, marginBottom: 7 },
+  kpiBox: { ...st.riquadro, flex: 1, padding: 8, borderTopWidth: 2, borderTopColor: C.navy },
+  kpiValue: { marginTop: 4, fontSize: 12, fontFamily: "Helvetica-Bold", color: colore.inchiostro },
   kpiLabel: { fontSize: riquadro.etichettaCorpo, color: colore.testoTenue, marginTop: 2, textTransform: "uppercase" as const },
   });
 }
@@ -154,7 +156,7 @@ const fmtDate = (d: string | null | undefined) => {
   catch { return d; }
 };
 
-const fmtPerc = (n: number) => `${n.toFixed(1)}%`;
+const fmtPerc = (n: number) => `${n.toFixed(1).replace(".", ",")}%`;
 
 /** Dove una data mancante non è un'informazione: nelle tabelle basta il trattino. */
 const fmtData = (d: string | null | undefined) => (d ? fmtDate(d) : "—");
@@ -333,19 +335,19 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
   gruppi = null,
   } = ricevute.perCliente ? versionePerCliente(ricevute) : ricevute;
   // ── Financials ──
-  const imponibile = order?.total_amount ?? 0;
+  const imponibile = Number(order?.total_amount ?? 0);
   const ivaRate = order?.vat_rate ?? 22;
-  const iva = imponibile * (ivaRate / 100);
-  const totaleIva = imponibile + iva;
+  const quote = ivaMistaDaOrdine(order);
+  const contratto = calcolaIvaContratto(imponibile, quote ? IVA_MISTA : ivaRate, quote);
+  const iva = contratto.error ? null : contratto.vat;
+  const totaleIva = contratto.error ? null : contratto.gross;
 
   const costoMateriali = items.reduce((s: number, i: any) => s + ((i.purchase_price ?? 0) * (i.quantity ?? 1)), 0);
   const costoEmployees = laborEmployees.reduce((s: number, e: any) => s + (e.total_cost ?? 0), 0);
   const costoTeams = laborTeams.reduce((s: number, t: any) => s + (t.total_cost ?? 0), 0);
   const costoManodopera = costoEmployees + costoTeams;
   const costoTotale = costoMateriali + costoManodopera;
-  // Con il dossier i numeri di Controllo di Gestione, non la stima su articoli e manodopera.
-  const margine = dossier ? dossier.margineDiretto.importo : imponibile - costoTotale;
-  const marginePerc = dossier ? dossier.margineDiretto.pct : imponibile > 0 ? (margine / imponibile) * 100 : 0;
+
 
   // Vendita totale per articoli (prezzo vendita)
   const totaleVendita = items.reduce((s: number, i: any) => {
@@ -359,19 +361,28 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
   const incassatoOrdine = Number(order?.collected_amount ?? 0);
   const totaleProvvigioni = salespeople.reduce((sum: number, sp: any) => sum + provvigioneNetta(sp, imponibile, incassatoOrdine), 0);
 
+  // In assenza del dossier la stima include anche le provvigioni.
+  const margine = dossier ? dossier.margineDiretto.importo : imponibile - costoTotale - totaleProvvigioni;
+  const contoAssente = dati?.nonLette.includes("Conto economico");
+
   // Installments
   const installmentsPaid = installments.filter((inst: any) => inst.is_paid);
-  const incassato = installmentsPaid.reduce((s: number, inst: any) => s + (inst.amount ?? 0), 0);
+  const rateSaldate = installmentsPaid.reduce((s: number, inst: any) => s + Number(inst.amount ?? 0), 0);
+  const quadro = !perCliente && showCosts ? dossier?.totaliQuadro : null;
+  const conImpegni = dossier && quadro?.impegnato !== 0;
+  const incassato = quadro?.incassato ?? (installments.length ? rateSaldate : null);
+  const quotaIncassi = totaleIva != null && totaleIva > 0 && incassato != null ? incassato / totaleIva * 100 : null;
 
   // Customer
   // Molte commesse hanno il cliente scritto sulla commessa, senza un account collegato.
   const nomeAccount = `${order?.customer?.first_name ?? ""} ${order?.customer?.last_name ?? ""}`.trim();
+  const indirizzoCantiere = order?.work_address?.trim() || order?.indirizzo_lavori?.trim();
   const nomeCliente = nomeAccount || order?.client_company || order?.client_name || "—";
   const emailCliente = order?.customer?.email ?? order?.client_email ?? null;
   const telCliente = order?.customer?.phone ?? order?.client_phone ?? null;
   const indirizzoCliente = order?.customer?.address ?? order?.client_address ?? null;
   const datiCommessa: Array<[string, unknown]> = ([
-    ["Indirizzo cantiere", order?.indirizzo_lavori || order?.work_address],
+    ["Indirizzo cantiere", indirizzoCantiere],
     ["Tipo di lavoro", order?.tipo_lavoro ? etichetta(order.tipo_lavoro) : null],
     ["Preventivo", order?.quote_number],
     ["Riferimento committente", order?.riferimento_committente],
@@ -404,7 +415,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
     ["Arrivo merce", order?.warehouse_arrival_date],
     ["Inizio lavori", order?.work_start_date],
     ["Fine lavori", order?.work_end_date],
-  ] as Array<[string, string | null | undefined]>).filter(([, v]) => !perCliente || !!v);
+  ] as Array<[string, string | null | undefined]>).filter(([, v]) => !!v);
   const printDate = format(new Date(), "dd/MM/yyyy HH:mm", { locale: it });
 
   // Campo assignments
@@ -467,50 +478,59 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
         <TestataDocumento fixed logo={dati?.azienda?.logo} ragioneSociale={nomeAzienda} companyId={companyId} accento={evidenza}
           titolo={perCliente ? "Riepilogo commessa" : "Riepilogo commessa completo"}
           sotto={[
-            [orderCode, (!perCliente || order?.created_at) ? `Creato il ${fmtDate(order?.created_at)}` : null].filter(Boolean).join(" · "),
+            [orderCode, order?.created_at ? `Creato il ${fmtDate(order?.created_at)}` : null].filter(Boolean).join(" · "),
             `Stampato il ${printDate}`,
           ]} />
 
-        {/* ─── TITOLO ─── */}
-        <View style={{ marginBottom: 12 }}>
-          <Text style={{ fontSize: 12, fontFamily: "Helvetica-Bold", color: colore.inchiostro }}>
-            {order?.description ?? "Commessa senza descrizione"}
+        <View style={{ marginBottom: 10, borderLeftWidth: 3, borderLeftColor: evidenza, paddingLeft: 9 }}>
+          <Text style={{ fontSize: 15, fontFamily: "Helvetica-Bold", color: colore.inchiostro }}>
+            {order?.description || "Commessa senza descrizione"}
           </Text>
-          {currentStatus?.name ? (
-          <View style={{ flexDirection: "row", gap: 6, marginTop: 4, alignItems: "center" }}>
-            <Etichetta testo={currentStatusName} />
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 4, alignItems: "center" }}>
+            {currentStatus?.name && <Etichetta testo={currentStatusName} />}
+            <Text style={[styles.valueNormal, { flex: 1 }]}>{[nomeCliente, indirizzoCantiere].filter(Boolean).join("  ·  ")}</Text>
           </View>
-          ) : null}
         </View>
 
-        {/* ─── KPI STRIP: riquadri dei numeri chiave, il totale nell'accento ─── */}
-        <View style={styles.kpiRow}>
-          <View style={styles.kpiBox}>
-            <Text style={[styles.kpiValue, { color: evidenza }]}>{fmt(totaleIva)}</Text>
-            <Text style={styles.kpiLabel}>Totale Commessa (IVA incl.)</Text>
+        <View wrap={false} style={{ marginBottom: 10 }}>
+          <View style={styles.kpiRow}>
+            <View style={styles.kpiBox}>
+              <Text style={styles.kpiLabel}>Imponibile contratto</Text>
+              <Text style={styles.kpiValue}>{fmt(imponibile)}</Text>
+            </View>
+            <View style={styles.kpiBox}>
+              <Text style={styles.kpiLabel}>Totale con IVA</Text>
+              <Text style={[styles.kpiValue, { color: C.navy }]}>{fmt(totaleIva)}</Text>
+            </View>
+            <View style={[styles.kpiBox, { borderTopColor: C.green }]}>
+              <Text style={styles.kpiLabel}>{quadro ? "Incassato con IVA" : "Rate saldate"}</Text>
+              <Text style={styles.kpiValue}>{fmt(incassato)}</Text>
+            </View>
+            {showMargins && mostra("economia") && (
+              <View style={[styles.kpiBox, { borderTopColor: margine < 0 ? C.red : evidenza }]}>
+                <Text style={styles.kpiLabel}>{dossier ? (conImpegni ? "Margine con impegni" : "Contratto meno costi") : "Margine stimato"}</Text>
+                <Text style={[styles.kpiValue, margine < 0 ? { color: C.red } : {}]}>
+                  {contoAssente ? "Da verificare" : fmt(margine)}
+                </Text>
+              </View>
+            )}
           </View>
-          {showMargins && (
-          <View style={styles.kpiBox}>
-            <Text style={[styles.kpiValue, margine < 0 ? { color: colore.avviso } : {}]}>{fmtPerc(marginePerc)}</Text>
-            <Text style={styles.kpiLabel}>Contratto meno costi</Text>
-          </View>
+          {contratto.error && <Text style={{ fontSize: 8, color: C.red }}>IVA da verificare · {contratto.error}</Text>}
+          {quotaIncassi != null && (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Text style={styles.financialLabel}>{quadro ? "Incassi" : "Rate saldate"} sul totale con IVA</Text>
+              <View style={{ flex: 1, height: 5, backgroundColor: C.gray200, borderRadius: 2 }}>
+                <View style={{ width: Math.min(100, Math.max(0, quotaIncassi)) + "%", height: 5, backgroundColor: C.green, borderRadius: 2 }} />
+              </View>
+              <Text style={styles.financialValue}>{fmtPerc(quotaIncassi)}</Text>
+            </View>
           )}
-          {!perCliente && (
-          <View style={styles.kpiBox}>
-            <Text style={styles.kpiValue}>{itemsInstallati}/{items.length}</Text>
-            <Text style={styles.kpiLabel}>Articoli Installati</Text>
-          </View>
-          )}
-          <View style={styles.kpiBox}>
-            <Text style={styles.kpiValue}>{fmt(incassato)}</Text>
-            <Text style={styles.kpiLabel}>Incassato</Text>
-          </View>
         </View>
 
         {/* ─── STATUS PROGRESS ─── */}
         {statuses.length > 0 && (
           <View style={styles.statusStrip}>
-            {statuses.sort((a: any, b: any) => a.position - b.position).map((s: any, idx: number) => {
+            {[...statuses].sort((a: any, b: any) => a.position - b.position).map((s: any, idx: number) => {
               const isPast = s.position <= currentStatusPos;
               const isCurrent = s.id === order?.current_status_id;
               return (
@@ -623,14 +643,14 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
                   finché questa tabella continua (react-pdf lo propaga insieme al
                   frammento della View tabella, non alle altre sezioni). */}
               <View style={styles.tableHeader} fixed>
-                <Text style={[styles.tableHeaderText, { flex: 2.5 }]}>Articolo</Text>
-                {!perCliente && <Text style={[styles.tableHeaderText, { flex: 1.5 }]}>Fornitore</Text>}
-                <Text style={[styles.tableHeaderText, { flex: 0.5, textAlign: "center" }]}>Qty</Text>
-                <Text style={[styles.tableHeaderText, { flex: 1, textAlign: "right" }]}>Prezzo Unit.</Text>
+                <Text style={[styles.tableHeaderText, { flex: 2.1 }]}>Articolo</Text>
+                {!perCliente && <Text style={[styles.tableHeaderText, { flex: 1.3 }]}>Fornitore</Text>}
+                <Text style={[styles.tableHeaderText, { flex: 0.5, textAlign: "center" }]}>Qtà</Text>
+                <Text style={[styles.tableHeaderText, { flex: 1, textAlign: "right" }]}>Unitario</Text>
                 <Text style={[styles.tableHeaderText, { flex: 0.5, textAlign: "center" }]}>Sc.%</Text>
                 {showCosts && <Text style={[styles.tableHeaderText, { flex: 1, textAlign: "right" }]}>Costo Acq.</Text>}
-                <Text style={[styles.tableHeaderText, { flex: 1, textAlign: "right" }]}>Tot. Vendita</Text>
-                {!perCliente && <Text style={[styles.tableHeaderText, { flex: 0.8, textAlign: "center" }]}>Stato</Text>}
+                <Text style={[styles.tableHeaderText, { flex: 1, textAlign: "right" }]}>Vendita</Text>
+                {!perCliente && <Text style={[styles.tableHeaderText, { flex: 1.25, textAlign: "center" }]}>Stato</Text>}
                 {!perCliente && <Text style={[styles.tableHeaderText, { flex: 0.6, textAlign: "center" }]}>Pag.</Text>}
               </View>
               {items.map((item: any, idx: number) => {
@@ -649,7 +669,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
                 const supplier = dati?.fornitoriArticoli[item.id] ?? item.supplier?.name ?? item.supplier_name ?? "—";
                 return (
                   <View key={idx} style={rowStyle} wrap={false}>
-                    <View style={{ flex: 2.5 }}>
+                    <View style={{ flex: 2.1 }}>
                       <Text style={[styles.tableCell, { fontFamily: "Helvetica-Bold" }]}>{item.name ?? "—"}</Text>
                       {misureRigaCommessa(item) ? (
                         <Text style={{ fontSize: 6, color: C.gray700, marginTop: 1 }}>{misureRigaCommessa(item)}</Text>
@@ -658,16 +678,16 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
                         <Text style={{ fontSize: 6, color: C.gray500, marginTop: 1, maxLines: 1, textOverflow: "ellipsis" }}>{item.description}</Text>
                       ) : null}
                     </View>
-                    {!perCliente && <Text style={[styles.tableCell, { flex: 1.5, fontSize: 7 }]}>{supplier}</Text>}
+                    {!perCliente && <Text style={[styles.tableCell, { flex: 1.3, fontSize: 7 }]}>{supplier}</Text>}
                     <Text style={[styles.tableCell, { flex: 0.5, textAlign: "center" }]}>{quantitaConUnita(qty, item.unita_misura)}</Text>
-                    <Text style={[styles.tableCell, { flex: 1, textAlign: "right" }]}>{fmt(unitPrice)}</Text>
+                    <Text style={[styles.tableCell, { flex: 1, fontSize: 7.5, textAlign: "right" }]}>{fmt(unitPrice)}</Text>
                     <Text style={[styles.tableCell, { flex: 0.5, textAlign: "center" }]}>{discount > 0 ? `${discount}%` : "—"}</Text>
-                    {showCosts && <Text style={[styles.tableCell, { flex: 1, textAlign: "right" }]}>{fmt(purchasePrice)}</Text>}
-                    <Text style={[styles.tableCell, { flex: 1, textAlign: "right", fontFamily: "Helvetica-Bold" }]}>{fmt(totalVendita)}</Text>
+                    {showCosts && <Text style={[styles.tableCell, { flex: 1, fontSize: 7.5, textAlign: "right" }]}>{fmt(purchasePrice)}</Text>}
+                    <Text style={[styles.tableCell, { flex: 1, fontSize: 7.5, textAlign: "right", fontFamily: "Helvetica-Bold" }]}>{fmt(totalVendita)}</Text>
                     {/* Lo stato d'acquisto («Da ordinare», «In arrivo»...) è un dato interno: al cliente non va. */}
                     {!perCliente && (
-                    <View style={{ flex: 0.8, alignItems: "center" }}>
-                      <Text style={[styles.pill, statusInfo.style]}>{statusInfo.label}</Text>
+                    <View style={{ flex: 1.25, alignItems: "center" }}>
+                      <Text style={[styles.pill, statusInfo.style, { fontSize: 6, paddingHorizontal: 2, textAlign: "center" }]}>{statusInfo.label}</Text>
                     </View>
                     )}
                     {!perCliente && (
@@ -682,17 +702,17 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
               })}
               {/* Totals row */}
               <View style={[styles.tableRow, styles.tableTotal]}>
-                <Text style={[styles.tableCell, { flex: 2.5, fontFamily: "Helvetica-Bold" }]}>TOTALE</Text>
-                {!perCliente && <Text style={{ flex: 1.5 }} />}
+                <Text style={[styles.tableCell, { flex: 2.1, fontFamily: "Helvetica-Bold" }]}>TOTALE</Text>
+                {!perCliente && <Text style={{ flex: 1.3 }} />}
                 <Text style={[styles.tableCell, { flex: 0.5, textAlign: "center", fontFamily: "Helvetica-Bold" }]}>
                   {totaleQuantita(items)}
                 </Text>
                 <Text style={{ flex: 1 }} />
                 <Text style={{ flex: 0.5 }} />
-                {showCosts && <Text style={[styles.tableCell, { flex: 1, textAlign: "right", fontFamily: "Helvetica-Bold" }]}>{fmt(costoMateriali)}</Text>}
-                <Text style={[styles.tableCell, { flex: 1, textAlign: "right", fontFamily: "Helvetica-Bold", color: C.navy }]}>{fmt(totaleVendita)}</Text>
+                {showCosts && <Text style={[styles.tableCell, { flex: 1, fontSize: 7.5, textAlign: "right", fontFamily: "Helvetica-Bold" }]}>{fmt(costoMateriali)}</Text>}
+                <Text style={[styles.tableCell, { flex: 1, fontSize: 7.5, textAlign: "right", fontFamily: "Helvetica-Bold", color: C.navy }]}>{fmt(totaleVendita)}</Text>
                 {!perCliente && (
-                <Text style={[styles.tableCell, { flex: 0.8, textAlign: "center", fontFamily: "Helvetica-Bold", fontSize: 7 }]}>
+                <Text style={[styles.tableCell, { flex: 1.25, textAlign: "center", fontFamily: "Helvetica-Bold", fontSize: 7 }]}>
                   {itemsInstallati}/{items.length}
                 </Text>
                 )}
@@ -718,9 +738,15 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
               <Text style={styles.financialValue}>{fmt(imponibile)}</Text>
             </View>
             <View style={styles.financialRow}>
-              <Text style={styles.financialLabel}>IVA ({ivaRate}%)</Text>
+              <Text style={styles.financialLabel}>{quote ? "IVA mista (10% e 22%)" : `IVA (${ivaRate}%)`}</Text>
               <Text style={styles.financialValue}>{fmt(iva)}</Text>
             </View>
+            {!contratto.error && contratto.rounding !== 0 && (
+              <View style={styles.financialRow}>
+                <Text style={styles.financialLabel}>Arrotondamento</Text>
+                <Text style={styles.financialValue}>{fmt(contratto.rounding)}</Text>
+              </View>
+            )}
             <View style={[styles.financialRow, { borderTop: `0.5pt solid ${C.gray200}`, paddingTop: 4, marginTop: 2 }]}>
               <Text style={styles.financialTotalLabel}>Totale con IVA</Text>
               <Text style={styles.financialTotal}>{fmt(totaleIva)}</Text>
@@ -747,8 +773,8 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
                   </View>
                 ))}
                 <View style={[styles.financialRow, { marginTop: 3, borderTop: `0.5pt solid ${C.gray200}`, paddingTop: 3 }]}>
-                  <Text style={[styles.financialLabel, { fontFamily: "Helvetica-Bold", color: C.green }]}>Incassato</Text>
-                  <Text style={[styles.financialValue, { color: C.green }]}>{fmt(incassato)}</Text>
+                  <Text style={[styles.financialLabel, { fontFamily: "Helvetica-Bold", color: C.green }]}>Rate saldate</Text>
+                  <Text style={[styles.financialValue, { color: C.green }]}>{fmt(rateSaldate)}</Text>
                 </View>
               </View>
             )}
@@ -759,7 +785,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
               senza, la stima di prima su articoli e manodopera. */}
           {showMargins && dossier && (
           <View style={[styles.financialBox, styles.col]}>
-            <Text style={[styles.label, { marginBottom: 6 }]}>ANALISI MARGINE (COSTI REGISTRATI)</Text>
+            <Text style={[styles.label, { marginBottom: 6 }]}>{conImpegni ? "ANALISI MARGINE (COSTI E IMPEGNI)" : "ANALISI MARGINE (COSTI REGISTRATI)"}</Text>
             <View style={styles.financialRow}>
               <Text style={styles.financialLabel}>Ricavi (contratto + lavori extra)</Text>
               <Text style={styles.financialValue}>{fmt(dossier.conto.ricavi)}</Text>
@@ -771,7 +797,9 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
               </View>
             ))}
             <View style={[styles.financialRow, { borderTop: `${tabella.filettoTotale}pt solid ${colore.inchiostro}`, paddingTop: 6, marginTop: 4 }]}>
-              <Text style={styles.financialTotalLabel}>Contratto meno costi registrati</Text>
+              {conImpegni
+                ? <Text style={styles.financialTotalLabel}>Contratto meno costi e impegni</Text>
+                : <Text style={styles.financialTotalLabel}>Contratto meno costi registrati</Text>}
               <Text style={[styles.financialTotal, { color: dossier.margineDiretto.importo >= 0 ? C.green : C.red }]}>{fmt(dossier.margineDiretto.importo)}</Text>
             </View>
             <View style={styles.financialRow}>
@@ -786,7 +814,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
             )}
           </View>
           )}
-          {showMargins && !dossier && (
+          {showMargins && !dossier && !contoAssente && (
           <View style={[styles.financialBox, styles.col]}>
             <Text style={[styles.label, { marginBottom: 6 }]}>ANALISI MARGINE</Text>
             <View style={styles.financialRow}>
@@ -814,13 +842,13 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
             <View style={[styles.financialRow, { borderTop: `${tabella.filettoTotale}pt solid ${colore.inchiostro}`, paddingTop: 6, marginTop: 4 }]}>
               <Text style={styles.financialTotalLabel}>Margine Lordo</Text>
               <Text style={[styles.financialTotal, { color: margine >= 0 ? C.green : C.red }]}>
-                {fmt(margine - totaleProvvigioni)}
+                {fmt(margine)}
               </Text>
             </View>
             <View style={styles.financialRow}>
               <Text style={styles.financialLabel}>% margine</Text>
               <Text style={[styles.financialValue, { color: margine >= 0 ? C.green : C.red }]}>
-                {imponibile > 0 ? fmtPerc(((margine - totaleProvvigioni) / imponibile) * 100) : "0.0%"}
+                {imponibile > 0 ? fmtPerc(((margine) / imponibile) * 100) : "0,0%"}
               </Text>
             </View>
           </View>
@@ -840,7 +868,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
                 <Text style={[styles.tableHeaderText, { flex: 1.2, textAlign: "right" }]}>Preventivo</Text>
                 <Text style={[styles.tableHeaderText, { flex: 0.7, textAlign: "right" }]}>Inc.</Text>
                 <Text style={[styles.tableHeaderText, { flex: 1.2, textAlign: "right" }]}>Previsto a oggi</Text>
-                <Text style={[styles.tableHeaderText, { flex: 1.2, textAlign: "right" }]}>Consuntivo</Text>
+                <Text style={[styles.tableHeaderText, { flex: 1.2, textAlign: "right" }]}>{conImpegni ? "Costi e impegni" : "Consuntivo"}</Text>
                 <Text style={[styles.tableHeaderText, { flex: 0.7, textAlign: "right" }]}>Inc.</Text>
                 <Text style={[styles.tableHeaderText, { flex: 1.2, textAlign: "right" }]}>Scostamento</Text>
               </View>

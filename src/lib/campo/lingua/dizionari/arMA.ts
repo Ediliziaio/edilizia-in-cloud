@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Riparto aziendale": "توزيع الشركة",
+  "Solo mesi aperti. Se manca un valore, quel giorno si divide in parti uguali.": "للأشهر المفتوحة فقط. إذا نقصت قيمة، توزع حصة اليوم بالتساوي.",
+  "Date da verificare · {n} commesse escluse": "تحقق من التواريخ · استُبعد {n} مشروع",
+  "del contratto": "من العقد",
   "Verifica chiusura": "التحقق من الإغلاق",
   "Apri ogni voce e inserisci 0 solo se non restano spese.": "افتح كل بند وأدخل 0 فقط إذا لم تتبق مصاريف.",
   "Nessuna anomalia rilevata": "لم يتم رصد أي خلل",

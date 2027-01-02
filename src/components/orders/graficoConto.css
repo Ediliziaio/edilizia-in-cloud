@@ -1,0 +1,249 @@
+.ce-grafici {
+  container-type: inline-size;
+}
+.ce-viste {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 3px;
+  padding: 3px;
+}
+.ce-viste button {
+  font-size: 12px;
+  min-height: 36px;
+  gap: 6px;
+  padding: 0 12px;
+}
+.ce-viste button[aria-pressed="true"] {
+  box-shadow: 0 1px 3px #19345612;
+}
+.ce-viste button[aria-pressed="true"] svg {
+  color: #bf510e;
+}
+.ce-composizione {
+  display: grid;
+  align-items: center;
+  grid-template-columns: clamp(164px, 21%, 238px) minmax(0, 1fr);
+  gap: clamp(12px, 2.4cqw, 32px);
+}
+.ce-anello {
+  width: 156px;
+}
+.ce-legenda {
+  border-inline-start: 1px solid hsl(var(--border));
+  padding-inline-start: clamp(8px, 2cqw, 24px);
+}
+.ce-voce {
+  display: grid;
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 9px;
+  gap: 0 12px;
+  align-items: center;
+  grid-template-columns: 10px minmax(175px, 32%) 1fr 54px minmax(
+      112px,
+      14%
+    ) 14px;
+  grid-template-areas: "punto nome peso percentuale importo freccia";
+}
+.ce-voce + .ce-voce {
+  border-top: 1px solid hsl(var(--border) / 0.55);
+}
+.ce-voce[data-attiva="true"],
+.ce-voce:focus-visible {
+  background: hsl(var(--muted) / 0.7);
+}
+.ce-voce[data-attiva="true"] {
+  background: color-mix(in srgb, var(--ce-accento) 8%, transparent);
+}
+.ce-voce[data-attiva="true"] .ce-punto {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ce-accento) 15%, transparent);
+}
+.ce-fetta[data-attiva="true"] {
+  filter: drop-shadow(
+    0 1px 1.5px color-mix(in srgb, var(--ce-accento) 35%, transparent)
+  );
+}
+.ce-voce[data-attiva="true"] .ce-freccia {
+  color: var(--ce-accento);
+  transform: translateX(2px);
+}
+.ce-punto {
+  grid-area: punto;
+}
+.ce-nome {
+  grid-area: nome;
+  overflow-wrap: anywhere;
+}
+.ce-peso {
+  grid-area: peso;
+  height: 7px;
+}
+.ce-percentuale {
+  grid-area: percentuale;
+  font-weight: 500;
+}
+.ce-importo {
+  grid-area: importo;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.ce-freccia {
+  grid-area: freccia;
+}
+.ce-segmenti > :first-child {
+  border-start-start-radius: 6px;
+  border-end-start-radius: 6px;
+}
+.ce-grafici input[type="range"] {
+  height: 24px;
+  cursor: pointer;
+}
+@container (max-width:780px) {
+  .ce-voce {
+    grid-template-columns: 10px minmax(0, 1fr) auto 13px;
+    grid-template-areas: "punto nome importo freccia" "punto nome percentuale freccia";
+    column-gap: 7px;
+    padding: 6px 4px;
+  }
+  .ce-voce .ce-peso {
+    display: none;
+  }
+  .ce-percentuale {
+    font-size: 11px;
+  }
+  .ce-viste button {
+    padding: 0 7px;
+  }
+}
+@container (max-width:560px) {
+  .ce-composizione {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  .ce-legenda {
+    border: 0;
+    padding: 0;
+  }
+  .ce-anello {
+    width: 136px;
+  }
+  .ce-viste {
+    width: 100%;
+    grid-template-columns: 0.8fr 0.98fr 1.24fr 1.28fr;
+    gap: 1px;
+  }
+  .ce-viste button {
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+    min-height: 46px;
+    padding: 3px 1px;
+    font-size: clamp(10px, 3.3cqw, 12px);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  .ce-voce {
+    min-height: 44px;
+  }
+  .ce-importo {
+    font-size: 12px;
+  }
+  .ce-cursore {
+    justify-content: space-between;
+  }
+}
+@container (max-width:275px) {
+  .ce-viste {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ce-viste button {
+    flex-direction: row;
+    min-height: 40px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ce-contenuto {
+    animation: ce-comparsa 0.18s ease-out;
+  }
+  .ce-viste button,
+  .ce-voce {
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  .ce-fetta {
+    transition:
+      stroke-width 0.16s,
+      opacity 0.16s,
+      filter 0.16s;
+  }
+  .ce-punto {
+    transition: box-shadow 0.16s;
+  }
+  .ce-centro {
+    animation: ce-comparsa 0.14s ease-out;
+  }
+  .ce-anello svg {
+    animation: ce-anello-in 0.32s cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+  .ce-peso > span,
+  .ce-segmenti {
+    animation: ce-barra-in 0.32s cubic-bezier(0.2, 0.8, 0.25, 1);
+    transform-origin: left;
+  }
+  .ce-voce[data-attiva="true"] .ce-peso > span {
+    transform: scaleY(1.22);
+  }
+  .ce-voce:active,
+  .ce-viste button:active {
+    box-shadow: inset 0 1px 4px #19345620;
+  }
+  @keyframes ce-anello-in {
+    from {
+      scale: 0.95;
+      rotate: -9deg;
+    }
+  }
+  @keyframes ce-barra-in {
+    from {
+      transform: scaleX(0.9);
+      opacity: 0.5;
+    }
+  }
+  .ce-peso > span,
+  .ce-segmenti > span {
+    transition:
+      transform 0.16s,
+      width 0.18s ease-out,
+      left 0.18s ease-out;
+  }
+  .ce-grafici circle:not(.ce-fetta) {
+    transition: r 0.15s;
+  }
+  .ce-freccia,
+  .ce-viste svg {
+    transition:
+      transform 0.16s,
+      color 0.16s;
+  }
+  @media (hover: hover) {
+    .ce-viste button:hover svg {
+      transform: translateY(-1px);
+      color: #bf510e;
+    }
+  }
+  .ce-viste button:active svg {
+    transform: scale(0.88);
+  }
+  @keyframes ce-comparsa {
+    from {
+      opacity: 0.55;
+      transform: translateY(3px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
