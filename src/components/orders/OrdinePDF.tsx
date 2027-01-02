@@ -375,12 +375,13 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
   // Customer
   // Molte commesse hanno il cliente scritto sulla commessa, senza un account collegato.
   const nomeAccount = `${order?.customer?.first_name ?? ""} ${order?.customer?.last_name ?? ""}`.trim();
+  const indirizzoCantiere = order?.work_address?.trim() || order?.indirizzo_lavori?.trim();
   const nomeCliente = nomeAccount || order?.client_company || order?.client_name || "—";
   const emailCliente = order?.customer?.email ?? order?.client_email ?? null;
   const telCliente = order?.customer?.phone ?? order?.client_phone ?? null;
   const indirizzoCliente = order?.customer?.address ?? order?.client_address ?? null;
   const datiCommessa: Array<[string, unknown]> = ([
-    ["Indirizzo cantiere", order?.indirizzo_lavori || order?.work_address],
+    ["Indirizzo cantiere", indirizzoCantiere],
     ["Tipo di lavoro", order?.tipo_lavoro ? etichetta(order.tipo_lavoro) : null],
     ["Preventivo", order?.quote_number],
     ["Riferimento committente", order?.riferimento_committente],
@@ -486,7 +487,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
           </Text>
           <View style={{ flexDirection: "row", gap: 8, marginTop: 4, alignItems: "center" }}>
             {currentStatus?.name && <Etichetta testo={currentStatusName} />}
-            <Text style={[styles.valueNormal, { flex: 1 }]}>{[nomeCliente, order?.indirizzo_lavori || order?.work_address].filter(Boolean).join("  ·  ")}</Text>
+            <Text style={[styles.valueNormal, { flex: 1 }]}>{[nomeCliente, indirizzoCantiere].filter(Boolean).join("  ·  ")}</Text>
           </View>
         </View>
 

@@ -27317,8 +27317,6 @@ const dizionario: Dizionario = {
   "Conferma {n} consegna": "Konfirmo {n} dorëzim",
   "Conferma {n} consegne": "Konfirmo {n} dorëzime",
   "Crea nuovi articoli per le selezionate": "Krijo artikuj të rinj për të zgjedhurat",
-  "Scegli l’articolo della commessa, oppure «Crea nuovo articolo dalla bolla».": "Zgjidh artikullin e porosisë së punës, ose «Krijo artikull të ri nga fletëdërgesa».",
-  "Scegli l’articolo di magazzino, oppure «Crea nuovo articolo dalla bolla».": "Zgjidh artikullin e magazinës, ose «Krijo artikull të ri nga fletëdërgesa».",
   "Le righe non hanno quantità da confermare, oppure sono già state ricevute con la procedura precedente.": "Rreshtat nuk kanë sasi për t'u konfirmuar, ose janë marrë tashmë me procedurën e mëparshme.",
   "Conferma ciò che è arrivato davvero. In cantiere aggiorna gli articoli della commessa; in magazzino aggiorna la giacenza. Ricevuto e consumato restano distinti. Per dividere una riga fra cantiere e magazzino, conferma la prima quota e poi assegna il resto. I prezzi mancanti restano da definire: la consegna non crea una nuova fattura o un secondo costo.": "Konfirmo atë që ka ardhur vërtet. Në kantier përditëson artikujt e porosisë së punës; në magazinë përditëson gjendjen. E marra dhe e konsumuara mbeten të ndara. Për të ndarë një rresht mes kantierit dhe magazinës, konfirmo pjesën e parë dhe pastaj cakto pjesën tjetër. Çmimet që mungojnë mbeten për t'u përcaktuar: dorëzimi nuk krijon faturë të re as kosto të dytë.",
   "Ordine collegato. Le quantità si confermano all’arrivo.": "Porosia u lidh. Sasitë konfirmohen në mbërritje.",

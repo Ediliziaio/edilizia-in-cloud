@@ -349,6 +349,11 @@ describe("Riepilogo fatture verificato", () => {
 
 describe("Sintesi economica del PDF completo", () => {
   const ordine = { ...base.order, vat_breakdown: { version: 1, input_mode: "net", quota_10: 600, quota_22: 400 } };
+  it("usa lo stesso indirizzo prioritario della testata della commessa", () => {
+    const t = leggi(createOrdinePDFDocument({ ...base, order: { ...ordine, work_address: "Via Nuova 7" } }));
+    expect(t).toContain("Via Nuova 7");
+    expect(t).not.toContain("Via Roma 1");
+  });
   it("riporta il totale misto e la quota delle rate saldate, senza duplicare le provvigioni", () => {
     const t = leggi(createOrdinePDFDocument({ ...base, order: ordine, installments: [{ is_paid: true, amount: 574 }] }));
     expect(t).toContain("IVA mista");
