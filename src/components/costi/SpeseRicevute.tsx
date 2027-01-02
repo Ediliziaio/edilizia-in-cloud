@@ -1,3 +1,5 @@
+import { FotoSpesa } from "./FotoSpesa";
+import { personeSpese } from "@/lib/costi/personeSpese";
 import { ArchivioSpese } from "./ArchivioSpese";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -73,8 +75,16 @@ export default function SpeseRicevute({company, month, onMonth}: {
     return r.mezzo_id ? nomi.get(r.mezzo_id) || t("Automezzo") : t("Spese generali");
   };
   const righe = elenco.data ?? [];
+  const ids = righe.map(r=>r.id);
+  const autorizzato = p.canViewPersone && !p.studioDelegato;
+  const persone = useQuery({
+    queryKey:["persone-spese",company,user?.id,dal,ids],
+    enabled:autorizzato && ids.length>0,
+    queryFn:()=>personeSpese(company,ids),
+  });
+  const chi = autorizzato ? persone.data : undefined;
   const trovate = righe.filter(r => (filtro === "tutte" || ambitoSpesa(r) === filtro)
-    && [r.name,r.category,r.documento_riferimento,dove(r)].join(" ").toLowerCase().includes(cerca.trim().toLowerCase()));
+    && [r.name,r.category,r.documento_riferimento,dove(r),chi?.[r.id]?.dipendente,chi?.[r.id]?.registrataDa].join(" ").toLowerCase().includes(cerca.trim().toLowerCase()));
   function salvata(s: EsitoSpesa) {
     conferma(s); apri("elenco"); filtra("tutte"); cercaPer(""); mostra(30);
     onMonth(startOfMonth(new Date(s.data+"T12:00:00")));
@@ -83,20 +93,6 @@ export default function SpeseRicevute({company, month, onMonth}: {
       void client.invalidateQueries({queryKey:[k]});
     refreshFinancialQueries(client);
   }
-  const ricevutaPersonale = useQuery({
-    queryKey: ["ricevuta-personale-costo",company,aperto,user?.id],
-    enabled: approva && !!aperto && righe.some(r=>r.id===aperto && r.category==="spese_cantiere"),
-    queryFn: async () => {
-      const risultato = await supabase.from("campo_spese").select("foto_path")
-        .eq("company_id",company).eq("company_cost_id",aperto!).maybeSingle();
-      if (risultato.error) throw risultato.error;
-      if (!risultato.data?.foto_path) return null;
-      const {data,error} = await supabase.storage.from("campo-spese").createSignedUrl(risultato.data.foto_path,300);
-      if (error) throw error;
-      return data.signedUrl;
-    },
-    staleTime: 0, gcTime: 0, refetchInterval: 240_000,
-  });
   const erroreScelte = (p.canViewOrders && ordini.isError) || (p.canViewMezzi && flotta.isError);
   const documenti = (id:string) => p.canViewBilling && <AllegatiFattura companyId={company} madre={{costoId:id}} sola_lettura={!modifica} scegliTipo={false}/>;
   return <section className="spese-ricevute">
@@ -117,7 +113,7 @@ export default function SpeseRicevute({company, month, onMonth}: {
       {vista==="verifica" && approva ? <SpeseCantiereUfficio/> :
       <>
         <div className="sr-testa"><MonthPicker month={month} onChange={d=>{onMonth(d);mostra(30);conferma(undefined);}}/>
-          <input type="search" className="sr-cerca" aria-label={t("Cerca spesa")} placeholder={t("Cerca spesa, categoria o commessa")} value={cerca} onChange={e=>{cercaPer(e.target.value);mostra(30);}}/>
+          <input type="search" className="sr-cerca" aria-label={t("Cerca spesa")} placeholder={t("Cerca spesa, persona o commessa")} value={cerca} onChange={e=>{cercaPer(e.target.value);mostra(30);}}/>
         </div>
         {elenco.isError ? <button className="sr-btn" onClick={()=>void elenco.refetch()}>{t("Archivio non disponibile. Riprova")}</button> :
         elenco.isLoading ? <p role="status">{t("Caricamento spese…")}</p> : <>
@@ -129,11 +125,11 @@ export default function SpeseRicevute({company, month, onMonth}: {
           <div className="sr-scheda">
             <h3>{t("Archivio del mese")} · {trovate.length}</h3>
             {!trovate.length && <p>{t("Nessuna spesa per questa selezione.")}</p>}
+            {autorizzato && persone.isError && <button className="sr-btn" onClick={()=>void persone.refetch()}>{t("Nomi non disponibili. Riprova")}</button>}
             {!!trovate.length && <ArchivioSpese righe={trovate} limite={limite} dove={dove} aperto={aperto} espandi={espandi}
+              persone={chi} foto={r=><FotoSpesa key={r.id} company={company} user={user?.id} costo={r.id}
+                personale={approva && r.category==="spese_cantiere"} allegati={p.canViewBilling}/>}
               dettagli={r=><>
-                {r.category==="spese_cantiere" && approva && (ricevutaPersonale.isError ?
-                  <button className="underline" onClick={()=>void ricevutaPersonale.refetch()}>{t("Ricevuta non disponibile. Riprova")}</button> :
-                  ricevutaPersonale.data && <a className="underline" href={ricevutaPersonale.data} target="_blank" rel="noopener noreferrer">{t("Apri scontrino del dipendente")}</a>)}
                 {documenti(r.id)}
                 <Link className="sr-apri-costo" to={`/azienda/costi?tab=spese-variabili&costo=${r.id}`}>{t("Apri costo")}</Link>
               </>}/>}

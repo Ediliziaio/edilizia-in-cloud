@@ -14,6 +14,7 @@ const spesa: VoceArchivio = {
 function Archivio(){
   const [aperto, espandi] = useState<string>();
   return <ArchivioSpese righe={[spesa,{...spesa,id:"b",name:"Bar",amount:9,vat_rate:0,due_date:"2027-01-01"}]}
+    persone={{a:{dipendente:"Marco Demo",registrataDa:"Anna Demo",pagamento:"soldi_miei"}}}
     limite={2} dove={()=>"C-002"} aperto={aperto} espandi={espandi} dettagli={r=><span>Allegato {r.id}</span>}/>;
 }
 afterEach(()=>{cleanup();vista.mobile=false;});
@@ -21,13 +22,16 @@ afterEach(()=>{cleanup();vista.mobile=false;});
 it("ordina le righe per totale numerico e apre il dettaglio corretto dopo il riordino",async()=>{
   render(<Archivio/>);
   const tabella=within(screen.getByRole("table"));
-  expect(tabella.getAllByRole("columnheader")).toHaveLength(9);
+  expect(tabella.getAllByRole("columnheader")).toHaveLength(10);
   expect(tabella.getAllByRole("row")).toHaveLength(3);
   fireEvent.click(tabella.getByRole("button",{name:"Totale"}));
   expect(tabella.getAllByRole("row")[1]).toHaveTextContent("Bar");
   fireEvent.click(tabella.getByText("Ferramenta"));
   const dialog=await screen.findByRole("dialog",{name:"Ferramenta"});
   expect(dialog).toHaveTextContent("122,00");
+  expect(dialog).toHaveTextContent("Presentata daMarco Demo");
+  expect(dialog).toHaveTextContent("Registrata daAnna Demo");
+  expect(dialog).toHaveTextContent("Anticipo personale");
   expect(dialog).toHaveTextContent("Consegna al piano");
   expect(dialog).toHaveTextContent("Allegato a");
 });
