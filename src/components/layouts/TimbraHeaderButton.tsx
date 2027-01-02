@@ -68,7 +68,7 @@ function RiepilogoStato({ onApri }: { onApri: (s: SchedaStato) => void }) {
   const t = useT();
   const { data: profilo } = useMyHrProfilo();
   const meseCorrente = format(new Date(), "yyyy-MM");
-  const { data: timbratureMese = [], isLoading: loadingMese } = useMyTimbratureMese(profilo?.id, meseCorrente);
+  const { data: timbratureMese = [], isPending: loadingMese, isError: erroreMese } = useMyTimbratureMese(profilo?.id, meseCorrente);
   const { cedolini, loadingCedolini, employeeId } = useMyCedolini();
   if (!profilo) return null;
 
@@ -79,11 +79,11 @@ function RiepilogoStato({ onApri }: { onApri: (s: SchedaStato) => void }) {
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       <Tessera etichetta={t("Ore del mese")} onClick={() => onApri("ore")}
-        valore={loadingMese ? "…" : fmtOre(mese.ore)}
-        dettaglio={mese.oreAttese > 0 ? t("su {ore} attese · {giorni} gg", { ore: fmtOre(mese.oreAttese), giorni: mese.giorniPresenti }) : t("{giorni} giorni presenti", { giorni: mese.giorniPresenti })} />
-      <Tessera etichetta={t("Ore in più")} onClick={() => onApri("ferie")} tono={mese.oreInPiu > 0 ? "ambra" : undefined}
-        valore={loadingMese ? "…" : fmtOre(mese.oreInPiu)}
-        dettaglio={mese.oreInPiu > 0 ? t("oltre il contratto: chiedi lo straordinario") : t("nessuna oltre il contratto")} />
+        valore={erroreMese ? "—" : loadingMese ? "…" : fmtOre(mese.ore)}
+        dettaglio={erroreMese ? t("Elenco non disponibile. Riprova") : loadingMese ? "…" : mese.oreAttese > 0 ? t("su {ore} attese · {giorni} gg", { ore: fmtOre(mese.oreAttese), giorni: mese.giorniPresenti }) : t("{giorni} giorni presenti", { giorni: mese.giorniPresenti })} />
+      <Tessera etichetta={t("Ore in più")} onClick={() => onApri(erroreMese ? "ore" : "ferie")} tono={mese.oreInPiu > 0 ? "ambra" : undefined}
+        valore={erroreMese ? "—" : loadingMese ? "…" : fmtOre(mese.oreInPiu)}
+        dettaglio={erroreMese ? t("Elenco non disponibile. Riprova") : loadingMese ? "…" : mese.oreInPiu > 0 ? t("oltre il contratto: chiedi lo straordinario") : t("nessuna oltre il contratto")} />
       <Tessera etichetta={t("Ferie residue")} onClick={() => onApri("ferie")} tono="verde"
         valore={`${profilo.ferie_residue ?? 0} gg`}
         dettaglio={t("permessi e ROL: {ore} h", { ore: permessiOre })} />

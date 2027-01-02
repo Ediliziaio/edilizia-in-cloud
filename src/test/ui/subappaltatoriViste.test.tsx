@@ -13,6 +13,7 @@ import type { ContrattoDitta } from "@/hooks/useContrattiDitte";
 
 const stato = vi.hoisted(() => ({
   mobile: false,
+  errore: "", riprova: vi.fn(),
   costi: true,
   ditte: [] as unknown[],
   contratti: [] as unknown[],
@@ -27,6 +28,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => {
     const k = String(queryKey[0]);
+    if (k === stato.errore) return { isError: true, refetch: stato.riprova };
     if (k === "subappaltatori-page") return { data: stato.ditte, isLoading: false };
     if (k === "sub-fascicoli") return { data: stato.documenti, isLoading: false };
     if (k === "contratti-ditte") return { data: stato.contratti, isLoading: false };
@@ -66,6 +68,7 @@ const sezione = (titolo: RegExp) => screen.getByText(titolo, { selector: "h3 spa
 
 beforeEach(() => {
   stato.mobile = false;
+  stato.errore = ""; stato.riprova.mockClear();
   stato.costi = true;
   stato.documenti = { a1: { n: 2, tipi: ["visura", "dvr"] } };
   stato.ditte = [
@@ -186,4 +189,12 @@ describe("Subappaltatori in gruppi", () => {
     apri("?tab=subappaltatori");
     expect(screen.getByRole("button", { name: "Elenco" })).toHaveAttribute("aria-pressed", "true");
   });
+});
+
+it.each(["subappaltatori-page", "sub-fascicoli", "sub-documenti-schede"])("evita giudizi sui documenti se fallisce %s", (chiave) => {
+  stato.errore = chiave;
+  apri();
+  expect(screen.queryByText("Fascicolo da completare")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+  expect(stato.riprova).toHaveBeenCalledOnce();
 });

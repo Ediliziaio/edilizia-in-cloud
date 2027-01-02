@@ -1,3 +1,4 @@
+import { readAllPages } from "@/lib/personale/readAllPages";
 import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { ComandiPagina } from "@/components/shared/PaginaAzienda";
@@ -169,36 +170,32 @@ export default function SubappaltatoriPage() {
   };
 
   // ── Fetch view dashboard ──────────────────────────────────────────────────
-  const { data: subappaltatori = [], isLoading } = useQuery({
+  const elenco = useQuery({
     queryKey: ['subappaltatori-page', companyId],
-    queryFn: async () => {
-      const { data, error } = await (supabase as any)
+    queryFn: () => readAllPages<SubappaltatoreConDashboard>((from, to) => (supabase as any)
         .from('v_subappaltatori_dashboard')
         .select('*')
-        .eq('company_id', companyId)
-        .limit(500); // cap di sicurezza: evita di scaricare l'intera vista
-      if (error) throw error;
-      return (data ?? []) as SubappaltatoreConDashboard[];
-    },
+        .eq('company_id', companyId).order('id').order('contratto_id').range(from, to)),
     enabled: !!companyId,
     staleTime: 3 * 60 * 1000,
   });
+  const { data: subappaltatori = [], isLoading } = elenco;
 
   // ── Fascicolo (documenti) per subappaltatore ─────────────────────────────
   // Anagrafica_id → quanti documenti attivi (subappaltatori_documenti) e di
   // che tipo: serve a dire cosa manca (visura, DVR, POS, polizza RC).
-  const { data: fascicoli = {} } = useQuery({
+  type DocumentoDitta = { subappaltatore_id: string | null; tipo: string | null };
+  const documenti = useQuery({
     queryKey: ['sub-fascicoli', companyId],
     enabled: !!companyId,
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
+      const data = await readAllPages<DocumentoDitta>((from, to) => supabase
         .from('subappaltatori_documenti')
         .select('subappaltatore_id, tipo')
         .eq('company_id', companyId)
-        .neq('status', 'superseded');
-      if (error) throw error;
+        .neq('status', 'superseded').order('id').range(from, to));
       const m: Record<string, { n: number; tipi: string[] }> = {};
-      for (const r of (data ?? []) as Array<{ subappaltatore_id: string | null; tipo: string | null }>) {
+      for (const r of data) {
         if (!r.subappaltatore_id) continue;
         const f = (m[r.subappaltatore_id] ??= { n: 0, tipi: [] });
         f.n += 1;
@@ -207,18 +204,16 @@ export default function SubappaltatoriPage() {
       return m;
     },
   });
+  const { data: fascicoli = {} } = documenti;
   // Anche i documenti caricati dalla scheda (documenti_subappaltatore): prima non contavano e l'elenco
   // continuava a dire «manca la visura» dopo averla caricata. Stessa ditta = tutte le sue schede.
-  const { data: docSchede = [] } = useQuery({
+  const schede = useQuery({
     queryKey: ['sub-documenti-schede', companyId],
     enabled: !!companyId,
-    queryFn: async () => {
-      const { data, error } = await (supabase as any)
-        .from('documenti_subappaltatore').select('subappaltatore_id, tipo').eq('company_id', companyId).limit(5000);
-      if (error) throw error;
-      return (data ?? []) as Array<{ subappaltatore_id: string | null; tipo: string | null }>;
-    },
+    queryFn: () => readAllPages<DocumentoDitta>((from, to) => supabase
+        .from('documenti_subappaltatore').select('subappaltatore_id, tipo').eq('company_id', companyId).order('id').range(from, to)),
   });
+  const { data: docSchede = [] } = schede;
   const fascicoloPer = useMemo(() => {
     const tipoUnico = (t: string) => (t === 'visura_camerale' ? 'visura' : t);
     const campoDi = new Map(subappaltatori.map((s) => [s.id, s.campo_subappaltatore_id ?? s.id]));
@@ -240,20 +235,16 @@ export default function SubappaltatoriPage() {
   const docCountFor = (s: SubappaltatoreConDashboard) => fascicoloPer.get(s.id)?.n ?? 0;
 
   // Ordini per il selettore "Cantiere / Ordine" nel dialog di creazione.
-  const { data: ordini = [] } = useQuery({
+  const cantieri = useQuery({
     queryKey: ['ordini-select', companyId],
-    queryFn: async () => {
-      const { data, error } = await supabase
+    queryFn: () => readAllPages((from, to) => supabase
         .from('orders')
         .select('id, order_code, description')
         .eq('company_id', companyId)
-        .order('created_at', { ascending: false })
-        .limit(500);
-      if (error) throw error;
-      return data ?? [];
-    },
-    enabled: !!companyId,
+        .order('created_at', { ascending: false }).order('id').range(from, to)),
+    enabled: !!companyId && dialogOpen,
   });
+  const { data: ordini = [] } = cantieri;
 
   // ── Contratti: su quali cantieri lavora ogni ditta ──────────────────────
   const { data: contratti = [], isLoading: caricaContratti, isError: erroreContratti, refetch: rileggiContratti } = useContrattiDitte(canViewCosts);
@@ -561,6 +552,16 @@ export default function SubappaltatoriPage() {
   ]);
 
   if (isScopriPlan) return <UpgradeScopriWall type="generic" inline />;
+
+  const fonti = [elenco, documenti, schede];
+  const fallite = fonti.filter(fonte => fonte.isError);
+  if (fallite.length) return (
+    <div role="alert" className="space-y-2">
+      <p>{tr("Errore nel caricamento della pagina")}</p>
+      <Button variant="outline" onClick={() => fallite.forEach(fonte => void fonte.refetch())}>{tr("Riprova")}</Button>
+    </div>
+  );
+  if (fonti.some(fonte => fonte.isPending)) return <Skeleton className="h-28 w-full" />;
 
   return (
     <div className="space-y-3">
@@ -919,20 +920,23 @@ export default function SubappaltatoriPage() {
             </div>
             <div className="space-y-1.5 max-sm:hidden">
               <Label>{tr("Cantiere / Ordine")}</Label>
-              <Select
+              {cantieri.isError ? (
+                <Button variant="outline" type="button" onClick={() => void cantieri.refetch()}>{tr("Elenco non disponibile. Riprova")}</Button>
+              ) : <Select
+                disabled={cantieri.isPending}
                 value={form.ordine_id || 'none'}
                 onValueChange={(v) => setForm(f => ({ ...f, ordine_id: v === 'none' ? '' : v }))}
               >
                 <SelectTrigger><SelectValue placeholder={tr("Nessun ordine")} /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">{tr("Nessun ordine")}</SelectItem>
-                  {ordini.map((o: any) => (
+                  {ordini.map((o) => (
                     <SelectItem key={o.id} value={o.id}>
                       {o.order_code ? `#${o.order_code} — ` : ''}{o.description?.substring(0, 40)}
                     </SelectItem>
                   ))}
                 </SelectContent>
-              </Select>
+              </Select>}
             </div>
             <div className="space-y-1.5 max-sm:hidden">
               <Label>{tr("Note")}</Label>

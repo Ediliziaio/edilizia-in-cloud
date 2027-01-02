@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { readAllPages } from "@/lib/personale/readAllPages";
-import { differenceInMinutes, endOfMonth, format, parseISO } from "date-fns";
+import { endOfMonth, format, parseISO } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useAuth } from "@/contexts/AuthContext";
@@ -100,22 +100,27 @@ export function useMyTodayTimbrature(profiloId: string | undefined) {
  * è ancora uscito), meno le pause. Condiviso da «Ore» e da «Il mio stato».
  */
 export function calcolaOreLavorate(timbrs: HrTimbratura[]): number {
-  let minutiPausa = 0;
-  const entrata = timbrs.find(t => t.tipo === "entrata");
-  const uscita = timbrs.find(t => t.tipo === "uscita");
-  if (!entrata) return 0;
-  const fine = uscita ? parseISO(uscita.timestamp) : new Date();
-  const minuti = differenceInMinutes(fine, parseISO(entrata.timestamp));
-  for (let i = 0; i < timbrs.length - 1; i++) {
-    const cur = timbrs[i];
-    const nxt = timbrs[i + 1];
-    const isPausaStart = cur.tipo === "pausa_inizio" || cur.tipo === "inizio_pausa";
-    const isPausaEnd = nxt.tipo === "pausa_fine" || nxt.tipo === "fine_pausa";
-    if (isPausaStart && isPausaEnd) {
-      minutiPausa += differenceInMinutes(parseISO(nxt.timestamp), parseISO(cur.timestamp));
+  // Le query restituiscono una giornata in ordine cronologico.
+  let inizio: number | null = null;
+  let inPausa = false;
+  let durata = 0;
+  for (const evento of timbrs) {
+    const { tipo, timestamp } = evento;
+    const istante = parseISO(timestamp).getTime();
+    if (tipo === "entrata" || (inPausa && (tipo === "pausa_fine" || tipo === "fine_pausa"))) {
+      inizio ??= istante;
+      inPausa = false;
+    } else if (tipo === "uscita" || tipo === "pausa_inizio" || tipo === "inizio_pausa") {
+      if (inizio !== null) durata += Math.max(0, istante - inizio);
+      inPausa = tipo !== "uscita" && (inizio !== null || inPausa);
+      inizio = null;
     }
   }
-  return Math.max(0, (minuti - minutiPausa) / 60);
+  // Per i giorni passati contano solo gli intervalli chiusi.
+  if (inizio !== null && timbrs[0].data_evento === new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" })) {
+    durata += Math.max(0, Date.now() - inizio);
+  }
+  return Math.floor(durata / 60000) / 60;
 }
 
 /** Le timbrature di un mese («yyyy-MM») del proprio profilo. Una sola chiave per «Ore» e «Il mio stato». */
@@ -145,7 +150,7 @@ export function useMyTimbratureMese(profiloId: string | undefined, mese: string)
 export function riepilogoMese(timbrature: HrTimbratura[], oreGiornaliere: number | null | undefined) {
   const perGiorno: Record<string, HrTimbratura[]> = {};
   for (const t of timbrature) (perGiorno[t.data_evento] ??= []).push(t);
-  const ore = Object.values(perGiorno).reduce((acc, ts) => acc + calcolaOreLavorate(ts), 0);
+  const ore = Object.values(perGiorno).reduce((acc, ts) => acc + Math.round(calcolaOreLavorate(ts) * 60), 0) / 60;
   const giorniPresenti = Object.values(perGiorno).filter(ts => ts.some(t => t.tipo === "entrata")).length;
   const oreAttese = (oreGiornaliere ?? 0) * giorniPresenti;
   return { perGiorno, ore, giorniPresenti, oreAttese, oreInPiu: Math.max(0, ore - oreAttese) };
