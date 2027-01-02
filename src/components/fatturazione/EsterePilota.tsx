@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import {RipartoBancaDemo} from "./RipartoBancaDemo";
 import {FascicoloDemo} from "./FascicoloDemo";
 import {descrizioneSdi,useEstereRealtime} from "./useEstereRealtime";
@@ -166,14 +167,14 @@ export function EsterePilota({company,ids:iniziali,chiudi,importa,pdf}:{
    </div>}
    <div className="estere-filtri">
     <input type="search" disabled={busy} className="rounded border px-2" placeholder="Fornitore, partita IVA o numero" aria-label="Cerca ricevute" value={cerca} onChange={e=>setCerca(e.target.value)}/>
-    <select className="border rounded p-2 text-sm" aria-label="Esiti SdI della pagina" value={esitoFiltro} disabled={busy} onChange={e=>setEsitoFiltro(e.target.value)}>
+    <UniformSelect className="border rounded p-2 text-sm" aria-label="Esiti SdI della pagina" value={esitoFiltro} disabled={busy} onChange={e=>setEsitoFiltro(e.target.value)}>
      <option value="">Tutti gli esiti</option>
      <option value="bozze">Bozze senza esito</option>
      {Array.from(new Set(righe.map(r=>r.doc?.sdi_stato))).map(esito=>esito?<option key={esito} value={esito}>{descrizioneSdi(esito)}</option>:null)}
-    </select>
-    <select className="estere-filtro-mobile" disabled={busy} aria-label="Stato ricevute" value={filtro} onChange={e=>setFiltro(e.target.value)}>
+    </UniformSelect>
+    <UniformSelect className="estere-filtro-mobile" disabled={busy} aria-label="Stato ricevute" value={filtro} onChange={e=>setFiltro(e.target.value)}>
      {["","Da verificare","Pronte","Presenti","Errori"].map(t=><option key={t} value={t}>{t||"Tutte"} · {righe.filter(x=>!t||x.stato===t).length}</option>)}
-    </select>
+    </UniformSelect>
     <nav aria-label="Filtra ricevute">
     {["","Da verificare","Pronte","Presenti","Errori"].map(t=><Button key={t} disabled={busy} aria-pressed={t===filtro} size="sm" variant={t===filtro?"scelta":"outline"} onClick={()=>setFiltro(t)}>{t||"Tutte"} · {righe.filter(x=>!t||x.stato===t).length}</Button>)}
     </nav>
@@ -245,11 +246,11 @@ export function EsterePilota({company,ids:iniziali,chiudi,importa,pdf}:{
       {doc&&f.company_cost_id&&<FascicoloDemo key={f.id} azienda={company} id={f.id} doc={doc.id}/>}
       {!doc&&!e?.id&&<>
        <div className={"estere-campi"+(extra?" extra":"")}>
-        <label>Tipo di acquisto<select value={s.operazione??""} onChange={e=>modifica({operazione:e.target.value as Scelta["operazione"]})}><option value="">Scegli l’acquisto</option>{Object.entries(nomi).map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>
+        <label>Tipo di acquisto<UniformSelect value={s.operazione??""} onChange={e=>modifica({operazione:e.target.value as Scelta["operazione"]})}><option value="">Scegli l’acquisto</option>{Object.entries(nomi).map(([v,n])=><option key={v} value={v}>{n}</option>)}</UniformSelect></label>
         <DataCampo nome="Ricezione" valore={s.ricezione} cambia={v=>modifica({ricezione:v})}/>
         {extra&&<DataCampo nome="Effettuazione" valore={s.effettuazione} cambia={v=>modifica({effettuazione:v})}/>}
         <DataCampo nome="Data bozza" valore={s.data} cambia={v=>modifica({data:v})}/>
-        <label>IVA italiana<select value={s.aliquota??""} onChange={e=>modifica({aliquota:e.target.value})}><option value="">Scegli</option>{[4,5,10,22].map(v=><option key={v} value={v}>{v}%</option>)}<option value="multi">Più aliquote</option></select></label>
+        <label>IVA italiana<UniformSelect value={s.aliquota??""} onChange={e=>modifica({aliquota:e.target.value})}><option value="">Scegli</option>{[4,5,10,22].map(v=><option key={v} value={v}>{v}%</option>)}<option value="multi">Più aliquote</option></UniformSelect></label>
         {s.aliquota==="multi"&&<div className="col-span-full grid grid-cols-2 gap-3 md:grid-cols-4">
           {[4,5,10,22].map(a=><label key={a}>Base al {a}% (€)<input inputMode="decimal" value={s.basi?.[a]??""} onChange={e=>modifica({basi:{...s.basi,[a]:e.target.value}})}/></label>)}
           <output className="col-span-full">Imponibile da ripartire {f.imponibile_totale} € · IVA {ripartoIva(Number(f.imponibile_totale),s)?.toFixed(2)??"—"} €</output>

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { cercaTappe } from "./ricerca";
 import { stimaTrasferta } from "@/lib/marketing/agendaCommerciale";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -599,29 +600,29 @@ export default function MappaOperativa({
   };
 
   return <section className="min-w-0 space-y-3" aria-label={t("Vista Mappa operativa")}>
-    <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-white p-2.5 dark:bg-background [&_button]:h-8 [&_button]:text-xs [&_input]:h-8 [&_input]:text-xs [&_select]:h-8 [&_select]:text-xs">
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-white p-2.5 dark:bg-background [&_button]:h-8 [&_button]:text-xs [&_input]:h-8 [&_input]:text-xs">
       <div className="flex items-center gap-1">
         <Button size="icon" variant="ghost" aria-label={t("Giorno precedente")} onClick={() => cambiaData(dataAdiacente(giorno, -1))}><ChevronLeft className="size-4" /></Button>
         <Input className="w-36 md:max-lg:w-32" aria-label={t("Giorno della mappa")} type="date" value={giorno} onChange={e => cambiaData(e.target.value)} />
         <Button size="icon" variant="ghost" aria-label={t("Giorno successivo")} onClick={() => cambiaData(dataAdiacente(giorno, 1))}><ChevronRight className="size-4" /></Button>
       </div>
       <Button variant="outline" size="sm" onClick={() => cambiaData(partiNelFuso(new Date()).giorno)}>{t("Oggi")}</Button>
-      {!vistaGps && !vistaMezzi && <><select aria-label={opzioniTeam ? t("Filtra squadra o operaio") : t("Filtra commerciale")} className="h-9 max-w-full rounded-md border bg-background px-2 text-sm"
+      {!vistaGps && !vistaMezzi && <><UniformSelect aria-label={opzioniTeam ? t("Filtra squadra o operaio") : t("Filtra commerciale")} className="h-9 max-w-full rounded-md border bg-background px-2 text-sm"
         value={state.risorsa} onChange={e => onState({ risorsa: e.target.value })}>
         <option value="">{opzioniTeam ? t("Tutte le risorse") : t("Tutti i commerciali")}</option>
         {risorse.map(([key, r]) => <option key={key} value={key}>{r.nome}{r.tipo === "squadra" ? ` · ${t("squadra")}` : r.tipo === "mezzo" ? ` · ${t("mezzo")}` : ""}</option>)}
         {state.risorsa && !risorse.some(([key]) => key === state.risorsa) && <option value={state.risorsa}>{t("Risorsa selezionata")}</option>}
-      </select>
-      {opzioniTeam && <select aria-label={t("Filtra cantiere")} className="h-9 max-w-full rounded-md border bg-background px-2 text-sm" value={state.cantiere}
+      </UniformSelect>
+      {opzioniTeam && <UniformSelect aria-label={t("Filtra cantiere")} className="h-9 max-w-full rounded-md border bg-background px-2 text-sm" value={state.cantiere}
         onChange={e => onState({ cantiere: e.target.value })}>
         <option value="">{t("Tutti i cantieri")}</option>
         {mappate.map(v => <option key={v.id} value={v.id}>{v.titolo}</option>)}
         {state.cantiere && !mappate.some(v => v.id === state.cantiere) && <option value={state.cantiere}>{t("Cantiere selezionato")}</option>}
-      </select>}
-      <select aria-label={t("Filtra stato")} className="h-9 max-w-full rounded-md border bg-background px-2 text-sm" value={state.stato} onChange={e => onState({ stato: e.target.value })}>
+      </UniformSelect>}
+      <UniformSelect aria-label={t("Filtra stato")} className="h-9 max-w-full rounded-md border bg-background px-2 text-sm" value={state.stato} onChange={e => onState({ stato: e.target.value })}>
         <option value="">{t("Tutti gli stati")}</option>{stati.map(s => <option key={s} value={s}>{t(etichettaStato(s))}</option>)}
         {state.stato && !stati.includes(state.stato) && <option value={state.stato}>{t(etichettaStato(state.stato))}</option>}
-      </select>
+      </UniformSelect>
       {(vendite || lavori) && <Button variant="outline" size="sm" aria-label={t("Chi è più vicino?")} title={t("Chi è più vicino?")} onClick={() => avviaPosizione("destinazione")}><LocateFixed className="size-4" /> <span className="md:max-lg:hidden">{t("Chi è più vicino?")}</span></Button>}</>}
       {inBarra && <div className="ml-auto max-sm:ml-0">{inBarra}</div>}
     </div>
@@ -631,11 +632,11 @@ export default function MappaOperativa({
         aria-label={t("Cerca luogo, cliente o persona")} value={cerca} onChange={e => setCerca(e.target.value)} />
       {(centro || pin.some(p => p.id === selezione)) && <label className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
         {t("Raggio in linea d’aria")}
-        <select className="min-h-10 rounded-md border bg-background px-2" value={centro ? zona.km : 0}
+        <UniformSelect className="min-h-10 rounded-md border bg-background px-2" value={centro ? zona.km : 0}
           onChange={e => setZona({origine: centro?.id ?? selezione ?? "", km: Number(e.target.value)})}>
           <option value="0">{t("Tutti")}</option>
           {[1,5,10,25,50].map(k => <option key={k} value={k}>{k} km</option>)}
-        </select>
+        </UniformSelect>
         {centro && <strong className="max-w-56 truncate" title={centro.titolo}>{centro.titolo}</strong>}
       </label>}
       {(cerca || centro) && <Button variant="outline" type="button" onClick={() => {setCerca(""); setZona({origine:"", km:0});}}>{t("Azzera filtri")}</Button>}
@@ -709,10 +710,10 @@ export default function MappaOperativa({
           {vista === "percorso" && <section aria-label={t("Percorso pianificato")}>
             <div className="space-y-2 border-b p-3">
               <div className="flex flex-wrap items-center gap-2">
-                {!!gruppi.length && <select aria-label={t("Risorsa del percorso")} className="h-9 max-w-full rounded-md border bg-background px-2 text-sm" value={gruppo}
-                  onChange={e => { preferisci({ trattaGruppo: e.target.value }); chiudiPosizione(); }}>{gruppi.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}</select>}
-                {import.meta.env.VITE_MAPPA_OPERATIVA_FURGONE === "true" && <select aria-label={t("Profilo mezzo")} className="h-9 rounded-md border bg-background px-2 text-sm"
-                  value={profilo} onChange={e => preferisci({ profilo: e.target.value as Profilo })}><option value="auto">{t("Auto")}</option><option value="furgone">{t("Furgone")}</option></select>}
+                {!!gruppi.length && <UniformSelect aria-label={t("Risorsa del percorso")} className="h-9 max-w-full rounded-md border bg-background px-2 text-sm" value={gruppo}
+                  onChange={e => { preferisci({ trattaGruppo: e.target.value }); chiudiPosizione(); }}>{gruppi.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}</UniformSelect>}
+                {import.meta.env.VITE_MAPPA_OPERATIVA_FURGONE === "true" && <UniformSelect aria-label={t("Profilo mezzo")} className="h-9 rounded-md border bg-background px-2 text-sm"
+                  value={profilo} onChange={e => preferisci({ profilo: e.target.value as Profilo })}><option value="auto">{t("Auto")}</option><option value="furgone">{t("Furgone")}</option></UniformSelect>}
                 <Button variant="outline" size="sm" onClick={() => void calcola()} disabled={routing || attesaPercorso || tappe.length < 2}>{routing ? t("Calcolo in corso…") : t("Calcola percorso")}</Button>
                 {ambito === "vendite" && impegni.length > 0 && <Button variant="ghost" size="sm" onClick={async () => {
                   const righe = [t("Giro appuntamenti · {data}", { data: giorno.split("-").reverse().join("/") }),
@@ -729,20 +730,20 @@ export default function MappaOperativa({
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2 rounded-md bg-muted/45 p-2">
                 <label className="grid min-w-0 gap-1 text-xs font-medium">
                   <span className="text-teal-800 dark:text-teal-300">{t("Partenza")}</span>
-                  <select aria-label={t("Partenza")} className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm font-normal" value={base?.id ?? ""}
+                  <UniformSelect aria-label={t("Partenza")} className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm font-normal" value={base?.id ?? ""}
                     onChange={e => { aggiornaBase({ id: e.target.value }); chiudiPosizione(); }}>
                     <option value="">{t("Dalla prima tappa")}</option>
                     {basi.map(s => <option key={s.id} value={s.id}>{s.nome}</option>)}
-                  </select>
+                  </UniformSelect>
                 </label>
                 {(basi.length > 0 || base) && <label className="grid min-w-0 gap-1 text-xs font-medium">
                   <span className="text-pink-800 dark:text-pink-300">{t("Rientro")}</span>
-                  <select aria-label={t("Rientro")} className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm font-normal"
+                  <UniformSelect aria-label={t("Rientro")} className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm font-normal"
                     value={baseRientro ? sceltaRientro : ""} onChange={e => aggiornaBase({ rientro: e.target.value })}>
                     <option value="">{t("Termina all’ultima tappa")}</option>
                     {base && <option value="partenza">{t("Stessa sede di partenza")}</option>}
                     {basi.map(s => <option key={s.id} value={s.id}>{s.nome}</option>)}
-                  </select>
+                  </UniformSelect>
                 </label>}
                 {puoUsarePartenzaPersonale && <Button className="col-span-full justify-self-start" variant="outline" size="sm" onClick={() => avviaPosizione("partenza")}>
                   <MapPin className="size-3.5" /> {sceltaBase?.personale ? t("Modifica partenza personale") : t("Imposta partenza personale")}

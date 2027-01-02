@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -280,7 +281,7 @@ export default function RegistaTour({
         <label>
           Stile condiviso
           <br />
-          <select
+          <UniformSelect
             className={select}
             value={profilo.stile}
             onChange={(e) => stile({ ...profilo, stile: e.target.value as Profilo["stile"] })}
@@ -288,12 +289,12 @@ export default function RegistaTour({
             <option value="moderno">Moderno caldo</option>
             <option value="scandinavo">Scandinavo</option>
             <option value="mediterraneo">Mediterraneo</option>
-          </select>
+          </UniformSelect>
         </label>
         <label>
           Luce
           <br />
-          <select
+          <UniformSelect
             className={select}
             value={profilo.ora}
             onChange={(e) => stile({ ...profilo, ora: e.target.value as Profilo["ora"] })}
@@ -301,7 +302,7 @@ export default function RegistaTour({
             <option value="giorno">Mattino</option>
             <option value="tramonto">Tramonto</option>
             <option value="sera">Sera</option>
-          </select>
+          </UniformSelect>
         </label>
         {!righe.length && <Button onClick={() => void esegui(prepara)}>Prepara inquadrature gratis</Button>}
       </fieldset>
@@ -337,7 +338,7 @@ export default function RegistaTour({
                 )}
                 <label className="block text-xs">
                   {r.ai ? "Scelta AI" : "Movimento"}
-                  <select
+                  <UniformSelect
                     aria-label={"Movimento " + r.s.nome}
                     className={select + " mt-1 w-full"}
                     disabled={busy || r.inviata}
@@ -354,7 +355,7 @@ export default function RegistaTour({
                     <option value="sinistra">Scorri a sinistra</option>
                     <option value="destra">Scorri a destra</option>
                     <option value="dettaglio">Dettaglio</option>
-                  </select>
+                  </UniformSelect>
                 </label>
                 {r.reinvio && !r.inviata && <p>Nuova conferma richiesta per il secondo invio.</p>}
                 {r.clip && <Clip file={r.clip} nome={"Scena " + (i + 1)} />}
@@ -392,7 +393,7 @@ export default function RegistaTour({
             </fieldset>
           )}
           <fieldset disabled={busy} className="flex flex-wrap gap-3">
-            <select
+            <UniformSelect
               aria-label="Formato del montaggio"
               className={select}
               value={formato}
@@ -404,8 +405,8 @@ export default function RegistaTour({
               {["16:9", "9:16", "1:1"].map((f) => (
                 <option key={f}>{f}</option>
               ))}
-            </select>
-            <select
+            </UniformSelect>
+            <UniformSelect
               aria-label="Qualità del montaggio"
               className={select}
               value={qualita}
@@ -417,7 +418,7 @@ export default function RegistaTour({
               <option value="hd">HD</option>
               <option value="full">Full HD</option>
               <option value="uhd">4K · upscaling</option>
-            </select>
+            </UniformSelect>
             <label>
               <input
                 type="checkbox"
