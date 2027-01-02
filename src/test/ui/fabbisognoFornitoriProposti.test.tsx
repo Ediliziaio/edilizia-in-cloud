@@ -42,10 +42,12 @@ vi.mock("@/integrations/supabase/client", () => {
   const da = (tabella: string) => {
     const catena: Record<string, unknown> = {};
     for (const m of ["eq", "not", "order", "limit", "is"]) catena[m] = () => catena;
+    let inizio = 0, fine = 1000;
+    catena.range = (da: number, a: number) => { inizio = da; fine = a + 1; return catena; };
     catena.select = (colonne: string) => { stato.chieste[tabella] = colonne; return catena; };
     catena.update = (v: unknown) => ({ in: async (_c: string, ids: string[]): Promise<{ error: null }> => { stato.aggiornati.push({ tabella, v, ids }); return { error: null }; } });
     catena.in = () => catena;
-    catena.then = (ok: (v: { data: unknown[]; error: null }) => unknown) => Promise.resolve(stato.rotta === tabella ? { data: null, error: new Error("lettura fallita") } : { data: tabelle[tabella] ?? [], error: null }).then(ok as never);
+    catena.then = (ok: (v: { data: unknown[]; error: null }) => unknown) => Promise.resolve(stato.rotta === tabella ? { data: null, error: new Error("lettura fallita") } : { data: (tabelle[tabella] ?? []).slice(inizio, fine), error: null }).then(ok as never);
     return catena;
   };
   return { supabase: { from: da, rpc: async (): Promise<{ data: unknown[]; error: null }> => ({ data: [], error: null }) } };
@@ -86,6 +88,9 @@ describe("fabbisogno della commessa: fornitori proposti con le prove", () => {
     expect(riga).toHaveTextContent("manca: il prezzo");
     // Il prezzo di listino non viene nemmeno chiesto al database: nasconderlo a schermo non basta.
     expect(stato.chieste.listino_fornitore_voci).not.toMatch(/prezzo|sconto/);
+    expect(stato.chieste.order_items).not.toContain("purchase_price");
+    expect(stato.chieste.purchase_order_items).not.toMatch(/unit_price|discount_percent|line_total|price_pending/);
+    expect(stato.chieste.suppliers).not.toContain("min_order_amount");
   });
 
   it("chi vede i costi chiede anche prezzo e sconto del listino", async () => {
@@ -118,6 +123,28 @@ describe("fabbisogno della commessa: fornitori proposti con le prove", () => {
       expect(voce).not.toHaveTextContent(/6,00\s?€/);
       if (valori.price_pending) expect(voce).not.toHaveTextContent(/2,50\s?€/);
     } finally { tabelle.purchase_order_items = prima; }
+  });
+
+  it("trova il fornitore anche oltre la prima pagina dell’anagrafica", async () => {
+    const prima = tabelle.suppliers;
+    tabelle.suppliers = [...Array.from({ length: 1050 }, (_, i) => ({ id: "extra" + i, name: "A" + i, is_active: true })), ...prima];
+    try {
+      pagina();
+      const riga = (await screen.findByTitle(NOME)).closest("li")!;
+      await waitFor(() => expect(riga).toHaveTextContent(/Ceramiche Rossi · Questo articolo a listino/));
+    } finally { tabelle.suppliers = prima; }
+  });
+
+  it("se manca l’anagrafica mostra un errore e permette di riprovare", async () => {
+    stato.rotta = "suppliers";
+    pagina();
+    const avviso = await screen.findByRole("alert");
+    expect(avviso).toHaveTextContent("Elenco fornitori non disponibile.");
+    stato.rotta = null;
+    fireEvent.click(within(avviso).getByRole("button", { name: "Riprova" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    const riga = (await screen.findByTitle(NOME)).closest("li")!;
+    await waitFor(() => expect(riga).toHaveTextContent(/Ceramiche Rossi · Questo articolo a listino/));
   });
 
   it("se listini o ordini non si leggono lo dice, invece di non proporre niente in silenzio", async () => {
