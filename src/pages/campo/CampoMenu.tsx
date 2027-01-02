@@ -136,7 +136,7 @@ export default function CampoMenu() {
       </div>
 
       {/* Lingua: sempre in vista, anche per chi non legge l'italiano (icona + nome nella propria lingua). */}
-      <button type="button" onClick={() => navigate("/campo/impostazioni?tab=lingua")}
+      <button data-guida-info="lingua" type="button" onClick={() => navigate("/campo/impostazioni?tab=lingua")}
         className="flex min-h-12 w-full items-center gap-3 rounded-2xl border bg-background px-4 text-start">
         <Languages className="size-5 shrink-0 text-primary" aria-hidden="true" />
         <span className="min-w-0 flex-1 text-sm font-semibold">{t("Lingua")}</span>

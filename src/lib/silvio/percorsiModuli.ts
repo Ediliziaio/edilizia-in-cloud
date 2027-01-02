@@ -82,6 +82,7 @@ registra("messaggi", "chat conversazioni inbox", "Conversazioni", "Ritrova il me
 registra("messaggi", "email posta-inviata email-triage esiti-email", "Posta", "Rintraccia una comunicazione e il suo esito.", "mittente, destinatario o oggetto", "Controlla la conversazione e la consegna.");
 registra("messaggi", "whatsapp whatsapp-locale whatsapp-bot numeri", "WhatsApp", "Scegli il numero aziendale da utilizzare.", "numero o conversazione", "Verifica stato del collegamento e destinatario.");
 registra("messaggi", "sms sms-marketing", "SMS", "Controlla il messaggio per il gruppo selezionato.", "campagna o destinatario", "Verifica consenso e numero di segmenti.");
+registra("messaggi","marketing/editor","Editor della campagna email","Prepara il testo della campagna e controllane l’anteprima.","oggetto e formato del messaggio","Verifica la leggibilità del messaggio prima di proseguire.");
 registra("messaggi", "broadcast campagne campagna messaggi-programmati", "Campagne", "Rivedi il pubblico della campagna.", "canale e data di invio", "Controlla esclusioni, orario e anteprima.");
 registra("messaggi", "centralino call-center telefonia numeri-telefono collaudo-telefonia collaudo-lead collaudo-locale", "Telefonia", "Verifica come vengono gestite le chiamate.", "numero o interno", "Controlla instradamento e orari di risposta.");
 registra("analisi", "marketing pubblicita ads google-ads meta-ads social reputazione", "Marketing", "Misura i risultati dei canali di acquisizione.", "canale e periodo", "Confronta spesa e contatti ottenuti.");
@@ -107,8 +108,9 @@ registra("analisi", "commissioni payout", "Commissioni", "Ricostruisci i compens
 registra("elenco", "materiali contenuti-multimediali", "Materiali disponibili", "Scegli una risorsa adatta al destinatario.", "categoria e formato", "Controlla versione e destinazione d’uso.");
 registra("elenco", "produttore produttori", "Produttori", "Controlla il catalogo associato al produttore.", "produttore e linea di prodotto", "Verifica disponibilità e aggiornamento del listino.");
 registra("elenco", "agente-ai agente-interno agenti-ai ai-personas", "Agenti AI", "Scegli l’assistente adatto alla richiesta.", "agente e funzione", "Verifica istruzioni, strumenti autorizzati e limiti.");
-registra("messaggi", "assistente-ai silvio silvio-ai silvio-commesse silvio-hub", "Silvio", "Formula una domanda sul lavoro aperto.", "argomento o conversazione", "Verifica i riferimenti della risposta prima di agire.");
+registra("messaggi", "assistente-ai silvio silvio-ai silvio-hub", "Silvio", "Formula una domanda sul lavoro aperto.", "argomento o conversazione", "Verifica i riferimenti della risposta prima di agire.");
 registra("config", "ai ai-config ai-operate", "Configurazione AI", "Esamina la configurazione del servizio AI.", "modello e funzionalità", "Controlla accessi e limiti di spesa prima di modificare il servizio.");
+registra("config", "silvio-commesse", "Silvio nelle commesse", "Verifica quali attività richiedono la tua conferma e quali può eseguire Silvio.", "regole di autonomia e calendario", "Controlla le regole e i giorni di chiusura prima di salvare.");
 registra("verifica", "ai-memoria", "Memoria AI", "Rivedi le informazioni disponibili per l’assistente.", "origine e ambito della memoria", "Controlla attendibilità e visibilità dei riferimenti.");
 registra("verifica", "ai-test-lab simulazione-ai", "Collaudo AI", "Scegli uno scenario con dati di prova.", "scenario o modello", "Confronta risposta attesa, risultato e azioni proposte.");
 registra("analisi", "ai-monitor ai-usage consumi", "Consumi AI", "Analizza le richieste al modello.", "azienda, modello e periodo", "Confronta richieste, errori e costo registrato.");
@@ -225,7 +227,48 @@ registra("elenco","documenti/fatture-ricevute","Fatture ricevute","Individua la 
 registra("elenco","documenti/fatture-emesse","Fatture emesse","Individua il documento del cliente.","cliente o progressivo","Controlla consegna e saldo della fattura.");
 
 export function riferimenti(path: string): readonly (readonly [string,string])[] {
+  if (/^\/azienda\/gare\/procedure\/[^/]+\/modifica\/?$/.test(path)) return [
+    ['[data-guida-gara="avviso"]',"Verifica di aver selezionato l’impresa che partecipa alla gara."],
+    ['[data-guida-gara="elenco"]',"Riapri l’elenco e cerca la gara per CIG o oggetto."],
+  ];
+  if (/^\/campo\/sopralluoghi\/[^/]+\/?$/.test(path)) return [
+    ['[data-guida-rilievo="avviso"]',"Chiedi all’ufficio di verificare a chi è assegnato il sopralluogo."],
+    ['[data-guida-rilievo="elenco"]',"Torna ai sopralluoghi e scegli una visita assegnata a te."],
+  ];
+  if (/^\/azienda\/controllo-documento\/[^/]+\/?$/.test(path)) return [
+    ['[data-guida-documento="avviso"]',"Verifica di essere nell’azienda che ha ricevuto il documento del fornitore."],
+    ['[data-guida-documento="acquisto"]',"Se hai già emesso un ordine, cercalo per numero o fornitore."],
+    ['[data-guida-documento="offerte"]',"Se stai ancora confrontando le offerte, riapri la richiesta inviata al fornitore."],
+  ];
+  if (/^\/(?:admin|azienda)\/marketing\/email\/campagna\/[^/]+\/editor\/?$/.test(path)) return [
+    ['[data-guida-mail="paragrafo"]',"Seleziona il testo e scegli qui se usarlo come titolo o paragrafo."],
+    ['[data-guida-mail="font"]',"Scegli il carattere del testo selezionato."],
+    ['[data-guida-mail="dimensione"]',"Regola la dimensione e controlla che il testo sia leggibile anche su telefono."],
+    ['[data-guida-mail="anteprima"]',"Apri Anteprima per rileggere il messaggio senza inviarlo."],
+  ];
   switch(path.replace(/\/$/,"")) {
+    case "/azienda/impostazioni/esporta-dati": return [
+      ['[data-guida-mobile="esporta"]',"Per preparare l’esportazione, apri questa stessa pagina da computer."],
+      ['[data-guida-mobile="archivio"]',"Verifica lo spazio libero per l’archivio. Da computer potrai scegliere quali dati includere."],
+    ];
+    case "/azienda/impostazioni/fatturazione": return [
+      ['[data-guida-mobile="configura"]',"Da telefono puoi consultare la scelta attuale. Per cambiarla usa un computer o un tablet."],
+      ['[data-guida-mobile="stato"]',"Controlla se è già indicato il programma con cui emetti le fatture."],
+    ];
+    case "/campo/condividi": return [
+      ['a[href="/campo/ddt"]',"Se hai una bolla, apri Bolla e scegli di nuovo il documento dalla galleria."],
+      ['a[href="/campo/spese"]',"Per uno scontrino o una ricevuta, scegli Le mie spese e allega la foto."],
+    ];
+    case "/azienda/impostazioni/silvio-commesse": return [
+      ['[aria-label="Chiusura estiva dal"]',"Inserisci il primo giorno di chiusura nel formato GG/MM."],
+      ['[aria-label="Chiusura estiva al"]',"Indica anche l’ultimo giorno di chiusura. Se non chiudi, lascia vuote entrambe le date."],
+      ['[aria-label="Giorno del patrono"]',"Se il cantiere osserva la festa del patrono, controlla il giorno e il mese."],
+      ['[aria-label="Si lavora il sabato"]',"Controlla se il sabato va contato tra i giorni lavorativi del cantiere."],
+    ];
+    case "/azienda/impostazioni/sedi": return [
+      ['a[href="/azienda/personale?tab=sedi"]',"Apri Personale → Sedi per gestire il controllo GPS delle timbrature."],
+      ['[data-guida-sede]',"Usa Nuova sede per aggiungere un ufficio, uno showroom o un magazzino."],
+    ];
     case "/azienda/clienti/nuovo": return [
       ["#notes","Inserisci solo le informazioni utili alla gestione del cliente."],
       ["#toggle-portal","Verifica se il cliente deve avere accesso al portale."],

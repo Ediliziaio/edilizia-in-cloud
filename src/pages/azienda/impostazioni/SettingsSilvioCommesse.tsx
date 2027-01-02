@@ -99,7 +99,10 @@ function ScelteAzienda({ db, companyId }: { db?: ClientAutonomia; companyId: Ret
   useSettingsDraftGuard(cambiata);
 
   if (!attivo) {
-    return <p className="text-sm text-muted-foreground">{t("«Crea con Silvio» non è ancora attivo per la tua azienda: queste scelte arrivano con lui.")}</p>;
+    return <section className="space-y-2">
+      <h2 className="font-semibold">{t("Crea con Silvio")}</h2>
+      <p role="status" className="text-sm text-muted-foreground">{t("«Crea con Silvio» non è ancora attivo per la tua azienda: queste scelte arrivano con lui.")}</p>
+    </section>;
   }
   if (lettura.isLoading) return <Skeleton className="h-96 w-full" />;
   if (lettura.isError || !lettura.data?.lette || !bozza) {

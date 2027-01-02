@@ -2264,6 +2264,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
             </div>
           </>}
         </div>
+        <div data-silvio-editor="rapportino" className="shrink-0 empty:hidden" />
       </div>
 
       {/* Contenuto — spacing denso su mobile (regola no-spazio-vuoto) */}

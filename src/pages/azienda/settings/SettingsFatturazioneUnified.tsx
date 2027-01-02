@@ -80,9 +80,9 @@ export default function SettingsFatturazioneUnified() {
       <div className="flex items-start gap-3 rounded-xl border bg-card p-3">
         <Monitor className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <div className="min-w-0">
-          <p className="text-sm font-medium">{t("Si imposta da computer o tablet")}</p>
+          <p data-guida-mobile="configura" className="text-sm font-medium">{t("Si imposta da computer o tablet")}</p>
           {!isLoading && (
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <p data-guida-mobile="stato" className="mt-0.5 text-xs text-muted-foreground">
               {isChosen
                 ? isNative ? t("Oggi fatturi con Edilizia in Cloud.") : t("Oggi fatturi con un altro programma.")
                 : t("Non hai ancora scelto come fatturi.")}

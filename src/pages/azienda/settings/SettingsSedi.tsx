@@ -425,7 +425,7 @@ export default function SettingsSedi() {
           <Link to="/azienda/personale?tab=sedi" className="font-medium underline">{t("Personale → Sedi")}</Link>.
         </p>
         <NuovoInTestata sempre dati={{ etichetta: t("Nuova sede"), onClick: openCreate, disabled: !canCreateSedi }}>
-          <Button onClick={openCreate} size="sm" className="shrink-0" disabled={!canCreateSedi}>
+          <Button data-guida-sede="" onClick={openCreate} size="sm" className="shrink-0" disabled={!canCreateSedi}>
             <Plus className="h-4 w-4 mr-1.5" />
             {t("Nuova sede")}
           </Button>

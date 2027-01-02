@@ -1,35 +1,27 @@
+import { suggerimentoVista } from "@/lib/silvio/visteBrevi";
 import {expect, it} from "vitest";
 import {readFileSync} from "node:fs";
 import {areaAssistita} from "@/lib/silvio/controlliPagina";
 import {ordine, percorsoModulo, riferimenti} from "@/lib/silvio/percorsiModuli";
 import {controlliPagina} from "@/lib/silvio/controlliPagina";
-import ts from "typescript";
+import inventario from "../../../scripts/silvio/pagine-tour";
 
 function rotte() {
- const paths=new Set<string>();
- for(const [file,base] of Object.entries({
-  "routes/companyRoutes":"/azienda","routes/adminRoutes":"/admin","routes/campoRoutes":"/campo",
-  "routes/tecnicoRoutes":"/tecnico","routes/portalRoutes":"","App":"",
- })){
-   const nome="src/"+file+".tsx";
-   const source=ts.createSourceFile(nome,readFileSync(nome,"utf8"),ts.ScriptTarget.Latest,true);
-   function scan(n:ts.Node,parent:string){
-     let path=parent;
-     const tag=ts.isJsxElement(n)?n.openingElement:ts.isJsxSelfClosingElement(n)?n:undefined;
-     if(tag?.tagName.getText(source)==="Route"){
-       const attr=tag.attributes.properties.find(a=>ts.isJsxAttribute(a)&&a.name.getText(source)==="path");
-       if(attr&&ts.isJsxAttribute(attr)&&attr.initializer&&ts.isStringLiteral(attr.initializer)){
-         const value=attr.initializer.text;
-         if(value) path=(value.startsWith("/")?value:parent+"/"+value).replace(/\/\*$/,"");
-       }
-       if(areaAssistita(path))paths.add(path);
-     }
-     ts.forEachChild(n,c=>scan(c,path));
-   }
-   scan(source,base);
- }
- return [...paths].sort();
+ return inventario.map(p=>p.path);
 }
+
+it("include le sottopagine e tutte le destinazioni assistite delle guide",()=>{
+ const paths=new Set(rotte());
+ const archivio=JSON.parse(readFileSync("public/guide/indice.json","utf8")) as {guide:{percorso:string}[]};
+ const indirizzi=new Set(archivio.guide.map(g=>g.percorso.split(/[?#]/)[0]));
+ expect([...indirizzi].filter(p=>areaAssistita(p)&&!paths.has(p))).toEqual([]);
+ for(const path of ["/azienda/gare/nuova","/azienda/controllo-gestione/commesse","/admin/marketing/agenti-ai/:agentId","/admin/marketing/whatsapp/broadcast/nuovo"]){
+   const voce=inventario.find(p=>p.path===path);
+   expect(voce?.mod).toBeDefined();
+   expect(voce?.base).toBeTruthy();
+ }
+ expect(inventario.find(p=>p.path==="/azienda/gare/fonti")?.mod).toBeUndefined();
+});
 it("ogni rotta interna abilitata ha un percorso e un obiettivo",()=>{
  const paths=rotte();
  const moduli=new Set(paths.map(p=>p.split("/").slice(1,3).join("/")));
@@ -126,4 +118,49 @@ it("indica il riepilogo ed evita i campi dentro sezioni chiuse anche con dimensi
     expect(controlliPagina().map(p => p[2]?.tagName)).toContain("TEXTAREA");
     expect(controlliPagina().map(p => p[2]?.tagName)).not.toContain("INPUT");
   } finally { root.remove(); }
+});
+
+it("nelle viste brevi usa un secondo punto distinto e non legge dati privati nella guida", () => {
+  const root = document.createElement("main");
+  root.innerHTML = '<h1>Interventi</h1><p data-private>Non divulgare</p><p>Caricamento…</p><div role="status">Nessun intervento in programma</div>';
+  document.body.append(root);
+  try {
+    for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) el.getBoundingClientRect = () => new DOMRect(5,5,50,24);
+    const path = "/campo/interventi";
+    const p = percorsoModulo(path)!;
+    const rileggi = () => controlliPagina(p, ordine[p.vista], [], suggerimentoVista(path));
+    expect(rileggi().map(x=>x[2]?.tagName)).toEqual(["H1","DIV"]);
+    expect(rileggi()[1][1]).toContain("prossimo intervento");
+    root.querySelector("div")!.remove();
+    expect(rileggi()).toHaveLength(1);
+    expect(suggerimentoVista("/campo/lavoro/DATO/foto")).toContain("foto");
+    expect(suggerimentoVista("/campo/lavoro/DATO/foto")).not.toContain("DATO");
+    expect(suggerimentoVista("/azienda/sms/invio")).toContain("mittente");
+  } finally { root.remove(); }
+});
+
+it("distingue l’editor delle campagne dai render e guida la chiusura del cantiere", () => {
+  for (const area of ["azienda", "admin"]) {
+    const path = "/"+area+"/marketing/email/campagna/demo/editor";
+    expect(percorsoModulo(path)?.titolo).toContain("campagna email");
+    expect(riferimenti(path).map(x=>x[0])).toEqual(["paragrafo","font","dimensione","anteprima"].map(k=>'[data-guida-mail="'+k+'"]'));
+  }
+  const silvio = "/azienda/impostazioni/silvio-commesse";
+  expect(percorsoModulo(silvio)?.vista).toBe("config");
+  expect(riferimenti(silvio)[0][1]).toContain("GG/MM");
+  expect(riferimenti(silvio)[1][1]).toContain("ultimo giorno");
+});
+
+it("distingue la vista bloccata dalla pagina caricata senza copiare i dati del cliente", async () => {
+  const {recuperoVista} = await import("@/lib/silvio/recuperoVista");
+  const area = document.createElement("main");
+  area.innerText = "Rapportino giornaliero";
+  const pagina = "/campo/lavoro/123/rapportino";
+  expect(recuperoVista(pagina, area)).toBeUndefined();
+  area.innerText = "Cliente privato. Non riesco a verificare i rapporti o il tuo ruolo.";
+  expect(recuperoVista(pagina, area)).toContain("bozza");
+  expect(recuperoVista(pagina, area)).not.toContain("privato");
+  expect(recuperoVista("/campo/magazzino", area)).toBeUndefined();
+  area.innerText = "Elenco rapporti";
+  expect(recuperoVista(pagina, area)).toBeUndefined();
 });

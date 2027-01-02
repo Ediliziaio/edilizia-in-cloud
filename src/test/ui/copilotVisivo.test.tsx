@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { bersaglio } from "@/lib/silvio/bersaglio";
 import { AssistenteVisivo } from "@/components/silvio/AssistenteVisivo";
 
@@ -132,7 +132,6 @@ it.each([
   ["/azienda/planimetrie/123/modifica", "planimetria"],
   ["/azienda/sopralluoghi/123/firma", "firma"],
 ])("sposta il cursore nell’editor di %s e lo ripristina alla chiusura", async (pagina, sede) => {
-  const { waitFor } = await import("@testing-library/react");
   const vista = render(<AssistenteVisivo disponibile pagina={pagina} />);
   const pulsante = () => screen.getByRole("button", { name: "Guida interattiva" });
   expect(vista.container).toContainElement(pulsante());
@@ -196,4 +195,12 @@ it("attende il caricamento richiesto dalla guida e riaggancia il controllo sosti
   expect(document.querySelector("[data-silvio-luce]")).toBeTruthy();
   fireEvent.keyDown(document,{key:"Escape"});
   expect(screen.queryByRole("complementary")).toBeNull();
+});
+
+it("il pulsante della guida del rapportino usa la testata anche se compare dopo il caricamento", async () => {
+  render(<><main><h1>Rapportino</h1></main><AssistenteVisivo disponibile pagina="/campo/lavoro/demo/rapportino" /></>);
+  const testata = document.createElement("div");
+  testata.dataset.silvioEditor = "rapportino";
+  document.querySelector("main")!.append(testata);
+  await waitFor(() => expect(testata).toContainElement(screen.getByRole("button", {name:"Guida interattiva"})));
 });

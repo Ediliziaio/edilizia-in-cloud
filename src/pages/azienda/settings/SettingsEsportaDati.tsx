@@ -102,8 +102,8 @@ export default function SettingsEsportaDati() {
     return (
       <Alert>
         <Smartphone className="h-4 w-4" aria-hidden="true" />
-        <AlertTitle>{tr("Da computer")}</AlertTitle>
-        <AlertDescription>
+        <AlertTitle data-guida-mobile="esporta">{tr("Da computer")}</AlertTitle>
+        <AlertDescription data-guida-mobile="archivio">
           {tr("L'esportazione dei dati aziendali produce un archivio che può pesare parecchio: si fa da computer, non da telefono.")}
         </AlertDescription>
       </Alert>

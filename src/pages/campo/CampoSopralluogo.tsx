@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFieldSurveyAccess } from "@/hooks/useFieldSurveys";
 import { SurveyAccessContext } from "@/contexts/SurveyAccessContext";
@@ -31,9 +31,14 @@ export default function CampoSopralluogo() {
     );
   if (!access.data?.can_view)
     return (
-      <p role="alert" className="rounded-2xl border p-5">
-        {t("Sopralluogo non disponibile: serve un’assegnazione autorizzata dall’ufficio.")}
-      </p>
+      <section className="space-y-4 rounded-2xl border bg-background p-5">
+        <p role="alert" data-guida-rilievo="avviso">
+          {t("Sopralluogo non disponibile: serve un’assegnazione autorizzata dall’ufficio.")}
+        </p>
+        <Button asChild className="min-h-11">
+          <Link data-guida-rilievo="elenco" to="/campo/sopralluoghi">{t("Torna ai sopralluoghi")}</Link>
+        </Button>
+      </section>
     );
   return (
     <SurveyAccessContext.Provider

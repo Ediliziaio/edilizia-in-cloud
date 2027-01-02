@@ -27,7 +27,7 @@ export default function CampoInterventi() {
       {isLoading ? <div className="flex justify-center py-12"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
         : isError ? <p className="text-sm">{t("Non riesco a leggere gli interventi.")} <button type="button" className="font-semibold text-primary underline" onClick={() => void refetch()}>{t("Riprova")}</button></p>
         : perGiorno.size === 0 ? (
-          <div className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">{t("Nessun intervento in programma nelle prossime settimane.")}</div>
+          <div role="status" className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">{t("Nessun intervento in programma nelle prossime settimane.")}</div>
         ) : [...perGiorno.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([g, lista]) => (
           <section key={g} className="space-y-2">
             <h2 className={cn("px-1 text-xs font-bold uppercase tracking-wide", g === oggi ? "text-primary" : "text-muted-foreground")}>{nomeGiorno(g)}</h2>

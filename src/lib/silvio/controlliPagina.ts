@@ -1,3 +1,4 @@
+import { recuperoVista } from "./recuperoVista";
 import { istruzioneComando } from "./istruzioniComandi";
 import type { Percorso } from "./percorsiModuli";
 export type PassoVisivo = readonly [string, string, HTMLElement?];
@@ -28,6 +29,19 @@ const gruppi = {
 } as const;
 type Controllo = keyof typeof gruppi;
 
+const rientri = new Map([
+  ["Tutti i clienti", "Apri l’elenco e scegli un cliente a cui hai accesso."],
+  ["Tutti i report", "Torna allo storico e cerca il report per periodo."],
+  ["Torna ai documenti", "Rientra nell’elenco e verifica il numero del documento e l’azienda selezionata."],
+  ["Torna a Contratti e condizioni", "Controlla se il modello si trova tra quelli archiviati."],
+  ["Torna agli operai", "Riapri l’elenco e seleziona la persona per nome."],
+  ["Torna alla pianta", "Riapri la pianta e controlla la versione disponibile."],
+  ["Torna alla lista", "Riapri l’elenco e controlla se la scheda è ancora presente."],
+  ["Torna alla Home", "Torna alla pagina iniziale e verifica le assegnazioni di oggi."],
+  ["Riprova", "Controlla la connessione e premi Riprova per aggiornare i dati."],
+  ["Riprova a recuperare i dati", "Ricarica i dati della commessa prima di compilare il documento a mano."],
+]);
+
 export function utilizzabile(el: HTMLElement) {
   // Chromium può restituire dimensioni anche per i figli di un details chiuso.
   for (let d = el.parentElement?.closest("details:not([open])"); d; d = d.parentElement?.closest("details:not([open])")) {
@@ -42,7 +56,7 @@ export function utilizzabile(el: HTMLElement) {
 }
 
 // Nessun testo del DOM, valore, URL, screenshot o selettore fornito dal modello.
-export function controlliPagina(p?: Percorso, ordine: readonly Controllo[] = [], riferimenti: readonly (readonly [string,string])[] = []): PassoVisivo[] {
+export function controlliPagina(p?: Percorso, ordine: readonly Controllo[] = [], riferimenti: readonly (readonly [string,string])[] = [], suggerimento?: string, pagina?: string): PassoVisivo[] {
   const criterio = p?.criterio ?? "i dati di interesse";
   const verifica = p?.verifica ?? "Controlla i risultati prima di continuare.";
   const istruzioni: Record<Controllo,string> = {
@@ -105,6 +119,53 @@ export function controlliPagina(p?: Percorso, ordine: readonly Controllo[] = [],
       else passi.push(passo);
       if (passi.length >= 8 || (!specifica && tipo !== "campo" && tipo !== "data")) break;
     }
+  }
+  if (passi.length === 1 && passi[0][2]?.matches("button,a")) {
+    const target = passi[0][2]!;
+    const istruzione = rientri.get(target.textContent?.trim() ?? "");
+    if (istruzione) {
+      passi[0] = ["pagina", istruzione, target];
+      const avviso = Array.from(radice.querySelectorAll<HTMLElement>('[role=alert],p')).find(el =>
+        disponibile(el) && !el.closest("form,button,a,table") && !el.querySelector("a,button,input,textarea") &&
+        /^(non (riesco|è disponibile)|impossibile|errore|quest[oa] .+ non |fattura non trovata|subappaltatore non trovato|intervento non trovato|i dati .+ non sono disponibili|stato della pausa non disponibile)/i.test(el.textContent?.trim() ?? "")
+      );
+      if (avviso) passi.unshift(["pagina", "Leggi l’avviso prima di continuare. Verifica che la scheda sia disponibile per il tuo profilo.", avviso]);
+    }
+  }
+  // Le viste informative possono avere un solo comando. Cerca un secondo
+  // riferimento distinto, senza copiare nel tour contenuti o valori della pagina.
+  if (p && suggerimento && passi.length === 1) {
+    const primo = passi[0][2]!;
+    const specifici: Record<string,string> = {
+      "Disegno": "Apri Disegno per scegliere l’evento che avvia l’automazione.",
+      "Variabili di sistema": "Controlla quali variabili sono già disponibili prima di creare un nuovo campo.",
+      "Lingua Italiano": "Apri Lingua per cambiare la lingua di lavoro.",
+      "CSV per Excel": "Controlla il periodo delle scadenze prima di esportarle in Excel.",
+    };
+    const nome = (el: HTMLElement) => el.textContent?.trim() ?? "";
+    const comandi = Array.from(radice.querySelectorAll<HTMLElement>("button[type=button],button:not([type])"));
+    const comando = comandi.find(el => disponibile(el) && Object.hasOwn(specifici,nome(el)));
+    const info = ["[role=status],[role=alert]", "h2,h3", "p,li"].map(selettore =>
+      Array.from(radice.querySelectorAll<HTMLElement>(selettore)).find(el =>
+        disponibile(el) && !el.closest("form,button,a,table,li[role=option]") &&
+        !el.querySelector("input,textarea,button,select,a") && !el.matches("[aria-busy=true],.animate-pulse") &&
+        !/^(?:Caricamento|Carico|Attendi)/i.test(nome(el)) && nome(el).length >= 10
+      )).find(Boolean);
+    const indicato = Array.from(radice.querySelectorAll<HTMLElement>("[data-guida-info]")).find(disponibile);
+    const altro = indicato ?? comando ?? info;
+    if (altro) {
+      const testo = !indicato && comando ? specifici[nome(comando)] : suggerimento;
+      if (primo.matches("button,a") && !comando && !indicato) {
+        passi.unshift(["pagina", testo, altro]);
+      } else {
+        passi.push(["pagina", testo, altro]);
+      }
+    }
+  }
+  const aiuto = pagina && passi.length ? recuperoVista(pagina, radice) : undefined;
+  if (aiuto) {
+    const [tipo, , elemento] = passi[0];
+    passi[0] = [tipo, aiuto, elemento];
   }
   return passi;
 }

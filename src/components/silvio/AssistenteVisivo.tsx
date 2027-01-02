@@ -6,6 +6,7 @@ import { campiDaCorreggere } from "@/lib/silvio/contestoVisivo";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { ordine, percorsoModulo, riferimenti } from "@/lib/silvio/percorsiModuli";
+import { suggerimentoVista } from "@/lib/silvio/visteBrevi";
 import { controlliPagina, utilizzabile, type PassoVisivo } from "@/lib/silvio/controlliPagina";
 import { passiGuidati, type PassoGuidato } from "@/lib/silvio/passiGuidati";
 import { bersaglio } from "@/lib/silvio/bersaglio";
@@ -65,7 +66,8 @@ type Voce = new () => Ascolto;
 // Ospita il cursore dentro l’editor, lasciando i dialoghi in primo piano.
 export function AssistenteVisivo(props: PropsVisivo) {
   const [editor, impostaEditor] = useState<HTMLElement | null>(null);
-  const sede = /^\/azienda\/controllo-documento\/[^/]+\/?$/.test(props.pagina) ? "confronto"
+  const sede = /^\/campo\/lavoro\/[^/]+\/(rapportino|rapporto-fine-lavori)\/?$/.test(props.pagina) ? "rapportino"
+    : /^\/azienda\/controllo-documento\/[^/]+\/?$/.test(props.pagina) ? "confronto"
     : /^\/azienda\/planimetrie\/[^/]+\/modifica\/?$/.test(props.pagina) ? "planimetria"
     : /^\/azienda\/sopralluoghi\/[^/]+\/firma\/?$/.test(props.pagina) ? "firma" : null;
   useEffect(() => {
@@ -76,6 +78,8 @@ export function AssistenteVisivo(props: PropsVisivo) {
     aggiorna();
     return () => osservatore.disconnect();
   }, [sede]);
+  if (sede === "rapportino") return <ControlliVisivi {...props}
+    testata={editor?.isConnected && editor.dataset.silvioEditor === sede ? editor : props.testata} />;
   const contenuto = <ControlliVisivi {...props} confronto={sede === "confronto" && !!editor?.isConnected} />;
   return sede && editor?.isConnected && editor.dataset.silvioEditor === sede ? createPortal(contenuto, editor) : contenuto;
 }
@@ -110,7 +114,7 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
       const el = document.querySelector<HTMLElement>(`[data-guida-scheda="${id}"]`);
       if (el && utilizzabile(el) && el.getAttribute("aria-selected") !== "true") scelte.push(["scheda", frase, el]);
     }
-    const comandi = controlliPagina(percorso, percorso && ordine[percorso.vista], riferimenti(pagina));
+    const comandi = controlliPagina(percorso, percorso && ordine[percorso.vista], riferimenti(pagina), suggerimentoVista(pagina), pagina);
     if (scelte.length) return [...scelte, ...comandi.filter(([, , el]) => !el?.closest("[role=tablist],[data-guida-scheda]"))];
     return comandi;
   }, [pagina, percorso, confronto]);
