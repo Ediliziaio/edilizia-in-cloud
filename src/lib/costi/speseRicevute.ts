@@ -49,6 +49,7 @@ export type VoceArchivio = {
   id: string; name: string; amount: number; vat_rate: number | null;
   order_id: string | null; mezzo_id: string | null; allocations: unknown;
   category: string | null; due_date: string; documento_data: string | null;
+  paid_date?: string | null; documento_riferimento?: string | null; notes?: string | null;
   is_paid: boolean; payment_method: string | null;
 };
 

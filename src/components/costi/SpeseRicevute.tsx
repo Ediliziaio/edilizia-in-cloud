@@ -1,3 +1,4 @@
+import { ArchivioSpese } from "./ArchivioSpese";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { addMonths, format, startOfMonth } from "date-fns";
@@ -45,7 +46,7 @@ export default function SpeseRicevute({company, month, onMonth}: {
   const elenco = useQuery({
     queryKey: ["spese-ricevute",company,dal,user?.id],
     queryFn: () => tutteLePagine<VoceArchivio>((da,a) => supabase.from("company_costs")
-      .select("id,name,amount,vat_rate,order_id,mezzo_id,allocations,category,due_date,documento_data,is_paid,payment_method")
+      .select("id,name,amount,vat_rate,order_id,mezzo_id,allocations,category,due_date,documento_data,is_paid,payment_method,paid_date,documento_riferimento,notes")
       .eq("company_id",company).eq("senza_fattura",true).is("annullato_il",null)
       .or(`and(documento_data.gte.${dal},documento_data.lt.${al}),and(documento_data.is.null,due_date.gte.${dal},due_date.lt.${al})`)
       .order("documento_data",{ascending:false,nullsFirst:false}).order("id").range(da,a)),
@@ -73,11 +74,11 @@ export default function SpeseRicevute({company, month, onMonth}: {
   };
   const righe = elenco.data ?? [];
   const trovate = righe.filter(r => (filtro === "tutte" || ambitoSpesa(r) === filtro)
-    && [r.name,r.category,dove(r)].join(" ").toLowerCase().includes(cerca.trim().toLowerCase()));
+    && [r.name,r.category,r.documento_riferimento,dove(r)].join(" ").toLowerCase().includes(cerca.trim().toLowerCase()));
   function salvata(s: EsitoSpesa) {
     conferma(s); apri("elenco"); filtra("tutte"); cercaPer(""); mostra(30);
     onMonth(startOfMonth(new Date(s.data+"T12:00:00")));
-    espandi(s.allegatoMancante ? s.id : undefined);
+    espandi(undefined);
     for(const k of ["ufficio-spese-cantiere","campo-mie-spese","fattura-allegati","fattura-allegati-conteggi"])
       void client.invalidateQueries({queryKey:[k]});
     refreshFinancialQueries(client);
@@ -128,20 +129,14 @@ export default function SpeseRicevute({company, month, onMonth}: {
           <div className="sr-scheda">
             <h3>{t("Archivio del mese")} · {trovate.length}</h3>
             {!trovate.length && <p>{t("Nessuna spesa per questa selezione.")}</p>}
-            {trovate.slice(0,limite).map(r=><div key={r.id} className="sr-riga">
-              <button aria-expanded={aperto===r.id} onClick={()=>espandi(aperto===r.id?undefined:r.id)}>
-                <span><b>{r.name}</b><small>{(r.documento_data||r.due_date).split("-").reverse().join("/")} · {r.category==="spese_cantiere"?t("Dal personale"):r.category || t("Altro")}</small></span>
-                <span className="sr-dove">{dove(r)}</span>
-                <span className="sr-somma"><b>{euro(centesimiSpesa(r)/100)}</b><small>{t(r.is_paid?"Pagata":"Da pagare")}</small></span>
-              </button>
-              {aperto===r.id && <div className="sr-dettaglio">
-                <Link className="underline" to={`/azienda/costi?tab=spese-variabili&costo=${r.id}`}>{t("Apri costo")}</Link>
+            {!!trovate.length && <ArchivioSpese righe={trovate} limite={limite} dove={dove} aperto={aperto} espandi={espandi}
+              dettagli={r=><>
                 {r.category==="spese_cantiere" && approva && (ricevutaPersonale.isError ?
                   <button className="underline" onClick={()=>void ricevutaPersonale.refetch()}>{t("Ricevuta non disponibile. Riprova")}</button> :
                   ricevutaPersonale.data && <a className="underline" href={ricevutaPersonale.data} target="_blank" rel="noopener noreferrer">{t("Apri scontrino del dipendente")}</a>)}
-                {esito?.allegatoMancante && esito.id===r.id ? null : documenti(r.id)}
-              </div>}
-            </div>)}
+                {documenti(r.id)}
+                <Link className="sr-apri-costo" to={`/azienda/costi?tab=spese-variabili&costo=${r.id}`}>{t("Apri costo")}</Link>
+              </>}/>}
             {limite<trovate.length && <button className="sr-btn" onClick={()=>mostra(limite+30)}>{t("Carica altre spese")}</button>}
           </div>
         </>}
