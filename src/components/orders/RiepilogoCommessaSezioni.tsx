@@ -114,7 +114,7 @@ export function sezioneGrafici(kit: KitPdf, dossier: DossierEconomico, mostraMar
           </View>
         )}
         <View style={[styles.financialBox, styles.col]}>
-          <Text style={[styles.label, { marginBottom: 6 }]}>PREVENTIVO E CONSUNTIVO PER VOCE</Text>
+          <Text style={[styles.label, { marginBottom: 6 }]}>PREVENTIVO, COSTI E IMPEGNI</Text>
           {voci.map((r) => (
             <View key={r.key} style={{ marginBottom: 5 }}>
               <View style={styles.financialRow}>
@@ -125,7 +125,7 @@ export function sezioneGrafici(kit: KitPdf, dossier: DossierEconomico, mostraMar
               {barra(kit, (r.consuntivo / massimo) * 100, r.preventivo != null && r.consuntivo > r.preventivo ? C.red : (C.serie2 ?? C.orange), 3)}
             </View>
           ))}
-          <Text style={{ fontSize: 6, color: C.gray500 }}>Barra grigia: preventivo. Arancione: consuntivo (rossa se lo supera).</Text>
+          <Text style={{ fontSize: 6, color: C.gray500 }}>Grigio per il preventivo, colore per costi e impegni, rosso se oltre il preventivo.</Text>
           {mostraMargini && (
             <View style={[styles.financialRow, { marginTop: 5 }]}>
               <Text style={styles.financialLabel}>Contratto meno costi e impegni</Text>
@@ -149,7 +149,9 @@ const COLORI_TORTA = ["#1E3A5F", "#F97316", "#0891b2", "#16a34a", "#d97706", "#0
 
 export function sezioneGraficiCosti(kit: KitPdf, dossier: DossierEconomico) {
   const { C, fmt, styles } = kit;
-  const voci = dossier.conto.righe.filter((r) => r.consuntivo > 0);
+  // Una rettifica negativa non può essere rappresentata come una fetta del totale.
+  const voci = dossier.conto.righe.some((r) => r.consuntivo < 0)
+    ? [] : dossier.conto.righe.filter((r) => r.consuntivo > 0);
   const totale = voci.reduce((s, r) => s + r.consuntivo, 0);
   const { mesi, senzaData } = cassaPerMese(dossier.quadro);
   if (totale <= 0 && mesi.length === 0) return null;
@@ -187,7 +189,7 @@ export function sezioneGraficiCosti(kit: KitPdf, dossier: DossierEconomico) {
               ))}
             </View>
           </View>
-          <Text style={{ fontSize: 7, color: C.gray500, marginTop: 4 }}>{`Totale costi registrati ${fmt(totale)}`}</Text>
+          <Text style={{ fontSize: 7, color: C.gray500, marginTop: 4 }}>{`Costi e impegni senza IVA · ${fmt(totale)}`}</Text>
         </View>
       )}
       {mesi.length > 0 && (

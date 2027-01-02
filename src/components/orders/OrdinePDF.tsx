@@ -369,6 +369,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
   const installmentsPaid = installments.filter((inst: any) => inst.is_paid);
   const rateSaldate = installmentsPaid.reduce((s: number, inst: any) => s + Number(inst.amount ?? 0), 0);
   const quadro = !perCliente && showCosts ? dossier?.totaliQuadro : null;
+  const conImpegni = dossier && quadro?.impegnato !== 0;
   const incassato = quadro?.incassato ?? (installments.length ? rateSaldate : null);
   const quotaIncassi = totaleIva != null && totaleIva > 0 && incassato != null ? incassato / totaleIva * 100 : null;
 
@@ -507,7 +508,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
             </View>
             {showMargins && mostra("economia") && (
               <View style={[styles.kpiBox, { borderTopColor: margine < 0 ? C.red : evidenza }]}>
-                <Text style={styles.kpiLabel}>{dossier ? "Contratto meno costi" : "Margine stimato"}</Text>
+                <Text style={styles.kpiLabel}>{dossier ? (conImpegni ? "Margine con impegni" : "Contratto meno costi") : "Margine stimato"}</Text>
                 <Text style={[styles.kpiValue, margine < 0 ? { color: C.red } : {}]}>
                   {contoAssente ? "Da verificare" : fmt(margine)}
                 </Text>
@@ -784,7 +785,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
               senza, la stima di prima su articoli e manodopera. */}
           {showMargins && dossier && (
           <View style={[styles.financialBox, styles.col]}>
-            <Text style={[styles.label, { marginBottom: 6 }]}>ANALISI MARGINE (COSTI REGISTRATI)</Text>
+            <Text style={[styles.label, { marginBottom: 6 }]}>{conImpegni ? "ANALISI MARGINE (COSTI E IMPEGNI)" : "ANALISI MARGINE (COSTI REGISTRATI)"}</Text>
             <View style={styles.financialRow}>
               <Text style={styles.financialLabel}>Ricavi (contratto + lavori extra)</Text>
               <Text style={styles.financialValue}>{fmt(dossier.conto.ricavi)}</Text>
@@ -796,7 +797,9 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
               </View>
             ))}
             <View style={[styles.financialRow, { borderTop: `${tabella.filettoTotale}pt solid ${colore.inchiostro}`, paddingTop: 6, marginTop: 4 }]}>
-              <Text style={styles.financialTotalLabel}>Contratto meno costi registrati</Text>
+              {conImpegni
+                ? <Text style={styles.financialTotalLabel}>Contratto meno costi e impegni</Text>
+                : <Text style={styles.financialTotalLabel}>Contratto meno costi registrati</Text>}
               <Text style={[styles.financialTotal, { color: dossier.margineDiretto.importo >= 0 ? C.green : C.red }]}>{fmt(dossier.margineDiretto.importo)}</Text>
             </View>
             <View style={styles.financialRow}>
@@ -865,7 +868,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
                 <Text style={[styles.tableHeaderText, { flex: 1.2, textAlign: "right" }]}>Preventivo</Text>
                 <Text style={[styles.tableHeaderText, { flex: 0.7, textAlign: "right" }]}>Inc.</Text>
                 <Text style={[styles.tableHeaderText, { flex: 1.2, textAlign: "right" }]}>Previsto a oggi</Text>
-                <Text style={[styles.tableHeaderText, { flex: 1.2, textAlign: "right" }]}>Consuntivo</Text>
+                <Text style={[styles.tableHeaderText, { flex: 1.2, textAlign: "right" }]}>{conImpegni ? "Costi e impegni" : "Consuntivo"}</Text>
                 <Text style={[styles.tableHeaderText, { flex: 0.7, textAlign: "right" }]}>Inc.</Text>
                 <Text style={[styles.tableHeaderText, { flex: 1.2, textAlign: "right" }]}>Scostamento</Text>
               </View>
