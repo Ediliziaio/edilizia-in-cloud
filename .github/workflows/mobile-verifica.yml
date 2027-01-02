@@ -44,7 +44,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: mkdir -p dist && echo '<!doctype html><title>prova</title>' > dist/index.html
       - run: bunx cap sync ios
-      - run: plutil -lint App/App/Info.plist App/App/PrivacyInfo.xcprivacy
+      - run: plutil -lint App/Info.plist App/PrivacyInfo.xcprivacy
         working-directory: ios/App
       - run: xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
         working-directory: ios/App
