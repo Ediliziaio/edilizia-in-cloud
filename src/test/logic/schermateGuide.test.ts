@@ -17,6 +17,8 @@ it("tutte le guide pubblicate hanno una schermata per ogni passo", () => {
     if (d.schermate) {
       expect(d.video, g.id).toBeTruthy();
       expect(d.schermate, g.id).toHaveLength(d.passi.length);
+      expect(d.schermate.every(m => !m || m.length === 1 ||
+        (m.length === 3 && m.slice(1).every(n => Number.isFinite(n) && n >= 0 && n <= 1))), g.id).toBe(true);
       expect(d.schermate.every(m => !m || Number.isFinite(m[0]) && m[0] >= 0), g.id).toBe(true);
     }
     for (const [pos, fonte] of immagini) {

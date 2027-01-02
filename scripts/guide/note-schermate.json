@@ -168,5 +168,83 @@
       "7640682e5c7b76d2",
       "Il valore visibile nell’esempio è quello della trattativa iniziale."
     ]
+  },
+  "169": {
+    "2": [
+      "2c13f808b6dab976",
+      "Sotto «Per te», attiva l’interruttore a destra di «Commessa interna». Qui è ancora spento."
+    ]
+  },
+  "863": {
+    "1": [
+      "8ea679e25c46d213",
+      "Nell’esempio «Al» è vuoto e «Esporta documenti fiscali» è disattivato. Per completare novembre inserisci 30/11/2026."
+    ]
+  },
+  "1307": {
+    "0": [
+      "86133b561f256b2f",
+      "La ricerca è sotto il riepilogo, a sinistra dei filtri. Attendi che l’elenco si aggiorni prima di creare una commessa."
+    ]
+  },
+  "comm-nuova": {
+    "3": [
+      "7f623f30fc9c4cb2",
+      "Qui la ricerca ha trovato tre persone. Confronta i recapiti prima di usare il «+» a destra."
+    ]
+  },
+  "acc-ditta-non-riconosciuta": {
+    "0": [
+      "6c9b663040d7cfc5",
+      "Se il nome sotto il logo è abbreviato, apri il selettore per leggerlo per intero."
+    ],
+    "2": [
+      "9d8eb34b50ff4acf",
+      "Nel menu «Cambia azienda» la spunta indica quella attiva. Per passare a un’altra, selezionala sotto «Altre aziende»."
+    ]
+  },
+  "cli-doppio-con-fatture": {
+    "1": [
+      "7126a18beeedf958",
+      "Nella cronologia centrale trovi tre fatture. A destra, sotto «Commesse», leggi il codice DEMO2-0118. Ripeti il controllo sull’altra scheda."
+    ],
+    "4": [
+      "941cf8a323fa8aa6",
+      "Ora a destra compaiono due commesse. Apri quella spostata e controlla il cliente. La presenza di entrambe qui non conferma il trasferimento delle fatture."
+    ]
+  },
+  "fatt-invio-bloccato": {
+    "0": [
+      "b19fd746638730f0",
+      "La ricerca è sotto i mesi. Se trovi più righe per lo stesso cliente, confronta numero e data prima di leggere la colonna «SDI»."
+    ]
+  },
+  "VEN-contatto-in-cliente": {
+    "2": [
+      "87cab8eb8c27095e",
+      "Scorri fino a «Crea cliente», in basso a destra. Prima di confermare leggi l’avviso sul portale clienti in cima al modulo."
+    ]
+  },
+  "cli-nuovo": {
+    "4": [
+      "61e1368219908e35",
+      "Scegli «Azienda». Il numero in grigio sotto «Partita IVA» è solo un esempio."
+    ],
+    "5": [
+      "fd108bd2e05f2b71",
+      "Nel riquadro aperto trovi «PEC» a sinistra e «Codice destinatario (SDI)» a destra."
+    ]
+  },
+  "fatt-cliente-nuovo": {
+    "2": [
+      "5515858d53a3048e",
+      "In alto a sinistra, sotto «Cliente / Committente», cerca per nome, partita IVA o codice fiscale prima di usare «Nuovo cliente»."
+    ]
+  },
+  "guida-537": {
+    "0": [
+      "570da74b30b69afc",
+      "In «Panoramica» confronta il codice in alto e il cliente in «Dati della commessa». Questa vista non mostra i permessi del portale. Verificali e apri ogni allegato prima di condividerlo."
+    ]
   }
 }
