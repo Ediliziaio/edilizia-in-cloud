@@ -1,3 +1,4 @@
+import { sincronizzazioneSpese } from "@/lib/costi/sincronizzazioneSpese";
 /**
  * Spese dal cantiere (24/11/2026): gli scontrini mandati dagli operai dall'app (`campo_spese`).
  * Sta in Personale → Richieste, accanto a ferie e permessi: approva o non approvare (con il motivo). L'operaio
@@ -28,6 +29,7 @@ export function SpeseCantiereUfficio({ periodo }: { periodo?: { dal: string; al:
 
   const pagina = 50;
   const spese = useInfiniteQuery({
+    ...sincronizzazioneSpese,
     queryKey: ["ufficio-spese-cantiere", companyId, tutte, periodo],
     enabled: !!companyId,
     initialPageParam: 0,

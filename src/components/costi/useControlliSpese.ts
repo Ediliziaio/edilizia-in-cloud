@@ -1,3 +1,4 @@
+import { sincronizzazioneSpese } from "@/lib/costi/sincronizzazioneSpese";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
@@ -15,6 +16,7 @@ export function useControlliSpese(
   proprio: boolean,
 ) {
   const richieste = useQuery({
+    ...sincronizzazioneSpese,
     queryKey: ["campo-mie-spese", "costi", company, user, dal, al, ufficio, tesoreria],
     enabled: !!user && (ufficio || proprio),
     retry: 1,

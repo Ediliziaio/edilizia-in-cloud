@@ -1,3 +1,4 @@
+import { sincronizzazioneSpese } from "@/lib/costi/sincronizzazioneSpese";
 import { useRef, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { NuovoInTestata } from "@/components/orders/TestataScheda";
@@ -66,7 +67,7 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
 
   // Detail view
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
-  const [reportItems, setReportItems] = useState<Tables<"expense_report_items">[]>([]);
+
   const [showAddItem, setShowAddItem] = useState(false);
   const [newItem, setNewItem] = useState({ description: "", amount: "", category: "Trasferte", expense_date: todayIso() });
   const [submittingId, setSubmittingId] = useState<string | null>(null);
@@ -78,6 +79,34 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
   const [revisione, setRevisione] = useState<"approved" | "rejected" | "reimbursed" | null>(null);
   const [motivo, setMotivo] = useState("");
   const [movimento, setMovimento] = useState("");
+  const reportId = selectedReport?.id;
+  const dettaglio = useQuery({
+    ...sincronizzazioneSpese,
+    queryKey: ["note-spese", companyId, "dettaglio", reportId],
+    enabled: !!reportId,
+    gcTime: 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("expense_reports")
+        .select("*,expense_report_items(*)")
+        .eq("company_id", companyId).eq("id", reportId!)
+        .order("expense_date", { referencedTable: "expense_report_items", ascending: false })
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const reportItems = dettaglio.data?.expense_report_items ?? [];
+  const corrente = dettaglio.data;
+  if (selectedReport && corrente !== undefined && (corrente === null ||
+    (corrente.id === selectedReport.id && (corrente.updated_at !== selectedReport.updated_at ||
+      corrente.status !== selectedReport.status || corrente.total_amount !== selectedReport.total_amount)))) {
+    // Un altro dispositivo ha modificato la nota. Non confermare una revisione
+    // iniziata su dati precedenti e non riaprire un dettaglio già chiuso.
+    setRevisione(null);
+    setMovimento("");
+    if (corrente?.status !== "draft") setShowAddItem(false);
+    setSelectedReport(corrente);
+  }
   const importoRimborso = toFiniteAmount(selectedReport?.total_amount);
   const valutaRimborso = selectedReport?.currency || "EUR";
   const movimenti = useQuery({
@@ -117,6 +146,7 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
   const tentativoVoce = useRef<{ id: string; reportId: string; companyId: string } | null>(null);
 
   const lista = useQuery({
+    ...sincronizzazioneSpese,
     queryKey: ["note-spese", companyId, refreshKey],
     enabled: !!companyId,
     queryFn: async () => {
@@ -158,32 +188,9 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
     }
   }
 
-  async function openDetail(report: Report) {
+  function openDetail(report: Report) {
     setSelectedReport(report);
-    try {
-      const [{ data: itemsData, error: itemsError }, { data: freshReport, error: reportError }] = await Promise.all([
-        supabase
-          .from("expense_report_items")
-          .select("*")
-          .eq("company_id", companyId)
-          .eq("report_id", report.id)
-          .order("expense_date", { ascending: false }),
-        supabase
-          .from("expense_reports")
-          .select("*")
-          .eq("company_id", companyId)
-          .eq("id", report.id)
-          .maybeSingle(),
-      ]);
-      if (itemsError) throw itemsError;
-      if (reportError) throw reportError;
-      if (freshReport) setSelectedReport(freshReport);
-      setReportItems(itemsData || []);
-    } catch (errore) {
-      const descrizione = typeof errore === "object" && errore && "message" in errore ? String(errore.message) : undefined;
-      toast.error(t("Errore caricamento dettaglio nota spese"), { description: descrizione });
-      setReportItems([]);
-    }
+    setRevisione(null);
   }
 
   async function handleAddItem() {
@@ -271,7 +278,6 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
         if (selectedReport?.id === report.id) await openDetail(report);
       } else {
         toast.success(t(descrizioneEsito[stato]));
-        if (selectedReport?.id === report.id) setSelectedReport(data);
       }
       setRevisione(null);
       await loadReports();
@@ -476,7 +482,9 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
                 {rimborso && <p className="break-words text-muted-foreground">{t("Movimento del {data}", { data: formatDateIt(rimborso.booking_date) })}{rimborso.description && ` · ${rimborso.description}`}</p>}
               </div>
             )}
-            {reportItems.length === 0 ? (
+            {dettaglio.isLoading ? <Skeleton className="h-14" /> : dettaglio.isError ? (
+              <p role="alert">{t("Errore caricamento dettaglio nota spese")}</p>
+            ) : reportItems.length === 0 ? (
               <p className="text-muted-foreground text-center py-6">{t("Nessuna voce. Aggiungi le spese alla nota.")}</p>
             ) : (
               <div className="space-y-2">
