@@ -368,7 +368,7 @@ function DocumentiFiscaliListInner() {
   /** `anche` finisce nella stessa scrittura dell'indirizzo: vedi `azzeraCon` nel hook. */
   const azzeraFiltriElenco = (anche?: Record<string, string>) => {
     setSearchRaw("");
-    filtriUrl.azzeraCon({ cerca: "", anno: String(timelineYear), ...anche });
+    filtriUrl.azzeraCon({ cerca: "", ...anche });
     clearSelection();
   };
 
