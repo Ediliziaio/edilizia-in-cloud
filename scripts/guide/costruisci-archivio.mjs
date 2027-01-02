@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { integraSchermate } from "./integra-schermate.mjs";
 import { revisiona } from "./revisioni573.mjs";
 import { rivediFormazione } from "./testiFormazione.mjs";
 /**
@@ -26,9 +27,6 @@ const perUtente = v => typeof v === "string" ? Object.entries(riscritture).reduc
 
 // Come lo direbbe un impresario: si somma alle domande della guida, senza toccare i file di chi la cura.
 const modi = JSON.parse((await import("node:fs")).readFileSync(new URL("./modi-di-dire.json", import.meta.url), "utf8"));
-
-// Il secondo del video in cui si vede il punto da premere, passo per passo: da lì l'app ricava le schermate.
-const schermate = JSON.parse((await import("node:fs")).readFileSync(new URL("./schermate.json", import.meta.url), "utf8"));
 
 const prova = process.argv.includes("--prova");
 const fonte = process.env.GUIDE_EIC ?? join(homedir(), "Guide-EIC-2612");
@@ -156,13 +154,6 @@ for (const { indice, dettaglio } of guide) {
   if (c.aggiungiAttenzione) dettaglio.attenzione = [dettaglio.attenzione, c.aggiungiAttenzione].filter(Boolean).join(" ");
 }
 
-// Le schermate valgono solo per quel video e per quel numero di passi: se uno dei due cambia, spariscono.
-for (const { indice, dettaglio } of guide) {
-  const s = schermate[indice.id];
-  if (s && dettaglio.video === s.video && s.passi.length === dettaglio.passi.length) dettaglio.schermate = s.passi;
-  else if (s) console.warn(`Schermate scartate per ${indice.id}: video o passi cambiati`);
-}
-
 /** Una frase precisa in un campo: `passi[2]` è il terzo passo; senza `vecchio` si aggiunge in fondo. */
 function correggi(id, dove, campo, vecchio, nuovo) {
   const [, nome, n] = /^(\w+)(?:\[(\d+)\])?$/.exec(campo);
@@ -262,11 +253,8 @@ for (const { indice: i, dettaglio: d } of scelte) {
   if (origine) daCaricare.set(n.nome, origine);
   d.video = n.nome;
   i.video = true;
-  // Le schermate di queste riprese si mettono qui, ora che il video c'è: sopra non c'era ancora.
-  const s = schermate[i.id];
-  if (s?.video === n.nome && s.passi.length === d.passi.length) d.schermate = s.passi;
-  else delete d.schermate;
 }
+integraSchermate(scelte);
 const indice = scelte.map(({ indice: i, dettaglio }, n) => {
   const blocco = Math.floor(n / PER_BLOCCO);
   (blocchi[blocco] ??= {})[i.id] = { ...dettaglio, correlate: dettaglio.correlate.filter(x => presenti.has(x)) };

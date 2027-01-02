@@ -51,9 +51,9 @@ function Richiusa({ titolo, dove, children }: { titolo: string; dove?: Dove; chi
 
 /** Largo abbastanza: testo a sinistra e video a destra. Stretto (telefono, pannello «Guide»): video e poi passi. */
 const LARGO = {
-  griglia: "flex flex-col gap-3 [@container(min-width:48rem)]:grid [@container(min-width:48rem)]:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] [@container(min-width:48rem)]:items-start [@container(min-width:48rem)]:gap-4",
-  lato: "contents [@container(min-width:48rem)]:sticky [@container(min-width:48rem)]:top-4 [@container(min-width:48rem)]:col-start-2 [@container(min-width:48rem)]:row-start-1 [@container(min-width:48rem)]:flex [@container(min-width:48rem)]:max-h-[calc(100vh-2rem)] [@container(min-width:48rem)]:flex-col [@container(min-width:48rem)]:gap-3 [@container(min-width:48rem)]:overflow-y-auto",
-  testo: "order-2 min-w-0 space-y-3 rounded-xl border bg-card p-3 [@container(min-width:48rem)]:col-start-1 [@container(min-width:48rem)]:row-start-1 [@container(min-width:48rem)]:p-5",
+  griglia: "flex flex-col gap-3 [@container(min-width:56rem)]:grid [@container(min-width:56rem)]:items-start [@container(min-width:56rem)]:gap-6",
+  lato: "contents [@container(min-width:56rem)]:sticky [@container(min-width:56rem)]:top-3 [@container(min-width:56rem)]:col-start-2 [@container(min-width:56rem)]:row-start-1 [@container(min-width:56rem)]:flex [@container(min-width:56rem)]:max-h-[calc(100dvh-6rem)] [@container(min-width:56rem)]:flex-col [@container(min-width:56rem)]:gap-3 [@container(min-width:56rem)]:overflow-y-auto",
+  testo: "order-2 min-w-0 space-y-4 leading-relaxed rounded-xl border bg-card p-3 [@container(min-width:56rem)]:col-start-1 [@container(min-width:56rem)]:row-start-1 [@container(min-width:56rem)]:p-5",
 };
 
 export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia, accanto, dove }: {
@@ -76,7 +76,9 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
   }, [archivio, voce, tentativo]);
   const d = letta?.id === voce.id ? letta.d : undefined;
   const video = useIndirizzoVideo(d?.video);
-  const foto = useSchermate(video.url, d?.schermate);
+  const schermate = useSchermate(video.url, d?.schermate, d?.video);
+  const immagini = Object.fromEntries(Object.entries(d?.immagini ?? {}).filter(([, fonte]) =>
+    typeof fonte === "string" || vicine.some(g => g.id === fonte[0] && g.verificata && g.video)));
   const utente = useAuth().user?.id ?? "";
   const lettore = useRef<HTMLVideoElement>(null);
   function vaiAlVideo(secondo: number) {
@@ -107,8 +109,8 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
   const correlate = (d?.correlate ?? []).flatMap(id => vicine.filter(v => v.id === id)).slice(0, 4);
   return (
     <article ref={foglio} className="space-y-3 text-sm [container-type:inline-size] [overflow-wrap:anywhere]" aria-label={voce.titolo}>
-      <header className="space-y-1">
-        <h3 className="text-lg font-bold leading-snug">{voce.titolo}</h3>
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h3 className="flex-[1_1_32rem] text-xl font-bold leading-snug">{voce.titolo}</h3>
         <div className="flex flex-wrap items-center gap-x-4">
           {d?.percorsoMenu && <p className="text-xs text-muted-foreground">{d.percorsoMenu}</p>}
           <CopiaLink id={voce.id} />
@@ -123,7 +125,9 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
       </header>
       {letta?.id !== voce.id && <p role="status">Apro la guida…</p>}
       {letta?.id === voce.id && !d && <p role="alert">La guida non si è aperta. <button type="button" className="underline" onClick={() => { leggi(undefined); riprova(n => n + 1); }}>Riprova</button></p>}
-      {d && <div className={LARGO.griglia}>
+      {d && <div className={LARGO.griglia + (d.video
+        ? " [@container(min-width:56rem)]:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]"
+        : " [@container(min-width:56rem)]:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]")}>
         <div className={LARGO.lato}>
           <div className="order-1 space-y-3">
             {d.video && d.notaVideo && <p className="rounded-lg border bg-muted/40 p-3 text-sm"><strong>Nel video</strong> {d.notaVideo}</p>}
@@ -152,7 +156,10 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
           {d.risposta && <p data-dove="risposta" className={"rounded-md text-base " + TROVATO}>{d.risposta}</p>}
           {d.requisiti && <p data-dove="requisiti" className={"rounded-lg bg-blue-50 px-3 py-2.5 text-blue-900 dark:bg-blue-500/10 dark:text-blue-200 " + TROVATO}><strong>Prima di iniziare</strong> {d.requisiti}</p>}
           {d.attenzione && <p data-dove="attenzione" className={"rounded-md border-l-4 border-orange-500 bg-orange-50 px-3 py-2 dark:bg-orange-500/10 " + TROVATO}><strong>Attenzione</strong> {d.attenzione}</p>}
-          <PassiGuida key={"passi-" + voce.id} passi={d.passi} momenti={d.schermate} foto={foto}
+          {schermate.errore && <p role="status" className="text-sm text-muted-foreground">
+            Alcune schermate non si sono caricate. <button type="button" className="underline" onClick={schermate.riprova}>Riprova</button>
+          </p>}
+          <PassiGuida noteSchermate={d.noteSchermate} immagini={immagini} erroreFoto={!!schermate.errore || video.errore} key={"passi-" + voce.id} passi={d.passi} momenti={d.schermate} foto={schermate.foto}
             chiave={`eic-passi:${utente}:${voce.id}`} vaiAlVideo={d.video && video.url ? vaiAlVideo : undefined} />
           {d.verifica && <p data-dove="verifica" className={"rounded-lg bg-emerald-50 px-3 py-2.5 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200 " + TROVATO}><strong>Come sai che è riuscito</strong> {d.verifica}</p>}
           <div className="space-y-2">
