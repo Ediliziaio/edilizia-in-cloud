@@ -122,6 +122,14 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
   const [ascolto, ascolta] = useState(false);
   const [errore, avvisa] = useState("");
   const passo = passi?.[indice];
+  const vai = useCallback((numero: number) => {
+    if (numero === indice + 1 && passo?.[0] === "nuovo-documento" && !bersaglio("nuova-fattura")) return;
+    if (numero < 0 && passo?.[0] === "nuova-fattura") sessionStorage.removeItem(CONTINUA);
+    ascolta(false);
+    avvisa("");
+    if (numero < 0) elenco(undefined);
+    imposta(numero);
+  }, [indice, passo]);
   const osservato = guidati && pagina === "/azienda/ordini/nuovo" ? passo?.[0] : undefined;
   useEffect(() => {
     if (osservato !== "cliente" && osservato !== "descrizione") return;
@@ -159,6 +167,11 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
       ridimensiona(v => v.width === innerWidth && v.height === innerHeight ? v : {width:innerWidth,height:innerHeight});
       const proprio = typeof passo[2] === "object" ? passo[2] : undefined;
       const el = proprio ? (utilizzabile(proprio) ? proprio : undefined) : bersaglio(passo[0]);
+      if (passo[0] === "nuova-fattura" && !el && !document.querySelector('[role=menu][data-state=open]')) {
+        // Il menu può richiudersi senza scelta. Non lasciare la guida su una voce sparita.
+        imposta(i => i === indice ? Math.max(0, i - 1) : i);
+        return;
+      }
       if (proprio && !el && !document.querySelector('[role=dialog][aria-modal=true]')) {
         const nuovi = trova();
         const sostituto = nuovi.find(([tipo, frase]) => tipo === passo[0] && frase === passo[1]);
@@ -201,7 +214,7 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
       window.removeEventListener("resize", aggiorna);
       document.removeEventListener("scroll", aggiorna, true);
     };
-  }, [passo, trova]);
+  }, [passo, trova, indice, vai]);
   useEffect(() => {
     if (passo?.[0] === "scheda" && typeof passo[2] === "object") {
       const el = passo[2];
@@ -223,6 +236,16 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
       return () => filtro.removeEventListener("change", conferma);
     }
     if (!premi || !passo) return;
+    if (passo[0] === "nuovo-documento") {
+      // Aspetta la voce realmente visibile, anche se il menu viene aperto da tastiera.
+      const sincronizza = () => {
+        if (bersaglio("nuova-fattura")) imposta(i => i === indice ? i + 1 : i);
+      };
+      const menu = new MutationObserver(sincronizza);
+      menu.observe(document.body, {childList:true,subtree:true,attributes:true,attributeFilter:["data-state","aria-expanded"]});
+      sincronizza();
+      return () => menu.disconnect();
+    }
     const premuto = (e: Event) => {
       const el = bersaglio(passo[0]);
       if (!el || !(e.target instanceof Node) || !el.contains(e.target)) return;
@@ -230,11 +253,9 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
       // Dopo il comando vero: se si resta qui si passa al passo successivo.
       window.setTimeout(() => imposta(i => passi?.[i + 1] ? i + 1 : -1), 0);
     };
-    // pointerdown: i menu si aprono alla pressione, prima del clic.
-    const evento = passo[0] === "nuovo-documento" ? "pointerdown" : "click";
-    document.addEventListener(evento, premuto, true);
-    return () => document.removeEventListener(evento, premuto, true);
-  }, [premi, passo, passi, indice]);
+    document.addEventListener("click", premuto, true);
+    return () => document.removeEventListener("click", premuto, true);
+  }, [premi, passo, passi, indice, vai]);
   // Dentro una finestra le coordinate dello schermo non valgono: si contorna il controllo.
   useEffect(() => {
     if (!finestra || !passo) return;
@@ -243,12 +264,6 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
     el.setAttribute("data-silvio-evidenziato", "");
     return () => el.removeAttribute("data-silvio-evidenziato");
   }, [finestra, passo, box]);
-  function vai(numero: number) {
-    ascolta(false);
-    avvisa("");
-    if (numero < 0) elenco(undefined);
-    imposta(numero);
-  }
   useEffect(() => {
     if (!ascolto || !passo || !Riconosci) return;
     let microfono: Ascolto;
@@ -271,7 +286,7 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
     microfono.onerror = () => { if (attivo) { avvisa("Ascolto interrotto."); ascolta(false); } };
     try { microfono.start(); } catch { queueMicrotask(() => microfono.onerror()); }
     return () => { attivo = false; microfono.abort(); };
-  }, [ascolto, passo, indice, passi, Riconosci]);
+  }, [ascolto, passo, indice, passi, Riconosci, vai]);
   // Una richiesta esplicita dalla guida può precedere il montaggio dei dati della pagina.
   const [attesa, attendi] = useState(!!daGuida);
   useEffect(() => {
@@ -352,7 +367,7 @@ function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, a
       <div className="mt-4 flex flex-wrap items-center gap-2 pb-3 font-semibold">
         {guide && <span onClick={() => vai(-2)}>{guide}</span>}
         {indice > 0 && <button type="button" className="flex min-h-10 items-center gap-1 rounded-lg px-2 hover:bg-muted" onClick={() => vai(indice-1)}><ArrowLeft aria-hidden className="size-4"/>Indietro</button>}
-        <button type="button" className="ml-auto flex min-h-10 items-center gap-2 rounded-xl bg-[#183c65] px-4 py-2 text-white hover:bg-[#102d4f]" onClick={() => vai(passi[indice+1] ? indice+1 : -2)}>{passi[indice+1] ? <>Avanti<ArrowRight aria-hidden className="size-4" /></> : <>Fine<Check aria-hidden className="size-4" /></>}</button>
+        {passo[0] !== "nuovo-documento" && <button type="button" className="ml-auto flex min-h-10 items-center gap-2 rounded-xl bg-[#183c65] px-4 py-2 text-white hover:bg-[#102d4f]" onClick={() => vai(passi[indice+1] ? indice+1 : -2)}>{passi[indice+1] ? <>Avanti<ArrowRight aria-hidden className="size-4" /></> : <>Fine<Check aria-hidden className="size-4" /></>}</button>}
       </div>
       {(Riconosci || window.speechSynthesis) && <details className="border-t pt-2">
         <summary className="cursor-pointer text-xs text-muted-foreground">Lettura e comandi vocali</summary>

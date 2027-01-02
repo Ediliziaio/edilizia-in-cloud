@@ -11,9 +11,22 @@ import assert from "node:assert/strict";
 const output = mkdtempSync(join(tmpdir(),"eic-tour-"));
 execFileSync("node_modules/.bin/tailwindcss",["-i","src/index.css","-o",join(output,"tour.css"),"--content","src/components/silvio/*.tsx","--minify"]);
 const js = (await build({stdin:{resolveDir:process.cwd(),loader:"tsx",contents:`
+import {DropdownMenu,DropdownMenuTrigger,DropdownMenuContent,DropdownMenuItem} from "@/components/ui/dropdown-menu";
 import {createRoot} from "react-dom/client";
 import {AssistenteVisivo} from "@/components/silvio/AssistenteVisivo";
 const root=createRoot(document.getElementById("root"));
+window.ritardo=(pagina,pronta)=>root.render(<><main>
+  <h1>Pagina di prova</h1>
+  {pronta && <><input type="search"/><table style={{height:3200}}><tbody><tr><td>Riga</td></tr></tbody></table></>}
+</main><AssistenteVisivo key={pagina} disponibile pagina={pagina}/></>);
+window.fattura=()=>root.render(<><main>
+  <DropdownMenu modal={false}>
+    <DropdownMenuTrigger data-silvio-passo="nuovo-documento">Nuovo documento</DropdownMenuTrigger>
+    <DropdownMenuContent>
+      <DropdownMenuItem data-silvio-passo="nuova-fattura" onSelect={()=>window.bozza=true}>Fattura (TD01)</DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenu>
+</main><AssistenteVisivo key="fattura" disponibile pagina="/azienda/documenti"/></>);
 window.mostra=(pagina)=>root.render(<><main>
   <h1>Pagina di prova</h1>
   <input type="search" defaultValue="Dato da non ripetere"/>
@@ -59,8 +72,36 @@ try {
       }
       assert.equal(await page.locator("[data-silvio-luce]").count(),0);
     }
+    for (const path of ["/azienda/clienti", ...["sicurezza-privacy","calendari-lavori","categorie-costi","fornitori"].map(p=>"/azienda/impostazioni/"+p)]) {
+      await page.evaluate(p=>window.ritardo(p,false),path);
+      await page.getByRole("button",{name:"Guida interattiva"}).click();
+      await page.getByText("1 passo",{exact:true}).waitFor();
+      await page.evaluate(p=>window.ritardo(p,true),path);
+      await page.getByText("3 passi",{exact:true}).waitFor();
+      await page.getByRole("button",{name:/Esplora la pagina/}).click();
+      for (let i=1;i<=3;i++) {
+        const card = page.getByRole("complementary");
+        await card.getByText("Passo "+i+" di 3").waitFor();
+        await page.locator("[data-silvio-luce]").waitFor();
+        const a=await card.boundingBox(), b=await page.locator("[data-silvio-luce]").boundingBox();
+        assert.ok(a && b && (a.x+a.width<=b.x || a.x>=b.x+b.width || a.y+a.height<=b.y || a.y>=b.y+b.height),path+" "+width+" "+i);
+        await card.getByText(i===3?"Fine":"Avanti",{exact:true}).click();
+      }
+    }
+    await page.evaluate(()=>window.fattura());
+    await page.getByRole("button",{name:"Guida interattiva"}).click();
+    await page.getByRole("button",{name:"Creare una fattura"}).click();
+    const card = page.getByRole("complementary");
+    assert.equal(await card.getByRole("button",{name:"Avanti",exact:true}).count(),0);
+    await page.getByRole("button",{name:"Nuovo documento"}).click();
+    await card.getByText("Passo 2 di 2").waitFor();
+    await page.getByRole("menuitem",{name:"Fattura (TD01)"}).waitFor();
+    await card.getByText("Fine",{exact:true}).click();
+    await card.waitFor({state:"detached"});
+    await page.getByRole("menuitem").waitFor({state:"hidden"});
+    assert.equal(await page.evaluate(()=>!!window.bozza),false);
     assert.deepEqual(errori,[]);
-    console.log(width,paths.length,"pagine di prova",paths.length*5,"passaggi");
+    console.log(width,paths.length,"pagine di prova",paths.length*5,"passaggi, 5 caricamenti differiti, 1 menu TD01");
     await page.close();
   }
 } finally { await browser.close(); }

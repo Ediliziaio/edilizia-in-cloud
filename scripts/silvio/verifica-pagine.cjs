@@ -78,9 +78,14 @@ createRoot(document.getElementById("root")).render(<MemoryRouter initialEntries=
     } });
     return p;
   };
-  export const supabase = { from: catena, rpc: async () => ({ data: null as null, error: null as null }), channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel: (): void => {},
+  // Risposte vuote con la forma prevista dalle schermate. Nessun dato aziendale.
+  const elenchi = new Set(["agenzia_schede","agenzia_report_elenco","agenzia_campagne_clienti","materiali_riconciliazione_azienda"]);
+  const vuoto = nome => nome === "agenzia_lead"
+    ? {totale:0,per_stato:{},per_azienda:[],senza_permesso:[],righe:[]}
+    : elenchi.has(nome) ? [] : null;
+  export const supabase = { from: catena, rpc: async nome => ({ data: vuoto(nome), error: null }), channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel: (): void => {},
     auth: { getSession: async () => ({ data: { session: null as null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
-    functions: { invoke: async () => ({ data: null as null, error: null as null }) }, storage: { from: () => ({}) } };`,
+    functions: { invoke: async (nome,opzioni) => ({ data: nome === "gdpr-compliance" && ["get_consents","get_requests"].includes(opzioni?.body?.action) ? [] : null, error: null }) }, storage: { from: () => ({}) } };`,
     AuthContext:
       'export const getCachedTokens=()=>null;export const useAuth=()=>({role:window.ruoloDemo,user:{id:"u",email:"demo@example.invalid"},profile:{id:"u",first_name:"Mario",last_name:"Rossi",email:"demo@example.invalid"},effectiveCompany:{id:"az",name:"Demo"}});',
     useCompanyCustomers:

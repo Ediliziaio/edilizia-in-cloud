@@ -786,7 +786,7 @@ function DocumentiFiscaliListInner() {
             {!isCommercialistaMode && (
               <>
                 {puoCreare && (
-                <DropdownMenu>
+                <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
                     <Button size="sm" className={BOTTONE_NUOVO} aria-label={tr("Nuovo documento")} data-silvio-passo="nuovo-documento">
                       <Plus className="h-3.5 w-3.5" /> <span className="max-sm:hidden">{tr("Nuovo documento")}</span><span className="sm:hidden">{tr("Nuovo")}</span>

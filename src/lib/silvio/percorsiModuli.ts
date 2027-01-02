@@ -16,6 +16,7 @@ registra("elenco","subappaltatori sub","Subappalti","Individua la ditta incarica
 registra("agenda","cantieri cantieri-oggi","Cantieri","Individua il cantiere da seguire oggi.","cantiere e giornata","Verifica indirizzo, squadra e lavoro previsto.");
 registra("agenda","gantt-ordini programmazione-operativa","Programmazione lavori","Organizza le fasi delle commesse in calendario.","periodo e squadra","Controlla sovrapposizioni e dipendenze tra lavorazioni.");
 registra("agenda","calendari calendari-lavori calendario appuntamenti agenda","Calendario","Trova uno spazio disponibile per l’appuntamento.","data e responsabile","Verifica durata e sovrapposizioni prima di confermare.");
+registra("analisi","attivita/registro","Report attività","Controlla le operazioni registrate per la giornata. Per creare un’attività torna alla scheda «Attività».","giorno e persona","Verifica la data e la persona prima di confrontare le operazioni.");
 registra("agenda","attivita cs-tasks","Attività","Organizza il prossimo lavoro da svolgere.","assegnatario e scadenza","Verifica priorità e attività già completate.");
 registra("agenda","sopralluoghi","Sopralluoghi","Prepara la visita sul posto.","cliente e giorno della visita","Controlla indirizzo, referente e misure da raccogliere.");
 registra("agenda","interventi intervento manutenzione assistenza-lavori","Interventi","Prepara l’intervento tecnico richiesto.","impianto o commessa","Controlla appuntamento, tecnico assegnato e materiali.");
