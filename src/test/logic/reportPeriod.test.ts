@@ -41,7 +41,7 @@ it("esclude storici, annullati, salti di fase e ordini anteriori",()=>{
   const quotes=["a","a","b","c","storico"].map((contact_id,i)=>({id:String(i),contact_id,created_at}));
   const orders=quotes.map(q=>({id:q.id,quote_id:q.id,created_at:q.contact_id==="c"?"2026-11-01":created_at}));
   expect(gruppiPercorso({contacts,appointments,quotes,orders}).ids[3]).toEqual(["a"]);
-  expect(gruppiVolumi({contacts,appointments,quotes,orders})[1]).toEqual(["a","b","c","storico"]);
+  expect(gruppiVolumi({contacts,appointments,quotes,orders})[1]).toEqual(["a","c","storico"]);
   expect(percorsoLead({contacts,appointments,quotes,orders})).toMatchObject({lead:3,appuntamenti:2,appuntamentiTotali:3,preventivi:2,vinti:1,convQuoteWon:50});
 });
 

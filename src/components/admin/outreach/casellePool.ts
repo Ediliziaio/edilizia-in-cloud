@@ -116,7 +116,7 @@ export function problemiCasella(c: CasellaPool, adesso: Date = new Date(), invia
   // a ogni tentativo (vedi OutreachWarmupDashboard): «lamentele» diceva un'altra cosa.
   if (aRischio(c, inviate)) out.push(`${c.bounce_count ?? 0} rimbalzi, ${c.complaint_count ?? 0} rifiuti per spam`);
   const ferma = letturaFerma(c, adesso);
-  if (ferma) out.push(ferma === "mai" ? "posta in arrivo mai letta" : `posta in arrivo non letta dal ${dataBreve(ferma)}`);
+  if (ferma) out.push(ferma === "mai" ? "posta in arrivo mai letta" : `posta in arrivo non letta dal ${dataBreve(ferma, adesso)}`);
   return out;
 }
 

@@ -61,6 +61,8 @@ async function chiama(azione: string, extra: Riga = {}) {
 const notifiche = () => condiviso.db.rpcChiamate.filter((c) => c.nome === "create_notification");
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-06T10:00:00Z"));
   condiviso.db = new DbMinimo();
   condiviso.email = [];
   condiviso.db.tabelle.companies = [{ id: "c-1", name: "Rossi Serramenti" }];
@@ -68,7 +70,7 @@ beforeEach(async () => {
   condiviso.db.tabelle.quotes = [preventivo()];
   await carica();
 });
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe("quote-sign: due richieste insieme, una sola vince", () => {
   it("due firme insieme: una sola è registrata, una conferma, un avviso; l'altra sente «già firmata»", async () => {

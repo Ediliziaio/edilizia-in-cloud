@@ -52,7 +52,10 @@ it("seleziona tutti i52 risultati e conferma solo la versione dell’anteprima",
 });
 it("una modifica dei dati rende inutilizzabile l’anteprima precedente", async () => {
   app(); await pronto(); await scegliUno(); fireEvent.click(screen.getByRole("button", { name: "Vedi anteprima" })); await screen.findByLabelText("Anteprima modifiche");
-  fireEvent.change(screen.getByRole("combobox", { name: "Ruolo nel cantiere" }), { target: { value: "tecnico" } });
+  Element.prototype.scrollIntoView = vi.fn();
+  fireEvent.click(screen.getByRole("combobox", { name: "Ruolo nel cantiere" }));
+  fireEvent.click(screen.getByRole("option", { name: /tecnico/i }));
+  expect(screen.getByRole("combobox", { name: "Ruolo nel cantiere" })).toHaveValue("tecnico");
   expect(screen.queryByRole("button", { name: "Conferma modifiche" })).toBeNull(); expect(screen.getByRole("button", { name: "Vedi anteprima" })).toBeVisible();
   expect(stato.richieste.filter(r => r.nome === "programmazione_incarichi_operazione" && !r.args.p_anteprima)).toHaveLength(0);
 });

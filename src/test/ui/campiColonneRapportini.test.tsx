@@ -72,6 +72,12 @@ const teste = () => screen.getAllByRole("columnheader").map((t) => t.textContent
 const apriColonne = () => fireEvent.click(screen.getByRole("button", { name: "Colonne" }));
 
 beforeEach(() => localStorage.clear());
+
+function scegliFiltro(campo: string, valore: string) {
+  Element.prototype.scrollIntoView = vi.fn();
+  fireEvent.click(screen.getByRole("combobox", { name: campo }));
+  fireEvent.click(screen.getByRole("option", { name: valore }));
+}
 afterEach(cleanup);
 
 describe("le colonne dei campi propri", () => {
@@ -136,8 +142,8 @@ describe("i filtri sui campi propri", () => {
     mostra();
     apriFiltri();
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi un filtro" }));
-    fireEvent.change(screen.getByLabelText("Campo da filtrare"), { target: { value: "ditta" } });
-    fireEvent.change(screen.getByLabelText("Valore"), { target: { value: "Beta" } });
+    scegliFiltro("Campo da filtrare", "Ditta in cantiere");
+    scegliFiltro("Valore", "Beta");
     expect(screen.getByText("1 di 2 rapportini con questi filtri")).toBeInTheDocument();
     expect(screen.getByText("Muratura")).toBeInTheDocument();
     expect(screen.queryByText("Fondazioni")).toBeNull();
@@ -167,8 +173,8 @@ describe("i filtri sui campi propri", () => {
     expect(screen.queryByText("Con questi filtri")).toBeNull();
     apriFiltri();
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi un filtro" }));
-    fireEvent.change(screen.getByLabelText("Campo da filtrare"), { target: { value: "ditta" } });
-    fireEvent.change(screen.getByLabelText("Valore"), { target: { value: "Alfa" } });
+    scegliFiltro("Campo da filtrare", "Ditta in cantiere");
+    scegliFiltro("Valore", "Alfa");
     expect(screen.getByText("Con questi filtri")).toBeInTheDocument();
     expect(screen.getByText("15 mq")).toBeInTheDocument();
     expect(screen.getByText("su 1 rapportini")).toBeInTheDocument();

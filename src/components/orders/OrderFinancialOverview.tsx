@@ -101,7 +101,7 @@ const cerchioMargine = (nome: string, pct: number | null | undefined, parziale: 
 
 export function OrderFinancialOverview(props: Props) {
   return props.letturaConto && props.canViewAmounts && props.canViewCosts && props.canViewMargins
-    ? <ContoVerificato key={JSON.stringify([props.orderId, props.letturaConto.ambitoEconomico, props.proiezione?.azienda, props.andamento])} {...props} /> : <Numeri {...props} />;
+    ? <ContoVerificato key={JSON.stringify([props.orderId, props.letturaConto.ambitoEconomico, props.andamento])} {...props} /> : <Numeri {...props} />;
 }
 
 function ContoVerificato(props: Props) {
@@ -134,7 +134,9 @@ function Numeri(props: Props & {
   const quadro = canViewCosts ? props.quadro : null;
   if (!canViewAmounts && !canViewMargins) return null;
 
-  const chiaveVista = JSON.stringify([props.letturaConto?.ambitoEconomico, props.orderId, props.leggiConsumi, props.proiezione?.cassa, canViewAmounts, canViewMargins, canViewCosts]);
+  // La quadratura di cassa e la disponibilità delle stime cambiano durante le
+  // riletture. Solo identità, permessi e commessa devono azzerare la vista.
+  const chiaveVista = JSON.stringify([props.letturaConto?.ambitoEconomico, props.orderId, props.leggiConsumi, canViewAmounts, canViewMargins, canViewCosts]);
   if (props.letturaConto && props.letturaConto.stato !== "pronto") {
     const avviso = <AttesaConto lettura={props.letturaConto} />;
     return props.letturaConto.stato === "attesa" ? <VistaConto key={chiaveVista} attesa>{avviso}</VistaConto> : avviso;
@@ -218,6 +220,14 @@ function Numeri(props: Props & {
   const finaleVerificabile = !daVerificare && (!verifiche || props.subappaltiNonMaturati === 0) && quality.status === "ready" && impegno === 0 &&
     actual.revenue > 0 && baseMargine != null &&
     Math.round(baseMargine * 100) === Math.round(actual.revenue * 100);
+  const blocco = verifiche?.esito?.controlli.find(c => c.gravita === "margine" || c.codice === "oda_ricevuti_senza_fattura");
+  const motivoFinale = !costiReady ? realeHint
+    : blocco ? t(blocco.frase, blocco.parametri)
+    : m && (m.bolle > 0 || m.bolleFuori > 0 || m.righeSenzaValore > 0) ? t("DDT da verificare · importi non sommati")
+    : conImpegni && distinzioneDisponibile ? t("Ordini aperti · imponibile {importo}", { importo: formatCurrency(impegno) })
+    : props.subappaltiNonMaturati && props.subappaltiNonMaturati > 0 && canViewCosts
+      ? t("Contati {importo} di subappalti a contratto non ancora maturati", { importo: formatCurrency(props.subappaltiNonMaturati) })
+    : quality.issues[0]?.label ?? t("Verifica SAL finale e costi");
   const costiHint = !costiReady
     ? realeHint
     : numeri.reale.costi === 0 ? t("Nessun costo registrato")
@@ -410,8 +420,8 @@ function Numeri(props: Props & {
             />
             <Cella icona={TrendingUp} label={props.chiusa ? t("Margine finale") : t("Margine su SAL")} vuoto={senzaMargineSal} value={confronto && margineSalVisibile ? formatCurrency(confronto.margine) : "—"}
               cerchio={cerchioMargine(props.chiusa ? t("Margine finale") : t("Margine su SAL"), margineSalVisibile ? confronto?.pct : null, quality.status === "partial")}
-              hint={props.chiusa && !finaleVerificabile ? t("Verifica SAL finale e costi") : !realeReady ? realeHint : !confronto ? t("Verifica SAL e costi") : props.salConfermato == null ? t("Contratto fatturato meno costi registrati") : quality.status === "partial" ? t("Dati parziali · SAL meno costi registrati") : t("SAL meno costi registrati, esclusi ordini aperti")}
-              tone={confronto ? toneMargine(confronto.margine, quality.status === "partial") : "text-[color:var(--blu)]"}
+              hint={props.chiusa && !finaleVerificabile ? motivoFinale : !realeReady ? realeHint : !confronto ? t("Verifica SAL e costi") : props.salConfermato == null ? t("Contratto fatturato meno costi registrati") : quality.status === "partial" ? t("Dati parziali · SAL meno costi registrati") : t("SAL meno costi registrati, esclusi ordini aperti")}
+              tone={confronto && margineSalVisibile ? toneMargine(confronto.margine, quality.status === "partial") : "text-[color:var(--blu)]"}
               onClick={props.onOpenEconomics}/>
         </div>
         </> : <>

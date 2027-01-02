@@ -127,7 +127,7 @@ describe("bozzaFatturaSal", () => {
 
 describe("bozzaFatturaPagamento", () => {
   it("acconto al 10% con IVA inclusa: il totale è l'importo versato", () => {
-    const b = bozzaFatturaPagamento(datiPagamento(), "10", true);
+    const b = bozzaFatturaPagamento(datiPagamento(), "10", true, "2026-10-15");
     expect(b.totale_documento).toBe(22000);
     expect(b.imponibile_totale).toBe(20000);
     expect(b.iva_totale).toBe(2000);
@@ -152,7 +152,7 @@ describe("bozzaFatturaPagamento", () => {
   });
 
   it("esente: natura N4, niente scorporo", () => {
-    const b = bozzaFatturaPagamento(datiPagamento({ importo: "10000" }), "esente", true);
+    const b = bozzaFatturaPagamento(datiPagamento({ importo: "10000" }), "esente", true, "2026-10-15");
     expect(b.iva_totale).toBe(0);
     expect(b.imponibile_totale).toBe(10000);
     expect(b.righe?.[0].natura_iva).toBe("N4");

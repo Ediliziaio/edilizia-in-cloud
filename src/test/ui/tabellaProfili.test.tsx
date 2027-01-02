@@ -18,6 +18,10 @@ const PROFILI = [
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u" }, effectiveCompany: { id: "demo" } }) }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "demo" }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => m.p }));
+vi.mock("@/hooks/useUsciteDimenticate", () => ({
+  useUsciteDimenticate: () => ({ uscite: [] as never[], timbranti: new Set<string>(), isLoading: false, isError: false, refetch: vi.fn() }),
+  useAggiungiUscita: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock("@/hooks/useOrganigramma", () => ({ useAllHrProfili: () => ({ data: PROFILI, isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({ useCompanyStaffUsers: () => ({ data: [] as unknown[] }) }));
 vi.mock("@/hooks/useHrDocumenti", () => ({ useHrScadenzeCounts: () => ({ data: new Map([["a", { scaduti: 2, inScadenza: 0 }]]), isError: false }), useHrTipiDocumento: () => ({ data: new Map([["a", new Set(["documento_identita"])]]) }) }));

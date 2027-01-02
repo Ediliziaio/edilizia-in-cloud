@@ -33,7 +33,15 @@ describe("migrazione storage_regole_azienda_dal_profilo", () => {
     const recenti = readdirSync(cartella).filter((f) => f >= "20281026");
     for (const f of recenti) {
       const codice = readFileSync(resolve(cartella, f), "utf8").split("\n").filter((r) => !r.trim().startsWith("--")).join("\n");
-      expect(codice, f).not.toContain("raw_app_meta_data");
+      // auth.users ha davvero questa colonna. Nel token la chiave è invece app_metadata.
+      // Accetta solo le letture della colonna già verificate, mai una chiave JWT.
+      const restante = f === "20300202100000_vedi_come_persona.sql"
+        ? codice.replace("u.raw_app_meta_data, u.raw_user_meta_data into v_utente from auth.users", "")
+            .replace(/'app_metadata', coalesce\((?:u|v_utente)\.raw_app_meta_data, '\{\}'\)/g, "")
+        : f === "20300207103000_servizi_imprese.sql"
+          ? codice.replace(/au\.raw_app_meta_data->>'eic_partner'=(?:ap\.partner_id|b\.id)/g, "")
+          : codice;
+      expect(restante, f).not.toMatch(/raw_app_meta_data/i);
     }
   });
 });

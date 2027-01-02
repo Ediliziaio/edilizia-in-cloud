@@ -64,6 +64,7 @@ describe("Impostazioni → Silvio e le commesse", () => {
     fireEvent.change(screen.getByLabelText("Chiusura estiva dal"), { target: { value: "10/08" } });
     fireEvent.change(screen.getByLabelText("Chiusura estiva al"), { target: { value: "23/08" } });
     fireEvent.click(salva);
+    expect(screen.getByLabelText("Chiusura estiva dal")).toBeDisabled();
     await waitFor(() => expect(db.rpc).toHaveBeenCalledWith("silvio_autonomia_salva", expect.anything()));
     const args = db.rpc.mock.calls.find((c) => c[0] === "silvio_autonomia_salva")![1] as { p_azioni: { azione: string; livello: string; soglia_eur: number | null }[]; p_calendario: Record<string, unknown> };
     expect(args.p_azioni.find((a) => a.azione === "squadra")?.livello).toBe("vietata");

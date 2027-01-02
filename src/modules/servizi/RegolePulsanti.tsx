@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useState } from "react";
 import {
   ChevronRight,
@@ -250,17 +251,17 @@ export function RegolePulsanti({ schede }: { schede: Scheda[] }) {
               <div className="grid gap-2 sm:grid-cols-2 [&_label]:grid [&_label]:gap-1.5 [&_label]:min-w-0">
                 <label>
                   Settore
-                  <select
+                  <UniformSelect
                     className={campo}
                     value={r.settore}
                     onChange={(e) => modifica({ settore: e.target.value })}
                   >
                     {opzioni(settori)}
-                  </select>
+                  </UniformSelect>
                 </label>
                 <label>
                   Pagina
-                  <select
+                  <UniformSelect
                     required
                     className={campo}
                     value={r.pagina}
@@ -273,11 +274,11 @@ export function RegolePulsanti({ schede }: { schede: Scheda[] }) {
                   >
                     <option value="">Scegli pagina</option>
                     {opzioni(pagine)}
-                  </select>
+                  </UniformSelect>
                 </label>
                 <label className="col-span-full">
                   Servizio
-                  <select
+                  <UniformSelect
                     required
                     className={campo}
                     value={r.servizio}
@@ -293,11 +294,11 @@ export function RegolePulsanti({ schede }: { schede: Scheda[] }) {
                           {x.titolo}
                         </option>
                       ))}
-                  </select>
+                  </UniformSelect>
                 </label>
                 <label className="col-span-full">
                   Prestazione
-                  <select
+                  <UniformSelect
                     className={campo}
                     disabled={!s}
                     value={r.voce ?? ""}
@@ -307,7 +308,7 @@ export function RegolePulsanti({ schede }: { schede: Scheda[] }) {
                     {s?.opzioni.map((v) => (
                       <option key={v}>{v}</option>
                     ))}
-                  </select>
+                  </UniformSelect>
                 </label>
                 <label className="col-span-full">
                   Testo del pulsante

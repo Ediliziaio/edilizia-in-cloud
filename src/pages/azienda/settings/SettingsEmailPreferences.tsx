@@ -258,6 +258,11 @@ export default function SettingsEmailPreferences({
   /** Dove sta la pagina del dominio quando questa è montata altrove (es. la scheda «Mittente e aspetto» della pagina Email admin). */
   linkDominio?: string;
 } = {}) {
+  const { effectiveCompany, user } = useAuth();
+  return <PreferenzeAzienda key={JSON.stringify([effectiveCompany?.id, user?.id])} linkDominio={linkDominio} />;
+}
+
+function PreferenzeAzienda({ linkDominio }: { linkDominio?: string }) {
   const t = useT();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;

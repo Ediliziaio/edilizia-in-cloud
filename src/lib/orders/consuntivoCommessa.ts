@@ -37,6 +37,8 @@ export function rateSal(
   if (!validi.length) return null;
   const ids = new Map(legami.map(s => [s.id, s.installment_id]));
   const ratePerId = new Map(rate.map(r => [r.id, r]));
+  // Una Map da sola sceglierebbe in silenzio l’ultima riga duplicata.
+  if (ids.size !== legami.length || ratePerId.size !== rate.length) return null;
   const usate = new Set<string>();
   let incassato = 0, residuo = 0;
   for (const s of validi) {
@@ -45,10 +47,14 @@ export function rateSal(
     const r = ratePerId.get(id);
     if (!r || (r.incassato == null) !== (r.residuo == null)) return null;
     usate.add(id);
-    incassato += cents(Number(r.incassato ?? (r.is_paid ? r.amount : 0)));
-    residuo += cents(Number(r.residuo ?? (r.is_paid ? 0 : r.amount)));
+    const versato = cents(Number(r.incassato ?? (r.is_paid ? r.amount : 0)));
+    const restante = cents(Number(r.residuo ?? (r.is_paid ? 0 : r.amount)));
+    if (![versato, restante, cents(r.amount)].every(Number.isSafeInteger) ||
+        versato < 0 || restante < 0 || versato + restante !== cents(r.amount)) return null;
+    incassato += versato;
+    residuo += restante;
   }
-  return Number.isFinite(incassato + residuo) ? {incassato:incassato/100, residuo:residuo/100} : null;
+  return Number.isSafeInteger(incassato + residuo) ? {incassato:incassato/100, residuo:residuo/100} : null;
 }
 
 // Differenza documentale, mai una rettifica automatica di cassa.

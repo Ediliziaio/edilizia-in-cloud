@@ -506,7 +506,9 @@ function OrderDetailInner() {
   const conTicket = permissions.canViewTickets;
   const ambitoEconomico = JSON.stringify([companyId, user?.id, role, viewAsRole, viewAsUserId,
     permissions.actionPermissionsRevision, permissions.canViewCosts, permissions.canViewOrderAmounts,
-    permissions.canViewMargins, permissions.canViewWarehouse, permissions.canViewBilling, riepilogoNegato]);
+    permissions.canViewMargins, permissions.canViewWarehouse, permissions.canViewBilling, riepilogoNegato,
+    permissions.canViewOrderPayables, permissions.canViewOrderPaymentStatus, permissions.canManagePurchasing,
+    contoCommessaCompleto(permissions)]);
   const schedaAbilitata = !!id && !!user && !!companyId && !permissions.isLoading;
   const scheda = useQuery({
     queryKey: ["scheda-commessa", id, companyId, conEconomia, conTicket, user?.id, ambitoEconomico],
