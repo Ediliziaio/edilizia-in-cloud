@@ -1,3 +1,4 @@
+import { nomiSchede } from "@/lib/guide/schedeInterattive";
 import * as React from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 
@@ -32,6 +33,13 @@ const TabsTrigger = React.forwardRef<
 >(({ className, ...props }, ref) => {
   const nodo = React.useRef<React.ElementRef<typeof TabsPrimitive.Trigger>>(null);
   React.useImperativeHandle(ref, () => nodo.current!);
+  const nome = props["aria-label"] ?? (typeof props.children === "string" ? props.children : undefined);
+  React.useEffect(() => {
+    const el = nodo.current;
+    if (!el || !nome) return;
+    nomiSchede.set(el, nome);
+    return () => { nomiSchede.delete(el); };
+  }, [nome]);
   // Dove le schede cambiano la pagina senza un loro pannello, Radix dichiara comunque di comandarne uno che non c'è.
   React.useEffect(() => {
     const pannello = nodo.current?.getAttribute("aria-controls");

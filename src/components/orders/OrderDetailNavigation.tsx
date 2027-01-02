@@ -40,6 +40,7 @@ export function OrderDetailNavigation({selected,operational=false,conCosti=true,
             <TabsTrigger
               key={tab.value}
               value={tab.value}
+              data-guida-scheda={tab.value}
               onPointerEnter={onAnticipa && (() => onAnticipa(tab.value))}
               onFocus={onAnticipa && (() => onAnticipa(tab.value))}
               aria-label={t(tab.label)}

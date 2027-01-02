@@ -22,11 +22,11 @@ export function useIndirizzoVideo(file?: string) {
 /** Il video si vede subito, fermo: parte solo se si preme, e prima di allora scarica solo l'inizio. */
 export function VideoGuida({ url, errore, riprova, titolo, lettore }: { url?: string; errore: boolean; riprova: () => void; titolo: string; lettore?: Ref<HTMLVideoElement> }) {
   if (url) {
-    return <video ref={lettore} className="max-h-[70vh] w-full rounded-lg border bg-slate-900" controls playsInline preload="metadata" crossOrigin="anonymous"
+    return <video ref={lettore} className="aspect-[16/10] max-h-[68dvh] w-full rounded-xl border object-contain shadow-sm bg-slate-900" controls playsInline preload="metadata" crossOrigin="anonymous"
       src={url + "#t=0.1"} aria-label={`Video: ${titolo}`} />;
   }
   return (
-    <div className="flex aspect-video w-full items-center justify-center rounded-lg border bg-muted text-sm">
+    <div className="flex aspect-[16/10] w-full items-center justify-center rounded-lg border bg-muted text-sm">
       {errore ? <p role="alert">Il video non si è aperto. <button type="button" className="underline" onClick={riprova}>Riprova</button></p>
         : <p role="status">Apro il video…</p>}
     </div>
