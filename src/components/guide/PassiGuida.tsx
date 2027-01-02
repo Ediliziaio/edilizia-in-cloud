@@ -142,6 +142,8 @@ export function PassiGuida({ passi, momenti, foto, chiave, vaiAlVideo, immagini,
           const fatto = fatti.includes(i);
           const momento = momenti?.[i];
           const extra = immagini?.[i];
+          const ripetuta = i > 0 && momento && foto[i-1] && !immagini?.[i-1] && !fatti.includes(i-1)
+            && JSON.stringify(momento) === JSON.stringify(momenti?.[i-1]);
           return (
             <li key={i} data-dove={`passo-${i}`} className="scroll-mt-24 space-y-2 rounded-lg data-[trovato=si]:ring-2 data-[trovato=si]:ring-orange-500 data-[trovato=si]:ring-offset-4">
               <div className="flex gap-2.5">
@@ -159,7 +161,9 @@ export function PassiGuida({ passi, momenti, foto, chiave, vaiAlVideo, immagini,
                 </div>
               </div>
               {/* Un passo fatto si richiude: per rivedere la schermata basta togliere la spunta. */}
-              {visibili && !fatto && (extra ? <ImmagineIntegrativa fonte={extra} alt={`Schermata del passo ${i+1}`} apri={() => apri(i)} /> : foto[i] ? (
+              {visibili && !fatto && (extra ? <ImmagineIntegrativa fonte={extra} alt={`Schermata del passo ${i+1}`} apri={() => apri(i)} /> : ripetuta ? (
+                <button type="button" className="text-sm text-primary underline" onClick={() => apri(i-1)}>Rivedi la schermata del passo {i}</button>
+              ) : foto[i] ? (
                 <button type="button" className="block w-full cursor-zoom-in" aria-label={`Ingrandisci la schermata del passo ${i + 1}`} onClick={() => apri(i)}>
                   <Schermata src={foto[i]} momento={momento ?? null} alt={`Schermata del passo ${i + 1}`} />
                 </button>

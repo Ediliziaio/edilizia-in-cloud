@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
-import { giudizioSullaDomanda } from "./domandeRegistrate";
+import { giudizioSullaDomanda, segnalaPasso } from "./domandeRegistrate";
 import { nomi, useMetricheGuide, type creaMetricheGuide } from "./statisticheGuide";
 
 export function RiepilogoGuide() {
@@ -28,10 +28,13 @@ function Riepilogo({ misure }: { misure: ReturnType<typeof creaMetricheGuide> })
   );
 }
 
-export function GiudizioGuida({ guida, assistenza }: { /** La guida dell’archivio: il giudizio torna alla domanda che l’ha trovata. */ guida?: string; assistenza?: () => void }) {
+export function GiudizioGuida({ guida, assistenza, numeroPassi }: { numeroPassi?: number; /** La guida dell’archivio: il giudizio torna alla domanda che l’ha trovata. */ guida?: string; assistenza?: () => void }) {
   const misure = useMetricheGuide();
   const [inizio] = useState(() => performance.now());
   const [scelta, scegli] = useState<boolean>();
+  const [numero, cambia] = useState(1);
+  const [invio, stato] = useState<"pronto" | "invio" | "ok" | "errore">("pronto");
+  const [id] = useState(() => crypto.randomUUID());
   function vota(utile: boolean) {
     if (scelta !== undefined) return;
     scegli(utile);
@@ -41,6 +44,18 @@ export function GiudizioGuida({ guida, assistenza }: { /** La guida dell’archi
   if (scelta !== undefined) return (
     <div role="status" className="mt-2 text-xs">
       {scelta ? "Grazie per il giudizio." : "Dove ti sei fermato? Indica il passaggio e il messaggio che hai visto quando chiedi aiuto. Evita dati personali o bancari."}
+      {!scelta && guida && !!numeroPassi && misure?.leggi().attivo !== false && (
+        invio === "ok" ? <p>Grazie per la segnalazione.</p> : <div className="mt-2 flex flex-wrap items-center gap-2">
+          <select aria-label="Passaggio poco chiaro" className="h-9 rounded border bg-background" disabled={invio==="invio"} value={numero} onChange={e=>cambia(Number(e.target.value))}>
+            {Array.from({length:numeroPassi},(_,i)=><option key={i} value={i+1}>Passo {i+1}</option>)}
+          </select>
+          <Button type="button" size="sm" variant="outline" disabled={invio==="invio"} onClick={()=>{
+            stato("invio");
+            void segnalaPasso(guida, numero, id).then(()=>stato("ok"),()=>stato("errore"));
+          }}>Segnala passaggio</Button>
+          {invio==="errore" && <span>Invio fallito. Riprova.</span>}
+        </div>
+      )}
       {!scelta && assistenza && <Button type="button" size="sm" variant="link" className="px-1" onClick={assistenza}>Apri assistenza</Button>}
     </div>
   );

@@ -114,6 +114,29 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
   const [ascolto, ascolta] = useState(false);
   const [errore, avvisa] = useState("");
   const passo = passi?.[indice];
+  const osservato = guidati && pagina === "/azienda/ordini/nuovo" ? passo?.[0] : undefined;
+  useEffect(() => {
+    if (osservato !== "cliente" && osservato !== "descrizione") return;
+    const zona = bersaglio(osservato);
+    if (!zona) return;
+    const avanti = () => imposta(i => i === indice && passi?.[i+1] ? i+1 : i);
+    if (osservato === "cliente") {
+      const observer = new MutationObserver(records => {
+        if (records.some(r => r.oldValue === "no") && zona.getAttribute("data-silvio-pronto") === "si") avanti();
+      });
+      observer.observe(zona, {attributeFilter: ["data-silvio-pronto"], attributeOldValue: true});
+      return () => observer.disconnect();
+    }
+    const campo = zona.querySelector("textarea");
+    if (!campo) return;
+    const prima = campo.value;
+    const verifica = (e: FocusEvent) => {
+      if (e.relatedTarget instanceof Element && e.relatedTarget.closest("button")) return;
+      if (campo.value !== prima && campo.value.trim() && campo.validity.valid) avanti();
+    };
+    campo.addEventListener("blur", verifica);
+    return () => campo.removeEventListener("blur", verifica);
+  }, [osservato, indice, passi]);
   const premi = !!guidati && passo?.[2] === "premi";
   const [finestra, ospita] = useState<HTMLElement | null>(null);
   const browser = window as Window & { SpeechRecognition?: Voce; webkitSpeechRecognition?: Voce };

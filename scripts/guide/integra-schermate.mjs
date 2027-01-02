@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 
+const durate = JSON.parse(readFileSync(new URL("./durate.json", import.meta.url), "utf8"));
 const immagini = JSON.parse(readFileSync(new URL("./schermate-integrative.json", import.meta.url), "utf8"));
 const note = JSON.parse(readFileSync(new URL("./note-schermate.json", import.meta.url), "utf8"));
 const tempi = JSON.parse(readFileSync(new URL("./schermate.json", import.meta.url), "utf8"));
@@ -13,6 +14,10 @@ export function integraSchermate(voci) {
     if (i.id === "1714" || i.id === "1721") {
       d.passi = d.passi.map(p => p.replace("«Da controllare»", "«Messaggi e segnalazioni»"));
     }
+    delete i.durata;
+    delete i.lettura;
+    if (d.video && durate[d.video]) i.durata = durate[d.video];
+    else i.lettura = Math.max(15, Math.ceil(d.passi.join(" ").trim().split(/\s+/).length * 60 / 160));
     const s = tempi[i.id];
     if (s && s.video === d.video && s.passi.length === d.passi.length) d.schermate = s.passi;
     else delete d.schermate;

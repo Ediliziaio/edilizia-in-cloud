@@ -19,6 +19,8 @@ import { guideDiTuttiIGiorni } from "@/lib/guide/categorie";
 import type { Dove } from "@/lib/guide/passaggi";
 import { cn } from "@/lib/utils";
 
+import { tempoCorso } from "@/lib/guide/tempoCorso";
+import { normalizza } from "@/lib/guide/ricerca";
 import { CatalogoLezioni, type Corso } from "./CatalogoLezioni";
 
 /** I lavori che si fanno più spesso: una scritta breve che apre subito la guida. */
@@ -53,6 +55,11 @@ export default function GuideContenuto() {
   const sezioni = ["Tutto", ...(giorni.length ? ["Argomenti"] : []), ...(ruoli.length ? ["Ruoli"] : []), ...(aree.length ? ["Aree"] : [])];
   const attiva = sezioni.includes(sezione) ? sezione : "Tutto";
   const domanda = ricerca.trim();
+  const prefisso = normalizza(domanda);
+  const suggerite = useMemo(() => {
+    if (prefisso.length < 2 || prefisso.length > 32) return [];
+    return guide.filter(g => (" " + normalizza(g.titolo)).includes(" " + prefisso)).slice(0, 4);
+  }, [guide, prefisso]);
   const cercando = domanda.length >= 3;
   const { esito, segnaAperta, trovati, inArrivo, incompleto } = useRicercaGuide(archivio, guide, domanda);
   const chiedi = esito?.tipo === "nessuna" ? esito.chiedi : undefined;
@@ -88,7 +95,7 @@ export default function GuideContenuto() {
     return (
       <SchedaCorso key={c.id} titolo={c.titolo} testo={c.testo} {...copertina(c.id, n)} onApri={() => entra(c.id)}
         avanzamento={(fatto / c.lezioni.length) * 100} invito={fatto === 0 ? "Inizia" : fatto === c.lezioni.length ? "Rivedi" : "Continua"}
-        dettagli={<>{c.lezioni.length === 1 ? "1 lezione" : `${c.lezioni.length} lezioni`}{video > 0 && ` · ${video} video`}{fatto > 0 && ` · ${fatto} fatte`}</>} />
+        dettagli={<>{c.lezioni.length === 1 ? "1 lezione" : `${c.lezioni.length} lezioni`}{video > 0 && ` · ${video} video`}{tempoCorso(c.lezioni)}{fatto > 0 && ` · ${fatto} fatte`}</>} />
     );
   };
 
@@ -132,6 +139,12 @@ export default function GuideContenuto() {
             value={ricerca} onChange={e => { setRicerca(e.target.value); if (corsoAperto || guidaAperta) naviga(); }} />
           {ricerca && <button type="button" aria-label="Cancella la ricerca" className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg hover:bg-muted" onClick={() => { setRicerca(""); if (corsoAperto || guidaAperta) naviga(); }}><X aria-hidden className="h-4 w-4" /></button>}
         </div>
+        {!aperta && !chiedi && suggerite.length > 0 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Suggerimenti rapidi">
+            {suggerite.map(g => <button key={g.id} type="button" className="rounded-lg border border-white/30 px-3 py-2 text-left text-sm hover:bg-white/15"
+              onClick={() => apriTrovata(g)}>↗ {g.titoloBreve ?? g.titolo}</button>)}
+          </div>
+        )}
         {!ricerca && !corso && !aperta && veloci.length > 0 && (
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Scorciatoie">
             {veloci.map(({ voce, nome }) => <button key={voce.id} type="button" onClick={() => apriTrovata(voce)} className="min-h-10 rounded-lg border border-white/25 max-sm:last:odd:col-span-2 bg-white/10 px-3 py-1 text-sm font-medium hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white">{nome}</button>)}
@@ -165,7 +178,7 @@ export default function GuideContenuto() {
                 </Button>
               </div>
             </div>
-          ) : <CatalogoLezioni key={corso.id} corso={corso} viste={viste} apri={vai}
+          ) : <CatalogoLezioni archivio={archivio} key={corso.id} corso={corso} viste={viste} apri={vai}
             cercaOvunque={q => { setRicerca(q); naviga(); }} />}
         </div>
       ) : aperta ? (

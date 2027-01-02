@@ -2128,7 +2128,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           <QuoteCard title={t("Cliente e lavoro")} icon={<ClipboardList className="h-4 w-4" />}>
             <div className="space-y-4">
               {/* Customer with inline creation */}
-              <div data-silvio-passo="cliente" className="space-y-2">
+              <div data-silvio-passo="cliente" data-silvio-pronto={customerId ? "si" : "no"} className="space-y-2">
                 <Label htmlFor="customer">{t("Cliente *")}</Label>
                 <div className="flex gap-2">
                   <Controller

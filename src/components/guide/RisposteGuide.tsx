@@ -1,3 +1,4 @@
+import { ProvaTu } from "./ProvaTu";
 import { useGuideSalvate } from "./useGuideSalvate";
 import { useRicercaGuide } from "./useRicercaGuide";
 import { useElencoGuide } from "./useGuideAmmesse";
@@ -132,6 +133,7 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
           <div className="order-1 space-y-3">
             {d.video && d.notaVideo && <p className="rounded-lg border bg-muted/40 p-3 text-sm"><strong>Nel video</strong> {d.notaVideo}</p>}
             {d.video && <VideoGuida key={d.video} {...video} titolo={voce.titolo} lettore={lettore} />}
+            <ProvaTu id={voce.id} guida={d} foto={schermate.foto} />
             {apribile(voce.percorso) && (
               <Link to={voce.percorso} onClick={chiudi} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 font-medium text-primary-foreground">
                 Apri la pagina<ArrowRight aria-hidden className="h-4 w-4" />
@@ -146,7 +148,7 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
           <div className="order-3 space-y-3">
             {accanto}
             {correlate.length > 0 && <Scelte titolo="Guide collegate" guide={correlate} apri={apri} />}
-            <GiudizioGuida key={voce.id} guida={voce.id} assistenza={assistenza} />
+            <GiudizioGuida numeroPassi={d.passi.length} key={voce.id} guida={voce.id} assistenza={assistenza} />
           </div>
         </div>
         <div className={LARGO.testo}>
