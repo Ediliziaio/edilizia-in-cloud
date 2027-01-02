@@ -19,7 +19,7 @@ export function pulisciScontrino(grezzo: unknown, oggiIso: string): ScontrinoLet
   const g = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
   // Niente date future, né più vecchie di un anno (sono quasi sempre letture sbagliate).
   const unAnnoFa = `${Number(oggiIso.slice(0, 4)) - 1}${oggiIso.slice(4)}`;
-  const giorno = g && g <= oggiIso && g >= unAnnoFa ? g : null;
+  const giorno = g && Number.isFinite(Date.parse(g)) && new Date(g).toISOString().slice(0, 10) === g && g <= oggiIso && g >= unAnnoFa ? g : null;
   const tipo = typeof r.tipo === "string" && (TIPI as readonly string[]).includes(r.tipo) ? (r.tipo as TipoSpesa) : null;
   const esercente = typeof r.esercente === "string" && r.esercente.trim() ? r.esercente.trim().slice(0, 80) : null;
   return { importo, giorno, tipo, esercente };

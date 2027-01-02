@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SpeseCantiereUfficio } from "@/components/personale/SpeseCantiereUfficio";
 
-const mocks = vi.hoisted(() => ({ from: vi.fn(), success: vi.fn(), error: vi.fn(), list: vi.fn(), update: vi.fn(), eqUpdate: vi.fn(), updateResult: vi.fn() }));
+const mocks = vi.hoisted(() => ({ from: vi.fn(), success: vi.fn(), error: vi.fn(), list: vi.fn(), range: vi.fn(), update: vi.fn(), eqUpdate: vi.fn(), updateResult: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mocks.from } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "attiva" }, profile: { company_id: "origine" } }) }));
 vi.mock("sonner", () => ({ toast: { success: mocks.success, error: mocks.error } }));
@@ -22,7 +22,7 @@ const show = () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  const read = { eq: mocks.list, neq: vi.fn(), order: vi.fn(), limit: vi.fn().mockResolvedValue({ data: [spesa] }) };
+  const read = { eq: mocks.list, neq: vi.fn(), order: vi.fn(), range: mocks.range.mockResolvedValue({ data: [spesa] }) };
   read.eq.mockReturnValue(read);
   read.neq.mockReturnValue(read);
   read.order.mockReturnValue(read);
@@ -44,7 +44,7 @@ describe("Decisione sulla spesa di cantiere", () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Approva" }));
     await waitFor(() => expect(mocks.error).toHaveBeenCalledWith(expect.stringContaining("Spesa già aggiornata")));
-    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mocks.range).toHaveBeenCalledTimes(2));
     expect(mocks.success).not.toHaveBeenCalled();
   });
 
@@ -59,4 +59,24 @@ describe("Decisione sulla spesa di cantiere", () => {
       ["id", spesa.id], ["company_id", "attiva"], ["stato", "inviata"],
     ]);
   });
+});
+
+it("filtra prima di paginare e rende raggiungibile lo storico anche a coda vuota", async () => {
+  mocks.range.mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: [{ ...spesa, stato: "rimborsata" }] });
+  show();
+  await screen.findByText("Nessuna spesa da approvare.");
+  expect(mocks.list).toHaveBeenCalledWith("stato", "inviata");
+  fireEvent.click(screen.getByText("Mostra tutti gli stati"));
+  await screen.findByText("Rimborsata");
+  expect(screen.queryByText("Approva")).toBeNull();
+});
+
+it("carica anche le richieste precedenti senza duplicare la riga di confine", async () => {
+  const righe = Array.from({ length: 51 }, (_, i) => ({ ...spesa, id: String(i) }));
+  mocks.range.mockResolvedValueOnce({ data: righe }).mockResolvedValueOnce({ data: righe.slice(50) });
+  show();
+  fireEvent.click(await screen.findByText("Carica altre spese"));
+  await waitFor(() => expect(screen.getAllByText("Approva")).toHaveLength(51));
+  expect(mocks.range).toHaveBeenLastCalledWith(50, 100);
+  expect(screen.queryByText("Carica altre spese")).toBeNull();
 });

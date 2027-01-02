@@ -139,7 +139,7 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
         altre={telefono && canApprove && disponibile ? [{ etichetta: t("Chi approva le richieste"), icona: UserCheck, onSelect: () => setChiApprova(true) }] : undefined}
         nuovo={canCreate ? { etichetta: t("Nuova richiesta"), breve: t("Nuova"), onClick: () => setNuova(true) } : undefined}
       />
-      {/* Gli scontrini mandati dal cantiere (24/11): si vedono solo se ce ne sono, e solo a chi approva. */}
+      {/* Solo chi approva può consultare gli scontrini e lo storico. */}
       {canApprove && <SpeseCantiereUfficio />}
       {canApprove && <FermiCantiereUfficio />}
 

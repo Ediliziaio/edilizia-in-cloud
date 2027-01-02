@@ -85659,5 +85659,8 @@ const dizionario: Dizionario = {
   "Il contratto {numero} non è ancora firmato: completa condizioni e firma.": "Der Vertrag {numero} ist noch nicht unterschrieben: Vervollständige Bedingungen und Unterschrift.",
   "Il contratto {numero} è firmato: quando i lavori avanzano, prepara il SAL.": "Der Vertrag {numero} ist unterschrieben: Bereite den SAL vor, wenn die Arbeiten vorangehen.",
   "Vai alla richiesta": "Zur Anfrage",
+  "Spese e ricevute": "Ausgaben und Belege",
+  "Caricamento spese…": "Ausgaben werden geladen…",
+  "Dopo la conferma, gli scontrini degli operai vanno in Magazzino → Merce presa in negozio. Quelli di ufficio e amministratori vanno in Prima nota.": "Nach der Bestätigung erscheinen die Belege der Arbeiter unter Lager → Im Geschäft abgeholte Ware. Die Belege von Büropersonal und Administratoren erscheinen im Kassenbuch.",
 };
 export default dizionario;

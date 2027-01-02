@@ -1,0 +1,59 @@
+.spese-ricevute {
+  --bordo: hsl(var(--border)); --accento: hsl(var(--primary));
+  display:grid; grid-template-columns:minmax(0,1fr); gap:1rem;
+  font-size: .9rem; padding-bottom: max(1rem,env(safe-area-inset-bottom));
+}
+.spese-ricevute :is(h2,h3){font-weight:650;letter-spacing:-.02em}
+.spese-ricevute h2{font-size:1.28rem}
+.spese-ricevute h3{font-size:1rem}
+.spese-ricevute :is(.sr-testa,.sr-scheda,.sr-col)>p,.sr-riga small{color:hsl(var(--muted-foreground));font-size:.84rem}
+.spese-ricevute p[role=alert]{color:hsl(var(--destructive))}
+.sr-testa,.sr-gruppo{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.sr-testa{justify-content:space-between}
+.sr-btn,.sr-totali button,.sr-scheda{background:hsl(var(--card));border:1px solid var(--bordo);border-radius:1rem;min-width:0}
+.sr-btn{display:inline-flex;align-items:center;justify-content:center;gap:.38rem;padding:.62rem .9rem;min-height:44px;font-weight:550;font-size:.86rem;border-radius:.75rem}
+.sr-btn:disabled{opacity:.5;cursor:not-allowed}
+.sr-btn:not(:disabled):hover,.sr-totali button:hover,.sr-riga>button:hover{background:hsl(var(--muted))}
+.sr-btn[aria-pressed=true],.sr-totali button[aria-pressed=true],.sr-avviso{background:hsl(var(--primary)/.065);border-color:var(--accento);color:var(--accento)}
+.sr-avviso{padding:.8rem;border-radius:.75rem;line-height:1.45}
+.sr-btn.sr-primario,.sr-btn.sr-primario:not(:disabled):hover{background:var(--accento);color:hsl(var(--primary-foreground));border-color:transparent}
+.sr-btn.sr-primario:hover{filter:brightness(.93)}
+.sr-totali{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem}
+.sr-totali button{padding:1rem;text-align:start}
+.sr-totali span{display:flex;align-items:center;gap:.4rem;font-size:.85rem;font-weight:500}
+.sr-totali strong{display:block;font-size:clamp(1.05rem,2vw,1.42rem);margin-top:.4rem;letter-spacing:-.03em;overflow-wrap:anywhere}
+.sr-scheda{padding:1.1rem}
+.sr-scheda h3{padding-bottom:.8rem}
+.sr-riga{border-top:1px solid var(--bordo)}
+.sr-riga>button{display:grid;grid-template-columns:1.4fr 1fr auto;width:100%;text-align:start;gap:.75rem;align-items:center;padding:1rem .25rem}
+.sr-riga span{min-width:0;overflow-wrap:anywhere}
+.sr-riga small{display:block;margin-top:.2rem}
+.sr-somma{text-align:end;font-variant-numeric:tabular-nums}
+.sr-dettaglio{padding:.7rem;display:grid;gap:.6rem;text-align:start}
+.sr-modulo,.sr-col,.sr-coppia{display:grid;align-items:start;gap:1rem;min-width:0;grid-template-columns:minmax(0,1fr)}
+.sr-modulo{grid-template-columns: minmax(0,2fr) minmax(0,3fr);gap:1.5rem;margin-top:1.2rem}
+.sr-modulo fieldset{min-width:0}
+.sr-modulo legend,.sr-modulo label{font-weight:550;font-size:.86rem}
+.sr-modulo legend{margin-bottom:.4rem}
+.sr-modulo :is(input:not([type=file]),select),.sr-cerca{background:hsl(var(--background));width:100%;min-width:0;border:1px solid var(--bordo);border-radius:.7rem;min-height:46px;font-size:1rem;padding:.5rem .65rem;font-weight:400;margin-top:.28rem}
+.sr-cerca{max-width:22rem;margin:0}
+.sr-modulo input.sr-importo{font-size:1.18rem;font-weight:650}
+.sr-coppia{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:.6rem}
+.sr-modulo .sr-gruppo .sr-btn{flex:1 1 7rem}
+.sr-modulo .sr-primario{font-size:1rem;min-height:50px}
+.sr-scatta,.sr-foto{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.5rem;background:hsl(var(--muted)/.5);border-radius:.85rem;width:100%;height:265px;object-fit:contain}
+.sr-scatta{border:1px dashed hsl(var(--muted-foreground)/.6);cursor:pointer}
+.sr-scatta:focus-within{outline:2px solid var(--accento)}
+@media(max-width:800px){
+ .sr-totali{grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+ .sr-totali button,.sr-scheda{padding:.8rem}
+ .sr-modulo{grid-template-columns:minmax(0,1fr);gap:1rem}
+ .sr-foto,.sr-scatta{height:132px}
+ .sr-col{gap:.7rem}
+ .sr-testa>.sr-gruppo,.sr-cerca{width:100%;max-width:none}
+ .sr-testa .sr-btn{flex:1 1 auto}
+ .sr-riga>button{grid-template-columns:minmax(0,1fr) auto;gap:.25rem .4rem}
+ .sr-somma{grid-column:2;grid-row:1}
+ .sr-dove{grid-column:1/-1;font-size:.8rem;color:hsl(var(--muted-foreground))}
+}
+@media(max-width:370px){.sr-coppia{grid-template-columns:minmax(0,1fr)}}

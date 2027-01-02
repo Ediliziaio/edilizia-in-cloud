@@ -3,11 +3,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CampoSpese from "@/pages/campo/CampoSpese";
 
-const mocks = vi.hoisted(() => ({ from: vi.fn(), insert: vi.fn(), enqueue: vi.fn(), offline: false, success: vi.fn(), error: vi.fn() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mocks.from } }));
+const mocks = vi.hoisted(() => ({ from: vi.fn(), insert: vi.fn(), enqueue: vi.fn(), unico: false, offline: false, success: vi.fn(), error: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mocks.from, storage: { from: mocks.from } } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "operaio" }, profile: { company_id: "c" } }) }));
 vi.mock("@/hooks/campo/useCampoAssignments", () => ({
-  useCampoAssignments: () => ({ data: [{ order: { id: "a", order_code: "Cantiere A" } }, { order: { id: "b", order_code: "Cantiere B" } }] }),
+  useCampoAssignments: () => ({ data: [{ order: { id: "a", order_code: "Cantiere A" } }, { order: { id: "b", order_code: "Cantiere B" } }].slice(0, mocks.unico ? 1 : 2) }),
 }));
 vi.mock("@/lib/campo/timbra", () => ({ senzaRete: () => mocks.offline }));
 vi.mock("@/lib/campo/sync-queue", () => ({ syncQueue: { enqueue: mocks.enqueue } }));
@@ -23,6 +23,7 @@ const submit = () => fireEvent.click(screen.getByRole("button", { name: /Invia .
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.unico = false;
   mocks.offline = false;
   const list = { eq: vi.fn(), order: vi.fn(), limit: vi.fn().mockResolvedValue({ data: [], error: null }) };
   list.eq.mockReturnValue(list);
@@ -37,6 +38,8 @@ describe("Invio di spese dal cantiere", () => {
   it("mantiene partenza, destinazione e quantità nella stessa spesa in coda", async () => {
     mocks.offline = true;
     show();
+    fireEvent.click(screen.getByRole("button", { name: "Pedaggio" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Con i miei soldi" }));
     fireEvent.change(screen.getByLabelText("Importo"), { target: { value: "12" } });
     fireEvent.click(screen.getByRole("button", { name: "Cantiere B" }));
     fireEvent.click(screen.getByText("Dati dello spostamento (facoltativi)"));
@@ -53,6 +56,9 @@ describe("Invio di spese dal cantiere", () => {
       } },
     });
     expect(richiesta.operationId).toBe(richiesta.payload.riga.id);
+    expect(richiesta.payload.riga).toMatchObject({ tipo: "pedaggio", pagata_con: "soldi_miei" });
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Con i miei soldi" })).not.toBeChecked());
+    expect(screen.getByRole("button", { name: "Cantiere B" })).toHaveAttribute("aria-pressed", "false");
     expect(mocks.insert).not.toHaveBeenCalled();
   });
 
@@ -60,6 +66,8 @@ describe("Invio di spese dal cantiere", () => {
     mocks.insert.mockResolvedValueOnce({ error: new Error("Connessione interrotta") })
       .mockResolvedValueOnce({ error: { code: "23505" } });
     show();
+    fireEvent.click(screen.getByRole("button", { name: "Pedaggio" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Con i miei soldi" }));
     fireEvent.change(screen.getByLabelText("Importo"), { target: { value: "12" } });
     submit();
     await waitFor(() => expect(mocks.error).toHaveBeenCalledWith("Connessione interrotta"));
@@ -68,4 +76,34 @@ describe("Invio di spese dal cantiere", () => {
     expect(mocks.insert).toHaveBeenCalledTimes(2);
     expect(mocks.insert.mock.calls[1][0]).toEqual(mocks.insert.mock.calls[0][0]);
   });
+});
+
+it("non rimuove la foto se nel frattempo l'ufficio ha approvato la spesa", async () => {
+  const remove = vi.fn();
+  const riga = { id: "s", stato: "inviata", importo: 12, tipo: "pasto", giorno: "2027-01-02", foto_path: "s.jpg" };
+  const chain = { eq: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
+    limit: vi.fn().mockResolvedValue({ data: [riga] }), delete: vi.fn().mockReturnThis(),
+    maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }), remove };
+  mocks.from.mockReturnValue(chain);
+  const conferma = vi.spyOn(window, "confirm").mockReturnValue(true);
+  try {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Togli questa spesa" }));
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith("Impossibile ritirare la spesa. Verifica lo stato aggiornato."));
+    expect(chain.maybeSingle).toHaveBeenCalledOnce();
+    expect(remove).not.toHaveBeenCalled();
+  } finally { conferma.mockRestore(); }
+});
+
+it("un solo cantiere assegnato non assorbe una spesa generale", async () => {
+  mocks.unico = true;
+  mocks.insert.mockResolvedValueOnce({ error: null });
+  show();
+  expect(screen.getByRole("button", { name: "Spese generali" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "Cantiere A" })).toHaveAttribute("aria-pressed", "false");
+  fireEvent.change(screen.getByLabelText("Importo"), { target: { value: "12,50" } });
+  fireEvent.click(screen.getByRole("button", { name: "Pasto" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Con i miei soldi" }));
+  submit();
+  await waitFor(() => expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({order_id:null, importo:12.5})));
 });

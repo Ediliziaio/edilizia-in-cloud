@@ -339,10 +339,10 @@ function RoiCalculator({
 
   return (
     <div className="rounded-2xl border border-orange-200 bg-white p-6 shadow-lg sm:p-8">
-      <div className="grid gap-8 lg:grid-cols-[1.1fr_0.9fr]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <div className="space-y-6">
           <div>
-            <div className="flex items-center justify-between text-sm font-bold text-[#0f172a]">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 [overflow-wrap:anywhere] text-sm font-bold text-[#0f172a]">
               <label htmlFor="preventivi-mese">{preventiviLabel}</label>
               <span className="text-eic-orange-dark">{preventiviMese}</span>
             </div>
@@ -362,7 +362,7 @@ function RoiCalculator({
             </div>
           </div>
           <div>
-            <div className="flex items-center justify-between text-sm font-bold text-[#0f172a]">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 [overflow-wrap:anywhere] text-sm font-bold text-[#0f172a]">
               <label htmlFor="ticket-medio">{ticketLabel}</label>
               <span className="text-eic-orange-dark">{formatEuro(ticketMedio)}</span>
             </div>
@@ -382,7 +382,7 @@ function RoiCalculator({
             </div>
           </div>
           <div>
-            <div className="flex items-center justify-between text-sm font-bold text-[#0f172a]">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 [overflow-wrap:anywhere] text-sm font-bold text-[#0f172a]">
               <label htmlFor="close-rate">Close rate attuale</label>
               <span className="text-eic-orange-dark">{closeRateAttuale}%</span>
             </div>

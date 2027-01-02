@@ -66,8 +66,9 @@ export interface Spesa extends SpostamentoSpesa {
 
 /** «12,50», «12.50 €», «€ 1.234,5» → numero; niente di sensato → null. */
 export function leggiImporto(testo: string): number | null {
-  let s = testo.replace(/[^\d.,]/g, "");
-  if (!s) return null;
+  const valore = testo.trim().replace(/^€|€$/g, "").trim();
+  if (!/^(?:\d+(?:[.,]\d{1,2})?|\d{1,3}(?:\.\d{3})+,\d{1,2}|\d{1,3}(?:,\d{3})+\.\d{1,2})$/.test(valore)) return null;
+  let s = valore;
   const virgola = s.lastIndexOf(",");
   const punto = s.lastIndexOf(".");
   if (virgola > -1 && punto > -1) {
@@ -75,10 +76,6 @@ export function leggiImporto(testo: string): number | null {
     s = virgola > punto ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
   } else if (virgola > -1) {
     s = s.replace(/,/g, ".");
-  }
-  if ((s.match(/\./g) ?? []).length > 1) {
-    const ultimo = s.lastIndexOf(".");
-    s = s.slice(0, ultimo).replace(/\./g, "") + s.slice(ultimo);
   }
   const n = Number(s);
   if (!Number.isFinite(n) || n <= 0 || n >= 100_000) return null;

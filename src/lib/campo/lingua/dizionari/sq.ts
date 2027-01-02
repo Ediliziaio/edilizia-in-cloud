@@ -85921,5 +85921,8 @@ const dizionario: Dizionario = {
   "Il contratto {numero} non è ancora firmato: completa condizioni e firma.": "Kontrata {numero} nuk është firmosur ende: plotëso kushtet dhe firmën.",
   "Il contratto {numero} è firmato: quando i lavori avanzano, prepara il SAL.": "Kontrata {numero} është firmosur: kur punimet ecin përpara, përgatit SAL.",
   "Vai alla richiesta": "Shko te kërkesa",
+  "Spese e ricevute": "Shpenzime dhe kuponë",
+  "Caricamento spese…": "Po ngarkohen shpenzimet…",
+  "Dopo la conferma, gli scontrini degli operai vanno in Magazzino → Merce presa in negozio. Quelli di ufficio e amministratori vanno in Prima nota.": "Pas konfirmimit, kuponët e punëtorëve shkojnë te Magazina → Mall i marrë në dyqan. Ata të stafit të zyrës dhe të administratorëve shkojnë te Regjistri i arkës.",
 };
 export default dizionario;

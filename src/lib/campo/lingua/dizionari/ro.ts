@@ -85941,5 +85941,8 @@ const dizionario: Dizionario = {
   "Il contratto {numero} non è ancora firmato: completa condizioni e firma.": "Contractul {numero} nu este încă semnat: completează condițiile și semnătura.",
   "Il contratto {numero} è firmato: quando i lavori avanzano, prepara il SAL.": "Contractul {numero} este semnat: când lucrările avansează, pregătește SAL.",
   "Vai alla richiesta": "Mergi la cerere",
+  "Spese e ricevute": "Cheltuieli și bonuri",
+  "Caricamento spese…": "Se încarcă cheltuielile…",
+  "Dopo la conferma, gli scontrini degli operai vanno in Magazzino → Merce presa in negozio. Quelli di ufficio e amministratori vanno in Prima nota.": "După confirmare, bonurile muncitorilor ajung în Magazie → Marfă luată din magazin. Cele ale personalului de birou și ale administratorilor ajung în Registru de casă.",
 };
 export default dizionario;

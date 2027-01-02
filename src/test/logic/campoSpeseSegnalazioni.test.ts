@@ -12,7 +12,7 @@ describe("Spese dell'operaio (24/11/2026)", () => {
     expect(leggiImporto("80")).toBe(80);
     expect(leggiImporto("")).toBeNull();
     expect(leggiImporto("0")).toBeNull();
-    expect(leggiImporto("abc")).toBeNull();
+    for (const errato of ["abc", "-12", "9+2", "1,2,3", "2e3", "0,001"]) expect(leggiImporto(errato)).toBeNull();
   });
 
   it("la foto va nella cartella azienda/utente (quella che il bucket permette)", () => {
@@ -87,6 +87,7 @@ describe("Scontrino letto dall'AI: si scrive solo quello che ha senso", () => {
     expect(pulisciScontrino({ importo: 0, data: "2026-12-01", tipo: "benzina" }, "2026-11-24"))
       .toEqual({ importo: null, giorno: null, tipo: null, esercente: null });
     expect(pulisciScontrino({ data: "2024-01-01" }, "2026-11-24").giorno).toBeNull();
+    expect(pulisciScontrino({ data: "2026-02-31" }, "2026-11-24").giorno).toBeNull();
     expect(pulisciScontrino(null, "2026-11-24").importo).toBeNull();
   });
 });
