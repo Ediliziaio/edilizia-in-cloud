@@ -254,3 +254,16 @@ it("arrivando dal caricamento la proposta è già pronta, senza clic", async () 
   expect(await screen.findByText("Proposta: 1 articolo nuovo.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Conferma 1 consegna/ })).toBeInTheDocument();
 });
+
+// 30/11/2026 — L'articolo mancante lo rifiutava solo il database, dopo il clic su Conferma e con
+// lo stesso messaggio per qualunque riga: sembrava che la bolla non si potesse caricare.
+it("dice sulla riga che manca l’articolo, prima del clic su Conferma", async () => {
+  apri(ddt({ destinazione: "cantiere", order_id: "c1" }));
+  selezionaRiga();
+  await waitFor(() => expect(screen.getByText(/Scegli l’articolo della commessa/)).toBeInTheDocument());
+  // L'avviso dice dove intervenire, non blocca: l'ultima parola resta al database.
+  expect(screen.getByRole("checkbox", { name: /Ho controllato quantità/ })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "Crea nuovi articoli per le selezionate" }));
+  expect(screen.queryByText(/Scegli l’articolo della commessa/)).not.toBeInTheDocument();
+  expect(m.rpc).not.toHaveBeenCalled();
+});

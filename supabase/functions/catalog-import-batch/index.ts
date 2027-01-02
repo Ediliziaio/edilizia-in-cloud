@@ -355,6 +355,8 @@ async function importFamilies(
     const supplierName = str(r.supplier);
     // Costi e vendita in colonne distinte. Celle vuote = nessuna modifica.
     const dalFile: Record<string, unknown> = {
+      // Il codice del file va anche nella colonna del prodotto: prima restava solo fra i campi personalizzati.
+      codice: codice || null,
       descrizione: str(r.description),
       supplier_id: supplierName ? supplierMap.get(supplierName.toLowerCase()) ?? null : null,
       prezzo_base_vendita: num(r.list_price) ?? num(r.base_price),

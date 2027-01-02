@@ -1049,10 +1049,10 @@ const ROUTES = {
   "/funzionalita/ritenute-garanzia": {
     title: "Ritenute di Garanzia e Subappalto Edilizia",
     description:
-      "Gestione ritenute 0,5% L. 296/2006 e 4% INPS subappalto art. 17 ter D.P.R. 633/72. Scadenze svincolo controllate, DURC verificati, archivio documentale a norma.",
+      "Ritenute di garanzia dello 0,50% negli appalti pubblici: monitora importi trattenuti, scadenze di svincolo e documentazione DURC.",
     h1: "Ritenute di Garanzia per Imprese Edili",
     intro:
-      "Edilizia in Cloud gestisce le ritenute di garanzia 0,5% L. 296/2006 sui cantieri pubblici e la ritenuta 4% INPS sul subappalto art. 17 ter D.P.R. 633/72: scadenze svincolo controllate, DURC verificati prima dello svincolo, archivio documentale conforme CAD. Recupero medio 0,5% di valore cantiere mai svincolato per dimenticanza.",
+      "Tieni traccia delle ritenute, delle scadenze di svincolo e della documentazione DURC. Negli appalti pubblici, l’art. 11, comma 6, del D.Lgs. 36/2023 distingue la ritenuta dello 0,50% dalla trattenuta per l’importo dell’inadempienza contributiva accertata.",
     links: [
       { href: "/funzionalita", label: "Tutte le Funzionalità" },
       { href: "/funzionalita/gestione-subappalti", label: "Gestione Subappalti" },

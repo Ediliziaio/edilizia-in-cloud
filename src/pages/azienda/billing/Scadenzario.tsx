@@ -380,7 +380,8 @@ function ScadenzarioContenuto() {
   const escludiCoperti = useMemo(() => (tab === "scadute" && copertiQuery.data?.length ? copertiQuery.data : null), [tab, copertiQuery.data]);
   const [daChiudere, setDaChiudere] = useState<EffettoLetto | null>(null);
   const serverFilters: ScadenzarioFilters = useMemo(() => ({
-    includiSenzaData: !datePreset || tab === "senza_data",
+    // Un anno intero ha il preset vuoto ma un intervallo vero: le rate senza data non ne fanno parte.
+    includiSenzaData: !periodoRange || tab === "senza_data",
     soloSenzaData: tab === "senza_data",
     direction: tabDirection,
     status: tabStatus,
@@ -398,7 +399,7 @@ function ScadenzarioContenuto() {
     // L'anno del grafico viaggia coi totali: i dodici mesi arrivano insieme al
     // riepilogo, da una sola costruzione dello scadenzario (23/11/2026).
     annoGrafico: annoStriscia,
-  }), [tabDirection, tabStatus, serverDateRange, searchServer, tab, filterMetodo, filterFornitore, filterCommessa, filterAltri, datePreset, annoStriscia, escludiCoperti]);
+  }), [tabDirection, tabStatus, serverDateRange, searchServer, tab, filterMetodo, filterFornitore, filterCommessa, filterAltri, periodoRange, annoStriscia, escludiCoperti]);
 
   const { scadenze, isLoading, isFetching, isError, refetch, totalCount, totalPages, summary, mesiScadenze: mesiDalServer, isSummaryError, markPaid, create, cancel, cancelMany, update, annullaIncasso, togliPagamento, updateNotes } = useScadenzario(page, pageSize, serverFilters);
   const [daAnnullare, setDaAnnullare] = useState<Scadenza | null>(null);
@@ -530,8 +531,8 @@ function ScadenzarioContenuto() {
     // In arretrato i riquadri restano quelli del periodo di partenza: l'elenco cambia, i numeri no.
     dateFrom: (inArretrato ? ritornoPeriodo!.from : periodoRange?.from) ?? null,
     dateTo: (inArretrato ? ritornoPeriodo!.to : periodoRange?.to) ?? null,
-    includiSenzaData: !(inArretrato ? ritornoPeriodo!.preset : datePreset), annoGrafico: null,
-  }), [serverFilters, periodoRange, datePreset, inArretrato, ritornoPeriodo]);
+    includiSenzaData: !inArretrato && !periodoRange, annoGrafico: null,
+  }), [serverFilters, periodoRange, inArretrato, ritornoPeriodo]);
   // «Personalizzato» senza date è «tutto il tempo»: non si legge, i riquadri aspettano le date.
   const senzaDatePersonalizzato = !filtriRiepilogo.dateFrom && !filtriRiepilogo.dateTo && (inArretrato ? ritornoPeriodo!.preset : datePreset) === "custom";
   const riepilogoQuery = useRiepilogoPeriodo(companyId, filtriRiepilogo, !isLoading && !ricercaInAttesa && !dateInvertite && !senzaDatePersonalizzato, effettiAperti);

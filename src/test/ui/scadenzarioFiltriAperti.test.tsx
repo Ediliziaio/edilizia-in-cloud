@@ -7,7 +7,7 @@ import { AuthContext } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import Scadenzario from "@/pages/azienda/billing/Scadenzario";
 
-const state = vi.hoisted(() => ({ studio: false, fail: false, summaryFail: false, extraRows: false, senzaData: false, exportCompleto: false, exportCsv: vi.fn(), writes: vi.fn(), projectionErrors: vi.fn(), documento: "" }));
+const state = vi.hoisted(() => ({ studio: false, fail: false, summaryFail: false, extraRows: false, senzaData: false, exportCompleto: false, exportCsv: vi.fn(), writes: vi.fn(), projectionErrors: vi.fn(), filtriOr: vi.fn(), documento: "" }));
 vi.mock("@/components/charts/grafici/GraficoEntrateUscite", () => ({ GraficoEntrateUscite: (): null => null }));
 vi.mock("@/hooks/usePermissions", async (importa) => {
   const vero = await importa<typeof import("@/hooks/usePermissions")>();
@@ -58,7 +58,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
       neq: (k, v) => { rows = rows.filter(r => r[k as keyof typeof r] !== v); },
       in: (k, v) => { rows = rows.filter(r => (v as unknown[]).includes(r[k as keyof typeof r])); },
       is: (k, v) => { rows = rows.filter(r => r[k as keyof typeof r] === v); },
-      or: () => {}, abortSignal: () => {},
+      or: (v) => { state.filtriOr(String(v)); }, abortSignal: () => {},
       gte: () => {}, lte: () => {}, lt: () => {},
       ilike: (_, v) => { rows = rows.filter(r => r.description.toLowerCase().includes(String(v).slice(1, -1).toLowerCase())); },
       order: (campo) => {
@@ -277,6 +277,14 @@ it("rende visibili gli importi senza data anche con l'anno corrente e li esporta
   expect(state.exportCsv.mock.calls[0][0]).toEqual([expect.objectContaining({ lavorazione: "Commessa senza data", data: "" })]);
 });
 
+
+it("con un anno intero l'elenco non aggiunge le rate senza data: hanno la loro vista", async () => {
+  state.filtriOr.mockClear(); setup(`/?periodo=anno&anno=${new Date().getFullYear()}`);
+  await screen.findByText("Incasso aperto");
+  const conDate = state.filtriOr.mock.calls.map((c) => String(c[0])).filter((v) => v.includes("due_date.gte"));
+  expect(conDate.length).toBeGreaterThan(0);
+  expect(conDate.filter((v) => v.includes("due_date.is.null"))).toEqual([]);
+});
 
 it("dal pagamento apre la scheda completa della fattura ricevuta e torna allo stesso elenco", async()=>{
   state.documento="ricevuta";setup();fireEvent.click(await screen.findByRole("button",{name:"Apri 4"}));
