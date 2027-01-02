@@ -92,6 +92,7 @@ describe("computo editoriale completo", () => {
     expect(doc.output()).toContain("NP.13");
   });
   it.skipIf(!process.env.COMPUTO_SOURCE_JSON)("riproduce la bozza sorgente locale nelle tre versioni, segnalando i dati incompleti", async () => {
+    await mkdir("output/pdf", { recursive: true });
     const b = leggiBozzaComputo(await readFile(process.env.COMPUTO_SOURCE_JSON!, "utf8"));
     expect(b.voci.length).toBe(55);
     expect(b.voci.some(v => v.tariffa === "S.1.01.4.4")).toBe(true);

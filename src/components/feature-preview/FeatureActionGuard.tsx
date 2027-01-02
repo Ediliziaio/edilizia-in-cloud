@@ -107,7 +107,7 @@ export function FeatureActionGuard({
         })}
         {showIndicator && (
           <span
-            className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-background pointer-events-none animate-pulse"
+            className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-background pointer-events-none"
             aria-hidden="true"
           />
         )}

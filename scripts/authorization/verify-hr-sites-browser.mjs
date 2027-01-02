@@ -219,7 +219,7 @@ export async function verifyHrSitesBrowser(db, root) {
     check(
       "official HR page mounts the isolated sites surface",
       (await page
-        .getByRole("heading", { name: "Sedi e aree di timbratura" })
+        .getByLabel("Cerca sede", { exact: true })
         .count()) === 1,
     );
     check(
@@ -249,7 +249,7 @@ export async function verifyHrSitesBrowser(db, root) {
       .fill("Sede dal browser locale");
     await page.getByRole("button", { name: "Crea sede", exact: true }).click();
     await page
-      .getByRole("heading", { name: "Sede dal browser locale", exact: true })
+      .getByRole("button", { name: "Dettagli sede Sede dal browser locale", exact: true })
       .waitFor();
     check(
       "official save persisted one site in PostgreSQL",
