@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { integraSchermate } from "./integra-schermate.mjs";
 import { revisiona } from "./revisioni573.mjs";
-import { rivediFormazione } from "./testiFormazione.mjs";
+import { rivediFormazione, risposteBrevi } from "./testiFormazione.mjs";
 /**
  * Unisce le guide in un archivio che l'app scarica solo quando si apre il pannello.
  *
@@ -271,6 +271,15 @@ for (const { indice: i, dettaglio: d } of scelte) {
   if (testi.risposta) i.testo = [d.risposta, ...d.passi].join(" ").slice(0, 500);
 }
 integraSchermate(scelte);
+const mancanti = new Set(risposteBrevi.keys());
+for (const { indice: i, dettaglio: d } of scelte) {
+  if (!mancanti.delete(i.id)) continue;
+  const risposta = risposteBrevi.get(i.id);
+  if (!risposta.trim() || d.risposta) throw new Error(`Risposta vuota o già presente per ${i.id}`);
+  d.risposta = risposta;
+  i.testo = [risposta, ...d.passi].join(" ").slice(0, 500);
+}
+if (mancanti.size) throw new Error(`Guide mancanti per le risposte: ${[...mancanti].join(", ")}`);
 const indice = scelte.map(({ indice: i, dettaglio }, n) => {
   const blocco = Math.floor(n / PER_BLOCCO);
   (blocchi[blocco] ??= {})[i.id] = { ...dettaglio, correlate: dettaglio.correlate.filter(x => presenti.has(x)) };
