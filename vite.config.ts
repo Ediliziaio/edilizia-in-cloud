@@ -11,7 +11,7 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { VitePWA } from "vite-plugin-pwa";
 import Beasties from "beasties";
-import { minify as htmlMinify } from "html-minifier-terser";
+import { minify as htmlMinify } from "html-minifier";
 import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { join } from "node:path";
@@ -294,10 +294,8 @@ export default defineConfig(({ command, mode }) => {
                 minifyJS: true, // v8.6.127 — Minifica inline scripts (SW recovery, GA4, canonical). Vite non li tocca perché sono nell'HTML statico, non nei moduli ES. Terser li riduce ~40% (-3-5KB per file).
                 removeAttributeQuotes: false, // più sicuro, no problemi parsing
                 removeRedundantAttributes: true,
-                removeScriptTypeAttributes: false, // serve type="speculationrules"
-                removeStyleLinkTypeAttributes: true,
+                removeDefaultTypeAttributes: true, // conserva type="speculationrules"
                 sortAttributes: false,
-                sortClassName: false,
                 useShortDoctype: true,
                 preserveLineBreaks: false,
               });

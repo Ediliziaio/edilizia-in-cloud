@@ -12,18 +12,14 @@ describe("Meta lead forms ownership", () => {
     "utf8",
   );
 
-  // SUPERSEDED dal redesign "stile GHL" (commit c823ab174 + ce0fc49c1 "consolida card
-  // duplicate ... Meta, Google"): Meta è ora una card del hub integrazioni unificato.
-  // Premessa architetturale invertita di proposito — da riscrivere dall'owner.
-  it.skip("keeps Meta Lead Ads setup out of the generic integrations hub", () => {
-    expect(integrationsPage).not.toContain("MetaIntegrationWizard");
+  it("registers Meta once in the hub and refreshes the current company after setup", () => {
+    expect(integrationsPage.match(/meta: makeMetaWizardWrapper/g)).toHaveLength(1);
+    expect(integrationsPage).toMatch(/meta: makeMetaWizardWrapper\(metaIntegration,[^}]+refetchIntegrations\(\);\s*queryClient.invalidateQueries\(\{ queryKey: \["integrations", companyId\]/);
     expect(integrationsPage).not.toContain("integration-meta-stats");
-    expect(integrationsPage).not.toContain("Meta (Facebook & Instagram Lead Ads)");
     expect(integrationsPage).not.toContain("Lead Meta processati");
-    expect(integrationsPage).not.toContain("Configura Meta");
   });
 
-  it("makes lead-forms the single place for Meta setup and management", () => {
+  it("allows direct Meta setup and management from lead forms", () => {
     expect(leadFormsPage).toContain("MetaIntegrationWizard");
     expect(leadFormsPage).toContain("checkMetaCredentials");
     expect(leadFormsPage).toContain("setWizardOpen(true)");
