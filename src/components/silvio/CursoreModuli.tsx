@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -13,8 +13,13 @@ type Props = { guide?: ReactNode; testata?: HTMLElement | null };
 function CursoreAzienda({ guide, testata }: Props) {
   const p = usePermissions();
   const posizione = useLocation();
+  const [scelta, scegli] = useState<string>();
   if (p.isLoading || p.loadError || !silvioInternoAuthorization(p).apri) return null;
-  return <AssistenteVisivo testata={testata} navigazione={posizione.key} risorse={guide && <Suspense fallback={null}><RisorsePagina pagina={posizione.pathname} /></Suspense>} guide={guide} pagina={posizione.pathname} ricerca={posizione.search} avvio={posizione.state?.silvioPassi} disponibile />;
+  const risorse = guide && <Suspense fallback={<p>Carico le guide…</p>}>
+    <RisorsePagina pagina={posizione.pathname + posizione.search} scelta={scelta} scegli={scegli} />
+  </Suspense>;
+  if (scelta) return risorse;
+  return <AssistenteVisivo key={posizione.key} testata={testata} navigazione={posizione.key} risorse={risorse} guide={guide} pagina={posizione.pathname} ricerca={posizione.search} avvio={posizione.state?.silvioPassi} disponibile />;
 }
 
 export default function CursoreModuli({ guide, testata }: Props) {
@@ -22,6 +27,6 @@ export default function CursoreModuli({ guide, testata }: Props) {
   const { pathname, key, search } = useLocation();
   if (!user || !role || !areaAssistita(pathname)) return null;
   const identita = [user.id,role,effectiveCompany?.id,key,pathname].join("/");
-  if (pathname.split("/")[1] === "azienda") return effectiveCompany ? <CursoreAzienda testata={testata} guide={guide} key={identita} /> : null;
+  if (pathname.split("/")[1] === "azienda") return effectiveCompany ? <CursoreAzienda testata={testata} guide={guide} key={[user.id,role,effectiveCompany.id].join("/")} /> : null;
   return <AssistenteVisivo testata={testata} navigazione={key} key={identita} pagina={pathname} ricerca={search} disponibile />;
 }

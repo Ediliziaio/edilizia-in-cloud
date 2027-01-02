@@ -42,7 +42,8 @@ it("premendo il pulsante evidenziato la guida va avanti, dentro la finestra", as
     <AssistenteVisivo pagina="/azienda/ordini" ricerca="?tab=rapportini" disponibile />
   </>;
   const { rerender } = render(vista(false));
-  fireEvent.click(screen.getByText("Mostrami dove"));
+  fireEvent.click(screen.getByRole("button",{name:"Guida interattiva"}));
+  fireEvent.click(screen.getByText("Scrivere un rapportino"));
   fireEvent.click(screen.getByText("Scrivi rapportini"));
   rerender(vista(true));
   await act(async () => { vi.advanceTimersByTime(600); });

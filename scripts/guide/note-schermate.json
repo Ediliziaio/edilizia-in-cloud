@@ -1,0 +1,250 @@
+{
+  "131": {
+    "2": [
+      "4ef7e760fde08fb9",
+      "Qui parte il collegamento. Il calendario chiede l’autorizzazione nella propria pagina."
+    ]
+  },
+  "135": {
+    "1": [
+      "2f24d80dc464cab2",
+      "Da qui avvii la verifica. Il codice personale si legge sul tuo dispositivo."
+    ],
+    "2": [
+      "c7fdb6c64a4ac7b4",
+      "Qui trovi le impostazioni di sicurezza. I codici di riserva sono personali."
+    ]
+  },
+  "238": {
+    "11": [
+      "d8b43c379fbd7c3d",
+      "Nell’esempio il QR è disattivato. Per provarlo usa un codice attivo."
+    ]
+  },
+  "488": {
+    "2": [
+      "e234ecbdddfe7049",
+      "Le istruzioni per Gemini sono nel riquadro dei permessi."
+    ],
+    "3": [
+      "6bc86b73d7201640",
+      "Segui il percorso indicato nel riquadro e completa l’operazione in Gemini."
+    ],
+    "4": [
+      "e61106154f9d6e78",
+      "Il riepilogo spiega le differenze tra i livelli di accesso."
+    ]
+  },
+  "489": {
+    "2": [
+      "d18166ebe086b6a9",
+      "Copia il messaggio di prova e usalo nella chat di Gemini."
+    ]
+  },
+  "490": {
+    "2": [
+      "b31ca26a7df1ccb3",
+      "Nel riquadro trovi i livelli di accesso. Controlla l’azienda nella richiesta di consenso."
+    ]
+  },
+  "493": {
+    "2": [
+      "227cacbbf994b8b2",
+      "Al ritorno da Google, il pannello mostra le sedi disponibili."
+    ]
+  },
+  "497": {
+    "2": [
+      "03ef5baaea207b66",
+      "Dopo l’autorizzazione su Google, ritrovi qui gli account disponibili."
+    ]
+  },
+  "514": {
+    "1": [
+      "7eaaf6f3118840cb",
+      "Sul telefono segui la voce relativa ad Android o iPhone."
+    ],
+    "2": [
+      "24903bb747185413",
+      "Queste sono le istruzioni nel gestionale. Inquadra il codice della tua sessione."
+    ]
+  },
+  "515": {
+    "2": [
+      "57f1d50add1f8607",
+      "Usa il telefono associato al numero da ricollegare."
+    ]
+  },
+  "517": {
+    "0": [
+      "674d598725c13dc2",
+      "Annota il canale selezionato prima della modifica."
+    ],
+    "2": [
+      "9f4a6265106ec4af",
+      "Riapri il pannello e confronta la scelta con quella che hai salvato."
+    ]
+  },
+  "519": {
+    "2": [
+      "f7fe05e20a8ccd63",
+      "Prima di confermare verifica il numero sulla scheda di partenza."
+    ]
+  },
+  "521": {
+    "2": [
+      "a7610666bdbebdde",
+      "Dopo il consenso su Microsoft controlla che la casella risulti collegata."
+    ]
+  },
+  "894": {
+    "1": [
+      "342b9b23c6cd024e",
+      "Azzera la ricerca da questo campo."
+    ]
+  },
+  "1277": {
+    "1": [
+      "52913d5d8e9b827e",
+      "La freccia accanto al simbolo di WhatsApp apre la scelta del canale."
+    ]
+  },
+  "1714": {
+    "2": [
+      "b5572a4ba122a1d5",
+      "Qui puoi ricontrollare il recapito operativo."
+    ]
+  },
+  "1721": {
+    "2": [
+      "7258c46d820dbdfa",
+      "La scheda mostra la linea operativa da confrontare con la Regia."
+    ]
+  },
+  "guida-250": {
+    "1": [
+      "f21c3f946cd905c2",
+      "Qui controlli la risorsa. Le quote vanno confrontate con la fattura."
+    ]
+  },
+  "guida-254": {
+    "2": [
+      "a7e03be534e44e07",
+      "Qui puoi verificare le date. Per cambiare soltanto l’orario usa Programmazione."
+    ]
+  },
+  "guida-551": {
+    "2": [
+      "e1c4e1f41ede078a",
+      "Esempio di controllo delle ore dopo la dettatura."
+    ]
+  },
+  "VEN-1835": {
+    "20": [
+      "07f38fb36b4a53d8",
+      "Riparti dalla lista delle opportunità dopo il salvataggio."
+    ],
+    "21": [
+      "04c2ace3e96423a0",
+      "Usa lo stesso campo di ricerca mostrato all’inizio."
+    ],
+    "22": [
+      "47b3888f3a23dcaa",
+      "La scheda di partenza indica dove aprire la trattativa."
+    ],
+    "24": [
+      "97e11e9d0981e037",
+      "Qui trovi il riepilogo prima della conferma."
+    ],
+    "25": [
+      "07f38fb36b4a53d8",
+      "Dopo aver aggiornato la pagina torna all’elenco."
+    ],
+    "26": [
+      "5ce534ebcc09355e",
+      "Ripeti la ricerca iniziale per ritrovare la trattativa."
+    ],
+    "27": [
+      "7640682e5c7b76d2",
+      "Il valore visibile nell’esempio è quello della trattativa iniziale."
+    ]
+  },
+  "169": {
+    "2": [
+      "2c13f808b6dab976",
+      "Sotto «Per te», attiva l’interruttore a destra di «Commessa interna». Qui è ancora spento."
+    ]
+  },
+  "863": {
+    "1": [
+      "8ea679e25c46d213",
+      "Nell’esempio «Al» è vuoto e «Esporta documenti fiscali» è disattivato. Per completare novembre inserisci 30/11/2026."
+    ]
+  },
+  "1307": {
+    "0": [
+      "86133b561f256b2f",
+      "La ricerca è sotto il riepilogo, a sinistra dei filtri. Attendi che l’elenco si aggiorni prima di creare una commessa."
+    ]
+  },
+  "comm-nuova": {
+    "3": [
+      "7f623f30fc9c4cb2",
+      "Qui la ricerca ha trovato tre persone. Confronta i recapiti prima di usare il «+» a destra."
+    ]
+  },
+  "acc-ditta-non-riconosciuta": {
+    "0": [
+      "6c9b663040d7cfc5",
+      "Se il nome sotto il logo è abbreviato, apri il selettore per leggerlo per intero."
+    ],
+    "2": [
+      "9d8eb34b50ff4acf",
+      "Nel menu «Cambia azienda» la spunta indica quella attiva. Per passare a un’altra, selezionala sotto «Altre aziende»."
+    ]
+  },
+  "cli-doppio-con-fatture": {
+    "1": [
+      "7126a18beeedf958",
+      "Nella cronologia centrale trovi tre fatture. A destra, sotto «Commesse», leggi il codice DEMO2-0118. Ripeti il controllo sull’altra scheda."
+    ],
+    "4": [
+      "941cf8a323fa8aa6",
+      "Ora a destra compaiono due commesse. Apri quella spostata e controlla il cliente. La presenza di entrambe qui non conferma il trasferimento delle fatture."
+    ]
+  },
+  "fatt-invio-bloccato": {
+    "0": [
+      "b19fd746638730f0",
+      "La ricerca è sotto i mesi. Se trovi più righe per lo stesso cliente, confronta numero e data prima di leggere la colonna «SDI»."
+    ]
+  },
+  "VEN-contatto-in-cliente": {
+    "2": [
+      "87cab8eb8c27095e",
+      "Scorri fino a «Crea cliente», in basso a destra. Prima di confermare leggi l’avviso sul portale clienti in cima al modulo."
+    ]
+  },
+  "cli-nuovo": {
+    "4": [
+      "61e1368219908e35",
+      "Scegli «Azienda». Il numero in grigio sotto «Partita IVA» è solo un esempio."
+    ],
+    "5": [
+      "fd108bd2e05f2b71",
+      "Nel riquadro aperto trovi «PEC» a sinistra e «Codice destinatario (SDI)» a destra."
+    ]
+  },
+  "fatt-cliente-nuovo": {
+    "2": [
+      "5515858d53a3048e",
+      "In alto a sinistra, sotto «Cliente / Committente», cerca per nome, partita IVA o codice fiscale prima di usare «Nuovo cliente»."
+    ]
+  },
+  "guida-537": {
+    "0": [
+      "570da74b30b69afc",
+      "In «Panoramica» confronta il codice in alto e il cliente in «Dati della commessa». Questa vista non mostra i permessi del portale. Verificali e apri ogni allegato prima di condividerlo."
+    ]
+  }
+}
