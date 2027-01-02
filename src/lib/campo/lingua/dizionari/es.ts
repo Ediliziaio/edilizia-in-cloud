@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Verifica chiusura": "Verificar cierre",
+  "Apri ogni voce e inserisci 0 solo se non restano spese.": "Abre cada partida e introduce 0 solo si no quedan gastos.",
+  "Nessuna anomalia rilevata": "No se detectaron anomalías",
   "Verifica il collegamento al profilo attivo in Personale e HR per {nomi}.": "Comprueba la vinculación al perfil activo en Personal y RR. HH. de {nomi}.",
   "Media prevista": "Media prevista",
   "Tariffa oraria": "Tarifa por hora",

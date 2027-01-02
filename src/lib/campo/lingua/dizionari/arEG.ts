@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Verifica chiusura": "التحقق من الإغلاق",
+  "Apri ogni voce e inserisci 0 solo se non restano spese.": "افتح كل بند وأدخل 0 فقط إذا لم تتبق مصاريف.",
+  "Nessuna anomalia rilevata": "لم يتم رصد أي خلل",
   "Verifica il collegamento al profilo attivo in Personale e HR per {nomi}.": "راجع الربط بالملف النشط في الموارد البشرية لـ {nomi}.",
   "Media prevista": "المتوسط المتوقع",
   "Tariffa oraria": "الأجر بالساعة",

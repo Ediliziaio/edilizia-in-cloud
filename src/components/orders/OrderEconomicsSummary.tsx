@@ -75,6 +75,7 @@ interface OrderEconomicsSummaryProps {
   salConfermato?: number | null;
   /** Chiusa, senza SAL e fatturata per intero: il ricavo di oggi è il contratto. */
   fatturataPerIntero?: boolean;
+  fattureVerificate?: boolean;
   /** La trattenuta della banca sui bonifici per i bonus: costo senza fattura, solo qui. */
   trattenuta?: TrattenutaConto | null;
   orderId: string;
@@ -113,6 +114,7 @@ export function OrderEconomicsSummary({
   quoteId,
   salConfermato: salDocumentato = null,
   fatturataPerIntero = false,
+  fattureVerificate,
   trattenuta = null,
   orderId,
   totalAmount,
@@ -626,6 +628,20 @@ export function OrderEconomicsSummary({
             <p role="alert">{t("Previsione sospesa. Verifica gli ordini e gli importi dei subappalti.")}</p>
           : quadroPagamenti.isLoading || impegniOda.isLoading ? <Skeleton className="h-24" /> :
           <PrevisioneFineLavori suPrevisione={suPrevisione} aperturaConto={aperturaConto} lavoriTerminati={lavoriTerminati} indicatori={permessi.canViewOrderAmounts && permessi.canViewCosts ? indicatori : undefined} key={aperturaConto?.chiave ?? orderId} quotaMensile={mensileSimulazione} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
+            verifica={previsto.fonti && previsto.riconciliaPaghe && dettaglioPersonale && permessi.isAdmin &&
+              permessi.canViewOrderAmounts && permessi.canViewCosts && quality.canShowMargin &&
+              !previsto.isError && !previsto.isLoading ? {
+                ordine: orderId, piano: previsto, merce: merceNonLetta ? undefined : daFatturare,
+                mesi: storico?.mesi ?? null, registrati: registrati ?? null, sal: salConfermato ?? null,
+                anomalie: [
+                  ...quality.issues.filter(i=>i.code!=="labor_without_budget").map(i=>i.label),
+                  ...(fattureVerificate===false || cassaIncerta ? [t("Fatture emesse")+" · "+t("Da verificare")] : []),
+                  ...(materialiPianificati>0 && actual.purchases+actual.warehouseMaterials<=0 ? [t("Verifica materiali")] : []),
+                  ...(vehicleCosts.vehiclesWithoutCost>0 ? [t("Noleggi e mezzi")+" · "+t("Da verificare")] : []),
+                  ...(actual.pendingMileageReimbursementsCount>0 ? [t("{n} rimborsi km da approvare",{n:actual.pendingMileageReimbursementsCount})] : []),
+                  ...(controlloPersonale ? [controlloPersonale] : []),
+                ],
+              } : undefined}
             riepilogoAcquisti={permessi.canViewCosts && permessi.canViewWarehouse && impegniOda.data && (
               <RiepilogoAcquisti orderId={orderId} netto={actual.purchases}
                 registrato={impegniOda.data.registrato} impegno={impegniOda.data.impegno} />

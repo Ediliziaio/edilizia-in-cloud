@@ -1,3 +1,4 @@
+import { VerificaRisultato, type FontiRisultato } from "./VerificaRisultato";
 import { ComposizioneConto } from "./ComposizioneConto";
 import { GraficoRisultato } from "./GraficoRisultato";
 import { SintesiCommessa } from "./SintesiCommessa";
@@ -102,6 +103,7 @@ export interface PrevisioneFineLavoriProps {
   /** Riceve la previsione mostrata, senza il ritardo simulato: è quella che va nel documento. */
   suPrevisione?: (p: PrevisioneAFinire | null) => void;
   indicatori?: IndicatoriCommessa;
+  verifica?: FontiRisultato;
   quotaMensile?: number | null;
   /** Il ricavo maturato è una stima sull'avanzamento, non un SAL confermato. */
   maturatoStimato: boolean;
@@ -200,6 +202,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     return { previsione, approssimate, daStampare: impatto === 0 ? previsione : con(0) };
   }, [props.righe, props.ricavi, props.struttura, props.lavoriTerminati, props.impegniOda, props.subappaltiDaMaturare, stime, impatto]);
   const p = previsione;
+  const [analisi, impostaAnalisi] = useState(false);
   const { suPrevisione } = props;
   useEffect(() => {
     suPrevisione?.(daStampare);
@@ -513,6 +516,15 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
       {props.indicatori && props.mostraMargini && <div className="mt-2 space-y-1 empty:hidden">{avvisiMargine}
         {props.indicatori.consegneAperte && <button type="button" className="flex items-center gap-1 text-xs font-medium text-orange-800 underline-offset-2 hover:underline dark:text-orange-300" onClick={() => apriRiga("totale-costi")}>
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{t("Verifica consegne e fatture")}</button>}
+      </div>}
+      {props.mostraMargini && props.verifica && <div className="mt-2">
+        <button type="button" className="inline-flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-xs font-medium text-primary hover:bg-muted"
+          aria-expanded={analisi} onClick={()=>impostaAnalisi(!analisi)}>
+          <span aria-hidden="true">{analisi ? "−" : "+"}</span>
+          {props.lavoriTerminati ? t("Verifica chiusura") : t("Verifica SAL e costi")} · {t("Margine dopo struttura")}
+        </button>
+        {analisi && <VerificaRisultato key={props.verifica.ordine} fonti={props.verifica} p={p}
+          chiusa={!!props.lavoriTerminati} apri={apriRiga} bozze={!salvate.isSuccess || Object.keys(bozze).length>0 || ritardo>0}/>}
       </div>}
       {props.mostraMargini && avvolgi(
         <div className={cn("ce-sintesi rounded-xl border px-3 py-3 md:px-4", props.indicatori ? "mt-2" : "mt-3")}>
