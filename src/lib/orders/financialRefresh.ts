@@ -122,7 +122,7 @@ export function refreshPurchasingQueries(client: QueryClient, broadcast = true) 
   if (broadcast) avvisaSchede(client, 'purchasing');
 }
 export function isFinancialQuery(key: readonly unknown[]) {
-  return (typeof key[0] === 'string' && prefixes.has(key[0])) || isPurchasingQuery(key);
+  return (typeof key[0] === 'string' && (prefixes.has(key[0]) || expenseReaders.has(key[0]))) || isPurchasingQuery(key);
 }
 export function refreshFinancialQueries(client: QueryClient, broadcast = true) {
   refreshReaders(client, isFinancialQuery, !broadcast);

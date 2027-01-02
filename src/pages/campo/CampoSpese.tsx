@@ -1,3 +1,4 @@
+import { sincronizzazioneSpese } from "@/lib/costi/sincronizzazioneSpese";
 import { refreshExpenseQueries } from "@/lib/orders/financialRefresh";
 /**
  * Le mie spese (24/11/2026, richiesta del founder): carburante, pedaggio, parcheggio…
@@ -87,11 +88,12 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
   const cantiereScelto = cantieri.some(c => c.id === orderId) ? orderId : "";
 
   const elenco = useQuery({
-    queryKey: ["campo-mie-spese", user?.id],
-    enabled: !!user?.id,
+    ...sincronizzazioneSpese,
+    queryKey: ["campo-mie-spese", user?.id, companyId],
+    enabled: !!user?.id && !!companyId,
     queryFn: async (): Promise<Spesa[]> => {
       const { data, error } = await supabase.from("campo_spese").select(COLONNE_SPESA)
-        .eq("user_id", user!.id).order("giorno", { ascending: false }).order("created_at", { ascending: false }).limit(60);
+        .eq("company_id", companyId!).eq("user_id", user!.id).order("giorno", { ascending: false }).order("created_at", { ascending: false }).limit(60);
       if (error) throw error;
       return (data ?? []) as unknown as Spesa[];
     },

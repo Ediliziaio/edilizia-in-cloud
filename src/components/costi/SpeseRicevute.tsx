@@ -1,3 +1,4 @@
+import { sincronizzazioneSpese } from "@/lib/costi/sincronizzazioneSpese";
 import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { KpiMobili } from "@/components/mobile/FiltriMobile";
@@ -85,6 +86,7 @@ export default function SpeseRicevute({
         .range(da, a),
     );
   const elenco = useQuery({
+    ...sincronizzazioneSpese,
     queryKey: ["spese-ricevute", company, dal, user?.id],
     queryFn: () => carica(dal, al),
   });
