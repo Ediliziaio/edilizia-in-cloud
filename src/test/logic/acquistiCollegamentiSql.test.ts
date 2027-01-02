@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { numeroDocumento } from "../../../shared/acquisti/normalizza.ts";
 import { ddtNelleDescrizioni, leggiRiferimentiFattura } from "../../../shared/acquisti/riferimentiFattura.ts";
+import { dataBolla } from "../../../shared/acquisti/dataBolla.ts";
 
 const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
 const [AZ, ALTRA, FORN, FORN2, UTENTE] = [1, 2, 3, 4, 5].map(id);
@@ -70,7 +71,7 @@ beforeAll(async () => {
       update fatture_ricevute set purchase_order_id = (p_quote->0->>'purchase_order_id')::uuid, aggancio_oda_manuale = true where id = p_fattura_id
       returning jsonb_build_object('ordini', jsonb_array_length(p_quote)) $$;
     create table fattura_ricevuta_mezzi(id uuid primary key default gen_random_uuid(), company_id uuid, fattura_ricevuta_id uuid, mezzo_id uuid, importo numeric, origine text, created_by uuid, unique(fattura_ricevuta_id, mezzo_id));
-    create table ddt_ricezione(id uuid primary key default gen_random_uuid(), company_id uuid, supplier_id uuid, numero_ddt text, data_ricezione date);
+    create table ddt_ricezione(id uuid primary key default gen_random_uuid(), company_id uuid, supplier_id uuid, numero_ddt text, data_ricezione date, ai_lettura jsonb);
     create table fattura_ddt(id uuid primary key default gen_random_uuid(), company_id uuid, fattura_ricevuta_id uuid, numero_ddt text, data_ddt date, ddt_ricezione_id uuid, origine text, created_by uuid, created_at timestamptz default clock_timestamp());
     create table orders(id uuid primary key, company_id uuid, deleted_at timestamptz);
     create table company_governance_settings(company_id uuid primary key);
@@ -91,6 +92,8 @@ beforeAll(async () => {
   await db.exec(readFileSync("supabase/migrations/20290404260000_acquisti_tipi_tesoreria.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20290404270000_acquisti_misura_collegamenti.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20290404290000_acquisti_ddt_nelle_descrizioni.sql", "utf8"));
+  // La data di una bolla: documento se il foglio la dice, altrimenti giorno di registrazione (30/11/2026).
+  await db.exec(readFileSync("supabase/migrations/20290715100000_ddt_data_documento.sql", "utf8"));
   // Il trigger di produzione su cui la migrazione 300000 cambia la funzione.
   await db.exec(`create function aggancia_fattura_a_oda() returns trigger language plpgsql as $$ begin return new; end $$;
     create trigger trg_fatture_ricevute_aggancia_oda before insert or update of cedente_piva, cedente_cf, totale_documento, imponibile_totale, tipo_documento
@@ -738,5 +741,32 @@ describe("lavoro da fare (migrazione 20290404307000)", () => {
     expect(r).toEqual({ proposte: 1, da_ricontrollare: 0, fornitori_senza_tipo: 1, fatture_senza_fornitore: 2, fatture_senza_identificativo: 1 });
     await db.exec(`select set_config('test.role','authenticated',false), set_config('test.user','${UTENTE}',false), set_config('test.company','${ALTRA}',false)`);
     await expect(db.query(`select acquisti_da_fare($1)`, [AZ])).rejects.toThrow(/permesso/);
+  });
+});
+
+// 30/11/2026 — La data di una bolla si confronta con quella scritta in fattura, e le due strade
+// (il client quando si collega a mano, il database quando cerca i candidati) devono dire la stessa
+// cosa. `dataBolla` in TS e `public.ddt_data_documento` in SQL sono gemelle: qui si prova che lo
+// restino, sulle stesse date.
+describe("la data di una bolla: TS e SQL dicono la stessa cosa", () => {
+  const casi: Array<[unknown, string | null]> = [
+    [{ intestazione: { data_ddt: "2026-11-04" } }, "2026-11-27"],
+    [{ intestazione: { data_ddt: "04/11/2026" } }, "2026-11-27"],
+    [{ intestazione: { data_ddt: "4-11-26" } }, "2026-11-27"],
+    [{ intestazione: { data_ddt: "" } }, "2026-11-27"],
+    [{ intestazione: { data_ddt: "n.d." } }, "2026-11-27"],
+    [{ intestazione: { data_ddt: "2026-13-45" } }, "2026-11-27"],
+    [{ intestazione: {} }, "2026-11-27"],
+    [{}, "2026-11-27"],
+    [null, "2026-11-27"],
+    [{ intestazione: { data_ddt: "2026-11-04" } }, null],
+    [null, null],
+  ];
+  it.each(casi)("lettura %j, registrata %s", async (ai, ricezione) => {
+    const sql = (await db.query<{ d: string | null }>(
+      `select to_char(ddt_data_documento($1::jsonb, $2::date), 'YYYY-MM-DD') d`,
+      [ai === null ? null : JSON.stringify(ai), ricezione],
+    )).rows[0].d;
+    expect(sql).toBe(dataBolla({ data_ricezione: ricezione, ai_lettura: ai }));
   });
 });

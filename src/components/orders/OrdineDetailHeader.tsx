@@ -41,7 +41,6 @@ export function DatiCommessaTelefono({ orderCode, nomeCliente, referente, orderT
     <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1 text-xs text-muted-foreground">
       <span className="font-mono font-semibold">{orderCode}</span>
       {orderType === "appaltatore_lavoro" && <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 font-semibold text-orange-800 dark:bg-orange-500/15 dark:text-orange-300"><HardHat className="h-3 w-3" aria-hidden="true" />{t("Lavoro per appaltatore")}</span>}
-      <span dir="auto" className="min-w-0 break-words font-medium text-foreground">{nomeCliente}</span>
       {referente?.trim() && referente.trim() !== nomeCliente.trim() && <span>{t("Referente: {nome}", { nome: referente })}</span>}
       {!Number.isNaN(creata.getTime()) && <span>{format(creata, "dd MMM yyyy", { locale: dateFnsCampo() })}</span>}
     </p>
@@ -71,7 +70,10 @@ export function OrdineDetailHeader({
     <header className="commessa-detail-header pb-1">
       <TestataScheda titolo={<span dir="auto">{descrizione || t("Commessa senza descrizione")}</span>} icona={ClipboardList} azioni={azioniTelefono}
         nuovo={onNuovaAttivita ? { etichetta: t("Nuova attività"), onClick: onNuovaAttivita } : canEdit ? { etichetta: t("Modifica commessa"), icona: Pencil, onClick: onModifica } : undefined} />
-      {indirizzo}
+      <div className="mt-2 flex flex-wrap items-start gap-x-3 min-[440px]:items-center px-1 text-[13px]">
+        <span dir="auto" className="min-w-0 break-words font-semibold">{nomeCliente}</span>
+        {indirizzo && <div className="min-w-0 flex-[1_1_12rem]">{indirizzo}</div>}
+      </div>
     </header>
   );
   return (
@@ -97,25 +99,19 @@ export function OrdineDetailHeader({
       </div>
       {/* Title row */}
       <div className="commessa-heading-row">
-        <div className="commessa-heading-copy flex flex-wrap items-start gap-x-5 gap-y-2 min-w-0">
-          <div className="flex min-w-0 max-w-full items-start gap-3">
-            <div className="commessa-heading-icon hidden sm:flex">
-              <ClipboardList className="h-4 w-4 sm:h-5 sm:w-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h1 dir="auto" className="commessa-heading-title">
-                {descrizione || t("Commessa senza descrizione")}
-              </h1>
-              <div className="mt-0.5 flex items-center gap-2">
-                <p className="min-w-0 flex-1 break-words text-xs text-slate-500 sm:text-sm">
-                  <span>{(() => { try { return format(new Date(dataCreazione), "dd MMM yyyy", { locale: dateFnsCampo() }); } catch { return "—"; } })()} · </span>
-                  <span dir="auto" className="font-medium text-slate-700">{nomeCliente}</span>
-                </p>
-              </div>
-              {referente?.trim() && referente.trim() !== nomeCliente.trim() && <p className="mt-1 text-xs text-slate-500">{t("Referente: {nome}", { nome: referente })}</p>}
-            </div>
-          </div>
-          {indirizzo && <div className="min-w-0 max-w-full md:border-s md:ps-4">{indirizzo}</div>}
+        <div className="commessa-heading-icon flex">
+          <ClipboardList className="h-5 w-5" />
+        </div>
+        <h1 dir="auto" className="commessa-heading-title self-center">
+          {descrizione || t("Commessa senza descrizione")}
+        </h1>
+        <div className="commessa-heading-details flex min-w-0 flex-wrap items-center gap-x-3 text-[13px]">
+          <p className="min-w-0 break-words text-muted-foreground">
+            <span>{(() => { try { return format(new Date(dataCreazione), "dd MMM yyyy", { locale: dateFnsCampo() }); } catch { return "—"; } })()} · </span>
+            <span dir="auto" className="font-medium text-foreground">{nomeCliente}</span>
+          </p>
+          {indirizzo && <div className="min-w-0 flex-[1_1_15rem]">{indirizzo}</div>}
+          {referente?.trim() && referente.trim() !== nomeCliente.trim() && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{t("Referente: {nome}", { nome: referente })}</p>}
         </div>
         <div className="commessa-page-actions">
           {completezza}
