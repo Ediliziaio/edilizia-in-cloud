@@ -83,7 +83,7 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
   }, [condivisa]);
   const importo = leggiImporto(importoTesto);
   const spostamento = leggiSpostamentoSpesa(minuti, km);
-  const cantiereScelto = orderId || (cantieri.length === 1 ? cantieri[0].id : "");
+  const cantiereScelto = cantieri.some(c => c.id === orderId) ? orderId : "";
 
   const elenco = useQuery({
     queryKey: ["campo-mie-spese", user?.id],
@@ -167,7 +167,7 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
     <div className="mx-auto max-w-3xl space-y-3">
       <div>
         <h1 className="text-lg font-bold tracking-tight">{t("Le mie spese")}</h1>
-        <p className="mt-0.5 text-xs text-muted-foreground">{t("Scatta o scegli una foto. L’ufficio riceverà la richiesta in Personale → Ferie, permessi e spese.")}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{t("Scatta o scegli una foto. L’ufficio riceverà la richiesta in Costi → Spese e ricevute.")}</p>
       </div>
 
       <section className={cn(RIQUADRO, "space-y-3")} aria-label={t("Nuova spesa")}>
@@ -216,15 +216,14 @@ export default function CampoSpese({ condivisa }: { condivisa?: File }) {
           ))}
         </div>
 
-        {cantieri.length > 0 && <p className="break-words text-sm font-semibold">{t("Per quale cantiere")} · {cantieri.find(c => c.id === cantiereScelto)?.codice || t("Nessun cantiere indicato")}</p>}
-        {cantieri.length > 1 && (
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Per quale cantiere")}>
+        <p className="text-sm font-semibold">{t("Dove va la spesa?")}</p>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Per quale cantiere")}>
+            <button type="button" aria-pressed={!cantiereScelto} onClick={() => setOrderId("")} className={cn(PILL, !cantiereScelto ? PILL_ON : "bg-background")}>{t("Spese generali")}</button>
             {cantieri.map(c => (
               <button key={c.id} type="button" aria-pressed={orderId === c.id} onClick={() => setOrderId(orderId === c.id ? "" : c.id)}
                 className={cn(PILL, "max-w-full truncate", orderId === c.id ? PILL_ON : "bg-background")}>{c.codice}</button>
             ))}
-          </div>
-        )}
+        </div>
 
         <details className="rounded-xl border px-3 py-2">
           <summary className="cursor-pointer text-sm font-semibold">{t("Dati dello spostamento (facoltativi)")}</summary>

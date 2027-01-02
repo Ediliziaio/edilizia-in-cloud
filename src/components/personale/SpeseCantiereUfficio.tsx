@@ -5,6 +5,7 @@
  * Approvata, la spesa diventa da sola un costo (sul cantiere, se c'è) e, se l'ha pagata l'operaio, una voce
  * della sua nota spese del mese in Tesoreria: il rimborso si fa lì, col movimento della banca (24/11/2026).
  */
+import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useState } from "react";
 import { useMutation, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -71,6 +72,8 @@ export function SpeseCantiereUfficio() {
         ? (v.s.pagata_con === "soldi_miei" ? "Approvata: costo registrato e voce aggiunta alla nota spese del mese" : "Approvata: costo registrato")
         : v.stato === "rimborsata" ? "Segnata come rimborsata" : "Spesa non approvata");
       void qc.invalidateQueries({ queryKey: ["ufficio-spese-cantiere", savedCompanyId] });
+      if (v.stato === "approvata") refreshFinancialQueries(qc);
+      void qc.invalidateQueries({ queryKey: ["campo-mie-spese"] });
     },
     onError: (error, { s }) => {
       toast.error(error.message);
@@ -93,9 +96,9 @@ export function SpeseCantiereUfficio() {
       <CardContent className="space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="flex items-center gap-2 font-semibold"><Receipt className="size-4" aria-hidden="true" />Spese dal cantiere</h3>
+            <h3 className="flex items-center gap-2 font-semibold"><Receipt className="size-4" aria-hidden="true" />Spese del personale</h3>
             <p className="text-xs text-muted-foreground">
-              Qui arrivano gli scontrini da Le mie spese. Dopo l’approvazione la spesa diventa un costo.
+              Qui arrivano gli scontrini del personale e gli anticipi. Dopo l’approvazione la spesa diventa un costo.
               Se ha anticipato il dipendente, il rimborso si gestisce in Tesoreria → Note spese.
             </p>
           </div>
@@ -121,7 +124,7 @@ export function SpeseCantiereUfficio() {
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {format(new Date(`${s.giorno}T12:00:00`), "d MMM yyyy", { locale: it })}
-                    {s.cantiere ? ` · ${s.cantiere}` : ""}
+                    {s.cantiere ? ` · ${s.cantiere}` : s.order_id ? " · Commessa" : " · Spese generali"}
                     {s.pagata_con === "carta_aziendale" ? " · carta aziendale" : " · pagata dall'operaio"}
                     {s.descrizione ? ` · ${s.descrizione}` : ""}
                   </p>

@@ -3,11 +3,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CampoSpese from "@/pages/campo/CampoSpese";
 
-const mocks = vi.hoisted(() => ({ from: vi.fn(), insert: vi.fn(), enqueue: vi.fn(), offline: false, success: vi.fn(), error: vi.fn() }));
+const mocks = vi.hoisted(() => ({ from: vi.fn(), insert: vi.fn(), enqueue: vi.fn(), unico: false, offline: false, success: vi.fn(), error: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mocks.from, storage: { from: mocks.from } } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "operaio" }, profile: { company_id: "c" } }) }));
 vi.mock("@/hooks/campo/useCampoAssignments", () => ({
-  useCampoAssignments: () => ({ data: [{ order: { id: "a", order_code: "Cantiere A" } }, { order: { id: "b", order_code: "Cantiere B" } }] }),
+  useCampoAssignments: () => ({ data: [{ order: { id: "a", order_code: "Cantiere A" } }, { order: { id: "b", order_code: "Cantiere B" } }].slice(0, mocks.unico ? 1 : 2) }),
 }));
 vi.mock("@/lib/campo/timbra", () => ({ senzaRete: () => mocks.offline }));
 vi.mock("@/lib/campo/sync-queue", () => ({ syncQueue: { enqueue: mocks.enqueue } }));
@@ -23,6 +23,7 @@ const submit = () => fireEvent.click(screen.getByRole("button", { name: /Invia .
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.unico = false;
   mocks.offline = false;
   const list = { eq: vi.fn(), order: vi.fn(), limit: vi.fn().mockResolvedValue({ data: [], error: null }) };
   list.eq.mockReturnValue(list);
@@ -92,4 +93,17 @@ it("non rimuove la foto se nel frattempo l'ufficio ha approvato la spesa", async
     expect(chain.maybeSingle).toHaveBeenCalledOnce();
     expect(remove).not.toHaveBeenCalled();
   } finally { conferma.mockRestore(); }
+});
+
+it("un solo cantiere assegnato non assorbe una spesa generale", async () => {
+  mocks.unico = true;
+  mocks.insert.mockResolvedValueOnce({ error: null });
+  show();
+  expect(screen.getByRole("button", { name: "Spese generali" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "Cantiere A" })).toHaveAttribute("aria-pressed", "false");
+  fireEvent.change(screen.getByLabelText("Importo"), { target: { value: "12,50" } });
+  fireEvent.click(screen.getByRole("button", { name: "Pasto" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Con i miei soldi" }));
+  submit();
+  await waitFor(() => expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({order_id:null, importo:12.5})));
 });

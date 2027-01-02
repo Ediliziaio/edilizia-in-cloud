@@ -28,14 +28,15 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import {proiezioneStipendi} from "@/lib/authorization/consultazioniAccess";
 import {usePermissions} from "@/hooks/usePermissions";
 import {useAuth} from "@/contexts/AuthContext";
+const SpeseRicevute=lazy(()=>import("@/components/costi/SpeseRicevute"));
 const RipartoStruttura=lazy(()=>import("@/components/costi/RipartoStruttura"));
 const VerificaCosti=lazy(()=>import("@/components/costi/VerificaCosti"));
-const VALID_TABS = ["verifica","struttura","panoramica", "personale", "spese-fisse", "spese-variabili", "pianificazione", "utenze"] as const;
+const VALID_TABS = ["ricevute","verifica","struttura","panoramica", "personale", "spese-fisse", "spese-variabili", "pianificazione", "utenze"] as const;
 type CostsTab = (typeof VALID_TABS)[number];
 // Su mobile sono disponibili anche le simulazioni della struttura.
 // 15/11/2026: le linguette nascoste sotto i 768 px (max-md), come useIsMobile: con max-sm
 // tra 640 e 767 px si vedevano, ma un clic riportava alla panoramica.
-const TABS_MOBILE: CostsTab[] = ["verifica","struttura","panoramica", "spese-fisse", "spese-variabili"];
+const TABS_MOBILE: CostsTab[] = ["ricevute","verifica","struttura","panoramica", "spese-fisse", "spese-variabili"];
 
 export default function CompanyCosts() {
   const t = useT();
@@ -89,6 +90,7 @@ export default function CompanyCosts() {
 
   const voci = [
     { id: "panoramica", label: t("Panoramica"), icon: PieChart },
+    { id: "ricevute", label: t("Spese e ricevute"), shortLabel: isMobile ? t("Ricevute") : undefined, icon: ReceiptText },
     { id: "verifica", label: t("Verifica"), icon: ListChecks },
     ...(puoRipartire ? [{ id: "struttura", label: t("Struttura"), icon: Building2 }] : []),
     ...(puoVederePersonale ? [{ id: "personale", label: t("Personale"), icon: HardHat }] : []),
@@ -104,6 +106,11 @@ export default function CompanyCosts() {
       icona={TrendingDown}
       schede={{ label: t("Costi Aziendali"), voci, scelta: activeTab, onCambia: handleTabChange, fitta: true }}
     >
+        <TabsContent value="ricevute" className="mt-0">
+          {company && p.canViewCosts && <Suspense fallback={<p role="status">{t("Caricamento spese…")}</p>}>
+            <SpeseRicevute key={company} company={company} month={month} onMonth={setMonth}/>
+          </Suspense>}
+        </TabsContent>
         <TabsContent value="verifica" className="mt-0 space-y-3">
           {company && p.canViewCosts && <Suspense fallback={<p role="status">Carico la verifica…</p>}><VerificaCosti key={company} company={company} month={month} onMonth={setMonth}/></Suspense>}
         </TabsContent>
