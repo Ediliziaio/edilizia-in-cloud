@@ -206,5 +206,15 @@ export function recuperoVista(pagina: string, radice: HTMLElement) {
   const percorso = pagina.replace(/\/$/, "");
   const caso = casi.find(([url]) => url.test(percorso));
   if (!caso) return;
-  if (caso[1].test(radice.innerText)) return caso[2];
+  if (!caso[1].test(radice.innerText ?? "")) return;
+  // Individua la frase sullo schermo per tenere il pannello fuori dall’avviso.
+  const nodi = radice.ownerDocument.createTreeWalker(radice, NodeFilter.SHOW_TEXT);
+  for (let nodo = nodi.nextNode(); nodo; nodo = nodi.nextNode()) {
+    const el = nodo.parentElement;
+    if (!el || el === radice || !caso[1].test(nodo.nodeValue ?? "")) continue;
+    if (el.closest("a,button,table,nav,aside,footer,[data-silvio-ui],[data-private],[data-sensitive]")) continue;
+    if (el.querySelector("input,textarea,select,button,a") || el.offsetHeight > 180) continue;
+    if (el.getClientRects().length) return { testo: caso[2], elemento: el };
+  }
+  return { testo: caso[2], elemento: undefined };
 }

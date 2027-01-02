@@ -164,8 +164,14 @@ export function controlliPagina(p?: Percorso, ordine: readonly Controllo[] = [],
   }
   const aiuto = pagina && passi.length ? recuperoVista(pagina, radice) : undefined;
   if (aiuto) {
-    const [tipo, , elemento] = passi[0];
-    passi[0] = [tipo, aiuto, elemento];
+    const avviso = aiuto.elemento;
+    const indice = avviso ? passi.findIndex(([, , el]) => el?.contains(avviso) || (el && avviso.contains(el))) : -1;
+    if (avviso && (indice >= 0 || disponibile(avviso)) && utilizzabile(avviso)) {
+      if (indice >= 0) passi.splice(indice, 1);
+      passi.unshift(["pagina", aiuto.testo, avviso]);
+    } else {
+      passi[0] = ["pagina", aiuto.testo, passi[0][2]];
+    }
   }
   return passi;
 }

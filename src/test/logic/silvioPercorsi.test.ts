@@ -158,8 +158,8 @@ it("distingue la vista bloccata dalla pagina caricata senza copiare i dati del c
   const pagina = "/campo/lavoro/123/rapportino";
   expect(recuperoVista(pagina, area)).toBeUndefined();
   area.innerText = "Cliente privato. Non riesco a verificare i rapporti o il tuo ruolo.";
-  expect(recuperoVista(pagina, area)).toContain("bozza");
-  expect(recuperoVista(pagina, area)).not.toContain("privato");
+  expect(recuperoVista(pagina, area)?.testo).toContain("bozza");
+  expect(recuperoVista(pagina, area)?.testo).not.toContain("privato");
   expect(recuperoVista("/campo/magazzino", area)).toBeUndefined();
   area.innerText = "Elenco rapporti";
   expect(recuperoVista(pagina, area)).toBeUndefined();
