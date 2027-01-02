@@ -44,7 +44,7 @@ const SEZIONI: { id: string; label: string; breve?: string; icona: LucideIcon; d
   { id: "regia", label: "Oggi", icona: LayoutDashboard },
   { id: "profili", label: "Persone", icona: Users },
   { id: "presenze", label: "Presenze", icona: CalendarDays },
-  { id: "richieste", label: "Ferie, permessi e spese", breve: "Ferie e spese", icona: FileText },
+  { id: "richieste", label: "Ferie, permessi e spese", breve: "Richieste", icona: FileText },
   { id: "cedolini", label: "Paghe", icona: Receipt },
   { id: "documenti", label: "Documenti", icona: FolderOpen },
   { id: "organigramma", label: "Organizzazione", icona: Network, dentro: [
