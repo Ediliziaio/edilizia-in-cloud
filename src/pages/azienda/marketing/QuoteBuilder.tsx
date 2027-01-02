@@ -4196,7 +4196,7 @@ export default function QuoteBuilder({ localEditor, areaAdmin = false }: { areaA
                 </span>
               ) : localEditor ? <span>{tr("Bozza locale condivisa con la chat")}</span> : isEdit ? (
                 <span className="flex items-center gap-1.5 text-emerald-600 font-medium">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
                   {lastSavedHash === draftSerialized ? tr("Modifiche salvate") : tr("Modifiche da salvare")}
                 </span>
               ) : (

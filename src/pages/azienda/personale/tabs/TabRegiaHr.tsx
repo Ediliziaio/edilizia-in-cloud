@@ -212,16 +212,18 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
 
       <details className="rounded-xl border bg-card" onToggle={(e) => setRegistroAperto(e.currentTarget.open)}>
         <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 text-sm font-medium"><History className="h-4 w-4" aria-hidden="true" />{t("Ultime modifiche")}</summary>
-        <div className="border-t px-3 py-2">
-          {registroQ.isError ? <HrQueryError label={t("Registro HR non disponibile")} onRetry={registroQ.refetch} /> : !registroQ.data ? <Skeleton className="h-12 w-full" />
-            : registroQ.data.length === 0 ? <p className="text-sm text-muted-foreground">{t("Nessuna modifica registrata.")}</p>
-            : <ul className="divide-y">{registroQ.data.map((r) => (
-              <li key={r.id} className="py-2">
-                <p className="text-sm">{r.description || t("Modifica al personale")}{r.target_label ? ` · ${r.target_label}` : ""}</p>
-                <p className="text-xs text-muted-foreground">{r.actor_name || t("Sistema")} · {formatDistanceToNow(new Date(r.created_at), { addSuffix: true, locale: dateFnsCampo() })}</p>
-              </li>
-            ))}</ul>}
-        </div>
+        {registroAperto && (
+          <div className="border-t px-3 py-2">
+            {registroQ.isError ? <HrQueryError label={t("Registro HR non disponibile")} onRetry={registroQ.refetch} /> : !registroQ.data ? <Skeleton className="h-12 w-full" />
+              : registroQ.data.length === 0 ? <p className="text-sm text-muted-foreground">{t("Nessuna modifica registrata.")}</p>
+              : <ul className="divide-y">{registroQ.data.map((r) => (
+                <li key={r.id} className="py-2">
+                  <p className="text-sm">{r.description || t("Modifica al personale")}{r.target_label ? ` · ${r.target_label}` : ""}</p>
+                  <p className="text-xs text-muted-foreground">{r.actor_name || t("Sistema")} · {formatDistanceToNow(new Date(r.created_at), { addSuffix: true, locale: dateFnsCampo() })}</p>
+                </li>
+              ))}</ul>}
+          </div>
+        )}
       </details>
       {daRegistrare && <Suspense fallback={null}>
         <RegistraPresenzaDialog personaIniziale={daRegistrare} modoIniziale="assenza" dataIniziale={oggi} oggi={oggi} onClose={() => setDaRegistrare(null)} onSaved={() => setDaRegistrare(null)} />

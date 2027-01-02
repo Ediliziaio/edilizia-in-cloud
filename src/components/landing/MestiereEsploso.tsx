@@ -969,7 +969,7 @@ export default function MestiereEsploso({ mestiere, titolo, moduli }: { mestiere
           {titolo}
         </span>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.14em] text-emerald-700 sm:text-[10px]">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
           {nome}
         </span>
       </div>

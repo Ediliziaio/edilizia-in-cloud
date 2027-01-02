@@ -59,7 +59,7 @@ export function FeaturePreviewBanner({
           {/* Icona con shimmer */}
           <div className="relative h-10 w-10 rounded-xl bg-gradient-to-br from-amber-300 to-orange-400 flex items-center justify-center shrink-0 shadow-sm">
             <Sparkles className="h-5 w-5 text-white" />
-            <span className="absolute inset-0 rounded-xl bg-white/30 animate-pulse" aria-hidden="true" />
+            <span className="absolute inset-0 rounded-xl bg-white/30" aria-hidden="true" />
           </div>
 
           {/* Testo */}
