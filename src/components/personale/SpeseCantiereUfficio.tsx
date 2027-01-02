@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { COLONNE_SPESA, STATI_SPESA, TIPI_SPESA, euro, totaliSpese, type Spesa, type StatoSpesa } from "@/lib/campo/spese";
 
-export function SpeseCantiereUfficio() {
+export function SpeseCantiereUfficio({ periodo }: { periodo?: { dal: string; al: string } } = {}) {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id ?? null;
   const qc = useQueryClient();
@@ -28,11 +28,12 @@ export function SpeseCantiereUfficio() {
 
   const pagina = 50;
   const spese = useInfiniteQuery({
-    queryKey: ["ufficio-spese-cantiere", companyId, tutte],
+    queryKey: ["ufficio-spese-cantiere", companyId, tutte, periodo],
     enabled: !!companyId,
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
       let richiesta = supabase.from("campo_spese").select(COLONNE_SPESA).eq("company_id", companyId!);
+      if (periodo) richiesta = richiesta.gte("giorno", periodo.dal).lt("giorno", periodo.al);
       if (!tutte) richiesta = richiesta.eq("stato", "inviata");
       const { data, error } = await richiesta.order("giorno", { ascending: false })
         .order("id", { ascending: false }).range(pageParam, pageParam + pagina);
