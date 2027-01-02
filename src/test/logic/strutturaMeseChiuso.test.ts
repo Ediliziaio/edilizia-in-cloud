@@ -122,3 +122,11 @@ describe("A07 e A08, quello che resta fuori si vede", () => {
     expect(s.fixedCostsMonthly).toBe(300);
   });
 });
+
+it("il passaggio al valore del contratto non cambia il mese chiuso",()=>{
+  const chiusi=foto(["2026-04"],[ce33,nuova]);
+  const s=strutturaStorica([{...ce33,total_amount:100},{...nuova,total_amount:300}],spese,oggi,nessuno,chiusi,undefined,"valore");
+  const righe=s.perOrdine.get("ce33")!.righe;
+  expect(righe.find(r=>r.mese==="2026-04")?.quota).toBe(1500);
+  expect(righe.find(r=>r.mese==="2026-05")?.quota).toBe(750);
+});

@@ -1,3 +1,4 @@
+import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { useEffect, useMemo, useState } from "react";
 import { useIndirizzoCantiere, useMezziLavoro } from "@/hooks/useCantiereLogistica";
 import { useWeatherForecast } from "@/hooks/useWeatherForecast";
@@ -59,7 +60,10 @@ export function ScenarioCantiere({dopo,occupato,collega,suVincoli,orderId,fasi,a
     <div className="my-3 flex flex-wrap items-center gap-3 rounded-lg bg-muted p-3">
       <label><input type="checkbox" checked={meteo} disabled={!coord} onChange={e=>attiva(e.target.checked)}/> Meteo del cantiere · Open-Meteo</label>
       {!coord?"Coordinate non disponibili":!meteo?"Precipitazioni escluse":!bollettino?tempo.isFetching?"Caricamento…":"Meteo non disponibile, escluso dalla stima":
-        <label>Sospendi le fasi esterne da <select value={soglia} onChange={e=>scegli(Number(e.target.value))}>{[1,5,10,20].map(n=><option key={n}>{n}</option>)}</select> mm al giorno · solo nelle date coperte dal bollettino</label>}
+        <div className="flex flex-wrap items-center gap-1">Sospendi le fasi esterne da
+          <OfficeSelect label="Sospendi le fasi esterne da" value={String(soglia)} className="h-9 w-auto"
+            onValueChange={v=>scegli(Number(v))} options={["1","5","10","20"].map(value=>({value,label:value}))}/>
+          mm al giorno · solo nelle date coperte dal bollettino</div>}
     </div>
     {flotta.isError&&<p>Mezzi non disponibili</p>}
     {fasi.map(f=>{
@@ -69,8 +73,16 @@ export function ScenarioCantiere({dopo,occupato,collega,suVincoli,orderId,fasi,a
         <summary className="cursor-pointer"><strong>{f.nome}</strong> · {r.al?data(r.dal)+" → "+data(r.al):"Fine da definire"} {r.scarto!=null&&r.scarto>0&&<b className="text-amber-700">+{r.scarto} giorni</b>}
           <span className="block pl-4 text-xs text-muted-foreground">{risorse[f.id].squadra.length} assegnazioni · {r.note.join(" · ")}</span></summary>
         <div className="my-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <label>Inizia dopo<select disabled={occupato} className={campo} value={v.dopo??""} onChange={e=>cambia(f.id,{dopo:e.target.value})}><option value="">Nessun vincolo</option>{fasi.filter(x=>x.id!==f.id).map(x=><option key={x.id} value={x.id}>{x.nome}</option>)}</select></label>
-          {mezzi&&<label>Mezzo necessario<select className={campo} value={v.mezzo??""} onChange={e=>cambia(f.id,{mezzo:e.target.value})}><option value="">Nessun vincolo</option>{disponibili.map(m=><option key={m.id} value={m.id}>{m.nome}</option>)}</select></label>}
+          <div>Inizia dopo
+            <OfficeSelect label="Inizia dopo" disabled={occupato} value={v.dopo || "nessuno"}
+              onValueChange={id=>cambia(f.id,{dopo:id==="nessuno"?"":id})}
+              options={[{value:"nessuno",label:"Nessun vincolo"},...fasi.filter(x=>x.id!==f.id).map(x=>({value:x.id,label:x.nome}))]}/>
+          </div>
+          {mezzi&&<div>Mezzo necessario
+            <OfficeSelect label="Mezzo necessario" value={v.mezzo || "nessuno"}
+              onValueChange={id=>cambia(f.id,{mezzo:id==="nessuno"?"":id})}
+              options={[{value:"nessuno",label:"Nessun vincolo"},...disponibili.map(m=>({value:m.id,label:m.nome}))]}/>
+          </div>}
           {([["squadraDal","Squadra disponibile dal"],["materialiDal","Materiali disponibili dal"],["mezzoDal","Mezzo disponibile dal"]] as const).map(([k,label])=>
             (mezzi||k!=="mezzoDal")&&<label key={k}>{label}<input type="date" className={campo} value={v[k]??""} onChange={e=>cambia(f.id,{[k]:e.target.value})}/></label>)}
           <label><input type="checkbox" checked={!!v.esterno} onChange={e=>cambia(f.id,{esterno:e.target.checked})}/> Lavoro esterno sensibile alla pioggia</label>

@@ -444,7 +444,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       storico: structure.data?.storico?.perOrdine.get(row.id) ?? null,
       directMargin,
       revenue,
-      monthlyPerActiveOrder: structure.data?.monthlyPerActiveOrder ?? null,
+      monthlyPerActiveOrder: structure.data?.mensili?.get(row.id) ?? structure.data?.monthlyPerActiveOrder ?? null,
       workStartDate: row.work_start_date,
       workEndDate: row.work_end_date,
       progressPercent: row.percentuale_avanzamento,
@@ -522,7 +522,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     const ricavo = safeNumber(row.preventivo_totale);
     // Alla struttura di oggi si aggiunge quella che manca fino alla fine lavori, se le date la dicono.
     const futura = adjusted.source === "automatic" && ricavo > 0
-      ? strutturaResidua(row.work_start_date, row.work_end_date, structure.data?.today ?? "", structure.data?.monthlyPerActiveOrder ?? null, !aperto) ?? 0
+      ? strutturaResidua(row.work_start_date, row.work_end_date, structure.data?.today ?? "", structure.data?.mensili?.get(row.id) ?? structure.data?.monthlyPerActiveOrder ?? null, !aperto) ?? 0
       : 0;
     const stimaNettaPct = fineLavoriPct === null ? null : fineLavoriPct - adjusted.structurePct - (futura > 0 ? (futura / ricavo) * 100 : 0);
     return {

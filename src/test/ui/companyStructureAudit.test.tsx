@@ -77,3 +77,23 @@ describe("Caricamento completo struttura aziendale",()=>{
   expect(result.current.data).toBeUndefined();
  });
 });
+
+it("applica il criterio aziendale sia ai mesi aperti sia alle proiezioni",async()=>{
+  m.tables.cg_impostazioni=[{riparto_struttura:"valore"}];
+  m.tables.company_costs=[{amount:100,recurrence:"monthly"}];
+  m.tables.orders=[100,300].map(total_amount=>({id:String(total_amount),total_amount,
+    status:"in_corso",percentuale_avanzamento:25,work_start_date:"2026-01-01"}));
+  const {leggiStrutturaAzienda}=await import("@/hooks/controlloGestione/useCompanyStructure");
+  const dati=await leggiStrutturaAzienda("azienda-a","2026-01-31");
+  expect(dati.mensili?.get("100")).toBe(25);
+  expect(dati.storico.perOrdine.get("300")?.totale).toBe(75);
+});
+
+it("il riparto uniforme non richiede il valore delle commesse",async()=>{
+  const {leggiStrutturaAzienda}=await import("@/hooks/controlloGestione/useCompanyStructure");
+  const dati=await leggiStrutturaAzienda("azienda-a","2026-01-31");
+  expect(dati.criterio).toBe("uguali");
+  const campi=m.calls.find(c=>c.table==="orders" && c.method==="select")?.args[0];
+  expect(campi).toContain("work_start_date");
+  expect(campi).not.toContain("total_amount");
+});

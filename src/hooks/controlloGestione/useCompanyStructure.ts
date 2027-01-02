@@ -1,4 +1,4 @@
-import { strutturaStorica, type FotoSalvata } from "@/lib/controlloGestione/strutturaStorica";
+import { pesiGiorno, type RipartoAzienda, strutturaStorica, type FotoSalvata } from "@/lib/controlloGestione/strutturaStorica";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { useQuery } from "@tanstack/react-query";
 import { parametriDaRighe } from "@/lib/costoPersonale";
@@ -18,6 +18,8 @@ import {
 
 export interface CompanyStructureResult extends CompanyStructureSnapshot {
   today: string;
+  criterio?: RipartoAzienda;
+  mensili?: Map<string,number>;
   speseFisse?: import("@/lib/controlloGestione/strutturaStorica").SpesaMensile[];
   ruoliInterni?: Record<string, 'ufficio'|'operativo'>;
   fissiInPartenza?: number;
@@ -54,9 +56,30 @@ export function useCompanyStructure(enabled = true) {
   });
 }
 
+// Il riparto uniforme non richiede gli importi dei contratti.
+async function ordiniPerRiparto(companyId: string) {
+  const impostazioni = await supabase.from("cg_impostazioni" as never)
+    .select("riparto_struttura").eq("company_id", companyId);
+  if (impostazioni.error) throw impostazioni.error;
+  const scelta = (impostazioni.data?.[0] as { riparto_struttura?: string } | undefined)?.riparto_struttura;
+  const criterio: RipartoAzienda = scelta === "valore" ? "valore" : "uguali";
+  const campi = "id, order_code, description, status, percentuale_avanzamento, work_start_date, work_end_date, fulfillment_status, current_status_id";
+  const ordini = await leggiTutteLeRighe((da, a, opzioniPagina) => {
+    const tabella = supabase.from("orders");
+    const richiesta = criterio === "valore"
+      ? tabella.select(`${campi}, total_amount` as const, opzioniPagina)
+      : tabella.select(campi, opzioniPagina);
+    return richiesta.eq("company_id", companyId)
+      .neq("order_type", "interna")
+      .is("deleted_at", null)
+      .order("id").range(da, a);
+  });
+  return { criterio, ordini };
+}
+
 /** La lettura vera, senza cache: chi chiude un mese fotografa i dati di quel momento. `dalMese` include quel mese anche senza cantieri. */
 export async function leggiStrutturaAzienda(companyId: string, today = oggiStruttura(), dalMese?: string): Promise<CompanyStructureResult> {
-  const [costsRes, employeesRes, ordersRes, parametriRes, statiRes, personaleRes, fotoRes] = await Promise.all([
+  const [costsRes, employeesRes, riparto, parametriRes, statiRes, personaleRes, fotoRes] = await Promise.all([
     leggiTutteLeRighe((da, a, opzioniPagina) => supabase
       .from("company_costs")
       .select("id, name, amount, documento_data, due_date, recurrence, recurrence_end_date, allocations, quota_magazzino, category, cost_type, purchase_order_id", opzioniPagina)
@@ -72,13 +95,7 @@ export async function leggiStrutturaAzienda(companyId: string, today = oggiStrut
       .eq("company_id", companyId)
       .eq("is_active", true)
       .order("id").range(da, a)),
-    leggiTutteLeRighe((da, a, opzioniPagina) => supabase
-      .from("orders")
-      .select("id, order_code, description, status, percentuale_avanzamento, work_start_date, work_end_date, fulfillment_status, current_status_id", opzioniPagina)
-      .eq("company_id", companyId)
-      .neq("order_type", "interna") // la struttura la pagano i lavori venduti
-      .is("deleted_at", null)
-      .order("id").range(da, a)),
+    ordiniPerRiparto(companyId),
     supabase
       .from("costo_personale_parametri")
       .select("profilo, mensilita, inps, inail, cassa_edile, tfr, altri, ore_produttive")
@@ -90,7 +107,7 @@ export async function leggiStrutturaAzienda(companyId: string, today = oggiStrut
     supabase.rpc("struttura_personale_ufficio" as never, { p_company: companyId } as never),
     supabase.rpc("struttura_fotografie" as never, { p_company: companyId } as never),
   ]);
-
+  const { criterio, ordini: ordersRes } = riparto;
   if (parametriRes.error) throw parametriRes.error;
   if (statiRes.error) throw statiRes.error;
   // Senza queste due letture i mesi chiusi si ricalcolerebbero e il personale sparirebbe: meglio un errore.
@@ -130,7 +147,7 @@ export async function leggiStrutturaAzienda(companyId: string, today = oggiStrut
     ...costsRes.map(c => ({ id: c.id, nome: c.name, categoria: c.category, importo: spesaFissaMensile(c), dal: c.documento_data ?? c.due_date, al: c.recurrence_end_date })),
     ...personale.map(p => ({ categoria: "Personale di struttura", ...p })),
   ];
-  const storico = strutturaStorica(ordersRes, spese, today, statiChiusi, fotografie, dalMese);
+  const storico = strutturaStorica(ordersRes, spese, today, statiChiusi, fotografie, dalMese, criterio);
   const personaleUfficioMensile = personale.find(p => valeIl(p, today))?.importo ?? 0;
   const snapshot = calculateCompanyStructureSnapshot({
     // Gli storni si contano anche se la spesa è finita: vanno corretti comunque.
@@ -162,5 +179,19 @@ export async function leggiStrutturaAzienda(companyId: string, today = oggiStrut
     ...spese.filter(s => "id" in s && s.importo > 0),
     ...(personaleUfficioMensile > 0 ? [{ categoria: "Personale di struttura", importo: personaleUfficioMensile, dal: personale[0].dal }] : []),
   ];
-  return { ...snapshot, speseFisse, ruoliInterni, storico, today, statiChiusi, activeOrderIds, nomiAttivi, fissiInPartenza };
+  const pesi = ordersRes.filter(o=>attivi.has(o.id)).map(o=>({id:o.id,peso:Number("total_amount" in o ? o.total_amount : 0)}));
+  const {ponderato,divisore} = pesiGiorno(pesi,criterio);
+  const mensili = new Map<string,number>();
+  if (ponderato && snapshot.monthlyStructure > 0) {
+    // Arrotondiamo il cumulato per non creare né perdere centesimi.
+    const totale = Math.round(snapshot.monthlyStructure * 100);
+    let cumulato = 0, assegnato = 0;
+    for (const {id, peso} of pesi) {
+      cumulato += peso;
+      const finoAQui = Math.round(totale * cumulato / divisore);
+      mensili.set(id, (finoAQui - assegnato) / 100);
+      assegnato = finoAQui;
+    }
+  }
+  return { ...snapshot, criterio, mensili, speseFisse, ruoliInterni, storico, today, statiChiusi, activeOrderIds, nomiAttivi, fissiInPartenza };
 }

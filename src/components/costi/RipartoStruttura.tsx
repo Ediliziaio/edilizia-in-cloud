@@ -1,3 +1,4 @@
+import { CriterioRipartoAzienda } from "@/components/orders/CriterioRipartoAzienda";
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useCompanyStructure } from "@/hooks/controlloGestione/useCompanyStructure";
@@ -197,8 +198,9 @@ function RipartoAzienda({
           <OperationalSummaryMetric key={nome} label={nome} value={euro(n)} tone="blue" />
         ))}
       </OperationalSummary>
+      {dati.criterio && <CriterioRipartoAzienda criterio={dati.criterio} />}
       <BarraElenco
-        label="Criterio di riparto"
+        label="Simulazione"
         destra={
           <VisteElenco
             label="Criterio di riparto"

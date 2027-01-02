@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Riparto aziendale": "Reparto de empresa",
+  "Solo mesi aperti. Se manca un valore, quel giorno si divide in parti uguali.": "Solo meses abiertos. Si falta un valor, ese día se reparte por igual.",
+  "Date da verificare · {n} commesse escluse": "Revisar fechas · {n} obras excluidas",
+  "del contratto": "del contrato",
   "Verifica chiusura": "Verificar cierre",
   "Apri ogni voce e inserisci 0 solo se non restano spese.": "Abre cada partida e introduce 0 solo si no quedan gastos.",
   "Nessuna anomalia rilevata": "No se detectaron anomalías",

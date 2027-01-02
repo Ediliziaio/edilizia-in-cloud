@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Riparto aziendale": "Company allocation",
+  "Solo mesi aperti. Se manca un valore, quel giorno si divide in parti uguali.": "Open months only. A missing value means equal shares for that day.",
+  "Date da verificare · {n} commesse escluse": "Check dates · {n} jobs excluded",
+  "del contratto": "of contract",
   "Verifica chiusura": "Closure check",
   "Apri ogni voce e inserisci 0 solo se non restano spese.": "Open each item and enter 0 only if no costs remain.",
   "Nessuna anomalia rilevata": "No issues detected",

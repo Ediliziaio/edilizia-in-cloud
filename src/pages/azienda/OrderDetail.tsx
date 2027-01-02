@@ -2004,9 +2004,9 @@ function OrderDetailInner() {
               if (!href || a?.getAttribute("target") === "_blank" || documentoDaPercorso(href)) return;
               if (href.split(/[?#]/)[0] === `/azienda/ordini/${id}`) setContoAperto(null);
             }}>
-            <DialogHeader className="border-b bg-background px-6 py-3 pr-14">
-              <DialogTitle>{t("Conto economico della commessa")}</DialogTitle>
-              <DialogDescription>{t("Ricavi, costi e margini al netto IVA. Incassi e pagamenti IVA inclusa.")}</DialogDescription>
+            <DialogHeader className="shrink-0 border-b bg-background px-4 py-3 pr-14 sm:pl-6">
+              <DialogTitle><span className="sm:hidden">{t("Conto economico")}</span><span className="hidden sm:inline">{t("Conto economico della commessa")}</span></DialogTitle>
+              <DialogDescription className="max-sm:sr-only">{t("Ricavi, costi e margini al netto IVA. Incassi e pagamenti IVA inclusa.")}</DialogDescription>
             </DialogHeader>
             <div className="p-3 sm:p-5">
               <ErrorBoundary fallback={<p role="alert">{t("Conto economico non disponibile.")}</p>}>

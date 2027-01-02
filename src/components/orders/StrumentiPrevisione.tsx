@@ -1,3 +1,4 @@
+import { OfficeSelect } from "./OfficeSelect";
 import { useState } from "react";
 import { Download, SlidersHorizontal } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -21,6 +22,8 @@ export type IndicatoriCommessa = {
   incassi?: { incassato: number; manca: number; a: string } | null;
   fatturato?: number | null;
   budgetIncompleto: boolean;
+  escluse?: number;
+  parziale?: Record<string, number>;
   consegneAperte: boolean;
 };
 
@@ -101,25 +104,12 @@ function Prova({ p, mensile }: { p: PrevisioneAFinire; mensile: number | null })
   return (
     <>
       <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
-        <label className="col-span-2 sm:col-span-1">
+        <div className="col-span-2 sm:col-span-1">
           Stima da sostituire
-          <select
-            className={campo}
-            value={key}
-            onChange={(e) => {
-              scegli(e.target.value);
-              q("");
-              pr("");
-            }}
-          >
-            <option value="">Usa le stime attuali</option>
-            {p.voci.map((v) => (
-              <option key={v.key} value={v.key}>
-                {v.label}
-              </option>
-            ))}
-          </select>
-        </label>
+          <OfficeSelect label="Stima da sostituire" className="mt-1 w-full" value={key || "attuali"}
+            onValueChange={v=>{scegli(v === "attuali" ? "" : v);q("");pr("");}}
+            options={[{value:"attuali",label:"Usa le stime attuali"},...p.voci.map(v=>({value:v.key,label:v.label}))]}/>
+        </div>
         {key && (
           <>
             <label>

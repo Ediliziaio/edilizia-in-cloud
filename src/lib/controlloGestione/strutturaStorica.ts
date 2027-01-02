@@ -1,6 +1,15 @@
 import { cantiereChiuso, type StructureOrder } from "./strutturaCommessa";
 
-type Cantiere = StructureOrder & { id: string };
+type Cantiere = StructureOrder & { id: string; total_amount?: number | null };
+export type RipartoAzienda = "uguali" | "valore";
+
+// Se anche un solo importo manca, quel giorno torna uniforme per tutti:
+// un contratto senza prezzo non può scaricare la propria quota sugli altri.
+export function pesiGiorno(attivi: {peso:number}[], criterio: RipartoAzienda) {
+  const ponderato = criterio === "valore" && attivi.length > 0 &&
+    attivi.every(p => Number.isFinite(p.peso) && p.peso > 0);
+  return {ponderato, divisore: ponderato ? attivi.reduce((s,p)=>s+p.peso,0) : attivi.length};
+}
 export type SpesaMensile = { id?: string; nome?: string | null; categoria?: string | null; importo: number; dal?: string | null; al?: string | null };
 export type StoricoQuota = {
   periodo?: { dal: string; al: string };
@@ -92,7 +101,7 @@ export function fotografaMese(storico: ReturnType<typeof strutturaStorica>, mese
 // Il riparto in centesimi usa i resti maggiori per quadrare ogni mese.
 // Un mese con la sua fotografia non si ricalcola: né una commessa nuova né una spesa cambiata lo toccano.
 export function strutturaStorica(ordini: Cantiere[], spese: SpesaMensile[], oggi: string, chiusi: ReadonlySet<string>,
-  fotografie: readonly FotoSalvata[] = [], dalMese = oggi.slice(0, 7)) {
+  fotografie: readonly FotoSalvata[] = [], dalMese = oggi.slice(0, 7), criterio: RipartoAzienda = "uguali") {
   const perOrdine = new Map<string, StoricoQuota>();
   const quadrature: QuadraturaMese[] = [];
   const dettagli = new Map<string, Map<string, FotoCommessa["spese"]>>();
@@ -109,7 +118,7 @@ export function strutturaStorica(ordini: Cantiere[], spese: SpesaMensile[], oggi
       return [];
     }
     perOrdine.set(o.id, { periodo: { dal: o.work_start_date!, al: chiuso ? o.work_end_date! : oggi }, mesi: 0, totale: null, righe: [] });
-    return [{ id: o.id, dal, al: chiuso ? al : fine }];
+    return [{ id: o.id, peso:Number(o.total_amount ?? 0), dal, al: chiuso ? al : fine }];
   });
   const costi = spese.filter(s => s.importo > 0).map(s => ({
     id: s.id, nome: s.nome?.trim(),
@@ -160,33 +169,39 @@ export function strutturaStorica(ordini: Cantiere[], spese: SpesaMensile[], oggi
     const speseMese = costi.filter(s => s.dal <= fineMese && s.al >= inizio);
     const giornate = Array.from({ length: fineMese - inizio + 1 }, (_, i) => {
       const g = inizio + i;
-      const n = presenti.filter(p => p.dal <= g && p.al >= g).length;
+      const attivi = presenti.filter(p => p.dal <= g && p.al >= g);
+      const n = attivi.length;
+      const {ponderato, divisore} = pesiGiorno(attivi, criterio);
       const parti = new Map<string, number>();
       let importo = 0;
       for (const s of speseMese) {
         if (!(s.dal <= g && s.al >= g)) continue;
         importo += s.importo;
-        if (n) parti.set(s.categoria, (parti.get(s.categoria) ?? 0) + s.importo * 100 / giorni / n);
+        if (n) parti.set(s.categoria, (parti.get(s.categoria) ?? 0) + s.importo * 100 / giorni / divisore);
       }
-      return { n, costo: importo * 100 / giorni, cent: n ? importo * 100 / giorni / n : 0, parti };
+      return { n, ponderato, divisore, costo: importo * 100 / giorni, cent: n ? importo * 100 / giorni / divisore : 0, parti };
     });
     // Peso cumulato dei giorni del mese. Ogni spesa vale solo per i giorni
     // in cui erano attivi sia la spesa che il cantiere.
-    const pesi = [0];
-    for (const g of giornate) pesi.push(pesi[pesi.length - 1] + (g.n ? 1 / giorni / g.n : 0));
+    const uniformi = [0], ponderati = [0];
+    for (const g of giornate) {
+      uniformi.push(uniformi[uniformi.length-1]+(g.n && !g.ponderato ? 1 / giorni / g.n : 0));
+      ponderati.push(ponderati[ponderati.length-1]+(g.ponderato ? 1 / giorni / g.divisore : 0));
+    }
     const quote = presenti.map(p => {
       const date = giornate.slice(Math.max(0, p.dal - inizio), p.al - inizio + 1);
       const attivi = date.map(g => g.n);
-      const cent = date.reduce((v, g) => v + g.cent, 0);
+      const cent = date.reduce((v, g) => v + g.cent * (g.ponderato ? p.peso : 1), 0);
       const perCategoria = new Map<string, number>();
       for (const g of date) for (const [nome, v] of g.parti)
-        perCategoria.set(nome, (perCategoria.get(nome) ?? 0) + v);
+        perCategoria.set(nome, (perCategoria.get(nome) ?? 0) + v * (g.ponderato ? p.peso : 1));
       const perSpesa = new Map<string, Map<string, { nome: string; valore: number }>>();
       for (const s of speseMese) {
         const dal = Math.max(inizio, p.dal, s.dal);
         const al = Math.min(fineMese, p.al, s.al);
         if (al < dal) continue;
-        const valore = s.importo * 100 * (pesi[al - inizio + 1] - pesi[dal - inizio]);
+        const intervallo = (pesi:number[]) => pesi[al - inizio + 1] - pesi[dal - inizio];
+        const valore = s.importo * 100 * (intervallo(uniformi) + (p.peso>0 ? p.peso*intervallo(ponderati) : 0));
         // I costi del personale restano aggregati, senza nominativi né cedolini.
         const id = s.id ?? "aggregato";
         const gruppo = perSpesa.get(s.categoria) ?? new Map<string, { nome: string; valore: number }>();

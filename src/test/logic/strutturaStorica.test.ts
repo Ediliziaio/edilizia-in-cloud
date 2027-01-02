@@ -65,3 +65,14 @@ it("quadra aprile per conto e lascia in azienda i dieci giorni senza commesse",(
  expect(leggi(1).quadrature.at(-1)).toMatchObject({origine:9000,attribuito:6000,azienda:3000,scarto:0,giorniScoperti:10});
  expect(leggi(3).quadrature.at(-1)).toMatchObject({origine:9000,attribuito:0,azienda:9000,scarto:0,giorniScoperti:30});
 });
+
+it("pondera le quote solo nei giorni condivisi e conserva i centesimi",()=>{
+  const a = {...ordine("a","2026-04-01"),total_amount:100};
+  const b = {...ordine("b","2026-04-16"),total_amount:300};
+  const calcola = (valore:number|null)=>strutturaStorica([a,{...b,total_amount:valore}],
+    [{importo:3000.01,id:"spesa"}],"2026-04-30",stati,[],undefined,"valore").perOrdine;
+  expect(calcola(300).get("a")?.totale).toBe(1875.01);
+  expect(calcola(300).get("b")?.totale).toBe(1125);
+  expect(calcola(null).get("b")?.totale).toBe(750);
+  expect(calcola(0).get("a")?.totale).toBe(2250.01);
+});

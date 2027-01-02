@@ -81,14 +81,14 @@ export function VerificaRisultato({fonti, p, chiusa, apri, bozze}: {
     [t("Quota struttura"),euro(oggi?.quota),euro(fine?.quota)],
     [t("Margine dopo struttura"),risultato(oggi),risultato(fine)],
   ];
-  return <div className="mt-2 grid gap-3 rounded-lg border bg-muted/20 p-3 text-xs lg:grid-cols-[2fr_3fr]">
+  return <div className="mt-2 grid gap-3 rounded-lg border bg-muted/20 p-3 text-xs lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
     <div className="space-y-2">
-      <strong>{chiusa ? t("Verifica chiusura") : t("Verifica SAL e costi")}</strong>
+      <strong>{t("Controlli")}</strong>
       {Array.from(note).map(n=><p key={n} className="text-orange-800 dark:text-orange-300">{n}</p>)}
       {!note.size && !mancanti.length && !aperti.length && <p>{t("Nessuna anomalia rilevata")}</p>}
-      {mancanti.length>0 && <p>{t("Apri ogni voce e inserisci 0 solo se non restano spese.")}</p>}
+      {mancanti.length>0 && <p className="hidden sm:block">{t("Apri ogni voce e inserisci 0 solo se non restano spese.")}</p>}
       {p.voci.filter(v=>mancanti.includes(v)||aperti.includes(v)).map(v=>
-        <button type="button" className="block text-left text-primary hover:underline" key={v.key} onClick={()=>apri(v.key)}>
+        <button type="button" className="block min-h-9 text-left text-primary hover:underline sm:min-h-7" key={v.key} onClick={()=>apri(v.key)}>
           {t(v.label)} · {v.libero==null ? t("da stimare") : euro(v.aFinire)} →
         </button>)}
     </div>

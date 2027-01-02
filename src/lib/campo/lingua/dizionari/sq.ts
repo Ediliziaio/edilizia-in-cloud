@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Riparto aziendale": "Ndarja e kompanisë",
+  "Solo mesi aperti. Se manca un valore, quel giorno si divide in parti uguali.": "Vetëm muajt e hapur. Nëse mungon një vlerë, ajo ditë ndahet në pjesë të barabarta.",
+  "Date da verificare · {n} commesse escluse": "Kontrollo datat · {n} punime të përjashtuara",
+  "del contratto": "e kontratës",
   "Verifica chiusura": "Verifiko mbylljen",
   "Apri ogni voce e inserisci 0 solo se non restano spese.": "Hap çdo zë dhe vendos 0 vetëm nëse nuk mbeten shpenzime.",
   "Nessuna anomalia rilevata": "Nuk u gjet asnjë problem",

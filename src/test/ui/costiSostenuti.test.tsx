@@ -178,7 +178,8 @@ it("raggruppa per fornitore e mostra una sola fattura per due articoli con IVA e
   fireEvent.click(tab.getByRole("button", { name: /IVA e pagamenti/ }));
   expect(tab.getByText(/IVA 22,00/)).toBeTruthy();
   for (const value of ["Conto", "Mese", "Fase", "Fornitore", "Documento"]) {
-    fireEvent.change(screen.getByRole("combobox"), { target: { value } });
+    fireEvent.keyDown(screen.getByRole("combobox"), { key:"Enter" });
+    fireEvent.click(screen.getByRole("option", {name:value}));
     expect(screen.queryByRole("alert")).toBeNull();
   }
 });

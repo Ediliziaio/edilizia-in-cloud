@@ -76,7 +76,7 @@ export function ProiezioneCommessa(p: Props) {
   const struttura = useCompanyStructure(dialogo);
   const dati = struttura.isSuccess ? struttura.data : null;
   const maturata = dati?.storico?.perOrdine.get(p.ordine)?.totale ?? null;
-  const futura = strutturaResidua(p.inizio, p.fine, dati?.today ?? "", dati?.monthlyPerActiveOrder ?? null, p.avanzamento === 100);
+  const futura = strutturaResidua(p.inizio, p.fine, dati?.today ?? "", dati?.mensili?.get(p.ordine) ?? dati?.monthlyPerActiveOrder ?? null, p.avanzamento === 100);
   const quota = maturata == null || futura == null ? null : Math.round((maturata + futura) * 100) / 100;
   const { attivo, lettura } = useConsumiOrdine(p.ordine, dialogo && p.consumi && acquisti.dettaglio.length > 0 && !acquisti.rientri);
   const fonti = attivo && lettura.isSuccess && !lettura.isPaused ? lettura.data : null;
@@ -124,8 +124,8 @@ export function ProiezioneCommessa(p: Props) {
   return <Dialog open={dialogo} onOpenChange={open => aggiorna(s => ({...s, dialogo: open, scheda: ""}))}>
     <DialogTrigger asChild>
       <Button type="button" variant="outline" size="sm" title={t("Simulazione")}
-        className="h-8 gap-2 rounded-lg border-slate-300 text-xs max-sm:w-8 max-sm:px-0 dark:border-white/30">
-        <SlidersHorizontal aria-hidden className="size-3.5" /><span className="max-sm:sr-only">{t("Simulazione")}</span>
+        className="h-8 gap-2 rounded-lg border-slate-300 text-xs max-sm:h-10 max-sm:gap-1 max-sm:px-2 dark:border-white/30">
+        <SlidersHorizontal aria-hidden className="size-3.5" /><span>{t("Simulazione")}</span>
       </Button>
     </DialogTrigger>
     <DialogContent className="sm:max-w-2xl" overlayClassName="bg-black/40">

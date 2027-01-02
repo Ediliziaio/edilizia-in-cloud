@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Riparto aziendale": "Repartizare pe firmă",
+  "Solo mesi aperti. Se manca un valore, quel giorno si divide in parti uguali.": "Doar luni deschise. Dacă lipsește o valoare, ziua se împarte egal.",
+  "Date da verificare · {n} commesse escluse": "Verifică datele · {n} lucrări excluse",
+  "del contratto": "din contract",
   "Verifica chiusura": "Verifică închiderea",
   "Apri ogni voce e inserisci 0 solo se non restano spese.": "Deschide fiecare poziție și introdu 0 numai dacă nu mai sunt cheltuieli.",
   "Nessuna anomalia rilevata": "Nu s-au detectat probleme",
