@@ -24,7 +24,7 @@ export function SceltaPercorso({ titolo, dedicato, guide, risorse, trova, avvia 
   }
   const riga = "flex w-full items-center gap-2 rounded-lg bg-muted/60 px-3 py-2.5 text-left font-medium hover:bg-muted";
   return <Popover.Root open={aperto} onOpenChange={v => {
-    if (v) elenca(dedicato ? [] : trova());
+    if (v) elenca(trova());
     apri(v);
   }}>
     <Popover.Trigger data-silvio-avvio="" title="Guida interattiva" aria-label="Guida interattiva"
@@ -42,6 +42,9 @@ export function SceltaPercorso({ titolo, dedicato, guide, risorse, trova, avvia 
         <div className="min-h-0 space-y-3 overflow-y-auto p-4">
           <h3 className="flex items-center gap-2 font-semibold"><MousePointerClick className="size-4 text-orange-600" />Guidami passo passo</h3>
           {dedicato && <button type="button" className={riga} onClick={() => inizia()}>{nomi[dedicato] ?? "Segui i passaggi"}</button>}
+          {opzioni.length > 0 && <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-[#183c65] px-3 py-2 text-left font-semibold text-white" onClick={() => inizia(opzioni)}>
+            Esplora la pagina <span className="shrink-0 text-xs">{opzioni.length === 1 ? "1 passo" : opzioni.length + " passi"}</span>
+          </button>}
           {risorse}
           {!!opzioni.length && <details open={!risorse} className="space-y-2 border-t pt-3">
             <summary className="cursor-pointer font-medium">Mostra i comandi della pagina</summary>

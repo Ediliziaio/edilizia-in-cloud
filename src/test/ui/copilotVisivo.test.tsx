@@ -33,19 +33,15 @@ it("non riparte dalla cronologia scaduta", () => {
   paginaTest(Date.now()-11000);
   expect(screen.queryByRole("complementary")).toBeNull();
 });
-it("offre aiuto dopo due tentativi distinti, rispetta Ignora", () => {
+it("nessun suggerimento automatico dopo errori di compilazione", () => {
   const ora = vi.spyOn(Date,"now").mockReturnValue(100000);
   paginaTest();
-  const input=screen.getByRole("textbox");
+  const input = screen.getByRole("textbox");
   fireEvent.invalid(input);
-  fireEvent.invalid(input);
-  expect(screen.queryByText("Ignora")).toBeNull();
   ora.mockReturnValue(102000);
   fireEvent.invalid(input);
-  fireEvent.click(screen.getByText("Ignora"));
-  ora.mockReturnValue(104000);
-  fireEvent.invalid(input);
-  expect(screen.queryByText("Ignora")).toBeNull();
+  expect(screen.queryByText("Serve aiuto con i campi?")).toBeNull();
+  expect(screen.queryByRole("complementary")).toBeNull();
 });
 it("voce su richiesta, si ferma dopo un solo comando", () => {
   const start = vi.fn(), abort = vi.fn();
@@ -165,4 +161,39 @@ it("porta al primo errore visibile senza toccare password o inviare moduli", asy
   fireEvent.click(await screen.findByRole("button",{name:/Vai al primo campo/}));
   expect(campo).toHaveFocus();
   expect(invia).not.toHaveBeenCalled();
+});
+
+it("esplora più controlli, attende il filtro valido e non invia il modulo", async () => {
+  vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockReturnValue(new DOMRect(12,40,120,40));
+  const invia = vi.fn();
+  render(<><main><h1>Fornitori</h1><form onSubmit={invia}>
+    <select required aria-label="Filtra per categoria"><option value="">Tutte</option><option value="1">Servizi</option></select>
+    <input type="search" /><button type="submit">Conferma</button>
+  </form></main><AssistenteVisivo pagina="/azienda/fornitori" disponibile /></>);
+  fireEvent.click(screen.getByRole("button",{name:"Guida interattiva"}));
+  fireEvent.click(screen.getByRole("button",{name:/Esplora la pagina/}));
+  expect(screen.getByText("Passo 1 di 3")).toBeTruthy();
+  fireEvent.click(screen.getByText("Avanti"));
+  expect(screen.getByText(/categoria merceologica/)).toBeTruthy();
+  fireEvent.change(screen.getByRole("combobox"),{target:{value:""}});
+  expect(screen.getByText("Passo 2 di 3")).toBeTruthy();
+  fireEvent.change(screen.getByRole("combobox"),{target:{value:"1"}});
+  expect(screen.getByText("Passo 3 di 3")).toBeTruthy();
+  fireEvent.click(screen.getByText("Fine"));
+  expect(invia).not.toHaveBeenCalled();
+  expect(document.querySelector("[data-silvio-luce]")).toBeNull();
+});
+
+it("attende il caricamento richiesto dalla guida e riaggancia il controllo sostituito", async () => {
+  vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockReturnValue(new DOMRect(12,40,120,40));
+  const vista = (id:number) => <><main>{!!id && <input key={id} type="search" />}</main><AssistenteVisivo pagina="/azienda/clienti" disponibile daGuida /></>;
+  const {rerender}=render(vista(0));
+  expect(screen.getByText(/Cerco i comandi/)).toBeTruthy();
+  rerender(vista(1));
+  await screen.findByText("Passo 1 di 1");
+  rerender(vista(2));
+  fireEvent.scroll(document);
+  expect(document.querySelector("[data-silvio-luce]")).toBeTruthy();
+  fireEvent.keyDown(document,{key:"Escape"});
+  expect(screen.queryByRole("complementary")).toBeNull();
 });

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
 // Privilegia il lato libero, così anche il menu sotto un campo può aprirsi.
-export function posizioneGuida(box: DOMRect | undefined, width: number, height: number, piede: number) {
+export function posizioneGuida(box: DOMRect | undefined, width: number, height: number, piede: number): {scheda: CSSProperties; freccia?: CSSProperties} {
   const w = Math.min(364, width - 24);
   const fondo = height - Math.max(12, piede);
   const base: CSSProperties = { width: w, maxHeight: Math.max(100, fondo - 12) };

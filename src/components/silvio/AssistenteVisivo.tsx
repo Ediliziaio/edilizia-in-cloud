@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
 import { posizioneGuida } from "@/lib/silvio/posizioneGuida";
+import { LuceGuida } from "./LuceGuida";
 import { SceltaPercorso } from "./SceltaPercorso";
 import { campiDaCorreggere } from "@/lib/silvio/contestoVisivo";
 import { createPortal } from "react-dom";
@@ -8,7 +9,7 @@ import { ordine, percorsoModulo, riferimenti } from "@/lib/silvio/percorsiModuli
 import { controlliPagina, utilizzabile, type PassoVisivo } from "@/lib/silvio/controlliPagina";
 import { passiGuidati, type PassoGuidato } from "@/lib/silvio/passiGuidati";
 import { bersaglio } from "@/lib/silvio/bersaglio";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 // Il piede del preventivatore può arrivare dopo il caricamento della pagina
 // e crescere quando compare un avviso. Non coprire i comandi o l’avviso.
@@ -86,32 +87,36 @@ function daContinuare() {
   return quando > 0 && Date.now() - quando < 15000;
 }
 
-type PropsVisivo = { confronto?: boolean; testata?: HTMLElement | null; risorse?: ReactNode; navigazione?: string; guide?: ReactNode; pagina: string; ricerca?: string; avvio?: number; disponibile?: boolean };
+type PropsVisivo = { daGuida?: boolean; confronto?: boolean; testata?: HTMLElement | null; risorse?: ReactNode; navigazione?: string; guide?: ReactNode; pagina: string; ricerca?: string; avvio?: number; disponibile?: boolean };
 
-function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, disponibile, ricerca, guide, navigazione }: PropsVisivo) {
+function ControlliVisivi({ daGuida, confronto, testata: sede, risorse, pagina, avvio, disponibile, ricerca, guide, navigazione }: PropsVisivo) {
   const spazioPiede = useSpazioPiede(!!disponibile && (pagina.startsWith("/azienda/") || pagina.startsWith("/admin/marketing/preventivi/")));
   const [locali, elenco] = useState<PassoVisivo[]>();
-  const percorso = percorsoModulo(pagina, ricerca);
+  const percorso = useMemo(() => percorsoModulo(pagina, ricerca), [pagina, ricerca]);
   const dedicati = confronto ? passiConfronto : passiGuidati(pagina, ricerca);
   const guidati = locali || confronto ? undefined : dedicati;
   const passi: readonly (readonly [string, string, (HTMLElement | "premi")?])[] | undefined = locali ?? dedicati;
+  const trova = useCallback((): PassoVisivo[] => {
+    if (confronto) return [];
+    const schede = [
+      ["costi", "Apri Costi e Fatture Fornitori per controllare le spese della commessa."],
+      ["articoli", "Apri Articoli e Materiali per gestire prodotti e acquisti."],
+      ["cantiere", "Apri Cantiere per verificare lavorazioni e squadra."],
+      ["finanza", "Apri Economia, Pagamenti e SAL per controllare incassi e avanzamento."],
+      ["panoramica", "Apri Panoramica per confrontare costi e margini."],
+    ];
+    const scelte: PassoVisivo[] = [];
+    for (const [id, frase] of schede) {
+      const el = document.querySelector<HTMLElement>(`[data-guida-scheda="${id}"]`);
+      if (el && utilizzabile(el) && el.getAttribute("aria-selected") !== "true") scelte.push(["scheda", frase, el]);
+    }
+    const comandi = controlliPagina(percorso, percorso && ordine[percorso.vista], riferimenti(pagina));
+    if (scelte.length) return [...scelte, ...comandi.filter(([, , el]) => !el?.closest("[role=tablist],[data-guida-scheda]"))];
+    return comandi;
+  }, [pagina, percorso, confronto]);
   const [indice, imposta] = useState(() => (avvio && Math.abs(Date.now()-avvio)<10000) || (!confronto && dedicati && daContinuare()) ? 0 : -1);
   // «documenti/nuovo» è di passaggio: crea la bozza e si sposta subito al suo indirizzo, dove la guida deve ancora riprendere.
   useEffect(() => { if (!/\/documenti\/nuovo\/?$/.test(pagina)) sessionStorage.removeItem(CONTINUA); }, [pagina]);
-  const [offerta, proponi] = useState(false);
-  useEffect(() => {
-    if (!passi || indice !== -1 || avvio || offerta) return;
-    let ultimo = 0;
-    const invalido = (e: Event) => {
-      if (!(e.target instanceof HTMLElement) || !e.target.closest("[data-silvio-passo]")) return;
-      const ora = Date.now();
-      if (ora-ultimo < 1200) return;
-      if (ora-ultimo < 60000) proponi(true);
-      ultimo = ora;
-    };
-    document.addEventListener("invalid", invalido, true);
-    return () => document.removeEventListener("invalid", invalido, true);
-  }, [avvio, indice, passi, offerta]);
   const [schermo, ridimensiona] = useState(() => ({width:innerWidth,height:innerHeight}));
   const [box, misura] = useState<DOMRect>();
   const [ascolto, ascolta] = useState(false);
@@ -147,16 +152,24 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
   useEffect(() => {
     if (!passo) return;
     let attivo = true;
-    let centrato = false;
+    let centrato: HTMLElement | undefined;
     const aggiorna = () => {
       if (!attivo) return;
       ridimensiona(v => v.width === innerWidth && v.height === innerHeight ? v : {width:innerWidth,height:innerHeight});
       const proprio = typeof passo[2] === "object" ? passo[2] : undefined;
       const el = proprio ? (utilizzabile(proprio) ? proprio : undefined) : bersaglio(passo[0]);
+      if (proprio && !el && !document.querySelector('[role=dialog][aria-modal=true]')) {
+        const nuovi = trova();
+        const sostituto = nuovi.find(([tipo, frase]) => tipo === passo[0] && frase === passo[1]);
+        if (sostituto) {
+          elenco(precedenti => precedenti?.map(p => p === passo ? sostituto : p));
+          return;
+        }
+      }
       // Con una finestra aperta il resto della pagina non si può premere: la guida ci entra.
       ospita(el?.closest<HTMLElement>('[role=dialog]') ?? document.querySelector<HTMLElement>('[role=dialog][data-state=open]'));
-      if (el && !centrato) {
-        centrato = true;
+      if (el && centrato !== el) {
+        centrato = el;
         el.scrollIntoView?.({ block: "center", behavior: "instant" });
       }
       const r = el?.getBoundingClientRect();
@@ -175,15 +188,26 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
       window.removeEventListener("resize", aggiorna);
       document.removeEventListener("scroll", aggiorna, true);
     };
-  }, [passo]);
+  }, [passo, trova]);
   useEffect(() => {
     if (passo?.[0] === "scheda" && typeof passo[2] === "object") {
       const el = passo[2];
       const osserva = new MutationObserver(() => {
-        if (el.getAttribute("aria-selected") === "true") vai(-2);
+        if (el.getAttribute("aria-selected") === "true") vai(passi?.[indice+1] ? indice+1 : -2);
       });
       osserva.observe(el, { attributes: true, attributeFilter: ["aria-selected"] });
       return () => osserva.disconnect();
+    }
+    // I menu nativi emettono change quando la scelta è confermata. Non osserviamo i valori.
+    const filtro = passo?.[2];
+    if (filtro instanceof HTMLSelectElement && passi?.[indice+1]) {
+      const conferma = () => {
+        if (filtro.validity.valid && filtro.getAttribute("aria-invalid") !== "true") {
+          imposta(i => i === indice ? i+1 : i);
+        }
+      };
+      filtro.addEventListener("change", conferma);
+      return () => filtro.removeEventListener("change", conferma);
     }
     if (!premi || !passo) return;
     const premuto = (e: Event) => {
@@ -197,7 +221,7 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
     const evento = passo[0] === "nuovo-documento" ? "pointerdown" : "click";
     document.addEventListener(evento, premuto, true);
     return () => document.removeEventListener(evento, premuto, true);
-  }, [premi, passo, passi]);
+  }, [premi, passo, passi, indice]);
   // Dentro una finestra le coordinate dello schermo non valgono: si contorna il controllo.
   useEffect(() => {
     if (!finestra || !passo) return;
@@ -235,52 +259,50 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
     try { microfono.start(); } catch { queueMicrotask(() => microfono.onerror()); }
     return () => { attivo = false; microfono.abort(); };
   }, [ascolto, passo, indice, passi, Riconosci]);
-  function trova(): PassoVisivo[] {
-    const schede = [
-      ["costi", "Apri Costi e Fatture Fornitori per controllare le spese della commessa."],
-      ["articoli", "Apri Articoli e Materiali per gestire prodotti e acquisti."],
-      ["cantiere", "Apri Cantiere per verificare lavorazioni e squadra."],
-      ["finanza", "Apri Economia, Pagamenti e SAL per controllare incassi e avanzamento."],
-      ["panoramica", "Apri Panoramica per confrontare costi e margini."],
-    ];
-    const scelte: PassoVisivo[] = [];
-    for (const [id, frase] of schede) {
-      const el = document.querySelector<HTMLElement>(`[data-guida-scheda="${id}"]`);
-      if (el && utilizzabile(el) && el.getAttribute("aria-selected") !== "true") scelte.push(["scheda", frase, el]);
-    }
-    if (scelte.length) return scelte;
-    return controlliPagina(percorso, percorso && ordine[percorso.vista], riferimenti(pagina))
-      .filter(([, , el]) => !el?.matches("h1,h2,[role=heading]"));
-  }
+  // Una richiesta esplicita dalla guida può precedere il montaggio dei dati della pagina.
+  const [attesa, attendi] = useState(!!daGuida);
+  useEffect(() => {
+    if (!attesa) return;
+    let tentativi = 0;
+    const timer = window.setInterval(() => {
+      const elementi = trova();
+      if (++tentativi < 24 && !elementi.some(([, , el]) => !el?.matches("h1,h2,[role=heading]"))) return;
+      window.clearInterval(timer);
+      attendi(false);
+      if (elementi.length) {
+        elenco(elementi);
+        imposta(0);
+      }
+      else avvisa("Questa vista non ha comandi disponibili per il tour.");
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [attesa, trova]);
   function avvia(trovati?: PassoVisivo[]) {
+    attendi(false);
     misura(undefined);
     elenco(trovati);
     vai(0);
   }
-  if (disponibile && !passo && !(offerta && indice === -1)) {
+  if (disponibile && !passo) {
+    if (attesa || errore) return <aside data-silvio-ui className="fixed bottom-4 left-4 z-50 max-w-[90vw] rounded-xl border bg-background p-3 text-sm shadow-lg">
+      <span role="status">{attesa ? "Cerco i comandi della pagina…" : errore}</span>
+      <button type="button" className="ml-3 underline" onClick={()=>{ attendi(false); avvisa(""); }}>Chiudi</button>
+    </aside>;
     const testata = sede && !confronto && !/\/sopralluoghi\/[^/]+\/firma\/?$|\/planimetrie\/[^/]+\/modifica\/?$/.test(pagina)
       ? sede : null;
     const avvio = <div data-silvio-ui data-silvio-navigazione={navigazione}
-      className={testata ? "relative hidden md:flex" : "hidden md:flex fixed top-16 right-3 z-30 rounded-full bg-background"}>
+      className={testata ? "relative flex" : "flex fixed right-3 z-30 rounded-full bg-background shadow-sm max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] md:top-16"}>
       <SceltaPercorso titolo={percorso?.titolo} dedicato={dedicati?.[0]?.[0]} trova={trova}
         avvia={avvia} guide={guide} risorse={risorse} />
     </div>;
     return testata ? createPortal(avvio, testata) : avvio;
   }
-  if (offerta && indice === -1) return <aside className="hidden md:block fixed bottom-3 left-3 z-40 rounded-lg border bg-background p-3 shadow-lg">
-    <button type="button" className="underline" onClick={() => vai(0)}>Serve aiuto con i campi?</button>
-    <button type="button" className="ml-3" onClick={() => vai(-2)}>Ignora</button>
-  </aside>;
   if (!passi || !passo) return null;
   const {scheda,freccia} = posizioneGuida(box, schermo.width, schermo.height, spazioPiede);
-  const evidenzia = box && !finestra && box.bottom > 0 && box.top < schermo.height && box.left < schermo.width && box.right > 0;
   const automatico = osservato === "cliente" || osservato === "descrizione" || premi;
+  const filtroAutomatico = passo[2] instanceof HTMLSelectElement && !!passi[indice+1];
   const contenuto = <>
-    {evidenzia && <div aria-hidden data-silvio-luce className="pointer-events-none fixed z-[60] rounded-xl" style={{
-      top: box.top-6, left: box.left-6, width: box.width+12, height: box.height+12,
-      boxShadow: "0 0 0 3px #ff8529, 0 0 0 6px #ffffff90, 0 0 0 150vmax rgba(12,30,54,.40)",
-    }} />}
-    {freccia && !finestra && <span aria-hidden className="pointer-events-none fixed z-[72] size-4 rotate-45 bg-background" style={freccia} />}
+    {box && !finestra && <LuceGuida box={box} freccia={freccia}/>}
     <aside data-silvio-ui aria-label="Silvio passo per passo" className={`${finestra ? "absolute right-3 z-50 max-h-[40%] w-[min(22rem,85%)]" : "fixed z-[71]"} overflow-auto rounded-2xl bg-background p-4 text-sm text-foreground shadow-2xl`}
       style={finestra ? (box && box.top > innerHeight / 2 ? { top: 56 } : { bottom: 72 }) : scheda}>
       <div className="flex items-center gap-2.5">
@@ -294,9 +316,15 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
       <div aria-hidden className="my-3 flex gap-1">{passi.map((_, n) =>
         <span key={n} className={`h-1 flex-1 rounded-full motion-safe:transition-colors ${n<=indice?"bg-orange-500":"bg-muted"}`} />)}</div>
       <p role="status" aria-live="polite" className="text-[15px] leading-relaxed"><span className="sr-only">{indice+1}/{passi.length} · </span>{box || guidati ? passo[1] : "Controllo non visibile o non disponibile."}</p>
+      {box && filtroAutomatico && <p className="mt-2 text-xs text-muted-foreground">Dopo la scelta la guida prosegue.</p>}
       {box && automatico && <p className="mt-2 text-xs font-medium text-muted-foreground">
         {osservato==="cliente" ? "Dopo la scelta passo all’indirizzo." : osservato==="descrizione" ? "Quando esci dal campo passo agli importi." : "Premi il comando evidenziato per continuare."}
       </p>}
+      {locali && !box && <button type="button" className="mt-2 text-sm underline" onClick={() => {
+        const nuovi = trova();
+        if (nuovi.length) avvia(nuovi);
+        else vai(-2);
+      }}>Rileggi questa pagina</button>}
       {guidati && !box && <p className="text-xs text-muted-foreground">Questo controllo ora non si vede: completa il passo precedente.</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2 pb-3 font-semibold">
         {guide && <span onClick={() => vai(-2)}>{guide}</span>}
@@ -320,7 +348,8 @@ function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, dis
       <p role="status">{errore}</p>
     </aside>
   </>;
-  return createPortal(contenuto, finestra?.isConnected ? finestra : document.body);
+  if (finestra?.isConnected) return createPortal(contenuto, finestra);
+  return confronto || /\/(?:planimetrie|sopralluoghi)\//.test(pagina) ? contenuto : createPortal(contenuto, document.body);
 }
 
 function CorrezioniPagina() {

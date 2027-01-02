@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { posizioneGuida } from "@/lib/silvio/posizioneGuida";
+import { LuceGuida } from "./LuceGuida";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { ChevronRight, Film, ListOrdered } from "lucide-react";
@@ -42,6 +44,7 @@ export default function RisorsePagina({ pagina, scelta, scegli }: Props) {
     return () => { observer.disconnect(); window.removeEventListener("keydown", esci); };
   }, [scelta, scegli, dialogo]);
 
+  const [luce, misura] = useState<{box:DOMRect; indice:number; width:number; height:number}>();
   const istruzione = voce ? d?.passi[indice] : undefined;
   useEffect(() => {
     if (!istruzione || ridotta || dialogo) return;
@@ -59,6 +62,13 @@ export default function RisorsePagina({ pagina, scelta, scegli }: Props) {
           el.scrollIntoView?.({ block: "center", inline: "nearest" });
         }
       }
+      const box = el && el.getAttribute("aria-selected") !== "true" ? el.getBoundingClientRect() : undefined;
+      misura(prima => {
+        if (!box) return undefined;
+        if (prima && prima.indice === indice && prima.width === innerWidth && prima.height === innerHeight &&
+          prima.box.left === box.left && prima.box.top === box.top && prima.box.width === box.width && prima.box.height === box.height) return prima;
+        return { box, indice, width:innerWidth, height:innerHeight };
+      });
       if (!el || selezionata || el.getAttribute("aria-selected") !== "true") return;
       selezionata = true;
       el.removeAttribute("data-silvio-evidenziato");
@@ -71,14 +81,19 @@ export default function RisorsePagina({ pagina, scelta, scegli }: Props) {
   if (scelta) {
     const passi = d?.passi ?? [];
     const ultimo = indice === passi.length - 1;
-    return createPortal(<aside data-silvio-ui aria-label="Guida passo passo"
-      className={`${dialogo ? "absolute right-2 bottom-2" : "fixed bottom-5 left-5"} z-[65] max-h-[42dvh] w-[min(23rem,90vw)] space-y-3 overflow-auto rounded-2xl border bg-background p-4 text-sm shadow-xl`}>
+    const attiva = !ridotta && !dialogo && luce?.indice === indice && istruzione ? luce : undefined;
+    const pos = attiva && posizioneGuida(attiva.box,attiva.width,attiva.height,0);
+    return createPortal(<>
+      {attiva && <LuceGuida box={attiva.box} freccia={pos?.freccia}/>}
+      <aside data-silvio-ui aria-label="Guida passo passo" style={pos?.scheda}
+      className={`${dialogo ? "absolute right-2 bottom-2" : pos ? "fixed" : "fixed bottom-5 left-5"} z-[71] max-h-[42dvh] w-[min(23rem,90vw)] space-y-3 overflow-auto rounded-2xl border bg-background p-4 text-sm shadow-xl`}>
       <div className="flex items-center justify-between gap-3 text-xs font-medium">
         <button type="button" className="text-primary underline" onClick={() => riduci(!ridotta)}>{ridotta ? "Riprendi guida" : "Riduci"}</button>
         <button type="button" onClick={() => scegli()}>Chiudi</button>
       </div>
       {!ridotta && <>
-        <h2 className="font-semibold">{voce?.titolo ?? "Guida passo passo"}</h2>
+        <h2 className="flex items-center gap-2 font-semibold"><img alt="" className="size-8" src="/silvio-tondo.webp"/>{voce?.titolo ?? "Guida passo passo"}</h2>
+        {!!passi.length && <div aria-hidden className="h-1 overflow-hidden rounded-full bg-muted"><div className="h-full bg-orange-500" style={{width:100*(indice+1)/passi.length+"%"}}/></div>}
         {!voce || !passi.length ? <p role="status">{archivio === null || (archivio && !voce) || d !== undefined ? "Passaggi non disponibili." : "Apro la guida…"}</p> :
           <>
             <p role="status"><strong className="mr-2 text-primary">{indice+1}/{passi.length}</strong>{passi[indice]}</p>
@@ -90,7 +105,7 @@ export default function RisorsePagina({ pagina, scelta, scegli }: Props) {
           </>}
         {voce && <Link className="block text-xs underline" target="_blank" rel="noopener noreferrer" to={"/azienda/guide?guida="+encodeURIComponent(scelta)}>Apri guida completa{voce.video && " e video"} ↗</Link>}
       </>}
-    </aside>, dialogo ?? document.body);
+    </aside></>, dialogo ?? document.body);
   }
 
   const parole = cerca.trim().toLowerCase().split(/\s+/);

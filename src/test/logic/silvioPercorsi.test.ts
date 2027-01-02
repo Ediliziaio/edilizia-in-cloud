@@ -65,3 +65,36 @@ it("il cursore indica il deposito e ignora campi privati e comandi di invio",()=
   expect(passi[2][1]).toContain("codice articolo");
  }finally{root.remove()}
 });
+
+it("per ogni rotta compone il tour nell’ordine previsto sui controlli di prova", () => {
+  const paths = rotte();
+  const root = document.createElement("main");
+  root.innerHTML = `<h1>Privato</h1><input type="search" value="Privato"><select></select>
+    <input type="date"><input type="number"><textarea></textarea><div role="tablist"></div>
+    <div role="toolbar"></div><table><thead><tr><th>Privato</th></tr></thead></table>
+    <form><button>Invia</button><input type="password"></form><input type="text" data-private>`;
+  document.body.append(root);
+  try {
+    for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) el.getBoundingClientRect = () => new DOMRect(5,5,50,24);
+    const viste = new Set<string>();
+    for (const path of paths) {
+      const p = percorsoModulo(path)!;
+      viste.add(p.vista);
+      const passi = controlliPagina(p, ordine[p.vista], riferimenti(path));
+      expect(passi[0][1],path).toBe(p.obiettivo);
+      expect(passi.length,path).toBeGreaterThan(3);
+      expect(new Set(passi.map(x=>x[2])).size,path).toBe(passi.length);
+      expect(passi.every(([, frase, el])=>el && !el.closest("form,[data-private]") && !frase.includes("Privato")),path).toBe(true);
+    }
+    console.info("Tour verificati su DOM di prova",paths.length,"rotte",new Set(paths.map(p=>p.split("/").slice(1,3).join("/"))).size,"moduli",viste.size,"tipi di vista");
+    expect(viste.size).toBe(Object.keys(ordine).length);
+  } finally { root.remove(); }
+}, 60000);
+
+it("verifica le destinazioni apribili dall’archivio delle guide",()=>{
+  const archivio = JSON.parse(readFileSync("public/guide/indice.json","utf8")) as {guide:{percorso:string}[]};
+  const paths = [...new Set(archivio.guide.map(g=>g.percorso).filter(p=>!p.includes(":") && areaAssistita(p.split("?")[0])))];
+  const mancanti = paths.filter(p=>{ const u=new URL(p,"https://example.invalid");return !percorsoModulo(u.pathname,u.search);});
+  console.info("Destinazioni delle guide",paths.length);
+  expect(mancanti).toEqual([]);
+});

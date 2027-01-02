@@ -1,3 +1,4 @@
+import { istruzioneComando } from "./istruzioniComandi";
 import type { Percorso } from "./percorsiModuli";
 export type PassoVisivo = readonly [string, string, HTMLElement?];
 
@@ -12,14 +13,14 @@ const gruppi = {
   titolo: "h1,h2,[role=heading]",
   ricerca: '[role=searchbox],input[type=search],[role=search],input[placeholder*="cerca" i],input[aria-label*="cerca" i]',
   schede: "[role=tablist]",
-  filtro: "select,[role=combobox]",
+  filtro: 'select,[role=combobox],button[aria-label^=Filtra i],button[aria-label^=Ordina i]',
   errore: "[aria-invalid=true]",
-  campo: "input[type=text],input:not([type])",
+  campo: "input[type=text],input:not([type]),input[type=email],input[type=tel],input[type=url]",
   data: "input[type=date],input[type=datetime-local],input[type=month]",
   quantita: "input[type=number]",
   note: "textarea",
   interruttore: '[role=switch],input[type=checkbox]',
-  risultati: "table thead,[role=columnheader],[role=grid],table",
+  risultati: "table thead,[role=columnheader],[role=grid],table,[role=list] > [role=listitem],article, [role=region]",
   azioni: "[role=toolbar]",
   comando: "button:not([type=submit]),a[href]",
 } as const;
@@ -57,9 +58,17 @@ export function controlliPagina(p?: Percorso, ordine: readonly Controllo[] = [],
     .find(utilizzabile) ?? document.getElementById("root");
   if (!radice || document.querySelector("dialog[open],[role=dialog][aria-modal=true]")) return [];
   const presi = new Set<HTMLElement>();
+  function disponibile(el: HTMLElement) {
+    if (el.closest("aside,nav,footer,[role=navigation]") || !utilizzabile(el)) return false;
+    if (el.matches('input[type=submit],button[type=submit],button[type=reset],input[type=reset]')) return false;
+    if (el instanceof HTMLButtonElement && el.form && el.type === "submit") return false;
+    if (el.matches("button,a") && el.closest("[role=tablist],[role=toolbar]")) return false;
+    if (el.querySelector('[data-private],[data-sensitive],input[type=password],[autocomplete=one-time-code],[autocomplete^=cc-]')) return false;
+    return !Array.from(presi).some(p => p === el || p.contains(el) || el.contains(p));
+  }
   const passi: PassoVisivo[] = [];
   for (const [selettore,frase] of riferimenti) {
-    const el = Array.from(radice.querySelectorAll<HTMLElement>(selettore)).find(utilizzabile);
+    const el = Array.from(radice.querySelectorAll<HTMLElement>(selettore)).find(disponibile);
     if (el && !presi.has(el)) {
       presi.add(el);
       passi.push(["pagina", frase, el]);
@@ -67,17 +76,17 @@ export function controlliPagina(p?: Percorso, ordine: readonly Controllo[] = [],
   }
   const tipi = new Set([...ordine, ...Object.keys(gruppi) as Controllo[]]);
   for (const tipo of tipi) {
+    if (passi.length >= 10) break;
     const selettore = gruppi[tipo];
+    if (tipo === "comando" && passi.some(([, , target]) => target && !target.matches(gruppi.titolo))) continue;
     const elementi = radice.querySelectorAll<HTMLElement>(selettore);
     for (const el of elementi) {
-      if (presi.has(el) || el.closest("aside,nav,footer,[role=navigation]") || !utilizzabile(el)) continue;
-      if (el.closest('form') && el.matches('input[type=submit],button[type=submit]')) continue;
-      if (el.matches("button") && (el as HTMLButtonElement).type === "submit" && el.closest("form")) continue;
+      if (!disponibile(el)) continue;
       presi.add(el);
-      const passo: PassoVisivo = ["pagina", istruzioni[tipo], el];
+      const passo: PassoVisivo = ["pagina", istruzioneComando(el) ?? istruzioni[tipo], el];
       if (tipo === "titolo") passi.unshift(passo);
       else passi.push(passo);
-      break;
+      if (!istruzioneComando(el) || passi.length >= 8) break;
     }
   }
   return passi;
