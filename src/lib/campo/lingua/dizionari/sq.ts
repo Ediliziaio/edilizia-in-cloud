@@ -74201,8 +74201,6 @@ const dizionario: Dizionario = {
   "Lo accetti tu, senza documento e senza firma del cliente? L'importo entra nel contratto e il lavoro extra diventa una fase delle Lavorazioni.": "E pranon ti, pa dokument dhe pa nënshkrimin e klientit? Shuma hyn në kontratë dhe puna shtesë bëhet një fazë e Punimeve.",
   "Rimuovere l'allegato dal modello?": "Ta heqësh bashkëngjitjen nga modeli?",
   "Il file viene conservato nell'archivio, non modifica documenti già creati.": "Skedari ruhet në arkiv, nuk ndryshon dokumentet e krijuara tashmë.",
-  "Scegli l’articolo della commessa, oppure «Crea nuovo articolo dalla bolla».": "Zgjidh artikullin e porosisë, ose «Crea nuovo articolo dalla bolla».",
-  "Scegli l’articolo di magazzino, oppure «Crea nuovo articolo dalla bolla».": "Zgjidh artikullin e magazinës, ose «Crea nuovo articolo dalla bolla».",
   "Hai già un altro programma di fatturazione? Collegalo": "Ke tashmë një program tjetër faturimi? Lidhe",
   "Le fatture del cassetto fiscale AdE passano tutte dallo SDI. I provider col bollino": "Faturat e dosjes fiskale AdE kalojnë të gjitha nga SDI. Ofruesit me shenjën",
   "portano anche le ricevute (le trovi in": "sjellin edhe faturat e marra (i gjen te",

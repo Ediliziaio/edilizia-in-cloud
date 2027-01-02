@@ -74286,8 +74286,6 @@ const dizionario: Dizionario = {
   "Lo accetti tu, senza documento e senza firma del cliente? L'importo entra nel contratto e il lavoro extra diventa una fase delle Lavorazioni.": "Îl accepți tu, fără document și fără semnătura clientului? Suma intră în contract, iar lucrarea suplimentară devine o fază a Lucrărilor.",
   "Rimuovere l'allegato dal modello?": "Elimini atașamentul din model?",
   "Il file viene conservato nell'archivio, non modifica documenti già creati.": "Fișierul se păstrează în arhivă, nu modifică documentele deja create.",
-  "Scegli l’articolo della commessa, oppure «Crea nuovo articolo dalla bolla».": "Alege articolul lucrării sau «Crea nuovo articolo dalla bolla».",
-  "Scegli l’articolo di magazzino, oppure «Crea nuovo articolo dalla bolla».": "Alege articolul din depozit sau «Crea nuovo articolo dalla bolla».",
   "Hai già un altro programma di fatturazione? Collegalo": "Ai deja alt program de facturare? Conectează-l",
   "Le fatture del cassetto fiscale AdE passano tutte dallo SDI. I provider col bollino": "Facturile din dosarul fiscal AdE trec toate prin SDI. Furnizorii cu insigna",
   "portano anche le ricevute (le trovi in": "aduc și facturile primite (le găsești în",
